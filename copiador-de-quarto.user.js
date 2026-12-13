@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.45
+// @version      3.2.46
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.45';
+  const VERSION = '3.2.46';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1496,6 +1496,10 @@
     ws.send = function (data) {
       
       // 👁 :up negativo: o colocar vira uma prévia só na sua tela, até confirmar
+      if(!ownSend&&AC.on&&AC.modo==='bang'&&AC.bb?.clickDispatch){
+        const me=bbOwnUnit(),tap=walkOf(data)||tapOf(data);
+        if(me&&tap&&tap.x===me.x&&tap.y===me.y)return undefined;
+      }
       if (!ownSend && !npLivre && !S.bloqueado) { try { npSel(data); if (plwChao(data) || plPega(data, ws) || npPega(data, ws) || npClique(data) || npMexe(data, ws)) return undefined; } catch (e) { console.warn(TAG, e); } }
       if (S.rec) { try { recordOut(data); } catch (_) { /* ignorado */ } }
       if (!S.bloqueado) { try { aprOut(data); } catch (_) { /* ignorado */ } try { if (!ownSend) cncOut(data); } catch (_) { /* ignorado */ } try { if (!ownSend) cnaOut(data); } catch (_) { /* ignorado */ } }
@@ -8790,7 +8794,7 @@
               <div class="dim">Radar de 10 ms + eventos de posição. Disparo imediato ao adquirir uma nova mira; repetição configurável. Jogadores aleatórios inclui aliados. Desmarque para usar apenas os nicks escolhidos.</div>
               <div class="acrow"><label><input type="checkbox" data-o="bbAim"> Mirar e prever movimentos nas 8 direções</label></div>
               <div class="act">Clique de proximidade</div>
-              <div class="acrow" hidden><input type="checkbox" data-o="bbNear" checked></div><div class="dim">Autoclick contínuo no bloco dos adversários, nunca no próprio bloco.</div>
+              <div class="acrow" hidden><input type="checkbox" data-o="bbNear" checked></div><div class="dim">Autoclick contínuo no avatar ou na posição do mouse.</div>
               <div class="acrow">Distância <select data-o="bbRange"><option value="1">1 quadrado</option><option value="2">2 quadrados</option><option value="3">3 quadrados</option></select></div>
               <div class="acrow" hidden><input data-o="bbCalNick" placeholder="Nick do jogador para calibrar"><button data-a="bbCal">Aprender clique</button></div>
               <div class="dim bbcalstatus" hidden>O clique tenta usar o renderizador. Se indisponível, calibre com dois jogadores diferentes.</div>
@@ -14801,15 +14805,41 @@
     }
     return best;
   }
+  // Send actual mouse events to the room canvas, not a WALK command.
+  function bbAvatarPoint(canvas,id){
+    if(!canvas)return null;
+    const rect=canvas.getBoundingClientRect();
+    if(!(rect.width>0&&rect.height>0))return null;
+    for(const engine of bbEngines()){
+      try{
+        if(engine.activeRoomId!=null&&engine.activeRoomId!==S.room.id)continue;
+        const rc=engine.getActiveRoomInstanceRenderingCanvas?.();
+        if(!rc||!(rc.width>0&&rc.height>0)||!Number.isInteger(rc.id))continue;
+        const b=engine.getRoomObjectBoundingRectangle?.(S.room.id,id,100,rc.id);
+        if(!b||!(b.width>0&&b.height>0))continue;
+        const x=rect.left+(b.x+b.width/2)*rect.width/rc.width;
+        const y=rect.top+(b.y+b.height*.55)*rect.height/rc.height;
+        if(document.elementFromPoint(x,y)===canvas)return {x,y};
+      }catch(_){}
+    }
+    return null;
+  }
   function bbMouseClickTick(bb,now){
     if(now-(bb.freeClickLast??-Infinity)<bb.repeat)return;
     bb.freeClickLast=now;
     const me=bbOwnUnit(),target=bbGroundTarget(me,bb);
-    if(!target){bb.nearStatus=me?'Sem adversário em outro bloco':'Aguardando identificação do próprio avatar';return;}
-    const {id,u}=target;
-    send(OUT.WALK,w=>w.int(u.x).int(u.y));
-    AC.feitos++;bb.nearClicks++;bb.nearTarget=id;
-    bb.nearStatus='Clique no chão: '+(u.name||id)+' ('+u.x+','+u.y+')';
+    const canvas=bbCanvas();
+    // Prefer a real canvas click on the adversary; keep the original mouse
+    // autoclick working when this client does not expose avatar rectangles.
+    const pt=(target&&bbAvatarPoint(canvas,target.id))||MOUSE;
+    let clicked=false;
+    bb.clickDispatch=true;
+    try{clicked=cliqueNoJogo(pt.x,pt.y);}finally{bb.clickDispatch=false;}
+    if(clicked){
+      AC.feitos++;bb.nearClicks++;
+      bb.nearTarget=target?.id??null;
+      bb.nearStatus=pt===MOUSE?'Autoclick no mouse':'Autoclick no avatar: '+(target.u.name||target.id);
+    }else{AC.fora++;bb.nearStatus='Mouse fora do canvas';}
   }
   function bbNearClick(me,bb,selectedId){
     if(!bb.near){bb.nearStatus='Desativado';return;}
