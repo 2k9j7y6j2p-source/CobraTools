@@ -7,36 +7,63 @@ const start = src.indexOf('  const FLOOR_MAX_SIZE =');
 const end = src.indexOf('  // Manda um floor para o hotel',start);
 assert.ok(start >= 0 && end > start);
 function setup(options = {}) {
-  const calls = [], notices = [], saved = new Map();
+  const calls = [], notices = [], saved = new Map(), steps = [];
   const original = '00\r00';
   const S = { me:{id:5}, ws:{}, nivel:'total', liberado:true, bloqueado:false, room:{
     id:7,heightmap:original,door:{x:0,y:1,dir:2},thickness:{wall:0,floor:1},wallHeight:-1,planDerived:false
   }};
-  const samePlan = (a,b) => a === b;
+  const planRows = map => String(map).split(/\r\n?|\n/).filter(Boolean);
+  const samePlan = (a,b) => planRows(a).join('\r') === planRows(b).join('\r');
   const store = {get:k=>saved.get(k),set:(k,v)=>{if(options.storageFail)return false;saved.set(k,v);return true;}};
-  const save = async (_,map,door,th,wallHeight) => {
-    calls.push({map,door,th,wallHeight});
-    if (options.reject) return {ok:false,why:'recusado'};
-    S.room.heightmap=map;
+  let opened = false, imported = false, time = 0, pending, receivedValue = '';
+  class Input {
+    constructor(tagName){this.tagName=tagName;this._value='';}
+    set value(v){this._value=v;} get value(){return this._value;}
+    focus(){}
+    dispatchEvent(e){
+      if(this.tagName==='TEXTAREA'&&e.type==='input'){steps.push('preencher');receivedValue=this.value;if(options.truncate)this.value=this.value.slice(0,20);}
+      if(this.tagName==='INPUT'&&e.type==='keydown'&&this.value===':floor'){steps.push(':floor');this.value='';opened=true;}
+    }
+  }
+  class Event {constructor(type,props){this.type=type;Object.assign(this,props);}}
+  const visible = el => Object.assign(el,{isConnected:true,getClientRects:()=>[{}],closest:()=>null,classList:{contains:()=>false},getAttribute:()=>null});
+  const chat=visible(new Input('INPUT')), area=visible(new Input('TEXTAREA'));
+  if(options.draft)chat.value='mensagem não enviada';
+  const openButton=visible({textContent:'Importar/Exportar',click(){steps.push('importar');imported=true;}});
+  const saveButton=visible({textContent:'Salvar',click(){
+    steps.push('salvar');calls.push({map:receivedValue.replace(/\n/g,'\r')});
+    if(options.reject){pending({kind:'notification',data:{type:'floor',params:{error:'recusado'}}});return;}
+    S.room.heightmap=receivedValue.replace(/\n/g,'\r');
     if(options.changeRoom)S.room.id=8;
-    return {ok:true};
-  };
-  const names = ['S','store','requireFloor','connected','sessionIdentitySeen','ownsRoom','roomInfoNow','cobraOpsState','samePlan','W','makeCtx','saveFloorMap','toast'];
-  const api = new Function(...names,src.slice(start,end)+'\nreturn {floorMaxMap,floorMaxDoor,cobraFloorMax};')(
-    S,store,()=>{},()=>true,true,()=>!options.notOwner,()=>({}),()=>options.active?['Wired']:[],samePlan,{confirm:()=>true},()=>({}),save,m=>notices.push(m)
+    pending({kind:'heightmap',data:{map:S.room.heightmap}});
+  }});
+  const card=visible({querySelectorAll:s=>s==='textarea'?[area]:options.noSave?[]:[saveButton]});
+  const editor=visible({querySelectorAll:()=>[openButton]});
+  const document={querySelectorAll(s){
+    if(s==='.nitro-floorplan-editor')return opened?[editor]:[];
+    if(s.includes('.floorplan-import-export'))return imported?[card]:[];
+    if(s.includes('chat-input'))return [chat];
+    return [];
+  }};
+  const W={confirm:()=>true,getComputedStyle:()=>({visibility:'visible'}),HTMLInputElement:Input,HTMLTextAreaElement:Input,Event,KeyboardEvent:Event};
+  const waitFor=()=>new Promise(resolve=>{pending=resolve;});
+  const sleep=async ms=>{time+=ms;};
+  const names = ['S','store','requireFloor','connected','sessionIdentitySeen','ownsRoom','roomInfoNow','cobraOpsState','samePlan','W','makeCtx','toast','document','planRows','waitFor','sleep','Date'];
+  const api = new Function(...names,src.slice(start,end)+'\nreturn {floorMaxMap,cobraFloorMax};')(
+    S,store,()=>{},()=>true,true,()=>!options.notOwner,()=>({}),()=>options.active?['Wired']:[],samePlan,W,()=>({planTimeout:15000}),m=>notices.push(m),document,planRows,waitFor,sleep,{now:()=>time}
   );
-  return {api,S,calls,notices,saved,original};
+  return {api,S,calls,notices,saved,original,steps,chat};
 }
 test('matriz máxima: 64 por 64, altura zero e separador do editor',()=>{
   const {api}=setup();const rows=api.floorMaxMap().split('\r');
   assert.equal(rows.length,64);assert.ok(rows.every(r=>r==='0'.repeat(64)));
   assert.equal(rows.join('').length,4096);
-  assert.deepEqual(api.floorMaxDoor({x:4,y:12,dir:2}),{x:0,y:12,dir:2});
 });
-test('salva backup por conta e quarto, preserva paredes e restaura',async()=>{
+test('abre :floor, importa, preenche e salva pelo botão nativo; restaura backup',async()=>{
   const t=setup();await t.api.cobraFloorMax();assert.equal(t.calls.length,1);
+  assert.deepEqual(t.steps,[':floor','importar','preencher','salvar']);
   assert.equal(t.calls[0].map,t.api.floorMaxMap());
-  assert.deepEqual(t.calls[0].th,{wall:0,floor:1});
+  assert.deepEqual(t.S.room.thickness,{wall:0,floor:1});
   assert.equal(t.saved.get('copiadorDeQuarto.floorMaxBackup.v1.5.7').map,t.original);
   await t.api.cobraFloorMax();assert.equal(t.calls.length,1);
   await t.api.cobraFloorMax(true);assert.equal(t.calls.length,2);
@@ -53,6 +80,16 @@ test('não anuncia sucesso se hotel recusa ou a sessão muda',async()=>{
     const t=setup(options);await assert.rejects(t.api.cobraFloorMax());assert.equal(t.notices.length,0);
     assert.ok(t.saved.get('copiadorDeQuarto.floorMaxBackup.v1.5.7'));
   }
+});
+test('não salva se campo truncar, faltar botão ou chat tiver texto não enviado',async()=>{
+  for(const options of [{truncate:true},{noSave:true},{draft:true}]){
+    const t=setup(options);await assert.rejects(t.api.cobraFloorMax());assert.equal(t.calls.length,0);
+    if(options.draft)assert.equal(t.chat.value,'mensagem não enviada');
+  }
+});
+test('Floor Max não usa envio direto de pacote',()=>{
+  assert.ok(!src.slice(start,end).includes('saveFloorMap('));
+  assert.ok(!src.slice(start,end).includes('send(OUT.FLOOR_SAVE'));
 });
 test('comandos locais e estilos das abas e tabela nativa estão registrados',()=>{
   assert.ok(src.includes("runCommandCatalog(chat.trim().toLowerCase())"));
