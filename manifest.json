@@ -1,9 +1,11 @@
 {
   "manifest_version": 3,
   "name": "CobraTools",
-  "version": "1.0.17",
+  "version": "1.0.18",
   "description": "Assistente de construção, entre outras 30 ferramentas para habblet.",
-  "permissions": ["storage"],
+  "permissions": [
+    "storage"
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "CobraTools"
@@ -13,16 +15,24 @@
   },
   "content_scripts": [
     {
-      "matches": ["*://*.habblet.city/*"],
-      "js": ["loader.js"],
+      "matches": [
+        "*://*.habblet.city/*"
+      ],
+      "js": [
+        "loader.js"
+      ],
       "run_at": "document_start",
       "all_frames": false
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["copiador-de-quarto.user.js"],
-      "matches": ["*://*.habblet.city/*"]
+      "resources": [
+        "copiador-de-quarto.user.js"
+      ],
+      "matches": [
+        "*://*.habblet.city/*"
+      ]
     }
   ]
 }
