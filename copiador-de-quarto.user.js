@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.64
+// @version      3.2.65
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.64';
+  const VERSION = '3.2.65';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -9244,7 +9244,7 @@
       <div class="panel cmdpanel" hidden>
         <header class="cmdhead"><span class="hd">⌘ Comandos</span><span class="sp"></span><button class="x" data-a="cnCloseCommands" title="Fechar">[x]</button></header>
         <div class="cmd-moderation"><button type="button" class="danger cmd-kick-all" data-a="cnbKickAll">🚪 Kikar todos</button><small class="cmd-kick-info">Expulsar jogadores do seu próprio quarto, com confirmação.</small></div>
-        <div class="cmd-effects"><button type="button" class="primary cmd-enable-pair" data-a="cnbEnablePair">✨ Ativar efeitos 24 + 25</button><small>:enable 24 → 200 ms → :enable 25</small></div>
+        <div class="cmd-effects"><button type="button" class="primary cmd-enable-pair" data-a="cnbEnablePair">✨ Iniciar efeitos 24 + 25</button><small>:enable 24 → 200 ms → :enable 25 · repete até parar, com pausa de 900 ms entre pares</small></div>
             <div class="cncard cncommands">
               <div class="verdinho"><b>⌘ Comandos</b> <span class="cnbcount dim"></span></div>
               <input class="cnbsearch" data-o="cnbSearch" placeholder="Buscar comando…" spellcheck="false">
@@ -10208,15 +10208,56 @@
     toast('Backup carregado na aba Colar — confira antes de colocar');
   }
   // Atalho visual: apenas dois comandos por clique, com intervalo de 200 ms.
-  let cobraEnablePairBusy = false;
+  let cobraEnablePairBusy = false, cobraEnablePairStop = false;
   function cobraEnablePairRender() {
     const button = ui && ui.root.querySelector('.cmdpanel .cmd-enable-pair');
     if (!button) return;
-    button.disabled = cobraEnablePairBusy;
-    button.textContent = cobraEnablePairBusy ? 'Enviando efeitos…' : '✨ Ativar efeitos 24 + 25';
+    button.disabled = cobraEnablePairBusy && cobraEnablePairStop;
+    button.textContent = cobraEnablePairBusy ? (cobraEnablePairStop ? 'Parando…' : '■ Parar efeitos 24 + 25') : '✨ Iniciar efeitos 24 + 25';
+    button.setAttribute('aria-pressed',String(cobraEnablePairBusy && !cobraEnablePairStop));
+  }
+  // Usa o input real do Nitro: cada efeito é digitado e confirmado com seu próprio Enter.
+  function cobraEnableChatInput() {
+    return floorMaxFind(document,
+      '.nitro-chat-input-container input.chat-input,#toolbar-chat-input-container input.chat-input,.chatinput-container input.chat-input',
+      el => !el.disabled && !el.readOnly);
+  }
+  async function cobraEnableChatEnter(command, check, notBefore = 0, afterCheck = check) {
+    check();
+    const chat = cobraEnableChatInput();
+    if (!chat || chat.value.trim()) throw new Error('O chat precisa estar aberto e vazio. Não vou substituir uma mensagem sua.');
+    chat.focus();
+    floorMaxSetInput(chat, command);
+    try {
+      // Deixa o React atualizar o campo antes do Enter; o segundo Enter tem horário próprio.
+      await sleep(50);
+      if (notBefore > Date.now()) await sleep(notBefore - Date.now());
+      check();
+      if (!floorMaxVisible(chat) || cobraEnableChatInput() !== chat || chat.value !== command)
+        throw new Error('O campo do chat mudou; comando cancelado.');
+      const submittedAt = Date.now();
+      chat.dispatchEvent(new W.KeyboardEvent('keydown', {
+        key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true
+      }));
+      lastCommandAt = submittedAt;
+      // Confirma que o cliente consumiu o texto antes de preparar outra mensagem.
+      const until = submittedAt + 1500;
+      while (Date.now() < until) {
+        afterCheck();
+        const current = cobraEnableChatInput();
+        if (current && !current.value.trim()) return submittedAt;
+        if (current && current.value !== command) throw new Error('Outro texto apareceu no chat; sequência interrompida.');
+        await sleep(25);
+      }
+      throw new Error('O chat não confirmou o Enter; não vou repetir o comando.');
+    } catch (e) {
+      // Remove apenas o texto inserido por esta operação, nunca um rascunho do usuário.
+      if (floorMaxVisible(chat) && chat.value === command) floorMaxSetInput(chat, '');
+      throw e;
+    }
   }
   async function cobraEnablePair() {
-    if (cobraEnablePairBusy) return;
+    if (cobraEnablePairBusy) { cobraEnablePairStop = true; cobraEnablePairRender(); return; }
     if (!connected() || !sessionIdentitySeen || !S.me || S.room.id == null || !S.liberado || S.bloqueado)
       throw new Error('Entre no quarto com a conta conectada.');
     if (cobraOpsState().length || floorMaxBusy) throw new Error('Encerre as outras atividades antes de ativar os efeitos.');
@@ -10226,7 +10267,8 @@
       S.ws === socket && S.me && S.me.id === account && S.room.id === room && generation === cobraStopGen &&
       (S.mutedUntil || 0) <= Date.now() && !floorMaxBusy &&
       !cobraOpsState().some(name => name !== 'Efeitos 24 + 25');
-    const check = () => { if (!valid()) throw new Error('Sequência interrompida: sessão alterada, chat bloqueado ou outra atividade iniciada.'); };
+    const check = () => { if (cobraEnablePairStop || generation !== cobraStopGen) throw new Error('Efeitos interrompidos.'); if (!valid()) throw new Error('Sequência interrompida: sessão alterada, chat bloqueado ou outra atividade iniciada.'); };
+    cobraEnablePairStop = false;
     cobraEnablePairBusy = true;
     cobraEnablePairRender(); cobraOpsRender();
     try {
@@ -10237,18 +10279,28 @@
         check();
       }
       check();
-      send(OUT.CHAT, w => w.str(':enable 24').int(0));
-      lastCommandAt = Date.now();
-      const first = lastCommandAt;
-      await sleep(200);
-      check();
-      if (lastCommandAt !== first) throw new Error('Outro comando foi enviado; segundo efeito cancelado.');
-      send(OUT.CHAT, w => w.str(':enable 25').int(0));
-      lastCommandAt = Date.now();
-      toast('Comandos :enable 24 e :enable 25 enviados (200 ms entre eles).', false, 3000);
+      // Cada par tem 200 ms entre seus dois Enters; entre pares, mantém a pausa normal do hotel.
+      while (!cobraEnablePairStop) {
+        check();
+        const first = await cobraEnableChatEnter(':enable 24', check);
+        const guard = previous => () => {
+          check();
+          if (lastCommandAt !== previous) throw new Error('Outro comando foi enviado; efeitos interrompidos.');
+        };
+        const second = await cobraEnableChatEnter(':enable 25', guard(first), first + 200, check);
+        const nextCheck = guard(second);
+        while (Date.now() < second + 900) {
+          await sleep(Math.min(100, second + 900 - Date.now()));
+          nextCheck();
+        }
+      }
+    } catch (e) {
+      if (!cobraEnablePairStop && generation === cobraStopGen) throw e;
     } finally {
       cobraEnablePairBusy = false;
+      cobraEnablePairStop = false;
       cobraEnablePairRender(); cobraOpsRender();
+      toast('Sequência de efeitos encerrada.', false, 2500);
     }
   }
   async function cnCreativeSend(text, confirmText) {
