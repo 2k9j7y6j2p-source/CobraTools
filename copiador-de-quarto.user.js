@@ -6330,7 +6330,7 @@
     return out;
   }
   const cobraUsersCache = new Map();
-  let cobraUsersBusy = false, cobraUsersNext = 0, cobraUsersTimer = null;
+  let cobraUsersBusy = false, cobraUsersNext = 0;
   function cobraVipNick(n) {
     const remote = vipRemoteEntry(n);
     return remote != null ? vipRemoteActive(remote)
@@ -6347,7 +6347,7 @@
   // Usa somente a busca de pessoas já disponível aos membros do chat. Sem enviar presença nova.
   function cobraLookupNick(n) {
     const key = nickDe(n);
-    if (!key || key.length > 32 || /\\s/.test(key) || cobraUsersBusy || !pvPode() || !PV.conta) return;
+    if (!key || key.length > 32 || /\s/.test(key) || cobraUsersBusy || !pvPode() || !PV.conta) return;
     const now = Date.now(), old = cobraUsersCache.get(key);
     if (now < cobraUsersNext || (old && old.until > now)) return;
     cobraUsersBusy = true; cobraUsersNext = now + 1500;
@@ -6362,7 +6362,7 @@
       cobraUsersCache.set(key, { found: false, until: Date.now() + 60000 });
     }).finally(() => {
       cobraUsersBusy = false;
-      cobraUsersTimer = setTimeout(() => { cobraUsersTimer = null; pintaAmigos(); }, 1500);
+      setTimeout(pintaAmigos, 1500);
     });
   }
   function pintaAmigos() {
@@ -6376,7 +6376,7 @@
       if ((el.dataset.cobraVerde || '') !== tipo) {
         if (tipo) el.dataset.cobraVerde = tipo; else delete el.dataset.cobraVerde;
       }
-      if (!tipo && MARCA.on && !S.bloqueado && !lookup && n && n.length <= 32 && !/\\s/.test(n)) {
+      if (!tipo && MARCA.on && !S.bloqueado && !lookup && n && n.length <= 32 && !/\s/.test(n)) {
         const cached = cobraUsersCache.get(nickDe(n));
         if (!cached || cached.until <= Date.now()) lookup = n;
       }
