@@ -1,15 +1,6 @@
 name: Publicar CobraTools no Shard Cloud
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'index.html'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'index.js'
-      - '.github/scripts/publicar_shardcloud.py'
-      - '.github/workflows/publicar-shardcloud.yml'
   workflow_dispatch:
     inputs:
       confirmacao:
@@ -26,9 +17,8 @@ concurrency:
 
 jobs:
   publicar:
-    # A publicação por push exige um pedido explícito no título do commit.
-    if: >-
-      ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && github.event.inputs.confirmacao == 'PUBLICAR') || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'PUBLICAR PORTAL: '))) }}
+    # Bloqueado até confirmar o ID correto e o subdomínio do portal.
+    if: ${{ github.ref == 'refs/heads/main' && github.event.inputs.confirmacao == 'PUBLICAR' && vars.COBRATOOLS_PORTAL_APP_ID != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -118,11 +108,23 @@ jobs:
       - name: Autenticar e publicar com cliente oficial
         env:
           SHARDCLOUD_API_KEY: ${{ secrets.SHARDCLOUD_API_KEY }}
-          SHARDCLOUD_APP_ID: 3df1b64f-91a0-401a-be77-60cfa71b3d8a
+          SHARDCLOUD_APP_ID: ${{ vars.COBRATOOLS_PORTAL_APP_ID }}
         working-directory: .portal-deploy
         shell: bash
         run: |
           set -euo pipefail
+          python3 - <<'PY'
+          import json, os, sys, uuid
+          sys.path.insert(0, "../.github/scripts")
+          from publicar_shardcloud import api
+          app_id = str(uuid.UUID(os.environ["SHARDCLOUD_APP_ID"]))
+          raw = json.loads(api(os.environ["SHARDCLOUD_API_KEY"], None, "GET", "apps?q=true"))
+          apps = [entry["app"] for entry in raw if isinstance(entry, dict) and isinstance(entry.get("app"), dict)]
+          app = next((entry for entry in apps if str(entry.get("id")) == app_id), None)
+          if app is None or str(app.get("subdomain", "")).lower() != "cobratools":
+              raise SystemExit("Destino recusado: o ID não pertence ao subdomínio cobratools.")
+          print("Destino do portal confirmado.")
+          PY
           shardcloud auth login --token "$SHARDCLOUD_API_KEY"
           shardcloud app status "$SHARDCLOUD_APP_ID"
           shardcloud app commit "$SHARDCLOUD_APP_ID"
@@ -158,7 +160,7 @@ jobs:
       - name: Diagnóstico do servidor em caso de falha
         if: failure()
         env:
-          SHARDCLOUD_APP_ID: 3df1b64f-91a0-401a-be77-60cfa71b3d8a
+          SHARDCLOUD_APP_ID: ${{ vars.COBRATOOLS_PORTAL_APP_ID }}
         shell: bash
         run: |
           if command -v shardcloud >/dev/null 2>&1; then
@@ -172,4 +174,4 @@ jobs:
           echo "### CobraTools publicado no Shard Cloud" >> "$GITHUB_STEP_SUMMARY"
           echo "Artefato: \`${{ steps.pacote.outputs.filename }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo 'HTML do portal e userscript verificados por HTTP.' >> "$GITHUB_STEP_SUMMARY"
-          echo "Aplicação: \`3df1b64f-91a0-401a-be77-60cfa71b3d8a\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Destino: cobratools.shardweb.app (validado)" >> "$GITHUB_STEP_SUMMARY"
