@@ -45,7 +45,7 @@ function setup(saved={},hide=[]) {
   let refresh=()=>{};
   class Observer {constructor(fn){refresh=fn;} observe(){}}
   const store={get:k=>values[k]??null,set:(k,v)=>{values[k]=v;}};
-  mount({createElement:tag=>new El(tag)},root,host,ui,store,{modo:false},{on:false},()=>true,Observer,'3.2.2');
+  mount({createElement:tag=>new El(tag)},root,host,ui,store,{modo:false},{on:false},()=>true,Observer,'3.2.3');
   const dock=root.querySelector('.cobra-dock'), launcher=root.querySelector('.cobra-launch');
   function rows(){return dock.querySelector('.cd-items').children.flatMap(g=>g.children.filter(x=>x.className==='cd-row'));}
   function row(title){return rows().find(x=>x.children[0].querySelector('.cd-title').textContent===title);}
@@ -102,7 +102,7 @@ test('favoritos, densidade, modo clássico e restauração persistem',()=>{
 
 test('temas e tamanho de leitura persistem e restauram os padrões',()=>{
   const t=setup();
-  assert.equal(t.host.dataset.cobraTheme,'classic');
+  assert.equal(t.host.dataset.cobraTheme,'cobra');
   assert.equal(t.host.dataset.cobraDisplay,'normal');
   const theme=t.dock.querySelector('.cd-theme');
   theme.value='ocean';theme.fire('change');
@@ -114,10 +114,10 @@ test('temas e tamanho de leitura persistem e restauram os padrões',()=>{
   assert.equal(next.host.dataset.cobraTheme,'ocean');
   assert.equal(next.host.dataset.cobraDisplay,'large');
   next.dock.querySelector('.cd-reset').click();
-  assert.equal(next.host.dataset.cobraTheme,'classic');
+  assert.equal(next.host.dataset.cobraTheme,'cobra');
   assert.equal(next.host.dataset.cobraDisplay,'normal');
-  const invalid=setup({'copiadorDeQuarto.studioTheme.v2':'desconhecido','copiadorDeQuarto.studioDisplay.v1':'invalid'});
-  assert.equal(invalid.host.dataset.cobraTheme,'classic');
+  const invalid=setup({'copiadorDeQuarto.studioTheme.v3':'desconhecido','copiadorDeQuarto.studioDisplay.v1':'invalid'});
+  assert.equal(invalid.host.dataset.cobraTheme,'cobra');
   assert.equal(invalid.host.dataset.cobraDisplay,'normal');
 });
 
@@ -136,12 +136,12 @@ test('Colorindo aparece em Jogos e abre a ferramenta real',()=>{
 
 test('launcher mostra a versão instalada',()=>{
   const t=setup();
-  assert.ok(t.launcher.textContent.includes('v3.2.2'));
+  assert.ok(t.launcher.textContent.includes('v3.2.3'));
 });
 
 
-test('atualização usa cinza por padrão sem perder favoritos',()=>{
-  const t=setup({'copiadorDeQuarto.studioTheme.v1':'cobra','copiadorDeQuarto.cleanFavorites.v1':['colorindo']});
-  assert.equal(t.host.dataset.cobraTheme,'classic');
+test('atualização usa verde por padrão sem perder favoritos',()=>{
+  const t=setup({'copiadorDeQuarto.studioTheme.v2':'classic','copiadorDeQuarto.cleanFavorites.v1':['colorindo']});
+  assert.equal(t.host.dataset.cobraTheme,'cobra');
   assert.equal(t.row('Colorindo').parentElement.children[0].textContent,'★ Favoritos');
 });
