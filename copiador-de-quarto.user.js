@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.54
+// @version      3.2.55
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.54';
+  const VERSION = '3.2.55';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -6321,7 +6321,7 @@
   const nickDe = (s) => String(s || '').replace(/^@/, '').trim().toLowerCase();
   // o nome na barra de baixo (.friend-name) e, no console, o texto da linha que não é a cabeça nem um ícone
   function nomesDeAmigos() {
-    const out = [...document.querySelectorAll('.friend-bar-item .friend-name, .nitro-friends-messenger .messages-group-left > .fw-bold, .nitro-console .messages-group-left > .fw-bold')].filter(el => el.textContent.trim());
+    const out = [...document.querySelectorAll('.friend-bar-item .friend-name, .nitro-friends-messenger .messages-group-left > .fw-bold, .nitro-console .messages-group-left > .fw-bold, [data-cobra-console-native] .messages-group-left > .fw-bold')].filter(el => el.textContent.trim());
     for (const row of document.querySelectorAll('.friend-row')) {
       if (!row.querySelector('.friend-head')) continue; // cabeçalho de categoria
       const el = [...row.querySelectorAll('div')].find((d) => !d.children.length && d.textContent.trim() && !d.closest('.friend-head'));
@@ -6367,6 +6367,7 @@
   }
   function pintaAmigos() {
     if (typeof document === 'undefined') return;
+    cobraConsoleNative();
     let lookup = '';
     for (const el of nomesDeAmigos()) {
       const n = el.textContent.trim();
@@ -6390,7 +6391,8 @@
     style.id = 'cobra-user-markers';
     style.textContent = '[data-cobra-verde="basico"],[data-cobra-verde="vip"]{color:#5ce68b!important;font-weight:600!important;text-shadow:0 0 2px #000!important}' +
       '[data-cobra-verde="vip"]{color:#b9ffd6!important;text-shadow:0 0 2px #000,0 0 5px #4be08f!important}' +
-      '[data-cobra-verde="vip"]::after{content:"VIP";display:inline-block;margin-left:4px;padding:0 3px;border-radius:4px;background:#195b31;color:#edffb0;font-size:9px;line-height:1.2;font-weight:800;vertical-align:middle;text-shadow:none}';
+      '[data-cobra-verde="vip"]::after{content:"VIP";display:inline-block;margin-left:4px;padding:0 3px;border-radius:4px;background:#195b31;color:#edffb0;font-size:9px;line-height:1.2;font-weight:800;vertical-align:middle;text-shadow:none}' +
+      ':is(.nitro-friends-messenger,.nitro-console,[data-cobra-console-native]) [data-cobra-verde="basico"],:is(.nitro-friends-messenger,.nitro-console,[data-cobra-console-native]) [data-cobra-verde="vip"]{color:#145c2c!important;background:#e4f6e8!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important;border-radius:3px;padding-inline:2px}';
     document.head.append(style);
     amigosObserver = new MutationObserver(() => { if (!amigosT) amigosT = setTimeout(() => { amigosT = null; pintaAmigos(); }, 250); });
     amigosObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
@@ -8222,39 +8224,46 @@
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console,.nitro-context-menu) :is(button,.btn):not(.btn-primary):not(.nitro-card-header-close):not([aria-pressed="true"]):not([aria-selected="true"]) {background:#232629!important;color:#fff!important;box-shadow:none!important;}
     :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,#toolbar-friend-bar-container) :is(.navigation-item,.toolbar-item,.friend-bar-item,.friend-item) {background-color:#232629!important;}
 
-    /* Console privado do Nitro: cada fundo recebe texto com contraste explícito.
-       Não aplica ao chat público do quarto nem a outros cartões. */
-    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) :is(.chat-messages,.chat-messages.bg-muted) {
-      background:#121518!important;color:#f5f7fa!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) :is(.messages-group-left,.messages-group-right) {
-      background:#283038!important;color:#f5f7fa!important;border:1px solid #52616d!important;text-shadow:none!important;
-      -webkit-text-stroke:0!important;opacity:1!important;filter:none!important;line-height:1.45!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) .messages-group-right {
-      background:#203c30!important;border-color:#487459!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) :is(.messages-group-left,.messages-group-right) :is(.text-break,.text-black,.text-dark,.text-muted,.text-secondary,.text-light,.text-white,.fw-bold,span,p,a) {
-      color:#f5f7fa!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important;-webkit-text-stroke:0!important;--bs-text-opacity:1;opacity:1!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) :is(.messages-group-left,.messages-group-right) .text-break {
-      font-size:13px!important;font-weight:400!important;line-height:1.45!important;overflow-wrap:anywhere;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) .chat-messages :is(.bg-light,.bg-white,.bg-muted,.text-black,.text-dark,.text-muted,.text-secondary) {
-      color:#f5f7fa!important;text-shadow:none!important;-webkit-text-stroke:0!important;--bs-text-opacity:1;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) .chat-messages :is(.bg-light,.bg-white,.bg-muted):not(.messages-group-left):not(.messages-group-right) {
-      background:#283038!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) :is(input[type="text"],textarea,.form-control) {
-      background:#101317!important;color:#fff!important;-webkit-text-fill-color:currentColor!important;caret-color:#fff!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) :is(input[type="text"],textarea)::placeholder {
-      color:#bfc7cf!important;opacity:1!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console,.nitro-card) [data-cobra-verde="basico"] {color:#5ce68b!important;-webkit-text-fill-color:currentColor!important;}
-    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console,.nitro-card) [data-cobra-verde="vip"] {color:#b9ffd6!important;-webkit-text-fill-color:currentColor!important;}
+
 `;
+  // O console nativo deve manter as cores originais do cliente, inclusive seus balões e inputs.
+  const COBRA_CONSOLE_SELECTOR = ':is(.nitro-friends-messenger,.nitro-console,[data-cobra-console-native])';
+  function cobraConsoleNative() {
+    for (const card of document.querySelectorAll('.nitro-card')) {
+      const title = card.querySelector('.nitro-card-header-text,.nitro-card-header,.card-header');
+      const heading = title ? title.textContent.trim() : '';
+      const consoleTitle = /bate[- ]papos? ativos?|active chats?|conversas ativas/i.test(heading);
+      const input = card.querySelector('input[placeholder],textarea[placeholder]');
+      const consoleInput = input && /escrever para|write to|type.*message/i.test(input.getAttribute('placeholder') || '');
+      if (card.matches('.nitro-friends-messenger,.nitro-console') || consoleTitle || (consoleInput && card.querySelector('.chat-messages,.message-avatar,[class*="messenger"],[class*="message-group"],[class*="messages-group"]'))) {
+        if (!card.hasAttribute('data-cobra-console-native')) card.setAttribute('data-cobra-console-native','');
+      } else if (card.hasAttribute('data-cobra-console-native')) {
+        card.removeAttribute('data-cobra-console-native');
+      }
+    }
+  }
+  function cobraNativeScopedCss(css) {
+    const guard = ':not(' + COBRA_CONSOLE_SELECTOR + ',' + COBRA_CONSOLE_SELECTOR + ' *)';
+    return css.replace(/\/\*[\s\S]*?\*\//g,'').replace(/([^{}]+)\{/g,(match,selector) => {
+      // Divide somente vírgulas fora de :is(), :not() e seletores de atributos.
+      const list = []; let depth = 0, quote = '', start = 0;
+      for (let i=0;i<selector.length;i++) {
+        const ch=selector[i];
+        if (quote) { if(ch===quote && selector[i-1]!=='\\')quote=''; continue; }
+        if(ch==='"'||ch==="'"){quote=ch;continue;}
+        if(ch==='('||ch==='[')depth++;
+        else if(ch===')'||ch===']')depth--;
+        else if(ch===','&&depth===0){list.push(selector.slice(start,i));start=i+1;}
+      }
+      list.push(selector.slice(start));
+      return list.map(item=>{
+        const trimmed=item.trim();
+        const pseudo=trimmed.indexOf('::');
+        return pseudo<0?trimmed+guard:trimmed.slice(0,pseudo)+guard+trimmed.slice(pseudo);
+      }).join(',\n')+' {';
+    });
+  }
+  const COBRA_NATIVE_SCOPED_CSS = cobraNativeScopedCss(COBRA_NATIVE_CSS);
   let cobraNativeOn=store.get(COBRA_NATIVE_KEY)!==false;
   function cobraNativeSync() {
     if(typeof document==='undefined'||!document.documentElement)return;
@@ -8262,10 +8271,11 @@
     if(!enabled){document.documentElement.removeAttribute('data-cobra-native');return;}
     let style=document.getElementById(COBRA_NATIVE_STYLE);
     if(!style){
-      style=document.createElement('style');style.id=COBRA_NATIVE_STYLE;style.textContent=COBRA_NATIVE_CSS;
+      style=document.createElement('style');style.id=COBRA_NATIVE_STYLE;style.textContent=COBRA_NATIVE_SCOPED_CSS;
       (document.head||document.documentElement).appendChild(style);
     }
-    if(style.dataset.cobraVersion!==VERSION){style.textContent=COBRA_NATIVE_CSS;style.dataset.cobraVersion=VERSION;}
+    if(style.dataset.cobraVersion!==VERSION){style.textContent=COBRA_NATIVE_SCOPED_CSS;style.dataset.cobraVersion=VERSION;}
+    cobraConsoleNative();
     document.documentElement.setAttribute('data-cobra-native','on');
   }
   function cobraNativeSet(on) {
