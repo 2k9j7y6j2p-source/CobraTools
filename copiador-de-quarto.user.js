@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.1.6
+// @version      3.1.7
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.6
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.6
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.7
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.7
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.1.6';
+  const VERSION = '3.1.7';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -828,7 +828,9 @@
     doorTimer = setTimeout(() => { try { if (connected()) send(OUT.FLOOR_DOOR); } catch (_) { /* ignorado */ } }, 300);
   }
 
+  let sessionIdentitySeen = false;
   function setMe(id, name) {
+    if (name) sessionIdentitySeen = true;
     // mesma conta da última vez (o nick veio guardado): confere a trava e as boas-vindas do mesmo jeito
     if (S.me && S.me.id === id && (!name || S.me.name === name)) { checkTrava(); showWelcome(); return; }
     S.me = { id, name: name || (S.me && S.me.id === id ? S.me.name : '') || '' };
@@ -855,7 +857,7 @@
     [':reload','Extras','Entrar novamente na sala atual'],
     [':versao','Extras','Mostrar a versão atual'],
     [':changelog','Extras','Abrir o histórico de novidades'],
-    [':bug','Extras','Abrir o formulário de relatório de bug'],
+    [':bug','Extras','Copiar diagnóstico para enviar ao suporte'],
     [':css','Extras','Abrir o editor de CSS personalizado'],
     [':bfloor','Construção','Copiar o código floor da sala atual'],
     [':print','Construção','Capturar toda a sala e abrir o editor'],
@@ -869,7 +871,7 @@
     [':ping','Configurações','Mostrar ou ocultar o ping'],
     [':pickarea','Mobis do quarto','Recolher mobis de uma área selecionada'],
     [':recolherarea','Mobis do quarto','Alias para recolher uma área'],
-    [':enviarlogs','Configurações','Enviar registros de diagnóstico'],
+    [':enviarlogs','Configurações','Copiar registros de diagnóstico'],
     [':tele','Construção','Teletransportar o avatar em qualquer ponto'],
     [':kis username','Interação','Se apaixonar por alguém com efeito especial'],
     [':soco username','Interação','Dar um soco em outro usuário'],
@@ -946,7 +948,13 @@
     if (view) view.dataset.cntab = 'comandos';
     ui.root.querySelectorAll('.cntabs [data-a="cnTab"]').forEach((b) =>
       b.setAttribute('aria-selected', String(b.dataset.cntab === 'comandos')));
-    renderBanana();
+    renderCommandCatalog();
+  }
+  function commandKind(cmd) {
+    const base = String(cmd).trim().split(/\s+/)[0].toLowerCase();
+    if ([':pickarea',':recolherarea',':moverarea',':formas',':substituir',':print',':screenshot'].includes(base)) return 'manual';
+    if ([':comandos',':floor',':bfloor',':wiredtool',':clonarwired',':mover',':bmover',':enviarlogs',':up',':state',':spin',':versao',':changelog',':bug'].includes(base)) return 'local';
+    return 'hotel';
   }
   function renderCommandCatalog() {
     if (!ui || !ui.root) return;
@@ -960,13 +968,14 @@
     box.querySelector('.cnbcount').textContent = `${found.length}/${COMMAND_CATALOG.length}`;
     box.querySelector('.cnblist').innerHTML = found.map(([cmd, category, desc]) =>
       `<div class="cnbcmd" data-cmd="${esc(cmd)}">
-        <code>${esc(cmd)}</code><span title="${esc(category)}">${esc(desc)}</span>
+        <code>${esc(cmd)}</code><span title="${esc(category)}">${esc(desc)} <small class="cb-command-kind" data-kind="${commandKind(cmd)}">${commandKind(cmd) === 'local' ? 'CobraTools' : commandKind(cmd) === 'manual' ? 'Não integrado' : 'Hotel'}</small></span>
         <div class="cnbacts"><button data-a="cnbCopy" title="Copiar comando">⧉</button><button data-a="cnbRun" title="Executar comando">▶</button></div>
       </div>`).join('');
   }
   async function runCommandCatalog(cmd) {
     const text = String(cmd || '').trim();
     if (!text) return;
+    if (!COMMAND_CATALOG.some(([cmd]) => cmd === text)) { toast('Comando não encontrado no catálogo', true); return; }
     let executable = text;
     const placeholders = [...new Set(executable.split(/\s+/).slice(1).filter((part) =>
       /^(username|número|nome|n1|n2|pergunta|valor)$/i.test(part)))];
@@ -981,104 +990,89 @@
       const answer = W.prompt ? W.prompt(`Valor para ${label}:`, '') : null;
       if (answer == null) return;
       const value = String(answer).trim();
-      if (!value) { toast(`Informe ${label}`, true); return; }
+      if (!value || /[\r\n]/.test(value)) { toast(`Informe ${label}`, true); return; }
+      if (/^(número|n1|n2)$/i.test(placeholder) && !/^-?\d+(?:[.,]\d+)?$/.test(value)) { toast('Informe um número válido', true); return; }
+      if (placeholder === 'username' && /\s/.test(value)) { toast('Informe apenas um nick', true); return; }
       executable = executable.split(/\s+/).map((part) =>
         part.toLowerCase() === placeholder.toLowerCase() ? value : part).join(' ');
     }
     const finalText = executable;
     const base = finalText.split(/\s+/)[0].toLowerCase();
-    if (DESTRUCTIVE_COMMANDS.has(base) || [...DESTRUCTIVE_COMMANDS].some((x) => finalText.toLowerCase().startsWith(x + ' '))) {
+    if (DESTRUCTIVE_COMMANDS.has(base) || [...DESTRUCTIVE_COMMANDS].some((x) => base === x.split(' ')[0])) {
       if (!W.confirm(`Executar ação ampla “${finalText}”? Esta operação pode apagar ou recolher muitos itens.`)) return;
     }
+    if (base === ':comandos') { openCommandTab(); return; }
+    if (base === ':enviarlogs' || base === ':bug') { await action('diag'); return; }
+    if (base === ':versao') { toast('CobraTools v' + VERSION); return; }
+    if (base === ':changelog') { W.open('https://cobratools.shardweb.app/#novidades', '_blank', 'noopener,noreferrer'); return; }
+    if (commandKind(base) === 'manual') { toast('Este comando não está integrado ao CobraTools. Consulte o recurso correspondente no hotel.', true, 5000); return; }
     if (!connected()) { toast('Sem conexão com o jogo', true); return; }
     try {
       if (/^:(up|state|spin)(?:\s+(-?\d+(?:[.,]\d+)?))?$/.test(finalText)) {
         const m = /^:(up|state|spin)(?:\s+(-?\d+(?:[.,]\d+)?))?$/.exec(finalText);
         const tipo = m[1] === 'up' ? 'up' : m[1] === 'state' ? 'st' : 'sp';
         if (m[2] == null) cnDesliga(tipo, true);
-        else cnDigitou(tipo, m[2], true);
-        toast(`Comando aplicado: ${finalText}`);
+        else cnDigitou(tipo, m[2], true, true);
         return;
       }
-      if (base === ':comandos') { openCommandTab(); return; }
-      if (base === ':floor') { ui.tab = 'level'; ui.panel.hidden = false; ui.root.appendChild(ui.panel); render(); return; }
-      if (base === ':wired' || base === ':wiredtool' || base === ':clonarwired') {
-        ui.wpanel.hidden = false; ui.root.appendChild(ui.wpanel); renderW(); return;
-      }
+      if (base === ':floor') { await action('cnAbrirFloor'); return; }
+      if (base === ':bfloor') { await action('map'); return; }
+      if (base === ':wiredtool' || base === ':clonarwired') { await action('cnAbrirWired'); return; }
       if (base === ':mover' || base === ':bmover') { plwTroca(); return; }
-      if (base === ':recolherarea' || base === ':pickarea') { toast('Selecione a área no jogo com a ferramenta de área'); return; }
-      if (base === ':moverarea') { toast('Selecione os mobis da área no jogo com a ferramenta da área'); return; }
-      if (base === ':formas') { toast('Use a ferramenta de formas no Ajudante'); return; }
-      if (base === ':substituir') { ui.tab = 'floor'; ui.panel.hidden = false; ui.root.appendChild(ui.panel); render(); return; }
-      if (base === ':print' || base === ':screenshot') { toast('Use o recurso de captura do jogo ou do navegador'); return; }
-      if (base === ':hidemouse' || base === ':escondermouse') { toast('Mande o comando no chat: ' + finalText); }
-      const espera = Math.max(lastCommandAt + 900, S.mutedUntil || 0) - Date.now();
-      if (espera > 0) await sleep(espera);
-      send(OUT.CHAT, (w) => w.str(finalText).int(0));
-      lastCommandAt = Date.now();
-      toast(`Enviado: ${finalText}`, false, 2500);
+      if (await cnCreativeSend(finalText)) toast(`Enviado ao hotel: ${finalText} (aguarde a resposta)`, false, 2500);
     } catch (e) {
       toast(`Erro no comando: ${e.message}`, true);
     }
   }
-  let welcomed = false;
+  // Cobra Live: mostra apenas estados observados, sem pedir credenciais.
+  let entryCard = null, entryShadow = null, entryState = '', entryHide = null, entryStartedAt = 0;
   function showWelcome() {
-    if (welcomed || !S.liberado || S.bloqueado || !ui || !ui.root || typeof document === 'undefined' || !S.me || !S.me.name) return;
-    welcomed = true;
-    const el = document.createElement('div');
-    el.className = 'welcome';
-    const cobra = document.createElement('div');
-    cobra.className = 'cobra-pixel';
-    cobra.setAttribute('aria-hidden', 'true');
-    cobra.innerHTML = `
-      <svg viewBox="0 0 96 96" shape-rendering="crispEdges" role="presentation">
-        <rect x="16" y="64" width="48" height="16" fill="#1f7a3a"/>
-        <rect x="24" y="56" width="56" height="16" fill="#2fa34f"/>
-        <rect x="32" y="48" width="48" height="16" fill="#3bc95c"/>
-        <rect x="40" y="40" width="32" height="16" fill="#2fa34f"/>
-        <rect x="48" y="32" width="24" height="16" fill="#3bc95c"/>
-        <rect x="32" y="24" width="48" height="16" fill="#238d43"/>
-        <rect x="24" y="16" width="40" height="16" fill="#3bc95c"/>
-        <rect x="16" y="24" width="24" height="16" fill="#1f7a3a"/>
-        <rect x="24" y="32" width="16" height="16" fill="#55df73"/>
-        <rect x="56" y="16" width="16" height="16" fill="#55df73"/>
-        <rect x="64" y="24" width="16" height="16" fill="#238d43"/>
-        <rect x="32" y="16" width="8" height="8" fill="#d7ffd6"/>
-        <rect x="56" y="16" width="8" height="8" fill="#d7ffd6"/>
-        <rect x="36" y="20" width="8" height="8" fill="#112816"/>
-        <rect x="52" y="20" width="8" height="8" fill="#112816"/>
-        <rect x="40" y="32" width="24" height="8" fill="#17652f"/>
-        <rect x="44" y="36" width="16" height="8" fill="#8ce89a"/>
-        <rect x="52" y="40" width="8" height="24" fill="#17652f"/>
-        <rect x="44" y="56" width="24" height="8" fill="#55df73"/>
-        <rect x="24" y="64" width="16" height="8" fill="#55df73"/>
-        <rect x="8" y="72" width="16" height="8" fill="#17652f"/>
-        <rect x="16" y="80" width="48" height="8" fill="#238d43"/>
-      </svg>`;
-    const txt = document.createTextNode('');
-    const cur = document.createElement('span');
-    cur.className = 'cur';
-    cur.textContent = '▌';
-    el.append(cobra, txt, cur);
-    const vip = S.nivel !== 'total' && WELCOME_VIP ? WELCOME_VIP : '';
-    const l2 = document.createElement('span');
-    l2.className = 'vip';
-    const txt2 = document.createTextNode('');
-    if (vip) el.classList.add('dois');
-    ui.root.appendChild(el);
-    setTimeout(() => el.classList.add('show'), 30);
-    let i = 0;
-    const tick = setInterval(() => {
-      i++;
-      if (i <= WELCOME.length) { txt.data = WELCOME.slice(0, i); if (i === WELCOME.length && !vip) clearInterval(tick); return; }
-      if (!l2.isConnected) { el.append(l2); l2.append(txt2, cur); } // segunda linha: versão VIP
-      const j = i - WELCOME.length;
-      txt2.data = vip.slice(0, j);
-      if (j >= vip.length) clearInterval(tick);
-    }, 45);
-    const dura = vip ? 11500 : 9000;
-    setTimeout(() => el.classList.remove('show'), dura);
-    setTimeout(() => { clearInterval(tick); el.remove(); }, dura + 800);
+    if (typeof document === 'undefined' || !document.body) return;
+    if (S.bloqueado) { if (entryCard) entryCard.hidden = true; return; }
+    if (!entryCard) {
+      entryStartedAt = Date.now();
+      entryCard = document.createElement('div');
+      entryCard.id = 'cobra-live-entry';
+      entryCard.style.cssText = 'position:fixed;top:18px;right:18px;z-index:2147483647;pointer-events:none;max-width:calc(100vw - 36px);';
+      entryShadow = entryCard.attachShadow({mode:'closed'});
+      entryShadow.innerHTML = '<style>:host{font-family:system-ui,sans-serif}.live{width:min(310px,calc(100vw - 36px));box-sizing:border-box;color:#edf9ef;background:linear-gradient(135deg,#203f2b,#101e16 72%);border:1px solid #4d8761;border-radius:17px;padding:14px;box-shadow:0 12px 36px #0007;animation:arrive .25s ease-out}.head{display:flex;align-items:center;gap:12px}.logo{font-size:25px;display:grid;place-items:center;width:45px;height:45px;border-radius:13px;background:#315b3c}.brand{font-size:16px;font-weight:800;letter-spacing:.1px}.version{font-size:11px;color:#b8d3c0}.title{font-size:14px;font-weight:750;margin:12px 0 3px}.message{font-size:12px;line-height:1.55;color:#c1d9c8;overflow-wrap:anywhere}.track{height:4px;background:#31543c;border-radius:8px;overflow:hidden;margin-top:12px}.track:after{content:"";display:block;width:40%;height:100%;background:#8af5a5;border-radius:8px;animation:travel 1.4s ease-in-out infinite}.live[data-state="ready"] .track:after{width:100%;animation:none}.live[data-state="wait"] .track:after,.live[data-state="offline"] .track:after{width:100%;background:#e2bf79;animation:none}.pill{display:inline-block;font-size:10px;font-weight:700;color:#e3fbe8;background:#2c5237;border-radius:6px;padding:3px 7px;margin-top:9px}.live[data-state="ready"] .pill{color:#ffe2a0}.live[data-state="offline"] .pill,.live[data-state="wait"] .pill{color:#f5d28f}@keyframes travel{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}@keyframes arrive{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.live,.track:after{animation:none}}</style><div class="live" role="status" aria-live="polite"><div class="head"><div class="logo" aria-hidden="true">🐍</div><div><div class="brand">CobraTools</div><div class="version"></div></div></div><div class="title"></div><div class="message"></div><div class="pill"></div><div class="track" aria-hidden="true"></div></div>';
+      entryShadow.querySelector('.version').textContent = 'v' + VERSION + ' · Cobra Live';
+      document.body.appendChild(entryCard);
+      setTimeout(showWelcome, 18000);
+    }
+    const online = !!S.ws && S.ws.readyState === 1;
+    const identified = sessionIdentitySeen && S.me && S.me.name;
+    const ready = online && identified && S.liberado;
+    const checking = ready && !vipRemote && (vipFetchBusy || !vipFetchTime);
+    const late = Date.now() - entryStartedAt >= 18000;
+    let state, title, detail, pill;
+    if (ready && !checking) {
+      state = 'ready'; title = 'Bem-vindo, ' + S.me.name + '!';
+      const level = S.nivel === 'total' ? 'VIP completo' : S.nivel === 'wired' ? 'Wired + Construção' : 'Construção básica';
+      const entry = vipRemoteEntry(S.me.name);
+      const expiry = entry && entry.expires && Date.parse(entry.expires);
+      detail = level + (S.nivel === 'total' && expiry ? ' · até ' + new Date(expiry).toLocaleDateString('pt-BR') : '') + '. Abra o menu CobraTools para começar.';
+      pill = vipRemote ? 'Lista de acesso consultada' : 'Acesso local · lista online indisponível';
+    } else if (checking) {
+      state = 'loading'; title = 'Conferindo seu acesso'; detail = 'Consultando a lista VIP.'; pill = 'Verificando permissões';
+    } else if (S.ws && S.ws.readyState >= 2 && sessionIdentitySeen) {
+      state = 'offline'; title = 'Conexão encerrada'; detail = 'Reconecte ao Habblet para continuar usando comandos.'; pill = 'Desconectado';
+    } else if (late) {
+      state = 'wait'; title = 'Aguardando o Habblet'; detail = 'Entre no jogo. Se o menu não aparecer após entrar, recarregue com F5.'; pill = 'Aguardando confirmação';
+    } else {
+      state = 'loading'; title = online ? 'Identificando sua conta' : 'Preparando ferramentas';
+      detail = online ? 'Aguardando os dados da conta enviados pelo hotel.' : 'Aguardando a conexão do jogo.'; pill = online ? 'Conexão detectada' : 'Inicializando';
+    }
+    const fingerprint = [state,title,detail,pill].join('|');
+    if (fingerprint === entryState) return;
+    entryState = fingerprint; clearTimeout(entryHide);
+    const card = entryShadow.querySelector('.live');
+    card.dataset.state = state;
+    entryShadow.querySelector('.title').textContent = title;
+    entryShadow.querySelector('.message').textContent = detail;
+    entryShadow.querySelector('.pill').textContent = pill;
+    entryCard.hidden = false;
+    if (state !== 'loading') entryHide = setTimeout(() => { if (entryCard) entryCard.hidden = true; }, state === 'ready' ? 6500 : 8500);
   }
 
   // Trava da versão do GitHub: o plugin só funciona para os nicks liberados. Na cópia da Cobra fica null (sem trava).
@@ -1099,7 +1093,7 @@
   }
   function vipRemoteActive(entry) {
     if (!entry || entry.status !== 'vip') return false;
-    if (!entry.expires) return true;
+    if (entry.expires === null) return true;
     const t = Date.parse(entry.expires);
     return Number.isFinite(t) && t > Date.now();
   }
@@ -1107,9 +1101,12 @@
     if (vipFetchBusy || Date.now() - vipFetchTime < 60000) return;
     vipFetchBusy = true;
     vipFetchTime = Date.now();
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const deadline = controller ? setTimeout(() => controller.abort(), 12000) : null;
+    showWelcome();
     try {
       const response = await W.fetch(VIP_LIST_URL + '?t=' + Math.floor(Date.now() / 60000), {
-        cache: 'no-store', credentials: 'omit', mode: 'cors',
+        cache: 'no-store', credentials: 'omit', mode: 'cors', ...(controller ? {signal: controller.signal} : {}),
       });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const data = await response.json();
@@ -1121,7 +1118,7 @@
     } catch (e) {
       // Sem rede: mantém os privilégios anteriores da lista embutida, nunca concede VIP novo.
       console.warn(TAG, 'não consegui atualizar a lista VIP:', e.message);
-    } finally { vipFetchBusy = false; }
+    } finally { clearTimeout(deadline); vipFetchBusy = false; showWelcome(); }
   }
   setTimeout(vipFetch, 1500);
   setInterval(vipFetch, 5 * 60 * 1000);
@@ -1532,11 +1529,13 @@
         st.chain = st.chain.then(() => d.arrayBuffer()).then((b) => feed(st, new Uint8Array(b))).catch(() => {});
       }
     });
+    ws.addEventListener('open', () => { if (S.ws === ws) { showWelcome(); scheduleRender(); } });
     ws.addEventListener('close', () => {
       st.buf = new Uint8Array(0);
-      if (S.ws === ws && job) pasteLog('✗ A conexão com o hotel caiu.');
+      if (S.ws === ws) { if (job) pasteLog('✗ A conexão com o hotel caiu.'); showWelcome(); sessionIdentitySeen = false; scheduleRender(); }
     });
     mountUI();
+    showWelcome();
     scheduleRender();
   }
 
@@ -7582,6 +7581,14 @@
     :host([data-cobra-display="large"]) .panel select, :host([data-cobra-display="large"]) .panel textarea { font-size:14px; }
     :host([data-cobra-density="compact"]) .cobra-dock-item { min-height:calc(var(--cb-control) - 6px); }
     @media (max-height:480px) { .cobra-dock { width:min(300px,calc(100vw - 80px)); } }
+
+    /* Cobra Live — legibilidade do catálogo e feedback das ações */
+    .cb-command-kind { display:inline-block; font-size:10px; font-weight:650; color:var(--cb-muted); border:1px solid var(--cb-line); border-radius:5px; padding:1px 5px; margin-left:3px; }
+    .cb-command-kind[data-kind="local"] { color:var(--cb-accent); }
+    .cb-command-kind[data-kind="manual"] { color:#f3cd83; }
+    .panel .cnbcmd { padding:8px 7px; border-bottom:1px solid var(--cb-line); }
+    .panel .cnbacts button { min-height:30px; min-width:30px; }
+    .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 `;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -8223,8 +8230,8 @@
     $('[data-o="cnModo"]').addEventListener('change', (e) => cnModo(e.target.checked));
     $('[data-o="cnWallFree"]').addEventListener('change', (e) => { if (e.target.checked !== PLW.on) plwTroca(); });
     $('[data-o="cnFps"]').addEventListener('change', async (e) => {
-      await cnCreativeSend(':bfps ' + e.target.value);
-      toast(`FPS solicitado: ${e.target.options[e.target.selectedIndex].text}`);
+      const value = e.target.value, label = e.target.options[e.target.selectedIndex].text;
+      if (await cnCreativeSend(':bfps ' + value)) toast(`FPS solicitado: ${label}`);
     });
     const cnbCat = $('[data-o="cnbCat"]');
     const cats = [...new Set(COMMAND_CATALOG.map(([, cat]) => cat))].sort();
@@ -8811,10 +8818,12 @@
   // Conta só de wired: ler, copiar e colar wired (wm…), aprender (apr…) e as categorias do guia.
   const SO_WIRED_OK = (a) => /^(wm|apr|cn|cnb|ia|vip|chat|auto)/.test(a) || ['wcat', 'close', 'stop', 'diag'].includes(a);
   function cnCreativeBackup() {
-    if (S.room.id == null) { toast('Entre em um quarto primeiro', true); return; }
+    if (S.room.id == null) { toast('Entre em um quarto primeiro', true); return false; }
+    if (roomProtected()) { toast('Quarto autoral: backup não permitido', true); return false; }
     const backup = snapshot();
-    if (!store.set(CREATIVE_BACKUP_KEY, backup)) { toast('Não consegui salvar o backup', true); return; }
+    if (!store.set(CREATIVE_BACKUP_KEY, backup)) { toast('Não consegui salvar o backup', true); return false; }
     toast(`Backup salvo: ${S.floor.size} mobis de chão e ${S.wall.size} de parede`);
+    return true;
   }
   function cnCreativeRestore() {
     const backup = store.get(CREATIVE_BACKUP_KEY);
@@ -8827,16 +8836,27 @@
     toast('Backup carregado na aba Colar — confira antes de colocar');
   }
   async function cnCreativeSend(text, confirmText) {
-    if (confirmText && !W.confirm(confirmText)) return;
-    if (!connected()) { toast('Sem conexão com o jogo', true); return; }
-    const espera = Math.max(lastCommandAt + 900, S.mutedUntil || 0) - Date.now();
-    if (espera > 0) await sleep(espera);
-    send(OUT.CHAT, (w) => w.str(text).int(0));
-    lastCommandAt = Date.now();
+    if (confirmText && !W.confirm(confirmText)) return false;
+    if (!connected() || S.bloqueado) { toast('Sem conexão ou acesso ao jogo', true); return false; }
+    const socket = S.ws, account = S.me && S.me.id, room = S.room.id;
+    try {
+      let espera;
+      while ((espera = Math.max(lastCommandAt + 900, S.mutedUntil || 0) - Date.now()) > 0) {
+        await sleep(espera);
+        if (!connected() || S.ws !== socket || (S.me && S.me.id) !== account || S.room.id !== room || S.bloqueado) throw new Error('A conexão, conta ou quarto mudou');
+      }
+      send(OUT.CHAT, (w) => w.str(text).int(0));
+      lastCommandAt = Date.now();
+      return true;
+    } catch (e) { toast('Não foi possível enviar: ' + e.message, true); return false; }
   }
   async function action(a, el) {
+    try { return await actionImpl(a, el); }
+    catch (e) { console.warn(TAG, 'Falha na ferramenta', a, e); toast('Falha na ferramenta: ' + (e && e.message || String(e)), true, 5000); }
+  }
+  async function actionImpl(a, el) {
     if (S.nivel === 'wired' && !SO_WIRED_OK(a)) { toast(`Acesso negado: sua conta tem só os wired (ler, copiar e colar). ${CONTATO}`, true, 5000); return; }
-    if (S.nivel === 'construcao' && !/^(cn|cnb|ia|vip|chat|auto)/.test(a)) { toast(`Acesso negado: sua conta tem só o Ajudante de construção. ${CONTATO}`, true, 5000); return; }
+    if (S.nivel === 'construcao' && !/^(cn|cnb|ia|vip|chat|auto)/.test(a) && !['close','stop','diag'].includes(a)) { toast(`Acesso negado: sua conta tem só o Ajudante de construção. ${CONTATO}`, true, 5000); return; }
     const $ = (sel) => ui.root.querySelector(sel);
     const fail = (e) => { S.authMsg = `<span class="bad">✗ ${esc(e.message)}</span>`; };
     if (a === 'cnbRun') {
@@ -9128,6 +9148,7 @@
       return;
     }
     if (a === 'cnAbrirConstrucoes' || a === 'cnAbrirPiso' || a === 'cnAbrirCatalogo' || a === 'cnAbrirParede' || a === 'cnAbrirFloor') {
+      if (S.nivel !== 'total') { toast('Esta ferramenta exige VIP completo', true); return; }
       const tab = a === 'cnAbrirConstrucoes' ? 'build'
         : a === 'cnAbrirPiso' ? 'level'
           : a === 'cnAbrirCatalogo' ? 'cat'
@@ -9140,6 +9161,7 @@
       return;
     }
     if (a === 'cnAbrirWired') {
+      if (S.nivel === 'construcao') { toast('Wired não está incluído no seu acesso', true); return; }
       ui.wpanel.hidden = false;
       ui.root.appendChild(ui.wpanel);
       renderW();
@@ -9150,21 +9172,18 @@
     if (a === 'cnBackup') { cnCreativeBackup(); return; }
     if (a === 'cnRestore') { cnCreativeRestore(); return; }
     if (a === 'cnPickBackup') {
-      cnCreativeBackup();
-      await cnCreativeSend(':pickall', 'Salvar este backup e recolher todos os mobis da sala?');
-      if (connected()) toast('Recolhimento solicitado após o backup');
+      if (!cnCreativeBackup()) return;
+      if (await cnCreativeSend(':pickall', 'Salvar este backup e recolher todos os mobis da sala?')) toast('Recolhimento solicitado após o backup');
       return;
     }
     if (a === 'cnCopyLook') {
       const nick = W.prompt ? W.prompt('Nick cujo visual você quer copiar:', '') : '';
       if (!nick || !nick.trim()) return;
-      await cnCreativeSend(`:copy ${nick.trim()}`);
-      toast(`Visual solicitado: ${nick.trim()}`);
+      if (await cnCreativeSend(`:copy ${nick.trim()}`)) toast(`Visual solicitado: ${nick.trim()}`);
       return;
     }
     if (a === 'cnHideMouse') {
-      await cnCreativeSend(':hidemouse');
-      toast('Comando de ocultar mouse enviado');
+      if (await cnCreativeSend(':hidemouse')) toast('Comando de ocultar mouse enviado');
       return;
     }
     if (a === 'cnReload') { W.location.reload(); return; }
@@ -11670,9 +11689,15 @@
     if (!CN.modo && !forca) { toast('Ligue o modo construtor primeiro', true); return; }
     if (!connected()) { toast('Sem conexão com o jogo', true); return; }
     const espera = Math.max(lastCommandAt + 900, S.mutedUntil || 0) - Date.now();
-    if (espera > 0) { CN.timer[tipo] = setTimeout(() => cnManda(tipo, forca), espera + 50); return; }
+    if (espera > 0) {
+      const socket = S.ws, room = S.room.id, account = S.me && S.me.id;
+      CN.timer[tipo] = setTimeout(() => {
+        if (S.ws !== socket || S.room.id !== room || (S.me && S.me.id) !== account || S.bloqueado) return;
+        cnManda(tipo, forca);
+      }, espera + 50); return;
+    }
     const cmd = `${cnCmd(tipo)} ${cnFmt(CN[cnChave(tipo)])}`;
-    send(OUT.CHAT, (w) => w.str(cmd).int(0));
+    try { send(OUT.CHAT, (w) => w.str(cmd).int(0)); } catch (e) { toast('Não foi possível enviar: ' + e.message, true); return; }
     lastCommandAt = Date.now();
     CN.enviado[tipo] = cmd;
     CN.ligado[tipo] = true;
@@ -11689,11 +11714,11 @@
     cnAgenda(tipo);
     renderCn();
   }
-  function cnDigitou(tipo, texto, agora) {
+  function cnDigitou(tipo, texto, agora, forca = false) {
     const v = parseFloat(String(texto).replace(',', '.'));
     if (!Number.isFinite(v)) return;
     CN[cnChave(tipo)] = cnLimite(tipo, v);
-    if (agora) cnManda(tipo); else cnAgenda(tipo, 700);
+    if (agora) cnManda(tipo, forca); else cnAgenda(tipo, 700);
   }
   function cnDesliga(tipo, quieto) {
     clearTimeout(CN.timer[tipo]);
