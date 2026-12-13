@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.33
+// @version      3.2.34
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.33';
+  const VERSION = '3.2.34';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -732,7 +732,7 @@
           const prev=S.floorObs.units.get(u.id),now=Date.now();
           const moved=prev&&(prev.x!==u.x||prev.y!==u.y);
           const motion=moved?{dx:Math.sign(u.x-prev.x),dy:Math.sign(u.y-prev.y),t:now,dt:now-(prev.moveT||prev.t||now)}:prev?.motion;
-          S.floorObs.units.set(u.id, { ...prev, x:u.x,y:u.y,z:u.z,t:now,st:u.st,dir:u.dir,headDir:u.headDir,motion,moveT:moved?now:prev?.moveT });
+          S.floorObs.units.set(u.id, { ...prev, x:u.x,y:u.y,z:u.z,t:now,st:u.st,dir:u.dir,headDir:u.headDir,bodySeq:(prev?.bodySeq||0)+1,motion,moveT:moved?now:prev?.moveT });
           // Sem a lista de quem está no quarto: o seu boneco é quem dá o último passo até onde você clicou.
           const lw = S.lastWalk;
           if (S.floorObs.me == null && lw && Date.now() - lw.t < 20000 && u.st && u.st.includes(`mv ${lw.x},${lw.y},`)) S.floorObs.me = u.id;
@@ -14521,7 +14521,7 @@
     r.querySelector('.ac-radar').hidden = !dv;
     r.querySelector('.ac-bang').hidden = modo !== 'bang';
     r.querySelector('.bbcalstatus').textContent = BB_CAL.status;
-    r.querySelector('.bbdiag').textContent = AC.bb ? `Avatares: ${AC.bb.seen||0} · alinhados: ${AC.bb.aligned||0}\nDireção: ${AC.bb.direction??'—'} · alvo: ${AC.bb.targetName||'—'}\nPrevisão: ${AC.bb.prediction||'—'} · giros: ${AC.bb.turns||0}\nCtrl: ${AC.bb.status} · cliques: ${AC.bb.nearStatus||'—'}` : 'Inicie o Bang Bang para verificar.';
+    r.querySelector('.bbdiag').textContent = AC.bb ? `Avatares: ${AC.bb.seen||0} · alinhados: ${AC.bb.aligned||0}\nCorpo: ${AC.bb.direction??'—'} · cabeça: ${AC.bb.headDirection??'—'} · alvo: ${AC.bb.targetName||'—'}\nPrevisão: ${AC.bb.prediction||'—'} · giros: ${AC.bb.turns||0}\nCtrl: ${AC.bb.status} · cliques: ${AC.bb.nearStatus||'—'}` : 'Inicie o Bang Bang para verificar.';
     r.querySelector('.bbteststatus').textContent = BB_INPUT.testStatus;
     r.querySelector('[data-a="bbTestCtrl"]').disabled=AC.on;
     r.querySelector('[data-a="bbCal"]').disabled = AC.on;
@@ -14599,7 +14599,7 @@
       keys: (Array.isArray(AC_CFG.bbKeys)?AC_CFG.bbKeys:['ctrl']).filter(k=>Object.hasOwn(BB_KEYS,k)).sort((a,b)=>(a==='ctrl'?-1:0)-(b==='ctrl'?-1:0)),
       repeat: [30,50,100,150,200,300,500].includes(+AC_CFG.bbRepeat)?+AC_CFG.bbRepeat:30,
       hold:[10,16,20,30,50].includes(+AC_CFG.bbHold)?+AC_CFG.bbHold:16,
-      random: AC_CFG.bbRandom!==false, aim:AC_CFG.bbAim!==false, aimLast:-Infinity, aimKey:null, aimUntil:0, prediction:'—', turns:0,
+      random: AC_CFG.bbRandom!==false, aim:AC_CFG.bbAim!==false, aimLast:-Infinity, aimKey:null, aimUntil:0, turnPending:null, prediction:'—', turns:0,
       names: new Set(String(AC_CFG.bbNames||'').split(',').map(n=>n.trim().toLowerCase()).filter(Boolean)) };
     const gen = ++AC.gen;
     if (AC.modo === 'mobi') {
@@ -14653,7 +14653,7 @@
     const x=p.x-me.x,y=p.y-me.y,d=Math.max(Math.abs(x),Math.abs(y));
     if(!Number.isInteger(d)||!d||d>15)return null;
     const exact=!x||!y||Math.abs(x)===Math.abs(y);
-    if(!exact&&d>3)return null;
+    if(!exact)return null;
     const dir=(Math.round(Math.atan2(x,-y)/(Math.PI/4))+8)%8;
     if(rows.some(r=>r.length))for(let j=1;j<=d;j++){
       const v=rows[me.y+Math.round(y*j/d)]?.[me.x+Math.round(x*j/d)];
@@ -14661,6 +14661,7 @@
     }
     return {dir,d,x:p.x,y:p.y,diagonal:dir%2===1,exact};
   }
+  function bbBodyAligned(me,dir){return !!(me&&me.bodySeq>0&&me.dir===dir&&me.headDir===dir);}
   function bbPredict(u,now){
     if(now-u.t>350)return null;
     const m=/\bmv\s+(-?\d+),(-?\d+),(-?[\d.]+)/.exec(u.st||'');
@@ -14726,16 +14727,18 @@
     BB_CAL.status='Formato de clique aprendido neste quarto; teste se o jogo reconhece.';
     renderAc();
   }
-  function bbNearClick(me,bb){
+  function bbNearClick(me,bb,confirmedId){
     if(!bb.near){bb.nearStatus='Desativado';return;}
+    if(confirmedId==null){bb.nearStatus='Aguardando giro completo e linha reta';return;}
     if(!BB_CAL.model||BB_CAL.room!==S.room.id){bb.nearStatus='Clique não calibrado';return;}
     if(!bb.random&&!bb.names.size){bb.nearStatus='Sem nicks';return;}
     if(!bbCanvas()){bb.nearStatus='Canvas não encontrado';return;}
     let best=null,dist=Infinity;
     for(const [id,u] of S.floorObs.units){
       if(id===S.floorObs.me||u.type!==1||(!bb.random&&!bb.names.has(String(u.name||'').toLowerCase()))||Math.abs((u.z||0)-(me.z||0))>0.6)continue;
-      const d=Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y));
-      if(d<=bb.range&&d<dist){best={id,u};dist=d;}
+      if(id!==confirmedId)continue;
+      const ray=bbRay(me,u,(S.room.heightmap||'').split(/\r\n?|\n/));
+      if(ray&&bbBodyAligned(me,ray.dir)&&ray.d<=bb.range&&ray.d<dist){best={id,u};dist=ray.d;}
     }
     if(!best){bb.nearTarget=null;bb.nearStatus='Nenhum jogador próximo';return;}
     bb.nearStatus='Próximo: '+(best.u.name||'avatar');
@@ -14809,7 +14812,7 @@
     if(!AC.on||AC.modo!=='bang'||!AC.bb||Date.now()<AC.comecaEm||document.hidden||S.room.id!==AC.room||!S.liberado||S.bloqueado||!connected())return;
     const me=S.floorObs.units.get(S.floorObs.me),bb=AC.bb;
     bb.seen=[...S.floorObs.units].filter(([id,u])=>id!==S.floorObs.me&&u.type===1).length;
-    bb.aligned=0;bb.direction=me?.dir;bb.targetName='';
+    bb.aligned=0;bb.direction=me?.dir;bb.headDirection=me?.headDir;bb.targetName='';
     if(!me){bb.status='Avatar próprio não identificado';return;}
     if(bbTyping()){bb.status='Campo de texto em foco';return;}
     if(!Number.isInteger(me.dir)||!BB_DIRS[me.dir]){bb.status='Direção não recebida';bbNearClick(me,bb);return;}
@@ -14820,7 +14823,7 @@
       if(id===S.floorObs.me||u.type!==1||Math.abs((u.z||0)-(me.z||0))>0.6)continue;
       if(!bb.random&&!bb.names.has(String(u.name||'').toLowerCase()))continue;
       const ray=bbRay(me,u,rows),p=bbPredict(u,now),pred=p&&bbRay(me,p,rows);
-      if(ray&&ray.dir===me.dir){bb.aligned++;if(ray.d<dist){target=id;dist=ray.d;}}
+      if(ray&&bbBodyAligned(me,ray.dir)&&(!bb.turnPending||(me.bodySeq>bb.turnPending.seq&&ray.dir===bb.turnPending.dir))){bb.aligned++;if(ray.d<dist){target=id;dist=ray.d;}}
       // Close avatars first. Predict diagonal crossings only if no current close ray.
       const candidate=ray||pred;
       if(!candidate)continue;
@@ -14834,29 +14837,32 @@
         const key=id+':'+ray.dir;
         bb.targetName=u.name||String(id);
         bb.prediction=predicted?source:'posição atual';
-        bb.status='Girando '+(ray.diagonal?'na diagonal':'na direção '+ray.dir)+' · aguardando corpo';
+        bb.status='Girando '+(ray.diagonal?'na diagonal':'na direção '+ray.dir)+' · aguardando corpo e cabeça';
+        bb.nearStatus='Bloqueado até giro completo';
         // Keep ordinary mouse clicks from undoing the turn while tracking.
         bb.aimUntil=now+150;
         if(now-bb.aimLast>=50&&(key!==bb.aimKey||now-bb.aimLast>=180)){
           // Exact unit vector ensures the LOOK request selects the intended grid direction.
           const [dx,dy]=BB_DIRS[ray.dir];
+          bb.turnPending={dir:ray.dir,seq:me.bodySeq||0};
           send(OUT.LOOK,w=>w.int(me.x+dx).int(me.y+dy));
           bb.aimLast=now;bb.aimKey=key;bb.turns++;
         }
-      }else{bb.status='Aguardando alinhamento';bb.aimUntil=0;bbNearClick(me,bb);}
+      }else{bb.status='Aguardando linha reta';bb.aimUntil=0;bb.turnPending=null;bbNearClick(me,bb);}
       return;
     }
     bb.aimUntil=now+80;
+    bb.turnPending=null;
     bb.targetName=S.floorObs.units.get(target)?.name||String(target);
     bb.status='Corpo alinhado'+(dist<=3?' · perto':'');
     const elapsed=now-bb.last;
-    if(elapsed<10||(bb.target===target&&elapsed<bb.repeat))return;
+    if(elapsed<10||(bb.target===target&&elapsed<bb.repeat)){bbNearClick(me,bb,target);return;}
     const el=bbCanvas();
     if(!el){bb.status='Canvas não encontrado';return;}
     const sent=[];
     for(const k of bb.keys)if(bbPulse(el,k,bb.hold)){bb.shots++;sent.push(BB_KEYS[k].label);}
     if(sent.length){bb.target=target;bb.last=Date.now();bb.status=sent.join(' + ')+' simulado por '+bb.hold+' ms';}
-    bbNearClick(me,bb);
+    bbNearClick(me,bb,target);
   }
   async function acLoop(gen) {
     while (AC.on && AC.gen === gen && Date.now() < AC.comecaEm) { // "começar depois de X s"
