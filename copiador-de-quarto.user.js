@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.1.8
+// @version      3.1.9
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.8
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.8
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.9
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.9
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.1.8';
+  const VERSION = '3.1.9';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1486,7 +1486,7 @@
         }
         // Montando wired: o clique escolhe o quadrado / o mobi e o boneco não anda.
         // Autoclick: o clique escolhe o mobi e o boneco não anda.
-        if ((AC.pick === 'mobi' || AC.pick === 'andar1' || AC.pick === 'andar2' || AC.pick === 'desviar') && S.room.id != null) {
+        if ((AC.pick === 'mobi' || AC.pick === 'andar1' || AC.pick === 'andar2' || AC.pick === 'desviar' || AC.pick === 'colorindo') && S.room.id != null) {
           const tap = walk || tapOf(data);
           if (tap) { try { acTap(tap); } catch (e) { console.warn(TAG, e); } return undefined; }
         }
@@ -1497,6 +1497,7 @@
         // 💎 clicou num raro: o valor aparece num balão só na sua tela (o clique segue para o hotel normalmente)
         if (!walk) { try { raroTap(data); } catch (_) { /* ignorado */ } }
         if (walk) {
+          if (AC.on && AC.modo === 'colorindo') acPara('movimento manual');
           S.lastWalk = { ...walk, t: Date.now() };
           // Preencher área: o clique marca um canto e o boneco não anda.
           if ((CNA.modo === 'canto1' || CNA.modo === 'canto2') && S.room.id != null) { try { cnaCanto(walk.x, walk.y); } catch (_) { /* ignorado */ } return undefined; }
@@ -7236,7 +7237,7 @@
     .viplist li { margin: 4px 0; padding: 6px 9px; background: #fff; border: 1px solid var(--line); border-radius: 5px; }
 
     /* 🖱 autoclick */
-    .fab.fabac.on { background: linear-gradient(#5fd068, #00800b); border-color: #0b4d10; }
+    .fab.fabgame.on, .fab.fabac.on { background: linear-gradient(#5fd068, #00800b); border-color: #0b4d10; }
     .fab .acon { color: #eaffea; font-size: 11px; margin-left: 2px; }
     .panel.acpanel { top: 70px; width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 90px); }
     .acview { overflow: auto; padding-bottom: 12px; }
@@ -7631,13 +7632,18 @@
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 
-    /* Cobra Control 3.1.8 — cores por ferramenta */
+    /* Cobra Control 3.1.9 — cores por ferramenta */
     .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
     .wpanel { --tool-accent:#e4b7ff; --tool-tint:#433253; }
     .rrpanel { --tool-accent:#ffcf83; --tool-tint:#4c3b25; }
     .acpanel { --tool-accent:#9bdcff; --tool-tint:#233f55; }
+    .panel.gamepanel { top:70px; width:min(420px,calc(100vw - 24px)); max-height:calc(100vh - 90px); --tool-accent:#ff9bdc; --tool-tint:#503252; }
+    .gamepanel .game-progress { width:100%; accent-color:#8af5a5; }
+    .gamepanel .game-swatches { display:flex; flex-wrap:wrap; gap:5px; padding:8px 0; }
+    .gamepanel .game-swatches span { border:1px solid #aa87b9; border-radius:6px; padding:4px 8px; }
+    .cd-row[data-tool="colorindo"] .cd-icon { color:#ff9bdc; }
     .chatpanel { --tool-accent:#f6aecb; --tool-tint:#492c42; }
     .vippanel { --tool-accent:#ffe18b; --tool-tint:#4b402a; }
     .panel header { border-top:3px solid var(--tool-accent); background:linear-gradient(115deg,var(--tool-tint),var(--cb-raised)); }
@@ -7695,6 +7701,7 @@
       <button class="fab fabrr" title="Comprar Raros: vigia o catálogo e compra o que lançar (arraste para mudar de lugar)">💎 Comprar Raros</button>
       <button class="fab fabchat" title="Chat čøbřǎ ťööłs: só quem tem o čøbřǎ ťööłs (arraste para mudar de lugar)">💬 Chat <span class="chn" hidden>0</span></button>
       <button class="fab fabac" title="Autoclick (arraste para mudar de lugar)">🖱 Autoclick <span class="acon" hidden>● ligado</span></button>
+      <button class="fab fabgame" title="Jogos: Colorindo (arraste para mover)">🎮 Jogos <span class="gameon" hidden>● ligado</span></button>
       <button class="fab fabrv" title="Valor do raro ao clicar num mobi (arraste para mudar de lugar)">💎 Valor do raro: ON</button>
       <div class="panel" hidden>
         <header title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">čøbřǎ ťööłs <span class="ver">v${VERSION}</span></span><span class="sp"></span><span class="role"></span><button class="x lo" data-a="logout" hidden>sair</button><button class="x" data-a="close" title="Fechar">[x]</button></header>
@@ -8141,6 +8148,26 @@
             Para não ficar ligado esquecido, paro sozinho depois de 30 min (cliques a menos de 1 s) ou de 3 horas.</div>
         </div>
       </div>
+      <div class="panel gamepanel" hidden>
+        <header class="gamehead"><span class="hd">🎮 Jogos · Colorindo</span><span class="sp"></span><button class="x" data-a="colorClose" title="Fechar">[x]</button></header>
+        <div class="acview">
+          <div class="cncard" style="--card-accent:#ff9bdc">
+            <div class="act">🎨 Colorindo inteligente</div>
+            <div class="dim">Selecione o modelo e a área jogável. O avatar anda um quadrado por vez e confere o estado real dos blocos. Use apenas em quartos onde a automação é permitida.</div>
+            <div class="actions"><button class="primary" data-a="colorPattern">▦ Copiar desenho</button><button data-a="colorSingle">● Uma cor</button></div>
+            <div class="dim">Desenho: dois cantos do modelo, depois dois cantos da área. Uma cor: um bloco modelo, depois dois cantos da área.</div>
+          </div>
+          <div class="cncard" style="--card-accent:#8af5a5">
+            <div class="act">Progresso verificado</div>
+            <progress class="game-progress" max="1" value="0"></progress>
+            <div class="cb-metrics"><div><small>Corretos</small><b class="game-count">0/0</b></div><div><small>Passos</small><b class="game-steps">0</b></div><div><small>Estado</small><b class="game-status">Parado</b></div></div>
+            <div class="game-message" role="status" aria-live="polite">Selecione o modo acima.</div>
+            <div class="game-swatches"></div>
+            <div class="actions"><button class="danger" data-a="colorStop">■ Parar</button></div>
+            <div class="dim">Esc ou F8 para parar. Um clique para andar manualmente também cancela a execução.</div>
+          </div>
+        </div>
+      </div>
       <div class="negprev neggira" hidden>
         <div class="npinfo"></div>
         <div class="npbts"><button data-a="cnGiraMobi">⟳ girar</button><button class="npoff" data-a="cnGiraFecha">fechar</button></div>
@@ -8229,7 +8256,7 @@
     const $ = (sel) => root.querySelector(sel);
     // onde a pessoa clicou: o balão do valor do raro abre em cima desse ponto
     W.addEventListener('pointerdown', (e) => { RV.ptr = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
-    ui = { root, host, fab: $('.fab'), panel: $('.panel'), vippanel: $('.vippanel'), fabchat: $('.fabchat'), chatpanel: $('.chatpanel'), fabac: $('.fabac'), acpanel: $('.acpanel'), fabrv: $('.fabrv'), fabplw: $('.fabplw'), fabcn: $('.fabcn'), cnpanel: $('.cnpanel'), fabcnmode: $('.fabcnmode'), cnmodepanel: $('.cnmodepanel'), fabrr: $('.fabrr'), rrpanel: $('.rrpanel'), fabw: $('.fabw'), wpanel: $('.wpanel'),
+    ui = { root, host, fab: $('.fab'), panel: $('.panel'), vippanel: $('.vippanel'), fabchat: $('.fabchat'), chatpanel: $('.chatpanel'), fabac: $('.fabac'), acpanel: $('.acpanel'), fabgame: $('.fabgame'), gamepanel: $('.gamepanel'), fabrv: $('.fabrv'), fabplw: $('.fabplw'), fabcn: $('.fabcn'), cnpanel: $('.cnpanel'), fabcnmode: $('.fabcnmode'), cnmodepanel: $('.cnmodepanel'), fabrr: $('.fabrr'), rrpanel: $('.rrpanel'), fabw: $('.fabw'), wpanel: $('.wpanel'),
       tab: 'paste', filter: '', wsub: 'guia', wfilter: '', cntab: 'ajudante', cnbSearch: '', cnbCat: '' };
     ui.fabw.addEventListener('click', () => {
       if (ui.fabw.__arrastou) { ui.fabw.__arrastou = false; return; }
@@ -8526,6 +8553,14 @@
     // 🖱 Autoclick: janela própria
     makeDraggable(ui.acpanel, $('.achead'), 'autoclick');
     makeDraggable(ui.fabac, ui.fabac, 'b-autoclick', true);
+    makeDraggable(ui.gamepanel, $('.gamehead'), 'jogos');
+    makeDraggable(ui.fabgame, ui.fabgame, 'b-jogos', true);
+    ui.fabgame.addEventListener('click', () => {
+      if (ui.fabgame.__arrastou) { ui.fabgame.__arrastou = false; return; }
+      ui.gamepanel.hidden = !ui.gamepanel.hidden;
+      if (!ui.gamepanel.hidden) root.appendChild(ui.gamepanel);
+      renderColorindo();
+    });
     makeDraggable(ui.fabrv, ui.fabrv, 'b-raro', true);
     ui.fabrv.addEventListener('click', () => {
       if (ui.fabrv.__arrastou) { ui.fabrv.__arrastou = false; return; }
@@ -8596,6 +8631,7 @@
         ['rare', 'Ferramentas', ui.fabrr, '💎', 'Comprar raros', ui.rrpanel],
         ['value', 'Ferramentas', ui.fabrv, '💎', 'Valor do raro', null],
         ['click', 'Ferramentas', ui.fabac, '🖱', 'Autoclick', ui.acpanel],
+        ['colorindo', 'Jogos', ui.fabgame, '🎨', 'Colorindo', ui.gamepanel],
         ['chat', 'Comunidade', ui.fabchat, '💬', 'Chat', ui.chatpanel]
       ];
       const saved = store.get(favKey);
@@ -8624,7 +8660,7 @@
       const display = dock.querySelector('.cd-display');
       const empty = dock.querySelector('.cd-empty');
       const groups = new Map();
-      for (const section of ['Favoritos','Construção','Ferramentas','Comunidade']) {
+      for (const section of ['Favoritos','Construção','Ferramentas','Jogos','Comunidade']) {
         const group = document.createElement('section');
         group.className = 'cd-group';
         const heading = document.createElement('div');
@@ -8674,8 +8710,8 @@
           const haystack = normalize(title + ' ' + section);
           row.hidden = !available(source) || !terms.every(term => haystack.includes(term));
           button.disabled = source.disabled; star.disabled = source.disabled;
-          const on = source === ui.fabcnmode ? CN.modo : source === ui.fabrv ? raroValorLigado() : source === ui.fabac ? AC.on : false;
-          const current = source === ui.fabcnmode || source === ui.fabrv || source === ui.fabac
+          const on = source === ui.fabcnmode ? CN.modo : source === ui.fabrv ? raroValorLigado() : source === ui.fabac ? AC.on && AC.modo !== 'colorindo' : source === ui.fabgame ? AC.on && AC.modo === 'colorindo' : false;
+          const current = source === ui.fabcnmode || source === ui.fabrv || source === ui.fabac || source === ui.fabgame
             ? (on ? 'Ligado' : 'Desligado') : panel && !panel.hidden ? 'Aberto' : '';
           if (state.textContent !== current) state.textContent = current;
         }
@@ -8704,7 +8740,7 @@
         if (focus) launch.focus();
       }
       function updateLaunch() {
-        const title = AC.on ? '🐍 CobraTools · Autoclick ligado' : '🐍 CobraTools';
+        const title = AC.on ? (AC.modo === 'colorindo' ? '🐍 CobraTools · Colorindo ligado' : '🐍 CobraTools · Autoclick ligado') : '🐍 CobraTools';
         if (launch.textContent !== title) launch.textContent = title;
       }
       root.append(launch, dock);
@@ -9019,6 +9055,9 @@
     if (a === 'cnPrevMove') { const [dx, dy] = String(el.dataset.d).split(',').map(Number); npMove(dx, dy); return; }
     if (a === 'cnPrevDesliga') { npModo('off'); toast('👁 Prévia desligada. Para ligar de novo: 🧰 Ajudante de construção', false, 5000); return; }
     if (a === 'vipFechar') { ui.vippanel.hidden = true; return; }
+    if (a === 'colorClose') { if (AC.modo === 'colorindo' && (AC.on || AC.pick)) acPara('janela fechada'); ui.gamepanel.hidden = true; return; }
+    if (a === 'colorPattern' || a === 'colorSingle') { colorStart(a === 'colorSingle'); return; }
+    if (a === 'colorStop') { if (AC.modo === 'colorindo') acPara('você mandou parar'); return; }
     if (a === 'autoFechar') { ui.acpanel.hidden = true; renderAc(); return; }
     if (a === 'autoIniciar') { acLeCampos(); acIniciar(); return; }
     if (a === 'autoParar') { acPara('você mandou parar'); return; }
@@ -13515,8 +13554,9 @@
   }
   function renderAc() {
     if (!ui || !ui.acpanel) return;
-    ui.fabac.classList.toggle('on', AC.on);
-    ui.fabac.querySelector('.acon').hidden = !AC.on;
+    renderColorindo();
+    ui.fabac.classList.toggle('on', AC.on && AC.modo !== 'colorindo');
+    ui.fabac.querySelector('.acon').hidden = !AC.on || AC.modo === 'colorindo';
     renderAcMarcas();
     if (ui.acpanel.hidden) return;
     const r = ui.acpanel;
@@ -13541,7 +13581,8 @@
     r.querySelector('.ac-mtime').textContent = acSeg(AC.on ? AC.ms : Math.max(acMin(AC_CFG.modo, AC_CFG.duplo), acMsDoCfg(AC_CFG) || 1000));
     const st = r.querySelector('.acst');
     let t = AC.msg || 'Parado. Escolha onde clicar e clique em ▶ Começar.';
-    if (AC.on) {
+    if (AC.on && AC.modo === 'colorindo') { t = '🎨 Colorindo ativo na seção Jogos.'; }
+    else if (AC.on) {
       const falta = AC.comecaEm - Date.now();
       const plural = (n, um, varios) => (n === 1 ? um : varios);
       const cl = (n) => `${n} ${AC.duplo ? plural(n, 'clique duplo', 'cliques duplos') : plural(n, 'clique', 'cliques')}`;
@@ -13561,6 +13602,7 @@
   // compatível com o pedido do Claude e os testes: usar um mobi
   function acPedirMobi(vezes, seg) { acConfigura('mobi', (Number(String(seg == null ? 1 : seg).replace(',', '.')) || 1) * 1000, vezes); }
   function acTap(tap) {
+    if (AC.pick === 'colorindo') { colorTap(tap); return; }
     if (AC.pick === 'desviar') {
       if (isVoid(tap.x, tap.y)) { acAviso('🏃 Esse quadrado não tem chão: clique em outro', true); return; }
       AC.dest = { x: tap.x, y: tap.y };
@@ -13607,7 +13649,7 @@
       acAviso(`🏃 Atravessando até x=${AC.dest.x} y=${AC.dest.y}, desviando dos mobis que se mexem. Esc ou F8 para parar.`);
     }
     renderAc();
-    (AC.modo === 'desviar' ? dvLoop(gen) : acLoop(gen)).catch((e) => { if (AC.gen === gen) acPara(e.message); });
+    (AC.modo === 'colorindo' ? colorLoop(gen) : AC.modo === 'desviar' ? dvLoop(gen) : acLoop(gen)).catch((e) => { if (AC.gen === gen) acPara(e.message); });
   }
   function acPara(motivo) {
     const estava = AC.on || AC.pick;
@@ -13615,7 +13657,10 @@
     AC.pick = false;
     AC.gen++;
     ACW.espera = null;
-    if (estava && motivo && AC.modo === 'desviar' && AC.dv) {
+    if (estava && AC.modo === 'colorindo') {
+      COLOR.message = motivo || 'Parado';
+      COLOR.finished = motivo === 'Todos os blocos correspondem ao modelo!';
+    } else if (estava && motivo && AC.modo === 'desviar' && AC.dv) {
       acAviso(`🏃 Parado: ${motivo} (${AC.dv.passos} ${AC.dv.passos === 1 ? 'passo' : 'passos'}` +
         (AC.dv.voltas ? `, voltou ao começo ${AC.dv.voltas} ${AC.dv.voltas === 1 ? 'vez' : 'vezes'}` : '') + ').');
     } else if (estava && motivo) {
@@ -13795,6 +13840,165 @@
       }
       renderAc();
       await sleep(DV_TICK);
+    }
+  }
+
+  // ---- Colorindo: o estado recebido do quarto é a única confirmação de cor.
+  const COLOR = { picks: [], cells: [], refs: [], single: false, room: null, sprite: null, message: '', done: 0, steps: 0, finished: false, lastTap: null };
+  const colorKey = (x, y) => x + ',' + y;
+  const COLOR_DIRS = [[1,0], [0,1], [-1,0], [0,-1]];
+  function colorRect(a, b) {
+    const x = Math.min(a.x,b.x), y = Math.min(a.y,b.y), w = Math.abs(a.x-b.x)+1, h = Math.abs(a.y-b.y)+1;
+    if (w*h > 100) throw new Error('Selecione no máximo 100 blocos por área.');
+    return { x,y,w,h };
+  }
+  // Procura primeiro um caminho que preserve os blocos já corretos; só atravessa
+  // um deles quando necessário. Retorna um único passo para reavaliar após o servidor.
+  function colorNext(pos, cells, blocked, valid) {
+    const start = colorKey(pos.x,pos.y);
+    const wrong = new Set(cells.filter(c=>!c.ok).map(c=>colorKey(c.x,c.y)));
+    const correct = new Set(cells.filter(c=>c.ok).map(c=>colorKey(c.x,c.y)));
+    if (!wrong.size) return null;
+    const search = preserve => {
+      const q = [{x:pos.x,y:pos.y,first:null}], seen = new Set([start]);
+      for(let i=0;i<q.length && i<10000;i++){
+        const p=q[i], k=colorKey(p.x,p.y);
+        if(p.first && wrong.has(k)) return p.first;
+        for(const [dx,dy] of COLOR_DIRS){
+          const x=p.x+dx,y=p.y+dy,key=colorKey(x,y);
+          if(seen.has(key)||blocked.has(key)||!valid(x,y)||(preserve&&correct.has(key))) continue;
+          seen.add(key); q.push({x,y,first:p.first||{x,y}});
+        }
+      }
+      return null;
+    };
+    const next=search(true)||search(false);
+    if(next) return next;
+    // Se o avatar já está no bloco errado, precisa sair e entrar de novo.
+    if(wrong.has(start)){
+      const neighbors=COLOR_DIRS.map(([dx,dy])=>({x:pos.x+dx,y:pos.y+dy}))
+        .filter(p=>valid(p.x,p.y)&&!blocked.has(colorKey(p.x,p.y)));
+      return neighbors.find(p=>!correct.has(colorKey(p.x,p.y)))||neighbors[0]||null;
+    }
+    return null;
+  }
+  function colorState(o) {
+    return o && /^\d{1,2}$/.test(String(o.state ?? '')) ? String(o.state) : null;
+  }
+  function colorTile(x,y,sprite) {
+    const matches=[...S.floor.values()].filter(o=>o.x===x&&o.y===y&&o.spriteId===sprite&&footprintOf(o.spriteId,o.x,o.y,o.rot).length===1);
+    if(matches.length!==1||colorState(matches[0])===null) throw new Error('Bloco ausente, ambíguo ou sem estado numérico em '+x+','+y+'.');
+    return matches[0];
+  }
+  function colorStart(single) {
+    if(!connected()||S.room.id==null||S.bloqueado||!S.liberado||!S.room.heightmap||!myUnit()){
+      COLOR.message='Entre no quarto e dê um passo manual antes de iniciar.'; renderColorindo(); return;
+    }
+    if(AC.on||AC.pick) acPara('outra ferramenta selecionada');
+    Object.assign(COLOR,{picks:[],cells:[],refs:[],single,room:S.room.id,sprite:null,done:0,steps:0,finished:false,lastTap:null,message:single?'Clique no bloco de referência.':'Clique no primeiro canto do modelo.'});
+    AC.modo='colorindo'; AC.pick='colorindo'; AC.espera=0; AC.ms=500; AC.vezes=0;
+    renderAc();
+  }
+  function colorTap(tap) {
+    if(S.room.id!==COLOR.room){acPara('quarto alterado'); return;}
+    if(!Number.isInteger(tap.x)||!Number.isInteger(tap.y)||isVoid(tap.x,tap.y)) return;
+    const key=colorKey(tap.x,tap.y), now=Date.now();
+    if(COLOR.lastTap&&COLOR.lastTap.key===key&&now-COLOR.lastTap.t<450)return;
+    COLOR.lastTap={key,t:now};
+    try {
+      if(!COLOR.picks.length){
+        const o=tap.id!=null?S.floor.get(tap.id):[...S.floor.values()].filter(o=>o.x===tap.x&&o.y===tap.y&&colorState(o)!==null).sort((a,b)=>b.z-a.z)[0];
+        if(!o||colorState(o)===null||footprintOf(o.spriteId,o.x,o.y,o.rot).length!==1) throw new Error('Clique em um bloco de cor de 1 quadrado.');
+        COLOR.sprite=o.spriteId;
+      }
+      COLOR.picks.push({x:tap.x,y:tap.y});
+      const n=COLOR.picks.length, total=COLOR.single?3:4;
+      if(n<total){
+        COLOR.message=COLOR.single?(n===1?'Clique no primeiro canto da área jogável.':'Clique no canto oposto da área jogável.'):(['','Clique no canto oposto do modelo.','Clique no primeiro canto da área jogável.','Clique no canto oposto da área jogável.'][n]);
+        renderColorindo();return;
+      }
+      const p=COLOR.picks, model=colorRect(p[0],COLOR.single?p[0]:p[1]), target=colorRect(p[total-2],p[total-1]);
+      if(!COLOR.single&&(model.w!==target.w||model.h!==target.h))throw new Error('O modelo e a área devem ter as mesmas dimensões.');
+      const refs=new Map();
+      for(let dy=0;dy<model.h;dy++)for(let dx=0;dx<model.w;dx++){
+        const o=colorTile(model.x+dx,model.y+dy,COLOR.sprite); refs.set(colorKey(dx,dy),{id:o.id,x:o.x,y:o.y});
+      }
+      const refKeys=new Set([...refs.values()].map(o=>colorKey(o.x,o.y)));
+      const cells=[];
+      for(let dy=0;dy<target.h;dy++)for(let dx=0;dx<target.w;dx++){
+        const x=target.x+dx,y=target.y+dy;
+        if(refKeys.has(colorKey(x,y)))throw new Error('O modelo e a área não podem se sobrepor.');
+        const o=colorTile(x,y,COLOR.sprite), ref=refs.get(COLOR.single?'0,0':colorKey(dx,dy));
+        cells.push({id:o.id,x,y,ref,ok:false});
+      }
+      COLOR.refs=[...refs.values()]; COLOR.cells=cells; COLOR.message='Comparando as cores…';
+      acComeca();
+    }catch(e){acPara(e.message);}
+  }
+  function colorRefresh() {
+    const stateAt = c => {
+      const o=S.floor.get(c.id);
+      if(!o||o.x!==c.x||o.y!==c.y||o.spriteId!==COLOR.sprite||colorState(o)===null)throw new Error('Um bloco mudou de posição ou deixou de informar a cor.');
+      return colorState(o);
+    };
+    for(const c of COLOR.cells){c.want=stateAt(c.ref);c.now=stateAt(c);c.ok=c.want===c.now;}
+    COLOR.done=COLOR.cells.filter(c=>c.ok).length;
+  }
+  function renderColorindo() {
+    if(!ui||!ui.gamepanel)return;
+    const active=AC.modo==='colorindo'&&AC.on, picking=AC.pick==='colorindo', p=ui.gamepanel;
+    ui.fabgame.classList.toggle('on',active);
+    ui.fabgame.querySelector('.gameon').hidden=!active;
+    if(p.hidden)return;
+    const put=(sel,v)=>{const el=p.querySelector(sel);if(el.textContent!==String(v))el.textContent=String(v);};
+    put('.game-count',COLOR.done+'/'+COLOR.cells.length);
+    put('.game-steps',COLOR.steps);put('.game-status',active?'Andando':picking?'Marcando':COLOR.finished?'Concluído':'Parado');
+    put('.game-message',COLOR.message||'Selecione o modo acima.');
+    const bar=p.querySelector('.game-progress');bar.max=COLOR.cells.length||1;bar.value=COLOR.done;
+    put('.game-swatches',COLOR.cells.length?'Estados do modelo: '+[...new Set(COLOR.cells.map(c=>c.want).filter(v=>v!=null))].join(' · '):'');
+    p.querySelector('[data-a="colorPattern"]').disabled=active||picking;
+    p.querySelector('[data-a="colorSingle"]').disabled=active||picking;
+    p.querySelector('[data-a="colorStop"]').disabled=!active&&!picking;
+  }
+  async function colorLoop(gen) {
+    const alive=()=>AC.on&&AC.gen===gen;
+    const session=()=>connected()&&S.room.id===COLOR.room&&!S.bloqueado&&S.liberado&&!document.hidden;
+    const start=Date.now(), failures=new Map();
+    let best=-1, stagnant=0, pending=null, stable=0;
+    while(alive()){
+      if(!session()){acPara('quarto ou sessão alterada');return;}
+      if(Date.now()-start>300000||COLOR.steps>=500){acPara('limite de segurança atingido');return;}
+      const eu=myUnit();if(!eu){acPara('avatar não encontrado');return;}
+      const moving=/mv (-?\d+),(-?\d+),/.test(eu.st||'');
+      const pos={x:eu.x,y:eu.y}, now=Date.now();
+      if(pending){
+        if(!moving&&pos.x===pending.x&&pos.y===pending.y){
+          if(now-pending.t<500){await sleep(100);continue;}
+          failures.delete(colorKey(pending.x,pending.y)); pending=null;
+        }else if(now-pending.t>2600){
+          const k=colorKey(pending.x,pending.y);failures.set(k,(failures.get(k)||0)+1);pending=null;
+        }else{await sleep(100);continue;}
+      }
+      if(moving){await sleep(100);continue;}
+      colorRefresh();
+      if(COLOR.done===COLOR.cells.length){
+        if(!stable)stable=now;
+        if(now-stable>=750){acPara('Todos os blocos correspondem ao modelo!');return;}
+        COLOR.message='Confirmando que o modelo está completo…';renderColorindo();await sleep(150);continue;
+      }
+      stable=0;
+      if(COLOR.done>best){best=COLOR.done;stagnant=0;}
+      if(stagnant>=36){acPara('sem progresso: verifique as regras de mudança de cor e o caminho');return;}
+      const blocked=dvBloqueado(now);
+      for(const ref of COLOR.refs)blocked.add(colorKey(ref.x,ref.y));
+      for(const [k,n] of failures)if(n>=2)blocked.add(k);
+      const next=colorNext(pos,COLOR.cells,blocked,(x,y)=>!isVoid(x,y));
+      if(!next){acPara('nenhum caminho disponível para os blocos restantes');return;}
+      if(!alive()||!session())return;
+      send(OUT.WALK,w=>w.int(next.x).int(next.y));
+      COLOR.steps++;stagnant++;pending={...next,t:now};
+      COLOR.message='Ajustando os blocos restantes…';renderColorindo();
+      await sleep(500);
     }
   }
 
@@ -14484,7 +14688,7 @@
     if (ui.fabrr.hidden) ui.rrpanel.hidden = true;
     // botões empilhados de baixo para cima, só os que aparecem (quem foi arrastado fica onde a pessoa pôs)
     let alto = 96;
-    for (const b of [ui.fab, ui.fabcn, ui.fabcnmode, ui.fabw, ui.fabrr, ui.fabchat, ui.fabac, ui.fabrv]) {
+    for (const b of [ui.fab, ui.fabcn, ui.fabcnmode, ui.fabw, ui.fabrr, ui.fabchat, ui.fabac, ui.fabgame, ui.fabrv]) {
       if (b.hidden || b.dataset.colado) continue;
       if (!b.dataset.movido) b.style.bottom = alto + 'px';
       alto += 38;
