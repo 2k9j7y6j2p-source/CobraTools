@@ -17,12 +17,13 @@ function setup(options = {}) {
   const store = {get:k=>saved.get(k),set:(k,v)=>{if(options.storageFail)return false;saved.set(k,v);return true;}};
   let opened = false, imported = false, time = 0, pending, receivedValue = '';
   class Input {
-    constructor(tagName){this.tagName=tagName;this._value='';}
+    constructor(tagName){this.tagName=tagName;this._value='';this.parentElement={dataset:{value:''}};}
     set value(v){this._value=v;} get value(){return this._value;}
     focus(){}
     dispatchEvent(e){
       if(this.tagName==='TEXTAREA'&&e.type==='input'){steps.push('preencher');receivedValue=this.value;if(options.truncate)this.value=this.value.slice(0,20);}
-      if(this.tagName==='INPUT'&&e.type==='keydown'&&this.value===':floor'){steps.push(':floor');this.value='';opened=true;}
+      if(this.tagName==='INPUT'&&e.type==='input'&&!options.staleChat)this.parentElement.dataset.value=this.value;
+      if(this.tagName==='INPUT'&&e.type==='keydown'&&this.value===':floor'){steps.push(':floor');this.value='';this.parentElement.dataset.value='';opened=true;}
     }
   }
   class Event {constructor(type,props){this.type=type;Object.assign(this,props);}}
@@ -42,7 +43,7 @@ function setup(options = {}) {
   const document={querySelectorAll(s){
     if(s==='.nitro-floorplan-editor')return opened?[editor]:[];
     if(s.includes('.floorplan-import-export'))return imported?[card]:[];
-    if(s.includes('chat-input'))return [chat];
+    if(s.includes('.nitro-room-chatinput-component')&&s.includes('input[name="chat"]'))return [chat];
     return [];
   }};
   const W={confirm:()=>true,getComputedStyle:()=>({visibility:'visible'}),HTMLInputElement:Input,HTMLTextAreaElement:Input,Event,KeyboardEvent:Event};
@@ -82,7 +83,7 @@ test('não anuncia sucesso se hotel recusa ou a sessão muda',async()=>{
   }
 });
 test('não salva se campo truncar, faltar botão ou chat tiver texto não enviado',async()=>{
-  for(const options of [{truncate:true},{noSave:true},{draft:true}]){
+  for(const options of [{truncate:true},{noSave:true},{draft:true},{staleChat:true}]){
     const t=setup(options);await assert.rejects(t.api.cobraFloorMax());assert.equal(t.calls.length,0);
     if(options.draft)assert.equal(t.chat.value,'mensagem não enviada');
   }
@@ -113,7 +114,7 @@ test('tutorial aparece no editor e no importador sem duplicar nem alterar campos
   const cards=[];
   const makeCard=()=> {
     const notes=[];
-    const card={notes,querySelector(sel){return sel==='[data-cobra-floor-tutorial]'?notes[0]||null:{prepend(note){notes.unshift(note);note.remove=()=>notes.splice(notes.indexOf(note),1);}};}};
+    const card={notes,querySelector(sel){return sel==='[data-cobra-floor-tutorial]'?notes[0]||null:sel==='.container-fluid.content-area'?{prepend(note){notes.unshift(note);note.remove=()=>notes.splice(notes.indexOf(note),1);}}:null;}};
     cards.push(card);return card;
   };
   const doc={querySelectorAll:s=>s==='[data-cobra-floor-tutorial]'?cards.flatMap(c=>c.notes):cards,
