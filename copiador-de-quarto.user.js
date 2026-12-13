@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.57
+// @version      3.2.58
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.57';
+  const VERSION = '3.2.58';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -966,8 +966,10 @@
   }
   function renderCommandCatalog() {
     if (!ui || !ui.root) return;
-    const box = ui.root.querySelector('.cncommands');
+    const box = ui.root.querySelector('.cmdpanel .cncommands');
     if (!box) return;
+    const kickButton=ui.root.querySelector('.cmdpanel .cmd-kick-all');
+    if(kickButton)kickButton.textContent=cobraKickAllState?'■ Parar expulsões':'🚪 Kikar todos';
     const needle = (ui.cnbSearch || '').toLowerCase();
     const cat = ui.cnbCat || '';
     const found = COMMAND_CATALOG.filter(([cmd, category, desc]) =>
@@ -1585,6 +1587,11 @@
       if (!ownSend && !S.bloqueado) {
         let walk = null, chat = null;
         try { walk = walkOf(data); chat = walk ? null : chatOf(data); } catch (_) { /* ignorado */ }
+        if (chat && /^\s*:kikartodos\s*$/i.test(chat)) {
+          openCommandTab();
+          Promise.resolve().then(()=>runCommandCatalog(':kikartodos')).catch(e=>toast(e.message,true));
+          return undefined;
+        }
         if (chat && /^\s*:comandos\s*$/i.test(chat)) {
           openCommandTab();
           try { toast('⌘ Comandos — catálogo completo', false, 2500); } catch (_) {}
@@ -7801,6 +7808,10 @@
     :host([data-cobra-clean="on"]) .fab.fabcmd:not([data-movido]):not([data-colado]) { bottom: 140px !important; }
     .panel.cmdpanel {top:60px;width:min(480px,calc(100vw - 24px));max-height:calc(100vh - 85px);}
     .cmdpanel .cncommands {margin-bottom:12px;overflow:auto;}
+    .cmdpanel .cmd-moderation {flex-shrink:0;display:grid;gap:4px;padding:8px 10px;border-bottom:1px solid var(--line);}
+    .cmdpanel button.cmd-kick-all {display:block;width:100%;min-height:36px;font-weight:700;background:#a72d32!important;color:#fff!important;border:1px solid #782127!important;text-shadow:none!important;}
+    .cmdpanel button.cmd-kick-all:hover {background:#bb363b!important;}
+    .cmdpanel .cmd-kick-info {font-size:11px;color:var(--fg);}
     .cn-switch {display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;white-space:nowrap;}
     .cn-switch input {appearance:none;width:38px;height:20px;border-radius:20px;background:#643332;border:1px solid #e28d83;position:relative;cursor:pointer;margin:0;}
     .cn-switch input:before {content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;}
@@ -9011,6 +9022,7 @@
       </div>
       <div class="panel cmdpanel" hidden>
         <header class="cmdhead"><span class="hd">⌘ Comandos</span><span class="sp"></span><button class="x" data-a="cnCloseCommands" title="Fechar">[x]</button></header>
+        <div class="cmd-moderation"><button type="button" class="danger cmd-kick-all" data-a="cnbKickAll">🚪 Kikar todos</button><small class="cmd-kick-info">Expulsar jogadores do seu próprio quarto, com confirmação.</small></div>
             <div class="cncard cncommands">
               <div class="verdinho"><b>⌘ Comandos</b> <span class="cnbcount dim"></span></div>
               <input class="cnbsearch" data-o="cnbSearch" placeholder="Buscar comando…" spellcheck="false">
@@ -9994,6 +10006,7 @@
     if (S.nivel === 'construcao' && !/^(cn|cnb|ia|vip|chat|auto)/.test(a) && !['close','stop','diag'].includes(a)) { toast(`Acesso negado: sua conta tem só o Ajudante de construção. ${CONTATO}`, true, 5000); return; }
     const $ = (sel) => ui.root.querySelector(sel);
     const fail = (e) => { S.authMsg = `<span class="bad">✗ ${esc(e.message)}</span>`; };
+    if (a === 'cnbKickAll') { await runCommandCatalog(':kikartodos'); return; }
     if (a === 'cnbRun') {
       const cmd = el.closest('[data-cmd]');
       if (cmd) await runCommandCatalog(cmd.dataset.cmd);
