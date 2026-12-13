@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "users": {
+    "andre": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "caua": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "cobra": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "criminoso": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "felipeonobre": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "jon.ata": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "juliiasz": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "lenda": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "maffi.": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "martinha": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "melanoma": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "monstro": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "myvawny": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "mywvauny": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "novonick": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "souleo": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "sp1nt": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
+    "sugarfriend": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    }
+  }
+}

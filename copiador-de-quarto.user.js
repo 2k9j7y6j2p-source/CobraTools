@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.1.1
+// @version      3.1.2
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.1
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.1
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.2
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.2
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.1.1';
+  const VERSION = '3.1.2';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1087,6 +1087,44 @@
   S.bloqueado = false;      // nick conhecido e não liberado: o plugin não faz mais nada
   S.liberado = !TRAVA;      // até saber o nick, o painel fica escondido (os pacotes continuam sendo lidos para achar o nick)
   S.nivel = 'total';        // 'total' = tudo; 'wired' = wired + ajudante de construção; 'construcao' = só o ajudante de construção
+  // VIP remoto controlado pela lista do repositório, sem credenciais no navegador.
+  const VIP_LIST_URL = 'https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/vip-users.json';
+  let vipRemote = null;
+  let vipFetchTime = 0;
+  let vipFetchBusy = false;
+  function vipName(name) { return String(name || '').trim().toLowerCase().replace(/^@/, ''); }
+  function vipRemoteEntry(name) {
+    return vipRemote && Object.prototype.hasOwnProperty.call(vipRemote, vipName(name))
+      ? vipRemote[vipName(name)] : null;
+  }
+  function vipRemoteActive(entry) {
+    if (!entry || entry.status !== 'vip') return false;
+    if (!entry.expires) return true;
+    const t = Date.parse(entry.expires);
+    return Number.isFinite(t) && t > Date.now();
+  }
+  async function vipFetch() {
+    if (vipFetchBusy || Date.now() - vipFetchTime < 60000) return;
+    vipFetchBusy = true;
+    vipFetchTime = Date.now();
+    try {
+      const response = await W.fetch(VIP_LIST_URL + '?t=' + Math.floor(Date.now() / 60000), {
+        cache: 'no-store', credentials: 'omit', mode: 'cors',
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const data = await response.json();
+      if (data.version !== 1 || !data.users || typeof data.users !== 'object' ||
+          Array.isArray(data.users) || Object.keys(data.users).length > 10000) throw new Error('formato de lista VIP inválido');
+      vipRemote = data.users;
+      if (S.me && S.me.name) checkTrava();
+      if (typeof scheduleRender === 'function') scheduleRender();
+    } catch (e) {
+      // Sem rede: mantém os privilégios anteriores da lista embutida, nunca concede VIP novo.
+      console.warn(TAG, 'não consegui atualizar a lista VIP:', e.message);
+    } finally { vipFetchBusy = false; }
+  }
+  setTimeout(vipFetch, 1500);
+  setInterval(vipFetch, 5 * 60 * 1000);
   // Nick numa lista: igual, ignorando maiúsculas. Um nome da lista com @ (ex.: "@construtora") só vale com o @;
   // um nome sem @ vale com ou sem (como sempre foi).
   function naLista(lista, nome) {
@@ -1098,10 +1136,14 @@
     if (!TRAVA || !S.me || !S.me.name) return;
     const nick = String(S.me.name).replace(/^@/, '').trim().toLowerCase();
     const host = typeof document !== 'undefined' && document.getElementById('copiador-de-quarto');
-    const soWired = naLista(TRAVA.wired, S.me.name);
+    const remoteEntry = vipRemoteEntry(S.me.name);
+    const remoteOverride = remoteEntry != null;
+    const hasVip = remoteOverride ? vipRemoteActive(remoteEntry)
+      : (Date.now() <= Date.parse('2027-12-13T23:59:59Z') && naLista(TRAVA.nicks, S.me.name));
+    const soWired = !remoteOverride && naLista(TRAVA.wired, S.me.name);
     const aviso = Object.keys(TRAVA.msgs || {}).find((k) => naLista([k], S.me.name));
-    if (naLista(TRAVA.nicks, S.me.name) || soWired) {
-      S.bloqueado = false; S.liberado = true; S.nivel = soWired ? 'wired' : 'total';
+    if (hasVip || soWired) {
+      S.bloqueado = false; S.liberado = true; S.nivel = hasVip ? 'total' : 'wired';
       if (host) host.style.display = '';
       if (typeof scheduleRender === 'function') scheduleRender();
       return;
@@ -6105,7 +6147,7 @@
   // ---- Amigos do app em verde: na barra de amigos de baixo e na lista do console, o nome dos nicks marcados (por
   // padrão os liberados do app) aparece na fonte verde das mensagens. Só na sua tela; nada vai para o hotel.
   const MARCA_KEY = 'copiadorDeQuarto.marcados.v1';
-  const MARCA_PADRAO = ["cobra","maffi.","martinha","sugarfriend","andre","criminoso","@construtora","halloween.","melanoma","sp1nt","felipeonobre","juliiasz""monstro","myvawny","mywvauny","jon.ata","novonick","souleo","caua","lenda"]; // "Halloween." com ponto; "@Construtora" com @
+  const MARCA_PADRAO = ["cobra","maffi.","martinha","sugarfriend","andre","criminoso","@construtora","halloween.","melanoma","sp1nt","felipeonobre","juliiasz","monstro","myvawny","mywvauny","jon.ata","novonick","souleo","caua","lenda"]; // "Halloween." com ponto; "@Construtora" com @
   // versão básica (wired + ajudante): verde simples, sem o brilho da versão completa
   const MARCA_BASICO = ['@construtora', 'halloween.']; // Criminoso virou VIP (3.0.44): verde forte
   const MARCA = { on: true, ...(store.get(MARCA_KEY) || {}) };
@@ -7924,6 +7966,12 @@
         <header class="viphead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">👑 V.I.P</span><span class="sp"></span><button class="x" data-a="vipFechar" title="Fechar">[x]</button></header>
         <div class="vipview">
           <div class="vipmsg">Contactar vinipetter</div>
+        <div class="lvpad" style="text-align:center">
+          <div class="vipcurrent">Seu acesso: verificando…</div>
+          <a href="https://github.com/2k9j7y6j2p-source/copiador-de-quarto/actions/workflows/gerenciar-vip.yml"
+             target="_blank" rel="noopener noreferrer">🛡 Painel de VIP (administrador)</a>
+          <div class="dim" style="margin-top:5px">Somente administradores do repositório podem conceder ou revogar VIP.</div>
+        </div>
           <div class="vipsub">Esta área é do V.I.P. Fale com <b>vinipetter</b> no Discord para liberar.</div>
           <div class="vipt">O que tem no V.I.P</div>
           <ul class="viplist">
@@ -14012,6 +14060,15 @@
       if (b.hidden || b.dataset.colado) continue;
       if (!b.dataset.movido) b.style.bottom = alto + 'px';
       alto += 38;
+    }
+    const vipCurrent = ui.root.querySelector('.vipcurrent');
+    if (vipCurrent) {
+      const entry = S.me && vipRemoteEntry(S.me.name);
+      const valid = entry && entry.expires && Date.parse(entry.expires);
+      vipCurrent.textContent = S.nivel === 'total'
+        ? ('Seu acesso: VIP completo' + (valid ? ' · até ' + new Date(valid).toLocaleDateString('pt-BR') : ''))
+        : S.nivel === 'wired' ? 'Seu acesso: Wired + Construção'
+          : 'Seu acesso: Construção básica';
     }
     renderChat();
     rrRender(); // o botão 💎 e a janela dele
