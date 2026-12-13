@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.66
+// @version      3.2.67
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.66';
+  const VERSION = '3.2.67';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -6036,7 +6036,8 @@
     }
     for (const card of document.querySelectorAll(FLOOR_NATIVE_EDITOR + ',' + FLOOR_NATIVE_IMPORT)) {
       if (card.querySelector(FLOOR_TUTORIAL_SELECTOR)) continue;
-      const content = card.querySelector('.nitro-card-content,.nitro-card-body,.card-body');
+      // Habblet main.min.js v3645: VH renderiza container-fluid content-area.
+      const content = card.querySelector('.container-fluid.content-area') || card.querySelector('.nitro-card-content,.nitro-card-body,.card-body');
       if (!content) continue;
       const note = document.createElement('aside');
       note.setAttribute('data-cobra-floor-tutorial','');
@@ -6105,14 +6106,16 @@
     if (!importer() && !editor()) {
       // No Nitro, :floor é um comando local do chat; não basta enviar um pacote de fala.
       const chat = await floorMaxWait(() => floorMaxFind(document,
-        '.nitro-chat-input-container input.chat-input,#toolbar-chat-input-container input.chat-input,.chatinput-container input.chat-input',
+        '.nitro-room-chatinput-component .chatinput-container input[name="chat"].chat-input,.nitro-chat-input-container input.chat-input,#toolbar-chat-input-container input.chat-input,.chatinput-container input.chat-input',
         el => !el.disabled && !el.readOnly && !el.value.trim()), valid,
         'Não encontrei o chat livre. Abra :floor manualmente e tente novamente.');
       if (!valid()) throw new Error('O quarto mudou antes de abrir o editor.');
       chat.focus();
       floorMaxSetInput(chat, ':floor');
       await sleep(80);
-      if (!valid() || !floorMaxVisible(chat) || chat.value !== ':floor') throw new Error('Não consegui preparar o comando :floor.');
+      const synced = chat.parentElement?.dataset?.value;
+      if (!valid() || !floorMaxVisible(chat) || chat.value !== ':floor' ||
+          (synced !== undefined && synced !== ':floor')) throw new Error('O cliente não confirmou o comando :floor no chat.');
       chat.dispatchEvent(new W.KeyboardEvent('keydown', { key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true }));
       await floorMaxWait(() => importer() || editor(), valid, 'O editor :floor nativo não abriu. Abra-o manualmente e tente novamente.');
     }
@@ -8497,7 +8500,7 @@
       color:var(--ct-light)!important;background-color:var(--ct-panel)!important;border-color:var(--ct-edge)!important;
       box-shadow:0 4px 14px #0006,0 0 9px #76e32b44!important;
     }
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.nitro-card-content,.nitro-card-body,.nitro-card-tabs,.nitro-card-tab,.nitro-card-tabs-item,.nitro-card-tab-item,.card-body,.modal-body,.bg-white,.bg-light,.bg-secondary,.list-group-item,.dropdown-menu,.dropdown-item,.table,.table-striped,.nav-tabs,.nav-link) {
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.content-area,.nitro-card-content,.nitro-card-body,.nitro-card-tabs,.nitro-card-tab,.nitro-card-tabs-item,.nitro-card-tab-item,.card-body,.modal-body,.bg-white,.bg-light,.bg-secondary,.list-group-item,.dropdown-menu,.dropdown-item,.table,.table-striped,.nav-tabs,.nav-link) {
       background-color:var(--ct-raised)!important;color:var(--ct-light)!important;border-color:#629a45!important;
     }
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.nitro-card-header,.card-header,.modal-header) {
@@ -8529,7 +8532,7 @@
       --bs-body-color:#164c21;--bs-body-bg:#e9f1e4;--bs-black-rgb:22,76,33;--bs-dark-rgb:22,76,33;
       color:#164c21!important;
     }
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.nitro-card-content,.nitro-card-body,.card-body,.modal-body,.bg-white,.bg-light,.list-group-item,.dropdown-menu,.dropdown-item,.table,.table-striped) {
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.content-area,.nitro-card-content,.nitro-card-body,.card-body,.modal-body,.bg-white,.bg-light,.list-group-item,.dropdown-menu,.dropdown-item,.table,.table-striped) {
       background-color:#e9f1e4!important;color:#164c21!important;
     }
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.text-dark,.text-black,.text-black-50,.text-muted,.text-secondary) {
@@ -8570,7 +8573,7 @@
     /* Neutral interiors, green outlines: native cards, console and navigator. */
     :root[data-cobra-native="on"] {--ct-deep:#101113;--ct-panel:#16181a;--ct-raised:#232629;--ct-light:#f5f5f5;--ct-muted:#c5c7c9;--ct-head:linear-gradient(#292c2e,#121416);}
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-context-menu,.nitro-room-widget-context-menu,.nitro-console) {--bs-body-color:#f5f5f5;--bs-body-bg:#16181a;--bs-black-rgb:245,245,245;--bs-dark-rgb:245,245,245;color:#f5f5f5!important;background:#16181a!important;border-color:#83d449!important;}
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console) :is(.nitro-card-content,.nitro-card-body,.card-body,.modal-body,.bg-white,.bg-light,.bg-secondary,.list-group-item,.dropdown-menu,.dropdown-item,.table,.table-striped,.nitro-card-tabs,.nitro-card-tab,.nitro-card-tabs-item,.nitro-card-tab-item,.nav-tabs,.nav-link) {background-color:#232629!important;color:#f5f5f5!important;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console) :is(.content-area,.nitro-card-content,.nitro-card-body,.card-body,.modal-body,.bg-white,.bg-light,.bg-secondary,.list-group-item,.dropdown-menu,.dropdown-item,.table,.table-striped,.nitro-card-tabs,.nitro-card-tab,.nitro-card-tabs-item,.nitro-card-tab-item,.nav-tabs,.nav-link) {background-color:#232629!important;color:#f5f5f5!important;}
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console) :is(.text-dark,.text-black,.text-black-50,.text-muted,.text-secondary,.text-light,.text-white,.text-truncate,.fw-bold):not(button):not(.btn):not(.badge):not(.btn *) {color:#f5f5f5!important;text-shadow:none!important;-webkit-text-stroke:0!important;--bs-text-opacity:1;}
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console,.nitro-context-menu) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),textarea,select,.form-control,.form-select) {background:#101113!important;color:#fff!important;}
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console,.nitro-chat-input-container,.chatinput-container) :is(input,textarea)::placeholder {color:#bfc2c5!important;opacity:1!important;}
@@ -10245,7 +10248,7 @@
     render();
     toast('Backup carregado na aba Colar — confira antes de colocar');
   }
-  // Atalho visual: apenas dois comandos por clique, com intervalo de 200 ms.
+  // Atalho visual: alterna dois comandos nativos por par, com intervalo de 200 ms e botão de parada.
   let cobraEnablePairBusy = false, cobraEnablePairStop = false;
   function cobraEnablePairRender() {
     const button = ui && ui.root.querySelector('.cmdpanel .cmd-enable-pair');
@@ -10257,7 +10260,7 @@
   // Usa o input real do Nitro: cada efeito é digitado e confirmado com seu próprio Enter.
   function cobraEnableChatInput() {
     return floorMaxFind(document,
-      '.nitro-chat-input-container input.chat-input,#toolbar-chat-input-container input.chat-input,.chatinput-container input.chat-input',
+      '.nitro-room-chatinput-component .chatinput-container input[name="chat"].chat-input,.nitro-chat-input-container input.chat-input,#toolbar-chat-input-container input.chat-input,.chatinput-container input.chat-input',
       el => !el.disabled && !el.readOnly);
   }
   async function cobraEnableChatEnter(command, check, notBefore = 0, afterCheck = check) {
@@ -10271,8 +10274,10 @@
       await sleep(50);
       if (notBefore > Date.now()) await sleep(notBefore - Date.now());
       check();
-      if (!floorMaxVisible(chat) || cobraEnableChatInput() !== chat || chat.value !== command)
-        throw new Error('O campo do chat mudou; comando cancelado.');
+      const synced = chat.parentElement?.dataset?.value;
+      if (!floorMaxVisible(chat) || cobraEnableChatInput() !== chat || chat.value !== command ||
+          (synced !== undefined && synced !== command))
+        throw new Error('O cliente não confirmou o texto no chat; comando cancelado.');
       const submittedAt = Date.now();
       chat.dispatchEvent(new W.KeyboardEvent('keydown', {
         key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true
@@ -10283,8 +10288,11 @@
       while (Date.now() < until) {
         afterCheck();
         const current = cobraEnableChatInput();
-        if (current && !current.value.trim()) return submittedAt;
-        if (current && current.value !== command) throw new Error('Outro texto apareceu no chat; sequência interrompida.');
+        // O cliente v3645 espelha o estado React em data-value do contêiner.
+        // Só avança quando o texto anterior e o estado do cliente estiverem limpos.
+        const synced = current?.parentElement?.dataset?.value;
+        if (current && !current.value.trim() && (synced === undefined || synced === '')) return submittedAt;
+        if (current && current.value.trim() && current.value !== command) throw new Error('Outro texto apareceu no chat; sequência interrompida.');
         await sleep(25);
       }
       throw new Error('O chat não confirmou o Enter; não vou repetir o comando.');
