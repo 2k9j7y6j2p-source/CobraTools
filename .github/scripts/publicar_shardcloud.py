@@ -17,20 +17,28 @@ FILES = (
 )
 
 def api(key, app_id, method, suffix, body=None, content_type=None):
+    endpoint = f"apps/{app_id}/{suffix}" if app_id else suffix
     headers = {"Authorization": "Bearer " + key, "Accept": "application/json"}
     if content_type:
         headers["Content-Type"] = content_type
-    req = request.Request(f"{BASE}/apps/{app_id}/{suffix}", data=body,
+    req = request.Request(f"{BASE}/{endpoint}", data=body,
                           headers=headers, method=method)
     try:
         with request.urlopen(req, timeout=90) as response:
             return response.read()
     except error.HTTPError as ex:
+        content_kind = ex.headers.get_content_type()
+        challenged = ex.headers.get("cf-mitigated", "") == "challenge"
         if ex.code in (401, 403):
-            hint = "Renove SHARDCLOUD_API_KEY no GitHub e verifique a permissão nesta aplicação. Acesso negado não deve ser repetido automaticamente."
+            if challenged or content_kind == "text/html":
+                hint = "Resposta HTML ou desafio de proteção da hospedagem; não confirma que a chave esteja inválida. Consulte o suporte ShardCloud sobre acesso à API pelo GitHub Actions."
+            elif not app_id and suffix == "user/me":
+                hint = "A autenticação da conta foi recusada. Verifique com a ShardCloud a validade e permissões da chave já cadastrada."
+            else:
+                hint = "Acesso ao recurso recusado. Confira a aplicação, conta e permissões na ShardCloud."
         else:
             hint = "Verifique o estado da aplicação e os registros no painel."
-        raise RuntimeError(f"{method} {suffix}: HTTP {ex.code}. {hint}") from None
+        raise RuntimeError(f"{method} {endpoint}: HTTP {ex.code} ({content_kind}). {hint}") from None
     except (error.URLError, TimeoutError) as ex:
         raise RuntimeError(f"{method} {suffix}: falha de conexão com ShardCloud. Verifique a rede e o painel antes de repetir.") from None
 
@@ -77,7 +85,23 @@ def main():
     script = Path("copiador-de-quarto.user.js").read_bytes()
     if b"// ==UserScript==" not in script[:200]:
         raise RuntimeError("Userscript inválido.")
-    # Permission check before making changes.
+    # Separate account authentication from access to the configured app.
+    identity = json.loads(api(key, None, "GET", "user/me"))
+    if not isinstance(identity, dict) or not identity.get("user"):
+        raise RuntimeError("API não confirmou a identidade da conta.")
+    print("Autenticação da conta: OK", flush=True)
+    apps = json.loads(api(key, None, "GET", "apps?q=true"))
+    if not isinstance(apps, list):
+        raise RuntimeError("Formato inesperado na lista de aplicações.")
+    entries = [item["app"] for item in apps if isinstance(item, dict) and isinstance(item.get("app"), dict)]
+    app = next((item for item in entries if str(item.get("id")) == app_id), None)
+    if app is None:
+        matches = [item for item in entries if str(item.get("subdomain", "")).lower() == "cobratools"]
+        if len(matches) == 1:
+            candidate = str(uuid.UUID(str(matches[0]["id"])))
+            raise RuntimeError("ID configurado não está acessível. O portal CobraTools aparece nesta conta com ID " + candidate + ". Confirme o ID antes de alterar o workflow.")
+        raise RuntimeError("Chave autenticada, mas o ID da aplicação não está na lista acessível. Confira a conta/workspace e o ID no painel.")
+    print("Aplicação configurada acessível: OK", flush=True)
     raw = api(key, app_id, "GET", "status")
     status = json.loads(raw).get("status")
     print("Estado inicial:", status)
