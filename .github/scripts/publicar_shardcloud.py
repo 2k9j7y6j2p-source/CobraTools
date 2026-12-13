@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Deploy the actual portal using the same API as the official ShardCloud CLI."""
 import io
-import hashlib
 import difflib
 from html.parser import HTMLParser
 import json
@@ -96,14 +95,6 @@ class PortalHTML(HTMLParser):
 
     def visible_text(self):
         return " ".join(" ".join(self.text).split())
-
-
-def stamp_portal(source):
-    placeholder = b"Vers\xc3\xa3o do portal: desenvolvimento"
-    if source.count(placeholder) != 1:
-        raise RuntimeError("Marcador de rodap\u00e9 ausente ou duplicado")
-    digest = hashlib.sha256(source).hexdigest()[:16].encode()
-    return source.replace(placeholder, b"Vers\xc3\xa3o do portal: " + digest)
 
 
 def verify_portal_html(expected, actual):

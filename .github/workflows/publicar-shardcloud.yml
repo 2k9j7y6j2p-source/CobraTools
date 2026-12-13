@@ -46,19 +46,20 @@ jobs:
           import sys
           from pathlib import Path
           sys.path.insert(0, ".github/scripts")
-          from publicar_shardcloud import stamp_portal, verify_portal_html
+          from publicar_shardcloud import verify_portal_html
           source = Path("index.html").read_bytes()
-          marked = stamp_portal(source)
-          verify_portal_html(marked, marked)
-          verify_portal_html(marked, marked.replace(b"</body>", b'<script src="https://static.cloudflareinsights.com/beacon.min.js"></script></body>'))
-          for invalid in (source, marked.replace(b'Baixar para Mac', b'Download antigo'), marked.replace(b'CobraTools-macOS-universal.zip', b'old.zip')):
+          assert b'AutoUpdate-2026.12.13-r1' in source
+          verify_portal_html(source, source)
+          verify_portal_html(source, source.replace(b"</body>", b'<script src="https://static.cloudflareinsights.com/beacon.min.js"></script></body>'))
+          for invalid in (source.replace(b'AutoUpdate-2026.12.13-r1', b'desenvolvimento'), source.replace(b'Baixar para Mac', b'Download antigo'), source.replace(b'CobraTools-macOS-universal.zip', b'old.zip')):
+              assert invalid != source
               try:
-                  verify_portal_html(marked, invalid)
+                  verify_portal_html(source, invalid)
               except RuntimeError:
                   pass
               else:
                   raise AssertionError("HTML incorreto aceito")
-          print("Teste do marcador de publicação: OK")
+          print("Teste de conteúdo e revisão do portal: OK")
           PY
 
       - name: Gerar artefato versionado
@@ -88,14 +89,7 @@ jobs:
           mkdir -p .portal-deploy
           cp index.js index.html package.json package-lock.json .shardcloud copiador-de-quarto.user.js copiador-claude.user.js .portal-deploy/
           cp -R assets .portal-deploy/assets
-          python3 - <<'PY'
-          import sys
-          from pathlib import Path
-          sys.path.insert(0, ".github/scripts")
-          from publicar_shardcloud import stamp_portal
-          target = Path(".portal-deploy/index.html")
-          target.write_bytes(stamp_portal(target.read_bytes()))
-          PY
+          cmp index.html .portal-deploy/index.html
 
       - name: Conferir presença do secret (sem exibir o valor)
         env:
@@ -158,7 +152,7 @@ jobs:
           from pathlib import Path
           sys.path.insert(0, ".github/scripts")
           from publicar_shardcloud import health
-          health(Path("copiador-de-quarto.user.js").read_bytes(), Path(".portal-deploy/index.html").read_bytes())
+          health(Path("copiador-de-quarto.user.js").read_bytes(), Path("index.html").read_bytes())
           PY
 
       - name: Diagnóstico do servidor em caso de falha
