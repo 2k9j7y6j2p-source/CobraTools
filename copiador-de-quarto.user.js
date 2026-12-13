@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.24
+// @version      3.2.25
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.24';
+  const VERSION = '3.2.25';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -551,7 +551,7 @@
       const units = [];
       for (let i = 0; i < n; i++) {
         const u = { id: r.int(), x: r.int(), y: r.int(), z: num(r.str()) };
-        r.int(); r.int(); // direções
+        u.headDir = r.int(); u.dir = r.int(); // direção da cabeça e do corpo
         u.st = r.str();   // ações, ex.: "/mv 3,4,0.0/" ou "/sit 0.5/"
         units.push(u);
       }
@@ -714,7 +714,7 @@
       }
       case 'units':
         for (const u of d) {
-          S.floorObs.units.set(u.id, { ...S.floorObs.units.get(u.id), x: u.x, y: u.y, z: u.z, t: Date.now(), name: u.name, type: u.type });
+          S.floorObs.units.set(u.id, { ...S.floorObs.units.get(u.id), x: u.x, y: u.y, z: u.z, t: Date.now(), name: u.name, type: u.type, dir: u.dir });
           if (u.type === 1 && S.me && (u.userId === S.me.id || (S.me.name && u.name.toLowerCase() === S.me.name.toLowerCase()))) {
             S.floorObs.me = u.id;
             // Ao entrar, o seu boneco nasce na porta: guarda (o hotel só informa a porta para o dono do quarto).
@@ -728,11 +728,12 @@
         break;
       case 'unitStatus':
         for (const u of d) {
-          S.floorObs.units.set(u.id, { ...S.floorObs.units.get(u.id), x: u.x, y: u.y, z: u.z, t: Date.now(), st: u.st });
+          S.floorObs.units.set(u.id, { ...S.floorObs.units.get(u.id), x: u.x, y: u.y, z: u.z, t: Date.now(), st: u.st, dir: u.dir, headDir: u.headDir });
           // Sem a lista de quem está no quarto: o seu boneco é quem dá o último passo até onde você clicou.
           const lw = S.lastWalk;
           if (S.floorObs.me == null && lw && Date.now() - lw.t < 20000 && u.st && u.st.includes(`mv ${lw.x},${lw.y},`)) S.floorObs.me = u.id;
         }
+        bbCheck();
         break;
       case 'door':
         S.room.door = d;
@@ -7930,6 +7931,21 @@
     :host([data-cobra-theme="slime"]) .gamepanel .game-progress { accent-color:#87d63c; }
     :host([data-cobra-theme="slime"]) .cd-replay { width:100%;margin:5px 0;padding:7px; }
     @media(prefers-reduced-motion:reduce) { :host([data-cobra-theme="slime"]) button { transition:none; } }
+    :host([data-cobra-theme="slime"]) {
+      --cb-bg:#111214;--cb-surface:#191b1d;--cb-raised:#232629;--cb-hover:#303336;--cb-ink:#f5f5f5;--cb-muted:#c5c7c9;--cb-input:#101113;
+    }
+    :host([data-cobra-theme="slime"]) :is(.panel,.cobra-dock,.negprev,.iapanel,.iabar,.toast) {background:#111214;color:#f5f5f5;}
+    :host([data-cobra-theme="slime"]) .panel {--tool-tint:#232629;}
+    :host([data-cobra-theme="slime"]) .panel header {background:linear-gradient(#292c2e,#121416);color:#fff;}
+    :host([data-cobra-theme="slime"]) .panel header :is(.hd,.role,.ver,.chatping) {color:#fff;text-shadow:none;}
+    :host([data-cobra-theme="slime"]) :is(.cncard,.cb-metrics>div,.rr-budget,.rrit,.vipcurrent,.lvbox,.height,.floorbox,.acst,.lgbox,.cnquick,.rrlog,.log,.empty) {background:#191b1d;color:#f5f5f5;}
+    :host([data-cobra-theme="slime"]) :is(.panel,.cobra-dock) :is(.verdinho,.act,.dim,.muted,.cd-label,.cd-state) {color:#d4d6d8;}
+    :host([data-cobra-theme="slime"]) :is(.panel,.cobra-dock,.negprev) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea) {background:#101113;color:#fff;}
+    :host([data-cobra-theme="slime"]) .panel.chatpanel {--dc-bg:#191b1d;--dc-side:#111214;--dc-dark:#101113;--dc-tx:#f5f5f5;--dc-mute:#c5c7c9;--dc-hov:#303336;--dc-sel:#34383a;}
+    :host([data-cobra-theme="slime"]) .panel.chatpanel :is(.chatin,.chatvoz,.pvbox,.pvpick.on,.pvcod) {background:#191b1d;color:#f5f5f5;}
+    :host([data-cobra-theme="slime"]) .panel button:not(.primary):not(.on):not([aria-pressed="true"]):not([aria-selected="true"]):not(.x) {background:#232629!important;color:#fff!important;text-shadow:none!important;box-shadow:none!important;}
+    :host([data-cobra-theme="slime"]) .panel button:disabled {opacity:.68;}
+
 
 
     .cd-ops {border:1px solid var(--cb-line);border-radius:8px;background:var(--cb-surface);padding:8px;margin:6px 0 10px;}
@@ -8129,6 +8145,20 @@
     :root[data-cobra-native="on"] .nitro-inventory :is(.text-truncate,[class*="furniture-name"],[class*="furni-name"]) {
       color:#164c21!important;background:#e2efd8!important;text-shadow:none!important;-webkit-text-stroke:0!important;filter:none!important;opacity:1!important;font-weight:600;border-radius:3px;
     }
+    /* Neutral interiors, green outlines: native cards, console and navigator. */
+    :root[data-cobra-native="on"] {--ct-deep:#101113;--ct-panel:#16181a;--ct-raised:#232629;--ct-light:#f5f5f5;--ct-muted:#c5c7c9;--ct-head:linear-gradient(#292c2e,#121416);}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-context-menu,.nitro-room-widget-context-menu,.nitro-console) {--bs-body-color:#f5f5f5;--bs-body-bg:#16181a;--bs-black-rgb:245,245,245;--bs-dark-rgb:245,245,245;color:#f5f5f5!important;background:#16181a!important;border-color:#83d449!important;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console) :is(.nitro-card-content,.nitro-card-body,.card-body,.modal-body,.bg-white,.bg-light,.bg-secondary,.list-group-item,.dropdown-menu,.dropdown-item,.table,.table-striped,.nitro-card-tabs,.nitro-card-tab,.nitro-card-tabs-item,.nitro-card-tab-item,.nav-tabs,.nav-link) {background-color:#232629!important;color:#f5f5f5!important;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console) :is(.text-dark,.text-black,.text-black-50,.text-muted,.text-secondary,.text-light,.text-white,.text-truncate,.fw-bold):not(button):not(.btn):not(.badge):not(.btn *) {color:#f5f5f5!important;text-shadow:none!important;-webkit-text-stroke:0!important;--bs-text-opacity:1;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console,.nitro-context-menu) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),textarea,select,.form-control,.form-select) {background:#101113!important;color:#fff!important;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console,.nitro-chat-input-container,.chatinput-container) :is(input,textarea)::placeholder {color:#bfc2c5!important;opacity:1!important;}
+    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item) {background:#232629!important;color:#fff!important;}
+    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item):nth-child(odd) {background:#191b1d!important;color:#fff!important;}
+    :root[data-cobra-native="on"] .nitro-navigator .navigator-grid .navigator-item:hover {background:#34383a!important;}
+    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item) :is(.text-truncate,.room-name,.room-title,[class*="room-name"],[class*="room-title"],.text-dark,.text-black,.text-muted,.text-secondary,span,a):not(.badge):not(.badge *) {color:#fff!important;}
+    :root[data-cobra-native="on"] :is(.nitro-group-information-standalone,.nitro-group-information,[class*="nitro-group-info"],.nitro-inventory) :is(.fw-bold,.group-description,.text-black,.text-dark,.text-truncate,[class*="furniture-name"],[class*="furni-name"]) {color:#fff!important;background:#232629!important;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console,.nitro-context-menu) :is(button,.btn):not(.btn-primary):not(.nitro-card-header-close):not([aria-pressed="true"]):not([aria-selected="true"]) {background:#232629!important;color:#fff!important;box-shadow:none!important;}
+    :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,#toolbar-friend-bar-container) :is(.navigation-item,.toolbar-item,.friend-bar-item,.friend-item) {background-color:#232629!important;}
 `;
   let cobraNativeOn=store.get(COBRA_NATIVE_KEY)!==false;
   function cobraNativeSync() {
@@ -8742,7 +8772,9 @@
             <label class="acop"><input type="radio" name="acModo" value="mobi"> 🪑 Usar um mobi (liga e desliga)</label>
             <label class="acop"><input type="radio" name="acModo" value="andar"> 🚶 Andar entre 2 quadrados</label>
             <label class="acop"><input type="radio" name="acModo" value="desviar"> 🏃 Atravessar sem tocar nos obstáculos móveis</label>
-            <div class="dim">Radar local de 15 quadrados: prevê linhas retas nos próximos 300 ms e reavalia o destino de cada passo. Use apenas em quartos que permitem automação.</div>
+            <div class="dim ac-radar">Radar de 15 quadrados · aprendizado de 3 minutos · previsão de 300 ms. Use apenas em quartos que permitem automação.</div>
+            <label class="acop"><input type="radio" name="acModo" value="bang"> 🎯 Bang Bang</label>
+            <div class="dim ac-bang" hidden>Continua clicando no cursor. Envia Ctrl ao detectar outro avatar alinhado à frente (até 15 quadrados). Use apenas em quartos que permitem automação.</div>
             <div class="actions acpts"><button data-a="autoMarcar">📍 marcar no jogo</button><button class="primary" data-a="autoPronto" hidden>✓ pronto</button><button data-a="autoLimpar">limpar pontos</button><span class="acptsinfo dim"></span></div>
           </div>
           <div class="cncard">
@@ -14242,8 +14274,8 @@
     duplo: false, pontos: [], idx: 0, voltas: 0, limiteMin: 0, espera: 0, comecaEm: 0, msg: '' };
   const ACW = { modo: null, ms: null, vezes: null, espera: null };
   const AC_MODOS = { mouse: '🖱 onde o mouse estiver', ponto: '📍 sempre no mesmo ponto', seq: '🔁 sequência de pontos', mobi: '🪑 usar um mobi (o clique duplo)', andar: '🚶 andar entre 2 quadrados',
-    desviar: '🏃 atravessar desviando dos mobis que se mexem' };
-  const AC_TELA = (modo) => modo === 'mouse' || modo === 'ponto' || modo === 'seq'; // cliques na tela (os outros vão como pacote)
+    desviar: '🏃 atravessar desviando dos mobis que se mexem', bang: '🎯 Bang Bang' };
+  const AC_TELA = (modo) => modo === 'mouse' || modo === 'ponto' || modo === 'seq' || modo === 'bang'; // cliques na tela (os outros vão como pacote)
   const acMin = (modo, duplo) => (AC_TELA(modo) ? (duplo ? 400 : 300) : 500);
   const AC_CFG_KEY = 'copiadorDeQuarto.autoclick.v1';
   const AC_CFG = Object.assign({ modo: 'mouse', duplo: false, valor: 1, unidade: 's', vezes: 0, limite: 0, espera: 3 }, store.get(AC_CFG_KEY) || {});
@@ -14267,6 +14299,7 @@
     return m ? parseInt(m[1], 10) : null;
   }
   function acModoDe(t) {
+    if (/bang\s*bang/.test(t)) return 'bang';
     if (/mouse|cursor|ponteiro|seta|onde (eu )?(estiver|estou|passar|apontar)/.test(t)) return 'mouse';
     if (/mesmo (ponto|lugar)|ponto fixo|lugar fixo|posicao fixa|um ponto/.test(t)) return 'ponto';
     if (/andar|anda\b|caminhar|anti.?(afk|ausente)|ausente|afk/.test(t)) return 'andar';
@@ -14325,7 +14358,7 @@
     AC.limiteMin = Math.max(0, Number(extra.limiteMin) || 0);
     AC.espera = Math.max(0, Math.min(30, Number(extra.espera) || 0));
     AC.q1 = null; AC.q2 = null; AC.id = null;
-    if (modo === 'mouse' || modo === 'seq') { acComeca(); return; }
+    if (modo === 'mouse' || modo === 'seq' || modo === 'bang') { acComeca(); return; }
     if (modo === 'ponto') {
       if (AC.pontos.length) { AC.pontos = AC.pontos.slice(0, 1); acComeca(); return; }
       AC.pick = 'ponto';
@@ -14439,14 +14472,16 @@
     r.querySelectorAll('input[name="acTipo"]').forEach((i) => { i.disabled = !tela || AC.on; });
     r.querySelector('.acvu').textContent = modo === 'seq' ? 'voltas na sequência' : 'vezes';
     const dv = modo === 'desviar';
-    r.querySelector('.ac-delay').hidden = dv;
-    for (const sel of ['.acint', '.acrep']) r.querySelector(sel).classList.toggle('off', dv);
+    r.querySelector('.ac-delay').hidden = dv || modo === 'bang';
+    r.querySelector('.ac-radar').hidden = !dv;
+    r.querySelector('.ac-bang').hidden = modo !== 'bang';
+    for (const sel of ['.acint', '.acrep', '.actipo']) if(dv) r.querySelector(sel).hidden = true; else r.querySelector(sel).hidden = false;
     r.querySelectorAll('.ac-standard input, .ac-standard select').forEach((i) => { if (i.name !== 'acTipo') i.disabled = AC.on || (dv && !!i.closest('.acint, .acrep')); });
     r.querySelector('[data-a="autoIniciar"]').disabled = AC.on;
     r.querySelector('[data-a="autoParar"]').disabled = !AC.on && !AC.pick;
     r.querySelector('.ac-mstate').textContent = AC.pick ? 'Marcando' : AC.on ? (Date.now() < AC.comecaEm ? 'Preparando' : 'Ativo') : 'Parado';
     r.querySelector('.ac-mcount').textContent = String(AC.modo === 'desviar' && AC.dv ? AC.dv.passos : AC.modo === 'seq' ? AC.voltas : AC.feitos || 0);
-    r.querySelector('.ac-mtime').textContent = acSeg(AC.on ? AC.ms : Math.max(acMin(AC_CFG.modo, AC_CFG.duplo), acMsDoCfg(AC_CFG) || 1000));
+    r.querySelector('.ac-mtime').textContent = dv ? 'Radar 35 ms' : acSeg(AC.on ? AC.ms : Math.max(acMin(AC_CFG.modo, AC_CFG.duplo), acMsDoCfg(AC_CFG) || 1000));
     const st = r.querySelector('.acst');
     let t = AC.msg || 'Parado. Escolha onde clicar e clique em ▶ Começar.';
     if (AC.on && AC.modo === 'colorindo') { t = '🎨 Colorindo ativo na aba Colorindo.'; }
@@ -14464,6 +14499,8 @@
             `${d.passos} ${d.passos === 1 ? 'passo confirmado' : 'passos confirmados'}` + (d.voltas ? ` · voltou ao começo ${d.voltas}×` : '') + (d.status ? ' · '+d.status : '') + (d.ameaca!=null ? ' · risco em '+d.ameaca.toFixed(1)+'s' : '')
           : `▶ ${AC_MODOS[AC.modo]}: ${conta}, a cada ${acSeg(AC.ms)}` + (AC.fora ? ` · ${AC.fora} fora do quarto` : '');
     }
+    if(AC.modo==='bang'&&AC.bb)t += ' · Ctrl enviados: '+AC.bb.shots+' · '+AC.bb.status;
+    if(!AC.on&&AC.modo==='desviar'&&AC.dv)t += ' · móveis no radar: '+AC.dv.mexendo;
     st.textContent = t;
     st.classList.toggle('on', AC.on);
   }
@@ -14503,9 +14540,10 @@
     AC.idx = 0;
     AC.voltas = 0;
     AC.room = S.room.id;
-    AC.comecaEm = Date.now() + (AC.modo === 'desviar' ? 0 : AC.espera * 1000);
+    AC.comecaEm = Date.now() + ((AC.modo === 'desviar' || AC.modo === 'bang') ? 0 : AC.espera * 1000);
     AC.inicio = AC.comecaEm;
     AC.msg = '';
+    AC.bb = { shots: 0, target: null, last: -Infinity, status: 'Aguardando alinhamento' };
     const gen = ++AC.gen;
     if (AC.modo === 'mobi') {
       const o = S.floor.get(AC.id);
@@ -14548,6 +14586,37 @@
     el.dispatchEvent(new W.MouseEvent('click', { ...base, buttons: 0, detail: 1 }));
     return true;
   }
+  // Bang Bang: reação ao pacote de posição, independente do intervalo dos cliques.
+  // Direções Nitro: N, NE, E, SE, S, SW, W, NW.
+  const BB_DIRS=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
+  function bbCheck(){
+    if(!AC.on||AC.modo!=='bang'||!AC.bb||Date.now()<AC.comecaEm||document.hidden||S.room.id!==AC.room||!S.liberado||S.bloqueado||!connected())return;
+    const me=S.floorObs.units.get(S.floorObs.me),bb=AC.bb;
+    if(!me||!Number.isInteger(me.dir)||!BB_DIRS[me.dir])return;
+    const active=document.activeElement;
+    if(active&&(active.matches('input,textarea,select')||active.isContentEditable||active.shadowRoot?.activeElement))return;
+    const [dx,dy]=BB_DIRS[me.dir];
+    const rows=(S.room.heightmap||'').split(/\r\n?|\n/);
+    let target=null,dist=Infinity;
+    for(const [id,u] of S.floorObs.units){
+      if(id===S.floorObs.me||u.type!==1||Math.abs((u.z||0)-(me.z||0))>0.6)continue;
+      const x=u.x-me.x,y=u.y-me.y,n=x*dx+y*dy,d=Math.max(Math.abs(x),Math.abs(y));
+      if(n<=0||x*dy!==y*dx||d>15||d>=dist)continue;
+      let clear=true;
+      for(let j=1;j<=d;j++){const row=rows[me.y+dy*j],v=row&&row[me.x+dx*j];if(!v||v.toLowerCase()==='x'){clear=false;break;}}
+      if(clear){target=id;dist=d;}
+    }
+    if(target==null){bb.target=null;bb.status='Aguardando alinhamento';return;}
+    bb.status='Avatar alinhado';
+    if(bb.target===target||Date.now()-bb.last<200)return;
+    const el=document.elementFromPoint(MOUSE.x??-1,MOUSE.y??-1);
+    if(!el||el.tagName!=='CANVAS')return;
+    bb.target=target;bb.last=Date.now();
+    const opts={key:'Control',code:'ControlLeft',keyCode:17,which:17,bubbles:true,cancelable:true,composed:true,location:1};
+    el.dispatchEvent(new W.KeyboardEvent('keydown',{...opts,ctrlKey:true}));
+    el.dispatchEvent(new W.KeyboardEvent('keyup',{...opts,ctrlKey:false}));
+    bb.shots++;bb.status='Ctrl enviado';
+  }
   async function acLoop(gen) {
     while (AC.on && AC.gen === gen && Date.now() < AC.comecaEm) { // "começar depois de X s"
       renderAc();
@@ -14566,11 +14635,12 @@
       }
       const mudo = (S.mutedUntil || 0) - Date.now();
       if (pacote && mudo > 0) { await sleep(Math.min(5000, mudo + 100)); continue; }
+      if (AC.modo === 'bang') bbCheck();
       let ok = true;
       if (AC.modo === 'mobi') send(OUT.USE, (w) => w.int(AC.id).int(0));
       else if (AC.modo === 'andar') { const q = AC.feitos % 2 ? AC.q2 : AC.q1; send(OUT.WALK, (w) => w.int(q.x).int(q.y)); }
       else {
-        const pt = AC.modo === 'mouse' ? MOUSE : AC.modo === 'ponto' ? AC.pontos[0] : AC.pontos[AC.idx % AC.pontos.length];
+        const pt = (AC.modo === 'mouse' || AC.modo === 'bang') ? MOUSE : AC.modo === 'ponto' ? AC.pontos[0] : AC.pontos[AC.idx % AC.pontos.length];
         ok = cliqueNoJogo(pt && pt.x, pt && pt.y);
         if (ok && AC.duplo) {
           await sleep(80);
