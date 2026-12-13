@@ -6,8 +6,9 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "check": "node --check index.js",
-    "build": "node --check index.js"
+    "check": "node --check index.js && node --check copiador-de-quarto.user.js && node --check copiador-claude.user.js && node --check chat-vinipetter.user.js",
+    "build": "npm run check",
+    "check:release": "node scripts/check-release.js"
   },
   "engines": {
     "node": ">=18"
