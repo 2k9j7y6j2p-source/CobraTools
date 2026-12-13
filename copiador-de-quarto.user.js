@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.1.7
+// @version      3.1.8
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.7
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.7
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.8
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.8
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.1.7';
+  const VERSION = '3.1.8';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1027,6 +1027,9 @@
   // Cobra Live: mostra apenas estados observados, sem pedir credenciais.
   let entryCard = null, entryShadow = null, entryState = '', entryHide = null, entryStartedAt = 0;
   function showWelcome() {
+    try { showWelcomeCard(); } catch (e) { console.warn(TAG, 'Boas-vindas indisponíveis:', e.message); }
+  }
+  function showWelcomeCard() {
     if (typeof document === 'undefined' || !document.body) return;
     if (S.bloqueado) { if (entryCard) entryCard.hidden = true; return; }
     if (!entryCard) {
@@ -1532,7 +1535,12 @@
     ws.addEventListener('open', () => { if (S.ws === ws) { showWelcome(); scheduleRender(); } });
     ws.addEventListener('close', () => {
       st.buf = new Uint8Array(0);
-      if (S.ws === ws) { if (job) pasteLog('✗ A conexão com o hotel caiu.'); showWelcome(); sessionIdentitySeen = false; scheduleRender(); }
+      if (S.ws === ws) {
+        if (job) pasteLog('✗ A conexão com o hotel caiu.');
+        if (RR.on || RR.ligando || RR.comprando) rrDesligar('conexão encerrada');
+        if (AC.on || AC.pick) acPara('conexão encerrada');
+        showWelcome(); sessionIdentitySeen = false; scheduleRender();
+      }
     });
     mountUI();
     showWelcome();
@@ -2747,7 +2755,7 @@
   const RR = Object.assign(
     { on: false, qtd: 1, intervalo: 1000, limite: 0, soAvisar: false, jaTem: false, fechaAnuncio: true, abasNovas: true, conhecidas: null, alvo: { tipo: 'nome', texto: RR_ABAS_PADRAO }, base: {}, gasto: 0, ligouEm: 0 },
     store.get(RAROS_KEY) || {},
-    { rodando: false, paginas: [], todas: [], indiceEm: 0, republicou: false, olhadas: 0, ultima: 0, fila: [], comprando: false,
+    { on: false, rodando: false, ligando: false, generation: 0, atual: null, paginas: [], todas: [], indiceEm: 0, republicou: false, olhadas: 0, ultima: 0, fila: [], comprando: false,
       proxCompra: 0, log: [], erro: '', falhou: '', aviso: '', vistas: {}, compras: [], acorda: null, todasVer: 0, pubEm: 0, fechados: 0,
       novas: {}, velhos: null, tempo: 0, tempos: [], tempoIdx: 0, tempoPg: {}, medida: null, medindo: false });
   // quem guardou a aba padrão antiga ("raro", "raros, edição limitada") passa para a nova (com as abas "black")
@@ -2897,7 +2905,7 @@
       return;
     }
     if (kind === 'userInfo') { // conectou de novo (o hotel voltou): a vigia continua de onde parou
-      if (RR.on) setTimeout(() => { if (RR.on && !RR.rodando && connected()) { rrLog(`Conectado: continuo vigiando ${rrAlvoTxt()}`); rrLoop(); rrCompra(); } }, 1500);
+      if (RR.on && !RR.rodando) rrDesligar('nova sessão: ligue novamente');
       rrVigiaAnuncios();
       return;
     }
@@ -2944,7 +2952,7 @@
     const pl = o.products.find((p) => p.limited);
     const resta = pl && pl.limitedLeft != null ? pl.limitedLeft : null;
     const ltdTxt = ltd ? ` · LTD${resta != null ? `, restam ${resta}` : ''}` : '';
-    const manual = RR.soAvisar || !(RR.qtd > 0);
+    const manual = RR.soAvisar || !(RR.qtd > 0) || o.points > 0; // pontos e diamantes exigem confirmação explícita
     const it = { id: ++rrSeq, pageId, offerId: o.offerId, nome, onde, preco, credits: o.credits || 0, points: o.points || 0, pointsType: o.pointsType,
       bundle: !!o.bundle && !ltd, por, ltd, resta, falta: manual ? 0 : Math.ceil(RR.qtd / por), veio: 0, tentou: 0, fim: manual ? 'espera' : '',
       quando: Date.now(), ms: 0, manual: false };
@@ -2973,9 +2981,13 @@
   function rrCompraUm(id) {
     const it = RR.compras.find((c) => c.id === Number(id));
     if (!it) throw new Error('esse item não está mais na lista');
-    if (RR.fila.includes(it)) return false;
+    if (!connected() || S.nivel !== 'total' || S.bloqueado || !S.liberado) throw new Error('Conexão e VIP completo necessários');
+    if (RR.atual === it || RR.fila.includes(it)) return false;
+    if (it.fim === 'semResposta') throw new Error('Compra sem confirmação. Confira o inventário e saldo antes de iniciar outra sessão.');
     if (!(RR.qtd > 0)) throw new Error('escolha quantos comprar de cada item (em ⚙ ajustes)');
-    Object.assign(it, { falta: Math.ceil(RR.qtd / it.por), fim: '', tentou: 0, quando: Date.now(), ms: 0, manual: true });
+    const vezes = Math.ceil(RR.qtd / it.por);
+    if (!W.confirm(`Comprar ${RR.qtd}x ${it.nome}? Custo previsto: ${rrPreco(vezes * it.credits, vezes * it.points, it.pointsType)}.`)) return false;
+    Object.assign(it, { falta: vezes, fim: '', tentou: 0, quando: Date.now(), ms: 0, manual: true });
     rrLog(`🛒 Comprando ${RR.qtd}x ${it.nome} (${it.preco} cada)`);
     RR.fila.push(it);
     rrCompra();
@@ -2986,51 +2998,62 @@
   async function rrCompra() {
     if (RR.comprando) return;
     RR.comprando = true;
+    const generation = RR.generation, socket = S.ws, account = S.me && S.me.id;
+    const valid = () => generation === RR.generation && connected() && S.ws === socket && (S.me && S.me.id) === account && S.nivel === 'total' && S.liberado && !S.bloqueado;
     try {
-      while (RR.fila.length && connected()) {
+      while (RR.fila.length && valid()) {
         const it = RR.fila.shift();
-        let qtd = it.bundle ? Math.min(it.falta, 99) : 1;
-        if (RR.limite > 0 && it.credits > 0) {
-          const cabe = Math.floor((RR.limite - RR.gasto) / it.credits);
-          if (cabe < 1) { it.fim = 'limite'; rrLog(`– ${it.nome}: parei no limite de ${RR.limite} moedas (comprei ${it.veio * it.por})`); continue; }
-          qtd = Math.min(qtd, cabe);
-        }
+        RR.atual = it;
         const espera = RR.proxCompra - Date.now();
         if (espera > 0) await sleep(espera);
-        if (!connected()) { RR.fila.unshift(it); break; }
+        if (!valid() || (!it.manual && !RR.on)) { it.fim = 'cancelado'; break; }
+        // Não misture respostas de compras do copiador e dos raros.
+        if (job) { it.fim = 'cancelado'; rrDesligar('outra tarefa em andamento'); break; }
+        let qtd = it.bundle ? Math.min(it.falta, 99) : 1;
+        if (!it.manual && it.points > 0) { it.fim = 'espera'; continue; }
+        if (!it.manual && !(RR.limite > 0)) { it.fim = 'limite'; rrDesligar('defina um orçamento'); break; }
+        if (RR.limite > 0 && it.credits > 0) {
+          const cabe = Math.floor((RR.limite - RR.gasto) / it.credits);
+          if (cabe < 1) { it.fim = 'limite'; rrDesligar('orçamento atingido'); break; }
+          qtd = Math.min(qtd, cabe);
+        }
+        if (!(qtd > 0)) { it.fim = 'cancelado'; continue; }
         const p = waitFor(PURCHASE_KINDS, null, 4000);
         send(OUT.PURCHASE, (w) => w.int(it.pageId).int(it.offerId).str('').int(qtd));
         RR.proxCompra = Date.now() + RR_PAUSA_COMPRA;
-        const r = await p;
-        if (r && r.kind === 'purchaseOk') {
+        const result = await p;
+        const sameSession = S.ws === socket && (S.me && S.me.id) === account;
+        if (result && result.kind === 'purchaseOk' && sameSession) {
           if (!it.ms) it.ms = Date.now() - it.quando;
-          it.falta -= qtd;
-          it.veio += qtd;
-          it.tentou = 0;
-          RR.gasto += qtd * it.credits;
-          rrSalva();
-          if (it.falta > 0) RR.fila.push(it);
+          it.falta -= qtd; it.veio += qtd; it.tentou = 0;
+          RR.gasto += qtd * it.credits; rrSalva();
+          if (it.falta > 0 && valid() && (it.manual || RR.on)) RR.fila.push(it);
           else {
-            it.fim = 'ok';
-            rrLog(`✓ Comprei ${it.veio * it.por}x ${it.nome} (a 1ª compra saiu ${rrSeg(it.ms)} depois de ${it.manual ? 'você clicar' : 'eu ver o item'})`);
-            toast(`💎 Comprei ${it.veio * it.por}x ${it.nome}`, false, 4000);
+            it.fim = it.falta > 0 ? 'cancelado' : 'ok';
+            rrLog('✓ Compra confirmada: ' + it.veio * it.por + 'x ' + it.nome);
           }
-        } else if (!r) { // sem resposta (lag ou compra rápida demais): tenta de novo
-          if (++it.tentou < 4) RR.fila.unshift(it);
-          else { it.fim = 'semResposta'; rrLog(`✗ ${it.nome}: o hotel não respondeu à compra (comprei ${it.veio * it.por})`); }
-        } else if (r.kind === 'notEnoughBalance') {
+        } else if (!result || !sameSession) {
+          // Um timeout não prova que o hotel não comprou. Repetir pode gastar duas vezes.
+          it.fim = 'semResposta';
+          rrDesligar('compra sem confirmação; confira inventário e saldo');
+          rrLog('Compra sem confirmação: ' + it.nome + '. Não será reenviada automaticamente.');
+          toast('Confira inventário e saldo antes de comprar novamente.', true, 6000);
+        } else if (result.kind === 'notEnoughBalance') {
           it.fim = 'saldo';
-          rrLog(`✗ Acabaram as moedas: ${it.nome} parou em ${it.veio * it.por}` + (RR.fila.length ? `; cancelei ${RR.fila.length} item(ns) da fila` : ''));
-          for (const x of RR.fila) x.fim = 'saldo';
-          RR.fila.length = 0;
-          toast('💎 Sem moedas para comprar mais', true, 5000);
+          rrDesligar('saldo insuficiente');
+          toast('Saldo insuficiente. Compras pausadas.', true, 5000);
         } else {
-          it.fim = r.kind;
-          rrLog(`✗ ${it.nome}: ${PURCHASE_ERRORS[r.kind] || r.kind}` + (it.veio ? ` (comprei ${it.veio * it.por})` : ''));
+          it.fim = result.kind;
+          rrLog('✗ ' + it.nome + ': ' + (PURCHASE_ERRORS[result.kind] || result.kind));
         }
+        RR.atual = null;
         rrRender();
       }
-    } catch (e) { rrLog('Erro na compra: ' + e.message); } finally { RR.comprando = false; rrRender(); }
+    } catch (e) {
+      if (RR.atual) RR.atual.fim = 'semResposta';
+      rrDesligar('falha no envio ou na confirmação');
+      rrLog('Erro na compra: ' + e.message);
+    } finally { RR.atual = null; RR.comprando = false; rrRender(); }
   }
   function rrDorme(ms) {
     return new Promise((resolve) => {
@@ -3066,11 +3089,21 @@
     } catch (e) { RR.erro = e.message; } finally { RR.rodando = false; rrRender(); }
   }
   async function rrLigar(confirmar = (m) => W.confirm(m)) {
+    if (RR.ligando || RR.comprando || RR.rodando) throw new Error('Aguarde a tarefa anterior terminar');
+    RR.ligando = true;
+    const generation = ++RR.generation;
+    rrRender();
+    try { return await rrPreparar(confirmar, generation); }
+    finally { RR.ligando = false; rrRender(); }
+  }
+  async function rrPreparar(confirmar, generation) {
     if (S.nivel !== 'total') throw new Error(`sua conta não tem a compra rápida. ${CONTATO}`);
     if (!connected()) throw new Error('abra o hotel primeiro (eu olho o catálogo pela conexão do jogo)');
     if (RR.on) return true;
     if (RR.alvo.tipo === 'nome' && !rrNomes(RR.alvo.texto).length) throw new Error('escreva o nome das abas (ex.: raros, edição limitada)');
     if (!(RR.qtd > 0) && !RR.soAvisar) throw new Error('escolha quantos comprar de cada item');
+    if (!RR.soAvisar && !(RR.limite > 0)) throw new Error('Defina um orçamento em moedas ou escolha o modo manual');
+    const socket = S.ws, account = S.me && S.me.id;
     const pags = await rrIndice();
     if (RR.alvo.tipo === 'id' && !pags.length) throw new Error('essa aba não está mais no catálogo: escolha de novo');
     await Promise.all(pags.map((p) => rrOlha(p.id)));
@@ -3095,7 +3128,8 @@
       gastaAgora = n > 0;
     }
     // ela pediu sem perguntar: o botão já é a ordem. Só confirmo quando vou gastar na hora com o que já está na aba.
-    if (gastaAgora && !confirmar(msg + '\n\nLigar?')) return false;
+    if (!RR.soAvisar && !confirmar(msg + '\n\nItens com pontos ou diamantes exigem confirmação manual. Ligar?')) return false;
+    if (generation !== RR.generation || !connected() || S.ws !== socket || (S.me && S.me.id) !== account || !S.liberado || S.bloqueado || S.nivel !== 'total') return false;
     rrLog(msg.split('\n')[0]);
     RR.base = {};
     if (!RR.jaTem) for (const p of pags) RR.base[p.id] = RR.vistas[p.id] ? [...new Set(RR.vistas[p.id].map(rrAss))] : null;
@@ -3115,8 +3149,10 @@
     return true;
   }
   function rrDesligar(porque) {
-    if (!RR.on) return;
+    if (!RR.on && !RR.ligando && !RR.comprando && !RR.fila.length) return;
+    RR.generation++;
     RR.on = false;
+    for (const it of RR.fila) it.fim = 'cancelado';
     RR.fila = [];
     rrSalva();
     rrAcorda();
@@ -3134,8 +3170,10 @@
     const botoes = [...card.querySelectorAll('button, .btn, [role="button"]')];
     const alvo = botoes.find((b) => RR_BOTAO_FECHA.test((b.textContent || '').trim())) || card.querySelector('.nitro-card-header-close');
     if (!alvo) return false;
-    el.__rrFechado = true;
     const titulo = ((card.querySelector('.nitro-card-header-text') || {}).textContent || '').trim();
+    const mensagem = (card.textContent || '').trim();
+    if (!/cat[áa]logo.{0,80}(atualiz|novidad)|(?:atualiz|novidad).{0,80}cat[áa]logo/i.test(titulo + ' ' + mensagem) || /compr|pagamento|troca|confirm|senha|cr[ée]dito/i.test(mensagem)) return false;
+    el.__rrFechado = true;
     alvo.click();
     RR.fechados++;
     rrLog(`Fechei o anúncio do hotel${titulo ? ` “${titulo.slice(0, 60)}”` : ''}`);
@@ -3171,6 +3209,7 @@
     return true;
   }
   function rrConfig(o = {}) {
+    if ((RR.on || RR.ligando || RR.comprando) && Object.keys(o).length) rrDesligar('configuração alterada: ligue novamente');
     if ('qtd' in o) RR.qtd = Math.max(0, Math.min(500, Math.round(Number(o.qtd) || 0)));
     if ('intervalo' in o) RR.intervalo = Math.max(200, Math.min(60000, Number(o.intervalo) || 1000));
     if ('limite' in o) RR.limite = Math.max(0, Math.round(Number(o.limite) || 0));
@@ -7896,8 +7935,8 @@
           <div class="lvpad"><span class="dim">Clique no botão e pode deixar: eu fico lendo o catálogo nas abas
             <b>Raros</b>, <b>Edição Limitada</b> e <b>Black Friday</b> e, quando surgir algo novo, mostro o preço e compro na hora, sem perguntar
             (ou, no modo 👆, só mostro e você compra clicando no item).
-            Se surgir uma <b>aba nova</b> no catálogo (com qualquer nome), vigio ela também e compro o mobi que acabou de lançar.
-            O anúncio que o hotel mostra antes do raro eu fecho sozinho. Não precisa abrir o catálogo (com a vigia ligada, o catálogo do jogo fica pulando para essas abas).</span></div>
+            Se a opção de novas abas estiver ativa, também observo lançamentos nelas.
+            Defina um orçamento para compras automáticas. Ofertas com pontos ou diamantes pedem confirmação manual. O catálogo pode mudar de aba durante a vigia.</span></div>
           <div class="opts rrmodo"><span class="dim">quando aparecer mobi novo:</span>
             <label><input type="radio" name="rrModo" data-o="rrModoAuto"> 🤖 comprar todos automático</label>
             <label><input type="radio" name="rrModo" data-o="rrModoManual"> 👆 só mostrar o preço: eu compro clicando no item</label></div>
@@ -7916,7 +7955,7 @@
               <option value="2000">2 s</option><option value="5000">5 s</option></select></label>
           </div>
           <div class="opts">
-            <label>gastar no máximo <input type="number" data-o="rrLimite" min="0" step="1" style="width:76px"> moedas <span class="dim">(0 = sem limite)</span></label>
+            <label>gastar no máximo <input type="number" data-o="rrLimite" min="0" step="1" style="width:76px"> moedas <span class="dim">(obrigatório para modo automático)</span></label>
           </div>
           <div class="opts">
             <label><input type="checkbox" data-o="rrFecha"> fechar na hora o anúncio do hotel</label>
@@ -9069,7 +9108,7 @@
       return;
     }
     if (a === 'rrLiga') {
-      if (RR.on) { rrDesligar(); return; }
+      if (RR.on || RR.ligando || RR.comprando || RR.fila.length) { rrDesligar('parada manual'); return; }
       try { if (await rrLigar()) toast(`💎 Comprando raros: de olho n${rrAlvoTxt()}`); } catch (e) { toast(e.message, true, 5000); rrLog('✗ ' + e.message); }
       return;
     }
@@ -9728,8 +9767,9 @@
       sel.innerHTML = o.join('');
     }
     const liga = $('[data-a="rrLiga"]');
-    liga.textContent = RR.on ? '■ parar de comprar raros' : '▶ Comprar raros';
-    liga.className = (RR.on ? 'danger' : 'primary') + ' rrbig';
+    const ativo = RR.on || RR.ligando || RR.comprando || RR.fila.length > 0;
+    liga.textContent = ativo ? '■ Parar compras e vigia' : RR.soAvisar ? '▶ Vigiar raros' : '▶ Iniciar compras';
+    liga.className = (ativo ? 'danger' : 'primary') + ' rrbig';
     $('[data-a="rrTeste"]').disabled = !RR.on;
     const st = [];
     if (RR.on) {
@@ -9738,7 +9778,7 @@
       st.push(`${RR.soAvisar ? '👆 só mostro o item novo com o preço (você clica em comprar)' : `🤖 compro ${RR.qtd} de cada item novo`} · ${RR.olhadas} olhada(s)` +
         (RR.ultima ? ` · a última há ${String(((Date.now() - RR.ultima) / 1000).toFixed(1)).replace('.', ',')} s` : ''));
       if (RR.fechaAnuncio) st.push(`fecho o anúncio do hotel na hora${RR.fechados ? ` · ${RR.fechados} fechado(s)` : ''}`);
-      if (!RR.rodando) st.push(`<span class="bad">parada: o jogo desconectou. Volta sozinha quando você entrar no hotel de novo.</span>`);
+      if (!RR.rodando) st.push(`<span class="bad">parada: conexão encerrada ou tarefa finalizada. Ligue novamente.</span>`);
     } else st.push(`<span class="dim">desligada · vou vigiar ${esc(rrAlvoTxt())}</span>`);
     if (RR.gasto) st.push(`gasto desde que liguei: ${RR.gasto} moeda${RR.gasto === 1 ? '' : 's'}${RR.limite ? ` de ${RR.limite}` : ''}`);
     if (RR.erro) st.push(`<span class="bad">✗ ${esc(RR.erro)}</span>`);
@@ -9768,9 +9808,9 @@
     const lista = RR.compras.slice(0, 15).map((c) => {
       const vezes = Math.ceil(q / c.por);
       const total = rrPreco(vezes * c.credits, vezes * c.points, c.pointsType);
-      const naFila = RR.fila.includes(c);
+      const naFila = RR.fila.includes(c) || RR.atual === c;
       const sit = c.fim === 'espera' ? '' : c.fim ? `<b>${esc(fim[c.fim] || c.fim)}</b>` : '<span class="dim">comprando…</span>';
-      const botao = naFila || c.fim === '' ? '' : `<button class="${c.fim === 'espera' ? 'primary' : ''}" data-a="rrCompraUm" data-i="${c.id}">🛒 comprar ${q}${c.veio ? ' de novo' : ''} · ${esc(total)}</button>`;
+      const botao = naFila || c.fim === '' || c.fim === 'semResposta' ? '' : `<button class="${c.fim === 'espera' ? 'primary' : ''}" data-a="rrCompraUm" data-i="${c.id}">🛒 comprar ${q}${c.veio ? ' de novo' : ''} · ${esc(total)}</button>`;
       return `<div class="rrit"><b>${esc(c.nome)}</b> <span class="dim">${esc(c.onde || '')}</span><br>` +
         `💰 <b>${esc(c.preco || rrPreco(c.credits, c.points, c.pointsType))}</b>${c.por > 1 ? ` (vem ${c.por})` : ''}` +
         `${c.ltd ? ` · LTD${c.resta != null ? `, restam ${c.resta}` : ''}` : ''}${c.veio ? ` · comprei ${c.veio * c.por}` : ''} ${sit} ${botao}</div>`;
@@ -13322,7 +13362,7 @@
   }
   function acConfigura(modo, ms, vezes, extra = {}) {
     if (!AC_MODOS[modo]) throw new Error('escolha onde clicar');
-    if ((modo === 'mobi' || modo === 'andar' || modo === 'desviar') && (!connected() || S.room.id == null)) throw new Error('entre num quarto primeiro');
+    if (!connected() || S.room.id == null || !S.liberado || S.bloqueado) throw new Error('entre num quarto primeiro');
     if (modo === 'seq' && !AC.pontos.length) throw new Error('marque os pontos da sequência primeiro (📍 marcar no jogo)');
     acPara(null);
     AC.modo = modo;
@@ -13495,6 +13535,7 @@
     acComeca();
   }
   function acComeca() {
+    if (!connected() || S.room.id == null || S.bloqueado || !S.liberado) { acPara('entre num quarto primeiro'); return; }
     AC.pick = false;
     AC.on = true;
     AC.feitos = 0;
@@ -13516,7 +13557,7 @@
       acAviso(`🏃 Atravessando até x=${AC.dest.x} y=${AC.dest.y}, desviando dos mobis que se mexem. Esc ou F8 para parar.`);
     }
     renderAc();
-    (AC.modo === 'desviar' ? dvLoop(gen) : acLoop(gen)).catch((e) => acPara(e.message));
+    (AC.modo === 'desviar' ? dvLoop(gen) : acLoop(gen)).catch((e) => { if (AC.gen === gen) acPara(e.message); });
   }
   function acPara(motivo) {
     const estava = AC.on || AC.pick;
@@ -13551,7 +13592,8 @@
     }
     while (AC.on && AC.gen === gen) {
       const pacote = AC.modo === 'mobi' || AC.modo === 'andar';
-      if (pacote && (!connected() || S.room.id !== AC.room)) { acPara('você saiu do quarto'); return; }
+      if (!connected() || S.room.id !== AC.room || S.bloqueado || !S.liberado) { acPara('você saiu do quarto ou perdeu a conexão'); return; }
+      if (document.hidden) { acPara('aba em segundo plano'); return; }
       if (AC.modo === 'mobi' && !S.floor.has(AC.id)) { acPara('o mobi saiu do quarto'); return; }
       const teto = AC.ms < 1000 ? 30 : 180; // rápido: até 30 min; devagar: até 3 horas
       const maxMin = AC.limiteMin > 0 ? Math.min(AC.limiteMin, teto) : teto;
@@ -13567,8 +13609,13 @@
       else {
         const pt = AC.modo === 'mouse' ? MOUSE : AC.modo === 'ponto' ? AC.pontos[0] : AC.pontos[AC.idx % AC.pontos.length];
         ok = cliqueNoJogo(pt && pt.x, pt && pt.y);
-        if (ok && AC.duplo) { await sleep(80); cliqueNoJogo(pt.x, pt.y); } // 2 cliques em menos de 300 ms = clique duplo no jogo
-        if (AC.modo === 'seq') { AC.idx++; if (AC.idx % AC.pontos.length === 0) AC.voltas++; }
+        if (ok && AC.duplo) {
+          await sleep(80);
+          if (!AC.on || AC.gen !== gen) return;
+          if (!connected() || S.room.id !== AC.room || document.hidden) { acPara('sessão alterada'); return; }
+          ok = cliqueNoJogo(pt.x, pt.y);
+        }
+        if (ok && AC.modo === 'seq') { AC.idx++; if (AC.idx % AC.pontos.length === 0) AC.voltas++; }
       }
       if (ok) AC.feitos++; else AC.fora++;
       renderAc();
@@ -13647,7 +13694,7 @@
     const evita = new Map(); // quadrado → até quando evitar (o boneco não conseguiu entrar)
     while (AC.on && AC.gen === gen) {
       const agora = Date.now();
-      if (!connected() || S.room.id !== AC.room) { acPara('você saiu do quarto'); return; }
+      if (!connected() || S.room.id !== AC.room || S.bloqueado || !S.liberado || document.hidden) { acPara('quarto ou sessão alterada'); return; }
       const teto = AC.limiteMin > 0 ? Math.min(AC.limiteMin, 30) : 30;
       if (agora - AC.inicio > teto * 60000) { acPara(AC.limiteMin > 0 && AC.limiteMin <= 30 ? 'acabou o tempo que você escolheu' : 'passou de 30 minutos'); return; }
       const eu = S.floorObs.me != null && S.floorObs.units.get(S.floorObs.me);
