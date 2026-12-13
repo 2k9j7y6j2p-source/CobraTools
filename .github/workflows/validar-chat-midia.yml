@@ -1,0 +1,43 @@
+name: Validar chat e privacidade da mídia
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/validar-chat-midia.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: 2k9j7y6j2p-source/botdiscordcobrita
+          ref: d71f671a56564db157e0c43eddd83acd96fb3523
+          path: bot-source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validar os scripts do cliente
+        run: |
+          node --check copiador-de-quarto.user.js
+          node --check chat-vinipetter.user.js
+      - name: Conferir disponibilidade da proteção nos servidores (somente leitura)
+        shell: bash
+        run: |
+          for host in chatdoscrip.shardweb.app cobritabot.shardweb.app; do
+            code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 12 "https://$host/app-chat/midia/status" || true)"
+            echo "$host - HTTP $code (401 sem token indica a rota de proteção ativa)"
+          done
+      - name: Compilar e testar o backend de chat
+        working-directory: bot-source
+        run: |
+          npm ci --include=optional
+          npm run build
+          npx --no-install vitest run tests/appChat.test.ts tests/appImagens.test.ts tests/appPrivate.test.ts
