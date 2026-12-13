@@ -17,8 +17,8 @@ concurrency:
 
 jobs:
   publicar:
-    # Bloqueado até confirmar o ID correto e o subdomínio do portal.
-    if: ${{ github.ref == 'refs/heads/main' && github.event.inputs.confirmacao == 'PUBLICAR' && vars.COBRATOOLS_PORTAL_APP_ID != '' }}
+    # Destino confirmado pelo CLI: cobratools, nunca cobritabot.
+    if: ${{ github.ref == 'refs/heads/main' && github.event.inputs.confirmacao == 'PUBLICAR' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -108,7 +108,7 @@ jobs:
       - name: Autenticar e publicar com cliente oficial
         env:
           SHARDCLOUD_API_KEY: ${{ secrets.SHARDCLOUD_API_KEY }}
-          SHARDCLOUD_APP_ID: ${{ vars.COBRATOOLS_PORTAL_APP_ID }}
+          SHARDCLOUD_APP_ID: e4cbb2bb-f240-4ab4-add4-c201cbe7452a
         working-directory: .portal-deploy
         shell: bash
         run: |
@@ -152,7 +152,7 @@ jobs:
       - name: Diagnóstico do servidor em caso de falha
         if: failure()
         env:
-          SHARDCLOUD_APP_ID: ${{ vars.COBRATOOLS_PORTAL_APP_ID }}
+          SHARDCLOUD_APP_ID: e4cbb2bb-f240-4ab4-add4-c201cbe7452a
         shell: bash
         run: |
           if command -v shardcloud >/dev/null 2>&1; then
