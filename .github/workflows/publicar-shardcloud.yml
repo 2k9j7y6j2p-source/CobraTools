@@ -1,6 +1,10 @@
 name: Publicar CobraTools no Shard Cloud
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
   workflow_dispatch:
     inputs:
       confirmacao:
@@ -17,7 +21,8 @@ concurrency:
 
 jobs:
   publicar:
-    if: ${{ github.event.inputs.confirmacao == 'PUBLICAR' }}
+    # A publicação por push exige um pedido explícito no título do commit.
+    if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && github.event.inputs.confirmacao == 'PUBLICAR') || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'PUBLICAR PORTAL: '))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
