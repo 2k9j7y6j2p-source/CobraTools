@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.39
+// @version      3.2.40
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.39';
+  const VERSION = '3.2.40';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -14788,19 +14788,19 @@
     if(!best){bb.nearTarget=null;bb.nearStatus='Nenhum jogador próximo';return;}
     bb.nearStatus='Próximo: '+(best.u.name||'avatar');
     const now=Date.now();
-    // Select once per target. Re-clicking a stationary target can reset the body turn.
-    if(bb.nearTarget===best.id){bb.nearStatus='Seleção mantida: '+(best.u.name||'avatar');return;}
-    if(now-bb.nearAttempt<250)return;
+    // Repeat only on the selected avatar, never on an unrelated screen point.
+    if(now-bb.nearAttempt<bb.repeat)return;
+    if(bb.nearTarget===best.id&&bb.turnPending)return;
     bb.nearAttempt=now;
     if(bbNativeSelect(best.id)){
-      bb.nearLast=now;bb.nearTarget=best.id;bb.nearClicks++;bb.nearStatus='Avatar selecionado pelo renderizador';return;
+      bb.nearLast=now;bb.nearTarget=best.id;bb.nearClicks++;AC.feitos++;bb.nearStatus='Autoclick no avatar pelo renderizador';return;
     }
     if(!BB_CAL.model||BB_CAL.room!==S.room.id){
       bb.nearStatus='Renderizador inacessível; calibre o clique em 2 jogadores';return;
     }
     const {h,field}=BB_CAL.model,value=field==='id'?best.id:best.u.userId;
     if(!Number.isInteger(value)){bb.nearStatus='Identificador do alvo indisponível';return;}
-    send(h,w=>w.int(value));bb.nearLast=now;bb.nearTarget=best.id;bb.nearClicks++;bb.nearStatus='Clique aprendido enviado (sem confirmação)';
+    send(h,w=>w.int(value));bb.nearLast=now;bb.nearTarget=best.id;bb.nearClicks++;AC.feitos++;bb.nearStatus='Autoclick aprendido enviado (sem confirmação)';
   }
   const BB_INPUT={canvas:null,held:new Map(),testStatus:'',pointerTest:-Infinity,timing:null};
   function bbCanvas(){
@@ -14889,7 +14889,7 @@
     if(hovered){choice=hovered;bb.selectionMode='Prioridade do mouse';}
     else if(locked){choice=locked;bb.selectionMode='Mira fixada';}
     if(!choice){
-      bbReleaseAll();bb.target=null;bb.focusId=null;bb.turnPending=null;bb.aimUntil=0;bb.status='Nenhum alvo';bbNearClick(me,bb);return;
+      bbReleaseAll();bb.target=null;bb.focusId=null;bb.turnPending=null;bb.aimUntil=0;bb.status='Nenhum alvo';bbNearClick(me,bb);if(bb.near&&now-(bb.freeClickLast??-Infinity)>=AC.ms){bb.freeClickLast=now;if(cliqueNoJogo(MOUSE.x,MOUSE.y))AC.feitos++;else AC.fora++;}return;
     }
     const {id:target,u,d:dist,ray,pred,p}=choice;
     bb.targetName=u.name||String(target);
@@ -14942,7 +14942,7 @@
       }
       const mudo = (S.mutedUntil || 0) - Date.now();
       if (pacote && mudo > 0) { await sleep(Math.min(5000, mudo + 100)); continue; }
-      if (AC.modo === 'bang') {await sleep(100);continue;} // bbLoop is the only periodic Bang Bang driver
+      if (AC.modo === 'bang') {if(AC.vezes&&AC.feitos>=AC.vezes){acPara('terminei');return;}await sleep(100);continue;} // bbLoop owns all Bang Bang clicks and aim
       let ok = true;
       if (AC.modo === 'mobi') send(OUT.USE, (w) => w.int(AC.id).int(0));
       else if (AC.modo === 'andar') { const q = AC.feitos % 2 ? AC.q2 : AC.q1; send(OUT.WALK, (w) => w.int(q.x).int(q.y)); }
