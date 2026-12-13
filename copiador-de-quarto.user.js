@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.42
+// @version      3.2.43
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.42';
+  const VERSION = '3.2.43';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -14775,7 +14775,7 @@
     return false;
   }
   function bbMouseClickTick(bb,now){
-    if(!bb.near||now<(bb.clickPauseUntil??0)||now-(bb.freeClickLast??-Infinity)<bb.repeat)return;
+    if(!bb.near||now-(bb.freeClickLast??-Infinity)<bb.repeat)return;
     bb.freeClickLast=now;
     if(cliqueNoJogo(MOUSE.x,MOUSE.y)){AC.feitos++;bb.nearClicks++;}else AC.fora++;
   }
@@ -14926,7 +14926,7 @@
     if(!el){bb.status='Canvas não encontrado';return;}
     const sent=[];
     for(const k of bb.keys)if(bbPulse(el,k,bb.hold)){bb.shots++;sent.push(BB_KEYS[k].label);}
-    if(sent.length){bb.target=target;bb.last=Date.now();bb.clickPauseUntil=bb.last+Math.max(20,bb.hold);bb.status=sent.join(' + ')+' simulado por '+bb.hold+' ms';}
+    if(sent.length){bb.target=target;bb.last=Date.now();bb.status=sent.join(' + ')+' simulado por '+bb.hold+' ms';}
   }
   async function acLoop(gen) {
     while (AC.on && AC.gen === gen && Date.now() < AC.comecaEm) { // "começar depois de X s"
