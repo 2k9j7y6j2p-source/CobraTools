@@ -13,7 +13,7 @@ class El {
   set innerHTML(html) {
     // The test only needs elements queried by the isolated menu, not the game.
     this.children=[];
-    for(const name of ['cd-items','cd-clean','cd-search','cd-density','cd-empty','cd-close','cd-reset']) {
+    for(const name of ['cd-items','cd-clean','cd-search','cd-density','cd-theme','cd-display','cd-empty','cd-close','cd-reset']) {
       assert.ok(html.includes('class="'+name+'"'),name);
       const child=new El(); child.className=name; this.appendChild(child);
     }
@@ -98,4 +98,25 @@ test('favoritos, densidade, modo clássico e restauração persistem',()=>{
   assert.equal(next.host.dataset.cobraDensity,'comfort');
   assert.equal(next.host.dataset.cobraClean,'on');
   assert.deepEqual(next.values['copiadorDeQuarto.cleanFavorites.v1'],['build','wired']);
+});
+
+test('temas e tamanho de leitura persistem e restauram os padrões',()=>{
+  const t=setup();
+  assert.equal(t.host.dataset.cobraTheme,'cobra');
+  assert.equal(t.host.dataset.cobraDisplay,'normal');
+  const theme=t.dock.querySelector('.cd-theme');
+  theme.value='ocean';theme.fire('change');
+  assert.equal(t.host.dataset.cobraTheme,'ocean');
+  const display=t.dock.querySelector('.cd-display');
+  display.value='large';display.fire('change');
+  assert.equal(t.host.dataset.cobraDisplay,'large');
+  const next=setup(t.values);
+  assert.equal(next.host.dataset.cobraTheme,'ocean');
+  assert.equal(next.host.dataset.cobraDisplay,'large');
+  next.dock.querySelector('.cd-reset').click();
+  assert.equal(next.host.dataset.cobraTheme,'cobra');
+  assert.equal(next.host.dataset.cobraDisplay,'normal');
+  const invalid=setup({'copiadorDeQuarto.studioTheme.v1':'desconhecido','copiadorDeQuarto.studioDisplay.v1':'invalid'});
+  assert.equal(invalid.host.dataset.cobraTheme,'cobra');
+  assert.equal(invalid.host.dataset.cobraDisplay,'normal');
 });
