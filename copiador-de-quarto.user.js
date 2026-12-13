@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.1.2
+// @version      3.1.3
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.2
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.2
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.3
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.3
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.1.2';
+  const VERSION = '3.1.3';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -7434,7 +7434,39 @@
     .rvfala .rvv { display: block; font-size: 18px; font-weight: 700; color: #00800b; }
     .rvfala .rvl { display: block; font-size: 11px; font-weight: 700; color: #a35f00; }
     .rvfala .rvf { display: block; font-size: 10px; color: #6c757d; margin-top: 1px; }
-  `;
+  
+    /* Cobra Design 3.1.3 — visual only, inside the existing shadow root */
+    :host {
+      --bg: #101e16; --bg2: #172a1e; --card: #15251b; --line: #345340;
+      --fg: #eff8f1; --hi: #8af5a5; --dim: #b0c9b8; --mute: #91ac99;
+      --glow: none; --r: 12px;
+    }
+    .panel { border-radius: 18px; background: var(--bg); color: var(--fg);
+      font-size: 13px; line-height: 1.5; box-shadow: 0 16px 48px #0008; backdrop-filter: none; }
+    .panel header { background: linear-gradient(110deg,#213d2b,#14251a); border-radius: 17px 17px 0 0; padding: 12px 14px; }
+    .panel .hd { font-size: 14px; letter-spacing: .1px; text-shadow: none; }
+    .panel .hd .ver { color: var(--dim); }
+    .panel .actions { gap: 7px; }
+    .panel .actions button, .panel .lvpad button, .panel .opts button, .panel .lvbox button {
+      border-radius: 9px; min-height: 30px; padding: 5px 10px; }
+    .panel .tabs { gap: 5px; }
+    .panel .tabs button { border-radius: 9px; padding: 6px 9px; }
+    .panel .tabs button[aria-selected="true"] { background: #294d34; border-color: #609e73; color: #eaffee; }
+    .panel input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), .panel select, .panel textarea {
+      border-radius: 8px; min-height: 29px; }
+    .panel button:focus-visible, .panel input:focus-visible, .panel select:focus-visible, .panel textarea:focus-visible, .panel a:focus-visible, .fab:focus-visible {
+      outline: 2px solid #8af5a5; outline-offset: 2px; }
+    .panel .height, .panel .lvbox, .panel .floorbox, .panel .cncard { border-radius: 12px; }
+    .panel th { background: #1a3022; color: #b0c9b8; font-weight: 650; }
+    .panel td { border-bottom-color: #294435; }
+    .panel .body, .panel .cnview, .panel .wguia, .panel .vipview { scrollbar-color: #547961 #132319; scrollbar-width: thin; }
+    .panel .vipcurrent { border: 1px solid #967b42; background: #2b271a; color: #ffe2a0; border-radius: 10px; padding: 9px; margin-bottom: 8px; }
+    .panel .vipmsg { text-shadow: none; }
+    .panel .vipcurrent + a { color: #8af5a5; }
+    @media (prefers-reduced-motion: reduce) {
+      .panel *, .fab { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+`;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
