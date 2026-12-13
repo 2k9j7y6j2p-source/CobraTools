@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.46
+// @version      3.2.47
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.46';
+  const VERSION = '3.2.47';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1497,8 +1497,9 @@
       
       // 👁 :up negativo: o colocar vira uma prévia só na sua tela, até confirmar
       if(!ownSend&&AC.on&&AC.modo==='bang'&&AC.bb?.clickDispatch){
-        const me=bbOwnUnit(),tap=walkOf(data)||tapOf(data);
+        const bb=AC.bb,me=bbOwnUnit(),walk=walkOf(data),tap=walk||tapOf(data);
         if(me&&tap&&tap.x===me.x&&tap.y===me.y)return undefined;
+        if(walk&&bb.clickDispatch==='avatar'&&bbKeepWalking(bb,me,Date.now()))return undefined;
       }
       if (!ownSend && !npLivre && !S.bloqueado) { try { npSel(data); if (plwChao(data) || plPega(data, ws) || npPega(data, ws) || npClique(data) || npMexe(data, ws)) return undefined; } catch (e) { console.warn(TAG, e); } }
       if (S.rec) { try { recordOut(data); } catch (_) { /* ignorado */ } }
@@ -1537,6 +1538,11 @@
         if (walk) {
           if (AC.on && AC.modo === 'colorindo') acPara('movimento manual');
           S.lastWalk = { ...walk, t: Date.now() };
+          if(AC.on&&AC.modo==='bang'&&AC.bb&&AC.bb.clickDispatch!=='avatar'){
+            const bb=AC.bb,me=bbOwnUnit();
+            bb.groundWalk=me&&walk.x===me.x&&walk.y===me.y?null:{...walk,room:S.room.id,t:Date.now()};
+            bb.groundWalkSeq=(bb.groundWalkSeq||0)+1;
+          }
           // Preencher área: o clique marca um canto e o boneco não anda.
           if ((CNA.modo === 'canto1' || CNA.modo === 'canto2') && S.room.id != null) { try { cnaCanto(walk.x, walk.y); } catch (_) { /* ignorado */ } return undefined; }
           // Modo marcador: o clique vira um ponto da área e o boneco não anda.
@@ -8794,7 +8800,7 @@
               <div class="dim">Radar de 10 ms + eventos de posição. Disparo imediato ao adquirir uma nova mira; repetição configurável. Jogadores aleatórios inclui aliados. Desmarque para usar apenas os nicks escolhidos.</div>
               <div class="acrow"><label><input type="checkbox" data-o="bbAim"> Mirar e prever movimentos nas 8 direções</label></div>
               <div class="act">Clique de proximidade</div>
-              <div class="acrow" hidden><input type="checkbox" data-o="bbNear" checked></div><div class="dim">Autoclick contínuo no avatar ou na posição do mouse.</div>
+              <div class="acrow" hidden><input type="checkbox" data-o="bbNear" checked></div><div class="dim">Autoclick contínuo no chão e no adversário, preservando a caminhada.</div>
               <div class="acrow">Distância <select data-o="bbRange"><option value="1">1 quadrado</option><option value="2">2 quadrados</option><option value="3">3 quadrados</option></select></div>
               <div class="acrow" hidden><input data-o="bbCalNick" placeholder="Nick do jogador para calibrar"><button data-a="bbCal">Aprender clique</button></div>
               <div class="dim bbcalstatus" hidden>O clique tenta usar o renderizador. Se indisponível, calibre com dois jogadores diferentes.</div>
@@ -14824,22 +14830,39 @@
     }
     return null;
   }
+  // Keep the ground and avatar clicks independent. Never replace the ground tick.
+  function bbDispatchClick(bb,pt,kind){
+    if(!pt)return false;
+    bb.clickDispatch=kind;
+    try{return cliqueNoJogo(pt.x,pt.y);}finally{bb.clickDispatch=false;}
+  }
+  function bbKeepWalking(bb,me,now){
+    const dest=bb.groundWalk;
+    if(!me||!dest||dest.room!==S.room.id)return null;
+    if(dest.x===me.x&&dest.y===me.y){bb.groundWalk=null;return null;}
+    return now-dest.t<=10000?dest:null;
+  }
   function bbMouseClickTick(bb,now){
     if(now-(bb.freeClickLast??-Infinity)<bb.repeat)return;
     bb.freeClickLast=now;
     const me=bbOwnUnit(),target=bbGroundTarget(me,bb);
-    const canvas=bbCanvas();
-    // Prefer a real canvas click on the adversary; keep the original mouse
-    // autoclick working when this client does not expose avatar rectangles.
-    const pt=(target&&bbAvatarPoint(canvas,target.id))||MOUSE;
-    let clicked=false;
-    bb.clickDispatch=true;
-    try{clicked=cliqueNoJogo(pt.x,pt.y);}finally{bb.clickDispatch=false;}
-    if(clicked){
-      AC.feitos++;bb.nearClicks++;
-      bb.nearTarget=target?.id??null;
-      bb.nearStatus=pt===MOUSE?'Autoclick no mouse':'Autoclick no avatar: '+(target.u.name||target.id);
-    }else{AC.fora++;bb.nearStatus='Mouse fora do canvas';}
+    const canvas=bbCanvas(),pt=target&&bbAvatarPoint(canvas,target.id);
+    const priorWalkSeq=bb.groundWalkSeq||0;
+    let avatarClicked=false,groundClicked=false;
+    // Avatar first, ground last: the walking input must not be overwritten.
+    if(pt)avatarClicked=bbDispatchClick(bb,pt,'avatar');
+    const samePoint=pt&&Math.abs(pt.x-MOUSE.x)<2&&Math.abs(pt.y-MOUSE.y)<2;
+    if(!samePoint||!avatarClicked)groundClicked=bbDispatchClick(bb,MOUSE,'ground');
+    if(avatarClicked){AC.feitos++;bb.nearClicks++;bb.nearTarget=target.id;}
+    if(groundClicked){AC.feitos++;bb.groundClicks=(bb.groundClicks||0)+1;}
+    if(!avatarClicked&&!groundClicked)AC.fora++;
+    // If the avatar interaction canceled movement and the ground click did
+    // not produce a new WALK, restore only the user's existing destination.
+    const dest=bbKeepWalking(bb,bbOwnUnit(),now);
+    if(avatarClicked&&dest&&(bb.groundWalkSeq||0)===priorWalkSeq){
+      send(OUT.WALK,w=>w.int(dest.x).int(dest.y));
+    }
+    bb.nearStatus=avatarClicked?'Avatar + autoclick no chão':groundClicked?'Autoclick no chão':'Mouse fora do canvas';
   }
   function bbNearClick(me,bb,selectedId){
     if(!bb.near){bb.nearStatus='Desativado';return;}
