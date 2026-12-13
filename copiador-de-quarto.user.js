@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.31
+// @version      3.2.32
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.31';
+  const VERSION = '3.2.32';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -729,7 +729,10 @@
         break;
       case 'unitStatus':
         for (const u of d) {
-          S.floorObs.units.set(u.id, { ...S.floorObs.units.get(u.id), x: u.x, y: u.y, z: u.z, t: Date.now(), st: u.st, dir: u.dir, headDir: u.headDir });
+          const prev=S.floorObs.units.get(u.id),now=Date.now();
+          const moved=prev&&(prev.x!==u.x||prev.y!==u.y);
+          const motion=moved?{dx:Math.sign(u.x-prev.x),dy:Math.sign(u.y-prev.y),t:now,dt:now-(prev.moveT||prev.t||now)}:prev?.motion;
+          S.floorObs.units.set(u.id, { ...prev, x:u.x,y:u.y,z:u.z,t:now,st:u.st,dir:u.dir,headDir:u.headDir,motion,moveT:moved?now:prev?.moveT });
           // Sem a lista de quem está no quarto: o seu boneco é quem dá o último passo até onde você clicou.
           const lw = S.lastWalk;
           if (S.floorObs.me == null && lw && Date.now() - lw.t < 20000 && u.st && u.st.includes(`mv ${lw.x},${lw.y},`)) S.floorObs.me = u.id;
@@ -8784,7 +8787,7 @@
               <div class="acrow"><label><input type="checkbox" data-o="bbRandom"> Jogadores aleatórios (todos os outros avatares)</label></div>
               <div class="acrow">Oponentes <input type="text" data-o="bbNames" placeholder="Nicks separados por vírgula"></div>
               <div class="dim">Radar de 10 ms + eventos de posição. Disparo imediato ao adquirir uma nova mira; repetição configurável. Jogadores aleatórios inclui aliados. Desmarque para usar apenas os nicks escolhidos.</div>
-              <div class="acrow"><label><input type="checkbox" data-o="bbAim"> Mirar automaticamente nas 8 direções (inclui diagonais)</label></div>
+              <div class="acrow"><label><input type="checkbox" data-o="bbAim"> Mirar e prever movimentos nas 8 direções</label></div>
               <div class="act">Clique de proximidade</div>
               <div class="acrow"><label><input type="checkbox" data-o="bbNear"> Clicar automaticamente no oponente próximo</label></div>
               <div class="acrow">Distância <select data-o="bbRange"><option value="1">1 quadrado</option><option value="2">2 quadrados</option><option value="3">3 quadrados</option></select></div>
@@ -14297,8 +14300,9 @@
   const AC_TELA = (modo) => modo === 'mouse' || modo === 'ponto' || modo === 'seq' || modo === 'bang'; // cliques na tela (os outros vão como pacote)
   const acMin = (modo, duplo) => (AC_TELA(modo) ? (duplo ? 400 : 300) : 500);
   const AC_CFG_KEY = 'copiadorDeQuarto.autoclick.v1';
-  const AC_CFG = Object.assign({ modo: 'mouse', duplo: false, valor: 1, unidade: 's', vezes: 0, limite: 0, espera: 3, bbKeys: ['ctrl'], bbRepeat: 50, bbNames: '', bbNear: true, bbRange: 2, bbRandom: true, bbAim: true }, store.get(AC_CFG_KEY) || {});
+  const AC_CFG = Object.assign({ modo: 'mouse', duplo: false, valor: 1, unidade: 's', vezes: 0, limite: 0, espera: 3, bbKeys: ['ctrl'], bbRepeat: 50, bbNames: '', bbNear: true, bbRange: 3, bbRandom: true, bbAim: true }, store.get(AC_CFG_KEY) || {});
   if(!AC_CFG.bbTurboTest329){Object.assign(AC_CFG,{bbKeys:['ctrl'],bbRepeat:50,bbRandom:true,bbTurboTest329:true});store.set(AC_CFG_KEY,AC_CFG);}
+  if(!AC_CFG.bbClose332){Object.assign(AC_CFG,{bbRange:3,bbAim:true,bbRandom:true,bbClose332:true});store.set(AC_CFG_KEY,AC_CFG);}
   const acMsDoCfg = (c) => Math.round(Number(c.valor) * (c.unidade === 'ms' ? 1 : c.unidade === 'min' ? 60000 : 1000));
   const acMarcando = () => AC.pick === 'ponto' || AC.pick === 'marcar1' || AC.pick === 'marcarN';
   const acSeg = (ms) => (ms >= 60000 && ms % 60000 === 0 ? `${ms / 60000} min` : ms < 1000 ? `${ms} ms` : `${cnFmt(ms / 1000)} s`);
@@ -14512,7 +14516,7 @@
     r.querySelector('.ac-radar').hidden = !dv;
     r.querySelector('.ac-bang').hidden = modo !== 'bang';
     r.querySelector('.bbcalstatus').textContent = BB_CAL.status;
-    r.querySelector('.bbdiag').textContent = AC.bb ? `Avatares: ${AC.bb.seen||0} · alinhados: ${AC.bb.aligned||0}\nDireção: ${AC.bb.direction??'—'} · alvo: ${AC.bb.targetName||'—'}\nCtrl: ${AC.bb.status} · cliques: ${AC.bb.nearStatus||'—'}` : 'Inicie o Bang Bang para verificar.';
+    r.querySelector('.bbdiag').textContent = AC.bb ? `Avatares: ${AC.bb.seen||0} · alinhados: ${AC.bb.aligned||0}\nDireção: ${AC.bb.direction??'—'} · alvo: ${AC.bb.targetName||'—'}\nPrevisão: ${AC.bb.prediction||'—'} · giros: ${AC.bb.turns||0}\nCtrl: ${AC.bb.status} · cliques: ${AC.bb.nearStatus||'—'}` : 'Inicie o Bang Bang para verificar.';
     r.querySelector('.bbteststatus').textContent = BB_INPUT.testStatus;
     r.querySelector('[data-a="bbTestCtrl"]').disabled=AC.on;
     r.querySelector('[data-a="bbCal"]').disabled = AC.on;
@@ -14589,7 +14593,7 @@
     AC.bb = { shots: 0, nearClicks:0, nearLast:-Infinity, nearTarget:null, near:AC_CFG.bbNear!==false, range:[1,2,3].includes(+AC_CFG.bbRange)?+AC_CFG.bbRange:2, target: null, last: -Infinity, status: 'Aguardando alinhamento',
       keys: (Array.isArray(AC_CFG.bbKeys)?AC_CFG.bbKeys:['ctrl']).filter(k=>Object.hasOwn(BB_KEYS,k)).sort((a,b)=>(a==='ctrl'?-1:0)-(b==='ctrl'?-1:0)),
       repeat: [50,100,150,200,300,500].includes(+AC_CFG.bbRepeat)?+AC_CFG.bbRepeat:50,
-      random: AC_CFG.bbRandom!==false, aim:AC_CFG.bbAim!==false, aimLast:-Infinity, aimKey:null, aimUntil:0,
+      random: AC_CFG.bbRandom!==false, aim:AC_CFG.bbAim!==false, aimLast:-Infinity, aimKey:null, aimUntil:0, prediction:'—', turns:0,
       names: new Set(String(AC_CFG.bbNames||'').split(',').map(n=>n.trim().toLowerCase()).filter(Boolean)) };
     const gen = ++AC.gen;
     if (AC.modo === 'mobi') {
@@ -14638,6 +14642,30 @@
   // Bang Bang: reação ao pacote de posição, independente do intervalo dos cliques.
   // Direções Nitro: N, NE, E, SE, S, SW, W, NW.
   const BB_DIRS=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
+  // A previsão orienta o corpo, mas nunca autoriza um disparo sozinha.
+  function bbRay(me,p,rows){
+    const x=p.x-me.x,y=p.y-me.y,d=Math.max(Math.abs(x),Math.abs(y));
+    if(!Number.isInteger(d)||!d||d>15)return null;
+    const exact=!x||!y||Math.abs(x)===Math.abs(y);
+    if(!exact&&d>3)return null;
+    const dir=(Math.round(Math.atan2(x,-y)/(Math.PI/4))+8)%8;
+    if(rows.some(r=>r.length))for(let j=1;j<=d;j++){
+      const v=rows[me.y+Math.round(y*j/d)]?.[me.x+Math.round(x*j/d)];
+      if(!v||v.toLowerCase()==='x')return null;
+    }
+    return {dir,d,x:p.x,y:p.y,diagonal:dir%2===1,exact};
+  }
+  function bbPredict(u,now){
+    if(now-u.t>350)return null;
+    const m=/\bmv\s+(-?\d+),(-?\d+),(-?[\d.]+)/.exec(u.st||'');
+    if(m){
+      const x=+m[1],y=+m[2],z=+m[3];
+      if(Math.max(Math.abs(x-u.x),Math.abs(y-u.y))===1&&Math.abs(z-(u.z||0))<=.6)return {x,y,z,source:'próximo passo'};
+    }
+    const v=u.motion;
+    if(v&&now-v.t<=120&&v.dt>=30&&v.dt<=350&&(v.dx||v.dy))return {x:u.x+v.dx,y:u.y+v.dy,z:u.z,source:'movimento observado'};
+    return null;
+  }
   // Aprendizado explícito do clique de avatar: dois alvos distintos, mesmo formato
   // de pacote (um único inteiro), sem adivinhar o cabeçalho do hotel.
   const BB_CAL={room:null,samples:[],pending:null,model:null,status:'Calibre com dois jogadores diferentes, clicando manualmente em cada um.'};
@@ -14771,41 +14799,44 @@
     if(!me){bb.status='Avatar próprio não identificado';return;}
     if(bbTyping()){bb.status='Campo de texto em foco';return;}
     if(!Number.isInteger(me.dir)||!BB_DIRS[me.dir]){bb.status='Direção não recebida';bbNearClick(me,bb);return;}
-    const rows=(S.room.heightmap||'').split(/\r\n?|\n/);
-    let target=null,dist=Infinity,aimCandidate=null;
+    const rows=(S.room.heightmap||'').split(/\r\n?|\n/),now=Date.now();
+    let target=null,dist=Infinity,aimCandidate=null,bestScore=Infinity;
+    bb.prediction='—';
     for(const [id,u] of S.floorObs.units){
       if(id===S.floorObs.me||u.type!==1||Math.abs((u.z||0)-(me.z||0))>0.6)continue;
       if(!bb.random&&!bb.names.has(String(u.name||'').toLowerCase()))continue;
-      const x=u.x-me.x,y=u.y-me.y,d=Math.max(Math.abs(x),Math.abs(y));
-      if(!d||d>15)continue;
-      // Only a straight grid ray (including both diagonals) is a confirmed shot line.
-      if(x!==0&&y!==0&&Math.abs(x)!==Math.abs(y))continue;
-      const dx=Math.sign(x),dy=Math.sign(y),dir=BB_DIRS.findIndex(v=>v[0]===dx&&v[1]===dy);
-      let clear=true;
-      for(let j=1;j<=d;j++){const row=rows[me.y+dy*j],v=row&&row[me.x+dx*j];if(!v||v.toLowerCase()==='x'){clear=false;break;}}
-      if(!clear)continue;
-      if(!aimCandidate||d<aimCandidate.d)aimCandidate={id,u,dir,d};
-      if(dir===me.dir){bb.aligned++;if(d<dist){target=id;dist=d;}}
+      const ray=bbRay(me,u,rows),p=bbPredict(u,now),pred=p&&bbRay(me,p,rows);
+      if(ray&&ray.dir===me.dir){bb.aligned++;if(ray.d<dist){target=id;dist=ray.d;}}
+      // Close avatars first. Predict diagonal crossings only if no current close ray.
+      const candidate=ray||pred;
+      if(!candidate)continue;
+      const score=(candidate.d<=3?0:100)+candidate.d+(ray?0:0.25);
+      if(score<bestScore){bestScore=score;aimCandidate={id,u,ray:candidate,predicted:!ray,source:p?.source};}
     }
-    if(target==null){
+    if(target==null||(bb.aim&&aimCandidate&&aimCandidate.ray.d<=3&&dist>3)){
       bb.target=null;
       if(bb.aim&&aimCandidate){
-        const {id,u,dir}=aimCandidate,now=Date.now(),key=id+':'+u.x+','+u.y;
+        const {id,u,ray,predicted,source}=aimCandidate;
+        const key=id+':'+ray.dir;
         bb.targetName=u.name||String(id);
-        bb.status='Mirando direção '+dir+' · aguardando corpo';
-        if(now-bb.aimLast>=100&&(key!==bb.aimKey||now-bb.aimLast>=300)){
-          send(OUT.LOOK,w=>w.int(u.x).int(u.y));
-          bb.aimLast=now;bb.aimKey=key;bb.aimUntil=now+120;
+        bb.prediction=predicted?source:'posição atual';
+        bb.status='Girando '+(ray.diagonal?'na diagonal':'na direção '+ray.dir)+' · aguardando corpo';
+        // Keep ordinary mouse clicks from undoing the turn while tracking.
+        bb.aimUntil=now+150;
+        if(now-bb.aimLast>=50&&(key!==bb.aimKey||now-bb.aimLast>=180)){
+          // Exact unit vector ensures the LOOK request selects the intended grid direction.
+          const [dx,dy]=BB_DIRS[ray.dir];
+          send(OUT.LOOK,w=>w.int(me.x+dx).int(me.y+dy));
+          bb.aimLast=now;bb.aimKey=key;bb.turns++;
         }
-      }else{bb.status='Aguardando alinhamento';bb.aimUntil=0;}
-      bbNearClick(me,bb);return;
+      }else{bb.status='Aguardando alinhamento';bb.aimUntil=0;bbNearClick(me,bb);}
+      return;
     }
-    bb.aimUntil=0;
+    bb.aimUntil=now+80;
     bb.targetName=S.floorObs.units.get(target)?.name||String(target);
-    bb.status='Avatar alinhado';
-    // New alignment is independent of the repeat interval; keep a 10 ms global floor.
-    const elapsed=Date.now()-bb.last;
-    if(elapsed<10||(bb.target===target&&elapsed<bb.repeat)){bbNearClick(me,bb);return;}
+    bb.status='Corpo alinhado'+(dist<=3?' · perto':'');
+    const elapsed=now-bb.last;
+    if(elapsed<10||(bb.target===target&&elapsed<bb.repeat))return;
     const el=bbCanvas();
     if(!el){bb.status='Canvas não encontrado';return;}
     const sent=[];
