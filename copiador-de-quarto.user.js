@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.47
+// @version      3.2.48
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.47';
+  const VERSION = '3.2.48';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -8800,7 +8800,7 @@
               <div class="dim">Radar de 10 ms + eventos de posição. Disparo imediato ao adquirir uma nova mira; repetição configurável. Jogadores aleatórios inclui aliados. Desmarque para usar apenas os nicks escolhidos.</div>
               <div class="acrow"><label><input type="checkbox" data-o="bbAim"> Mirar e prever movimentos nas 8 direções</label></div>
               <div class="act">Clique de proximidade</div>
-              <div class="acrow" hidden><input type="checkbox" data-o="bbNear" checked></div><div class="dim">Autoclick contínuo no chão e no adversário, preservando a caminhada.</div>
+              <div class="acrow" hidden><input type="checkbox" data-o="bbNear" checked></div><div class="dim">Autoclick no chão e no adversário + sensor dos 8 blocos vizinhos.</div>
               <div class="acrow">Distância <select data-o="bbRange"><option value="1">1 quadrado</option><option value="2">2 quadrados</option><option value="3">3 quadrados</option></select></div>
               <div class="acrow" hidden><input data-o="bbCalNick" placeholder="Nick do jogador para calibrar"><button data-a="bbCal">Aprender clique</button></div>
               <div class="dim bbcalstatus" hidden>O clique tenta usar o renderizador. Se indisponível, calibre com dois jogadores diferentes.</div>
@@ -14842,6 +14842,29 @@
     if(dest.x===me.x&&dest.y===me.y){bb.groundWalk=null;return null;}
     return now-dest.t<=10000?dest:null;
   }
+  // Sensor: eight adjacent floor tiles around the current opponent.
+  function bbSensorTiles(me,u,rows,blocked){
+    if(!me||!u||!Number.isInteger(u.x)||!Number.isInteger(u.y))return [];
+    return BB_DIRS.map(([dx,dy])=>({x:u.x+dx,y:u.y+dy})).filter(q=>{
+      const v=rows[q.y]?.[q.x];
+      return !!v&&v.toLowerCase()!=='x'&&(q.x!==me.x||q.y!==me.y)&&!blocked.has(q.x+','+q.y);
+    });
+  }
+  function bbSensorStep(bb,me,target,now){
+    if(!me||!target||bbKeepWalking(bb,me,now))return false;
+    const rows=(S.room.heightmap||'').split(/\r\n?|\n/);
+    const tiles=bbSensorTiles(me,target.u,rows,dvBloqueado());
+    if(!tiles.length){bb.sensorDest=null;return false;}
+    if(now-(bb.sensorLast??-Infinity)<Math.max(120,bb.repeat))return false;
+    const prev=bb.sensorDest;
+    const same=(a,b)=>a&&b&&a.x===b.x&&a.y===b.y;
+    const keep=prev&&prev.id===target.id&&tiles.find(q=>same(q,prev));
+    const q=keep||tiles.sort((a,b)=>Math.max(Math.abs(a.x-me.x),Math.abs(a.y-me.y))-Math.max(Math.abs(b.x-me.x),Math.abs(b.y-me.y)))[0];
+    send(OUT.WALK,w=>w.int(q.x).int(q.y));
+    bb.sensorDest={...q,id:target.id};bb.sensorLast=now;
+    bb.sensorClicks=(bb.sensorClicks||0)+1;AC.feitos++;
+    return true;
+  }
   function bbMouseClickTick(bb,now){
     if(now-(bb.freeClickLast??-Infinity)<bb.repeat)return;
     bb.freeClickLast=now;
@@ -14862,7 +14885,8 @@
     if(avatarClicked&&dest&&(bb.groundWalkSeq||0)===priorWalkSeq){
       send(OUT.WALK,w=>w.int(dest.x).int(dest.y));
     }
-    bb.nearStatus=avatarClicked?'Avatar + autoclick no chão':groundClicked?'Autoclick no chão':'Mouse fora do canvas';
+    const sensed=bbSensorStep(bb,bbOwnUnit(),target,now);
+    bb.nearStatus=sensed?'Sensor: bloco '+bb.sensorDest.x+','+bb.sensorDest.y:avatarClicked?'Avatar + autoclick no chão':groundClicked?'Autoclick no chão':'Mouse fora do canvas';
   }
   function bbNearClick(me,bb,selectedId){
     if(!bb.near){bb.nearStatus='Desativado';return;}
