@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
 const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
-const lo=src.indexOf('  let cobraEnablePairBusy = false;');
+const lo=src.indexOf('  let cobraEnablePairBusy = false,');
 const hi=src.indexOf('  async function cnCreativeSend',lo);
 assert.ok(lo>=0&&hi>lo);
 function setup(options={}){
