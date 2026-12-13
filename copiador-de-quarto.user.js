@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.18
+// @version      3.2.19
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.18
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.18
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.19
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.19
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.18';
+  const VERSION = '3.2.19';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1051,7 +1051,7 @@
       entryCard.style.cssText = 'position:fixed;top:18px;right:18px;z-index:2147483647;pointer-events:none;max-width:calc(100vw - 36px);';
       entryShadow = entryCard.attachShadow({mode:'closed'});
       entryShadow.innerHTML = '<style>:host{font-family:system-ui,sans-serif}.live{width:min(310px,calc(100vw - 36px));box-sizing:border-box;color:#edf9ef;background:linear-gradient(135deg,#203f2b,#101e16 72%);border:1px solid #4d8761;border-radius:17px;padding:14px;box-shadow:0 12px 36px #0007;animation:arrive .25s ease-out}.head{display:flex;align-items:center;gap:12px}.logo{font-size:25px;display:grid;place-items:center;width:45px;height:45px;border-radius:13px;background:#315b3c}.brand{font-size:16px;font-weight:800;letter-spacing:.1px}.version{font-size:11px;color:#b8d3c0}.title{font-size:14px;font-weight:750;margin:12px 0 3px}.message{font-size:12px;line-height:1.55;color:#c1d9c8;overflow-wrap:anywhere}.track{height:4px;background:#31543c;border-radius:8px;overflow:hidden;margin-top:12px}.track:after{content:"";display:block;width:40%;height:100%;background:#8af5a5;border-radius:8px;animation:travel 1.4s ease-in-out infinite}.live[data-state="ready"] .track:after{width:100%;animation:none}.live[data-state="wait"] .track:after,.live[data-state="offline"] .track:after{width:100%;background:#e2bf79;animation:none}.pill{display:inline-block;font-size:10px;font-weight:700;color:#e3fbe8;background:#2c5237;border-radius:6px;padding:3px 7px;margin-top:9px}.live[data-state="ready"] .pill{color:#ffe2a0}.live[data-state="offline"] .pill,.live[data-state="wait"] .pill{color:#f5d28f}@keyframes travel{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}@keyframes arrive{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.live,.track:after{animation:none}}</style><div class="live" role="status" aria-live="polite"><div class="head"><div class="logo" aria-hidden="true">🐍</div><div><div class="brand">CobraTools</div><div class="version"></div></div></div><div class="title"></div><div class="message"></div><div class="pill"></div><div class="track" aria-hidden="true"></div></div>';
-      entryShadow.querySelector('.version').textContent = 'v' + VERSION + ' · Cobra Live';
+      entryShadow.querySelector('.version').hidden = true;
       document.body.appendChild(entryCard);
       setTimeout(showWelcome, 18000);
     }
@@ -7660,7 +7660,19 @@
     .cobra-dock { width:min(320px,calc(100vw - 24px)); }
     .cd-search { width:100%; min-height:36px; border:1px solid #345340; border-radius:9px; background:#0b1710; color:#eff8f1; padding:7px 10px; }
     .cd-search::placeholder { color:#91ac99; }
-    .cd-group { margin:0; }
+    .cd-group { margin:8px 0; padding:5px 7px 7px; border:1px solid var(--cb-line); border-radius:10px; background:var(--cb-bg); }
+    .cd-group .cobra-dock-label { color:var(--category-accent,var(--cb-accent)); font-weight:800; border-bottom:1px solid var(--cb-line); padding:7px 3px; margin-bottom:4px; }
+    .cd-group[data-category="VIP"] {--category-accent:#eac76c;}
+    .cd-group[data-category="Autoclick"] {--category-accent:#92deff;}
+    .cd-group[data-category="Ferramentas"] {--category-accent:#c7a6ff;}
+    .cd-group[data-category="Comunidade"] {--category-accent:#ffb48e;}
+    .cobra-launch.cd-running { box-shadow:0 0 0 2px var(--cb-accent); }
+    .ac-subtabs {display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--cb-line);flex-shrink:0;}
+    .ac-subtabs button {flex:1;padding:7px;border-radius:7px;}
+    .ac-subtabs button[aria-pressed="true"] {outline:2px solid var(--cb-accent);color:var(--cb-accent);}
+    .acpanel .gamepanel {overflow:auto;min-height:0;--tool-accent:#ff9bdc;--tool-tint:#503252;}
+    .acpanel .gamepanel .acview {overflow:visible;}
+
     .cd-mini-tabs {display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px;}
     .cd-mini-tabs button {font-size:11px;padding:5px 7px;border-radius:6px;}
     .cd-mini-tabs button[aria-pressed="true"] {outline:2px solid var(--cb-accent);color:var(--cb-accent);}
@@ -7756,7 +7768,7 @@
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 
-    /* Cobra Control 3.2.18 — cores por ferramenta */
+    /* Cobra Control 3.2.19 — cores por ferramenta */
     .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
@@ -8287,7 +8299,7 @@
       <button class="fab fabrr" title="Comprar Raros: vigia o catálogo e compra o que lançar (arraste para mudar de lugar)">💎 Comprar Raros</button>
       <button class="fab fabchat" title="Chat čøbřǎ ťööłs: só quem tem o čøbřǎ ťööłs (arraste para mudar de lugar)">💬 Chat <span class="chn" hidden>0</span></button>
       <button class="fab fabac" title="Autoclick (arraste para mudar de lugar)">🖱 Autoclick <span class="acon" hidden>● ligado</span></button>
-      <button class="fab fabgame" title="Jogos: Colorindo (arraste para mover)">🎮 Jogos <span class="gameon" hidden>● ligado</span></button>
+      <button class="fab fabgame" hidden aria-hidden="true" tabindex="-1">Colorindo <span class="gameon" hidden>● ligado</span></button>
       <button class="fab fabrv" title="Valor do raro ao clicar num mobi (arraste para mudar de lugar)">💎 Valor do raro: ON</button>
       <div class="panel" hidden>
         <header title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">čøbřǎ ťööłs <span class="ver">v${VERSION}</span></span><span class="sp"></span><span class="role"></span><button class="x lo" data-a="logout" hidden>sair</button><button class="x" data-a="close" title="Fechar">[x]</button></header>
@@ -8716,7 +8728,8 @@
       <div class="acmks"></div>
       <div class="panel acpanel" hidden>
         <header class="achead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">🖱 Autoclick</span><span class="sp"></span><button class="x" data-a="autoFechar" title="Fechar">[x]</button></header>
-        <div class="acview">
+        <div class="ac-subtabs" role="group" aria-label="Modo do Autoclick"><button data-a="autoTab" data-tab="click" aria-pressed="true">🖱 Autoclick</button><button data-a="autoTab" data-tab="color" aria-pressed="false">🎨 Colorindo</button></div>
+        <div class="acview ac-standard">
           <div class="cncard">
             <div class="act">Onde clicar</div>
             <label class="acop"><input type="radio" name="acModo" value="mouse"> 🖱 Onde o mouse estiver</label>
@@ -8741,9 +8754,7 @@
           <div class="acdica dim">Atalhos: <b>F8</b> começa e para · <b>Esc</b> para. Só clico no quarto do jogo, nunca em botões ou janelas.
             Para não ficar ligado esquecido, paro sozinho depois de 30 min (cliques a menos de 1 s) ou de 3 horas.</div>
         </div>
-      </div>
-      <div class="panel gamepanel" hidden>
-        <header class="gamehead"><span class="hd">🎮 Jogos · Colorindo</span><span class="sp"></span><button class="x" data-a="colorClose" title="Fechar">[x]</button></header>
+        <div class="gamepanel" hidden>
         <div class="acview">
           <div class="cncard" style="--card-accent:#ff9bdc">
             <div class="act">🎨 Colorindo inteligente</div>
@@ -8766,6 +8777,7 @@
             <div class="actions"><button class="danger" data-a="colorStop">■ Parar</button></div>
             <div class="dim">Esc ou F8 para parar. Um clique para andar manualmente também cancela a execução.</div>
           </div>
+        </div>
         </div>
       </div>
       <div class="negprev neggira" hidden>
@@ -9168,15 +9180,7 @@
     // 🖱 Autoclick: janela própria
     makeDraggable(ui.acpanel, $('.achead'), 'autoclick');
     makeDraggable(ui.fabac, ui.fabac, 'b-autoclick', true);
-    makeDraggable(ui.gamepanel, $('.gamehead'), 'jogos');
-    makeDraggable(ui.fabgame, ui.fabgame, 'b-jogos', true);
-    ui.fabgame.addEventListener('click', () => {
-      if (ui.fabgame.__arrastou) { ui.fabgame.__arrastou = false; return; }
-      ui.gamepanel.hidden = !ui.gamepanel.hidden;
-      if (!ui.gamepanel.hidden) root.appendChild(ui.gamepanel);
-      else if (AC.modo === 'colorindo' && (AC.on || AC.pick)) acPara('janela fechada');
-      renderColorindo();
-    });
+    // Colorindo compartilha a janela e o motor do Autoclick; botão legado fica oculto.
     makeDraggable(ui.fabrv, ui.fabrv, 'b-raro', true);
     ui.fabrv.addEventListener('click', () => {
       if (ui.fabrv.__arrastou) { ui.fabrv.__arrastou = false; return; }
@@ -9191,7 +9195,7 @@
       if (!ui.acpanel.hidden) { root.appendChild(ui.acpanel); acCampos(); }
       renderAc();
     });
-    ui.acpanel.addEventListener('change', (e) => { if (e.target.matches('input, select')) acLeCampos(); });
+    ui.acpanel.addEventListener('change', (e) => { if (e.target.matches('.ac-standard input, .ac-standard select')) acLeCampos(); });
     // onde o mouse está (modo "onde o mouse estiver"); F8 começa e para; Esc para
     document.addEventListener('mousemove', (e) => { MOUSE.x = e.clientX; MOUSE.y = e.clientY; MOUSE.t = Date.now(); }, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden && (AC.on || AC.pick)) acPara('aba em segundo plano'); });
@@ -9248,19 +9252,18 @@
         ['vip', 'VIP', ui.fab, '👑', 'Quartos / VIP', null],
         ['rare', 'VIP', ui.fabrr, '💎', 'Comprar raros', ui.rrpanel],
         ['value', 'Ferramentas', ui.fabrv, '💎', 'Valor do raro', null],
-        ['click', 'Autoclick', ui.fabac, '🖱', 'Autoclick', ui.acpanel],
-        ['colorindo', 'Jogos', ui.fabgame, '🎨', 'Colorindo', ui.gamepanel],
+        ['click', 'Autoclick', ui.fabac, '🖱', 'Autoclick / Colorindo', ui.acpanel],
         ['chat', 'Comunidade', ui.fabchat, '💬', 'Chat', ui.chatpanel]
       ];
       const saved = store.get(favKey);
       const known = new Set(sources.map(x => x[0]));
-      let favorites = new Set((Array.isArray(saved) ? saved : ['mode','wired']).filter(id => known.has(id)));
+      let favorites = new Set((Array.isArray(saved) ? saved : ['mode','wired']).map(id => id === 'colorindo' ? 'click' : id).filter(id => known.has(id)));
       const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
       const available = source => !!source && !source.hidden && source.style.display !== 'none';
       const launch = document.createElement('button');
       launch.className = 'cobra-launch';
       launch.type = 'button';
-      launch.textContent = '🐍 CobraTools v'+VERSION;
+      launch.textContent = 'CobraTools';
       launch.setAttribute('aria-expanded', 'false');
       launch.setAttribute('aria-controls', 'cobra-clean-dock');
       const dock = document.createElement('div');
@@ -9269,7 +9272,7 @@
       dock.hidden = true;
       dock.setAttribute('role', 'region');
       dock.setAttribute('aria-label', 'Ferramentas CobraTools');
-      dock.innerHTML = '<div class="cobra-dock-head"><strong>🐍 CobraTools v' + VERSION + '</strong><button type="button" class="cd-restart" title="Parar atividades e recarregar o jogo">↻ Reiniciar</button><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><div class="cd-mini-tabs" role="group" aria-label="Categorias"></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-ops"><div class="cd-ops-title">CENTRAL DE ATIVIDADES</div><div class="cd-ops-state" role="status">Nenhuma atividade em execução</div><button type="button" class="cd-stop-ops" disabled>■ Interromper atividades</button></div><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">🐍 Cobra Tools (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label><div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label><label><input type="checkbox" class="cd-native"> Skin Cobra no jogo (chat, barra e janelas)</label><label><input type="checkbox" class="cd-group-auto"> Entrar automaticamente no grupo CobraTools (585560)</label><label><input type="checkbox" class="cd-group-favorite"> Favoritar CobraTools automaticamente (substitui o favorito atual)</label><div class="cd-group-status" role="status">Adesão automática desligada</div><button type="button" class="cd-group-copy">Copiar ID do grupo</button><button type="button" class="cd-group-retry">Tentar adesão novamente</button><button type="button" class="cd-native-report">Copiar diagnóstico visual</button><button type="button" class="cd-replay">🐍 Repetir entrada da cobra</button><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
+      dock.innerHTML = '<div class="cobra-dock-head"><strong>CobraTools</strong><button type="button" class="cd-restart" title="Parar atividades e recarregar o jogo">↻ Reiniciar</button><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><div class="cd-mini-tabs" role="group" aria-label="Categorias"></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-ops"><div class="cd-ops-title">CENTRAL DE ATIVIDADES</div><div class="cd-ops-state" role="status">Nenhuma atividade em execução</div><button type="button" class="cd-stop-ops" disabled>■ Interromper atividades</button></div><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">🐍 Cobra Tools (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label><div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label><label><input type="checkbox" class="cd-native"> Skin Cobra no jogo (chat, barra e janelas)</label><label><input type="checkbox" class="cd-group-auto"> Entrar automaticamente no grupo CobraTools (585560)</label><label><input type="checkbox" class="cd-group-favorite"> Favoritar CobraTools automaticamente (substitui o favorito atual)</label><div class="cd-group-status" role="status">Adesão automática desligada</div><button type="button" class="cd-group-copy">Copiar ID do grupo</button><button type="button" class="cd-group-retry">Tentar adesão novamente</button><button type="button" class="cd-native-report">Copiar diagnóstico visual</button><button type="button" class="cd-replay">🐍 Repetir entrada da cobra</button><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
       const items = dock.querySelector('.cd-items');
       const check = dock.querySelector('.cd-clean');
       const search = dock.querySelector('.cd-search');
@@ -9279,15 +9282,15 @@
       const empty = dock.querySelector('.cd-empty');
       let activeCategory = 'Todas';
       const miniTabs = dock.querySelector('.cd-mini-tabs');
-      for (const category of ['Todas','Construção','VIP','Autoclick','Ferramentas','Jogos','Comunidade']) {
+      for (const category of ['Todas','Construção','VIP','Autoclick','Ferramentas','Comunidade']) {
         const tab = document.createElement('button'); tab.type = 'button'; tab.textContent = category; tab.dataset.category = category;
         tab.setAttribute('aria-pressed', String(category === activeCategory));
         tab.addEventListener('click', () => { activeCategory = category; arrange(); sync(); }); miniTabs.appendChild(tab);
       }
       const groups = new Map();
-      for (const section of ['Favoritos','Construção','VIP','Autoclick','Ferramentas','Jogos','Comunidade']) {
+      for (const section of ['Favoritos','Construção','VIP','Autoclick','Ferramentas','Comunidade']) {
         const group = document.createElement('section');
-        group.className = 'cd-group';
+        group.className = 'cd-group'; group.dataset.category = section;
         const heading = document.createElement('div');
         heading.className = 'cobra-dock-label';
         heading.textContent = section === 'Favoritos' ? '★ Favoritos' : section;
@@ -9337,9 +9340,9 @@
           const haystack = normalize(title + ' ' + section);
           row.hidden = !available(source) || (activeCategory !== 'Todas' && section !== activeCategory) || !terms.every(term => haystack.includes(term));
           button.disabled = source.disabled; star.disabled = source.disabled;
-          const on = source === ui.fabcnmode ? CN.modo : source === ui.fabrv ? raroValorLigado() : source === ui.fabac ? AC.on && AC.modo !== 'colorindo' : source === ui.fabgame ? AC.on && AC.modo === 'colorindo' : false;
-          const current = source === ui.fabcnmode || source === ui.fabrv || source === ui.fabac || source === ui.fabgame
-            ? (on ? 'Ligado' : 'Desligado') : panel && !panel.hidden ? 'Aberto' : '';
+          const on = source === ui.fabcnmode ? CN.modo : source === ui.fabrv ? raroValorLigado() : source === ui.fabac ? AC.on : false;
+          const current = source === ui.fabcnmode || source === ui.fabrv || source === ui.fabac
+            ? (on ? (source === ui.fabac && AC.modo === 'colorindo' ? 'Colorindo ativo' : 'Ligado') : 'Desligado') : panel && !panel.hidden ? 'Aberto' : '';
           if (state.textContent !== current) state.textContent = current;
         }
         for (const group of groups.values()) group.hidden = !links.some(x => x.row.parentElement === group && !x.row.hidden);
@@ -9367,7 +9370,9 @@
         if (focus) launch.focus();
       }
       function updateLaunch() {
-        const title = '🐍 CobraTools v'+VERSION+(AC.on ? (AC.modo === 'colorindo' ? ' · Colorindo ligado' : ' · Autoclick ligado') : '');
+        const title = 'CobraTools';
+        launch.classList.toggle('cd-running', AC.on);
+        launch.title = AC.on ? (AC.modo === 'colorindo' ? 'Colorindo ligado' : 'Autoclick ligado') : 'Abrir CobraTools';
         if (launch.textContent !== title) launch.textContent = title;
       }
       root.append(launch, dock);
@@ -9755,13 +9760,13 @@
     if (a === 'cnPrevMove') { const [dx, dy] = String(el.dataset.d).split(',').map(Number); npMove(dx, dy); return; }
     if (a === 'cnPrevDesliga') { npModo('off'); toast('👁 Prévia desligada. Para ligar de novo: 🧰 Ajudante de construção', false, 5000); return; }
     if (a === 'vipFechar') { ui.vippanel.hidden = true; return; }
-    if (a === 'colorClose') { colorLearnStop('Janela fechada'); if (AC.modo === 'colorindo' && (AC.on || AC.pick)) acPara('janela fechada'); ui.gamepanel.hidden = true; return; }
+    if (a === 'autoTab' || a === 'colorClose') { const color = a === 'autoTab' && el.dataset.tab === 'color'; ui.acpanel.querySelector('.ac-standard').hidden = color; ui.gamepanel.hidden = !color; ui.acpanel.querySelectorAll('[data-a="autoTab"]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.tab === 'color') === color))); renderAc(); return; }
     if (a === 'colorPattern' || a === 'colorSingle') { colorStart(a === 'colorSingle'); return; }
     if (a === 'colorLearn') { colorLearnStart(); return; }
     if (a === 'colorLearnStop') { colorLearnStop('Observação encerrada'); return; }
     if (a === 'colorLearnCopy') { if(await copy(JSON.stringify(colorLearnReport(),null,2)))toast('Diagnóstico copiado'); return; }
     if (a === 'colorStop') { if (AC.modo === 'colorindo') acPara('você mandou parar'); return; }
-    if (a === 'autoFechar') { ui.acpanel.hidden = true; renderAc(); return; }
+    if (a === 'autoFechar') { colorLearnStop('Janela fechada'); if (AC.modo === 'colorindo' && (AC.on || AC.pick)) acPara('janela fechada'); ui.acpanel.hidden = true; renderAc(); return; }
     if (a === 'autoIniciar') { acLeCampos(); acIniciar(); return; }
     if (a === 'autoParar') { acPara('você mandou parar'); return; }
     if (a === 'autoMarcar') { acLeCampos(); acMarcar(); return; }
@@ -14412,8 +14417,8 @@
   function renderAc() {
     if (!ui || !ui.acpanel) return;
     cobraOpsRender();renderColorindo();
-    ui.fabac.classList.toggle('on', AC.on && AC.modo !== 'colorindo');
-    ui.fabac.querySelector('.acon').hidden = !AC.on || AC.modo === 'colorindo';
+    ui.fabac.classList.toggle('on', AC.on);
+    ui.fabac.querySelector('.acon').hidden = !AC.on;
     renderAcMarcas();
     if (ui.acpanel.hidden) return;
     const r = ui.acpanel;
@@ -14430,7 +14435,7 @@
     r.querySelector('.acvu').textContent = modo === 'seq' ? 'voltas na sequência' : 'vezes';
     const dv = modo === 'desviar';
     for (const sel of ['.acint', '.acrep']) r.querySelector(sel).classList.toggle('off', dv);
-    r.querySelectorAll('.acview input, .acview select').forEach((i) => { if (i.name !== 'acTipo') i.disabled = AC.on || (dv && !!i.closest('.acint, .acrep')); });
+    r.querySelectorAll('.ac-standard input, .ac-standard select').forEach((i) => { if (i.name !== 'acTipo') i.disabled = AC.on || (dv && !!i.closest('.acint, .acrep')); });
     r.querySelector('[data-a="autoIniciar"]').disabled = AC.on;
     r.querySelector('[data-a="autoParar"]').disabled = !AC.on && !AC.pick;
     r.querySelector('.ac-mstate').textContent = AC.pick ? 'Marcando' : AC.on ? (Date.now() < AC.comecaEm ? 'Preparando' : 'Ativo') : 'Parado';
@@ -14438,7 +14443,7 @@
     r.querySelector('.ac-mtime').textContent = acSeg(AC.on ? AC.ms : Math.max(acMin(AC_CFG.modo, AC_CFG.duplo), acMsDoCfg(AC_CFG) || 1000));
     const st = r.querySelector('.acst');
     let t = AC.msg || 'Parado. Escolha onde clicar e clique em ▶ Começar.';
-    if (AC.on && AC.modo === 'colorindo') { t = '🎨 Colorindo ativo na seção Jogos.'; }
+    if (AC.on && AC.modo === 'colorindo') { t = '🎨 Colorindo ativo na aba Colorindo.'; }
     else if (AC.on) {
       const falta = AC.comecaEm - Date.now();
       const plural = (n, um, varios) => (n === 1 ? um : varios);
@@ -14859,8 +14864,8 @@
     put('.game-message',COLOR.message||'Selecione o modo acima.');
     const bar=p.querySelector('.game-progress');bar.max=COLOR.cells.length||1;bar.value=COLOR.done;
     put('.game-swatches',COLOR.cells.length?'Estados do modelo: '+[...new Set(COLOR.cells.map(c=>c.want).filter(v=>v!=null))].join(' · '):'');
-    p.querySelector('[data-a="colorPattern"]').disabled=active||picking;
-    p.querySelector('[data-a="colorSingle"]').disabled=active||picking;
+    p.querySelector('[data-a="colorPattern"]').disabled=AC.on||!!AC.pick;
+    p.querySelector('[data-a="colorSingle"]').disabled=AC.on||!!AC.pick;
     p.querySelector('[data-a="colorStop"]').disabled=!active&&!picking;
     put('.game-learn',CL.message);
     p.querySelector('[data-a="colorLearn"]').disabled=!!CL.timer||active||picking;
