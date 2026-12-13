@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.40
+// @version      3.2.41
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.40';
+  const VERSION = '3.2.41';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -14774,6 +14774,11 @@
     }
     return false;
   }
+  function bbMouseClickTick(bb,now){
+    if(!bb.near||now-(bb.freeClickLast??-Infinity)<bb.repeat)return;
+    bb.freeClickLast=now;
+    if(cliqueNoJogo(MOUSE.x,MOUSE.y)){AC.feitos++;bb.nearClicks++;}else AC.fora++;
+  }
   function bbNearClick(me,bb,selectedId){
     if(!bb.near){bb.nearStatus='Desativado';return;}
     if(selectedId==null){bb.nearTarget=null;bb.nearStatus='Nenhum alvo próximo';return;}
@@ -14785,18 +14790,17 @@
       const d=Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y));
       if(d>0&&d<=bb.range&&d<dist){best={id,u};dist=d;}
     }
-    if(!best){bb.nearTarget=null;bb.nearStatus='Nenhum jogador próximo';return;}
+    if(!best){bb.nearTarget=null;bb.nearStatus='Nenhum jogador próximo';bbMouseClickTick(bb,Date.now());return;}
     bb.nearStatus='Próximo: '+(best.u.name||'avatar');
     const now=Date.now();
     // Repeat only on the selected avatar, never on an unrelated screen point.
     if(now-bb.nearAttempt<bb.repeat)return;
-    if(bb.nearTarget===best.id&&bb.turnPending)return;
     bb.nearAttempt=now;
     if(bbNativeSelect(best.id)){
       bb.nearLast=now;bb.nearTarget=best.id;bb.nearClicks++;AC.feitos++;bb.nearStatus='Autoclick no avatar pelo renderizador';return;
     }
     if(!BB_CAL.model||BB_CAL.room!==S.room.id){
-      bb.nearStatus='Renderizador inacessível; calibre o clique em 2 jogadores';return;
+      bb.nearStatus='Renderizador inacessível; usando autoclick do mouse';bbMouseClickTick(bb,now);return;
     }
     const {h,field}=BB_CAL.model,value=field==='id'?best.id:best.u.userId;
     if(!Number.isInteger(value)){bb.nearStatus='Identificador do alvo indisponível';return;}
@@ -14889,7 +14893,7 @@
     if(hovered){choice=hovered;bb.selectionMode='Prioridade do mouse';}
     else if(locked){choice=locked;bb.selectionMode='Mira fixada';}
     if(!choice){
-      bbReleaseAll();bb.target=null;bb.focusId=null;bb.turnPending=null;bb.aimUntil=0;bb.status='Nenhum alvo';bbNearClick(me,bb);if(bb.near&&now-(bb.freeClickLast??-Infinity)>=AC.ms){bb.freeClickLast=now;if(cliqueNoJogo(MOUSE.x,MOUSE.y))AC.feitos++;else AC.fora++;}return;
+      bbReleaseAll();bb.target=null;bb.focusId=null;bb.turnPending=null;bb.aimUntil=0;bb.status='Nenhum alvo';bbNearClick(me,bb);bbMouseClickTick(bb,now);return;
     }
     const {id:target,u,d:dist,ray,pred,p}=choice;
     bb.targetName=u.name||String(target);
