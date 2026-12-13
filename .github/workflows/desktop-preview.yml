@@ -61,7 +61,7 @@ jobs:
           swiftc -swift-version 5 -target x86_64-apple-macos12.0 -O -framework Cocoa -framework WebKit desktop/mac/main.swift -o "$RUNNER_TEMP/cobra-x64"
           lipo -create "$RUNNER_TEMP/cobra-arm64" "$RUNNER_TEMP/cobra-x64" -output "$app/Contents/MacOS/CobraTools"
           chmod +x "$app/Contents/MacOS/CobraTools"
-          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/CobraTools"
+          lipo "$app/Contents/MacOS/CobraTools" -verify_arch arm64 x86_64
           codesign --force --sign - "$app"
           codesign --verify --strict "$app"
           ditto -c -k --sequesterRsrc --keepParent "$app" CobraTools-macOS-universal.zip
