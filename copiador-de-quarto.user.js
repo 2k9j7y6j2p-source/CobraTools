@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.75
+// @version      3.2.76
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.75';
+  const VERSION = '3.2.76';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -6852,7 +6852,7 @@
   }
   // Divide primeiro a faixa de cor mais ampla, ponderando pelo número de pixels.
   function pxQuantize(data,w,h,limit) {
-    if(!Number.isInteger(limit)||limit<2||limit>12||w*h>1600||data.length!==w*h*4)throw Error('Grade ou paleta inválida.');
+    if(!Number.isInteger(limit)||limit<2||limit>24||w*h>1600||data.length!==w*h*4)throw Error('Grade ou paleta inválida.');
     const points=[];
     for(let i=0;i<data.length;i+=4)if(data[i+3]>=96)points.push({pos:i/4,rgb:Array.from(data.slice(i,i+3))});
     if(!points.length)throw Error('A imagem ficou transparente. Escolha outra ou aumente o tamanho.');
@@ -6878,6 +6878,79 @@
     });
     return {w,h,cells,colors};
   }
+  // Cor exata dos Blocões bc_block_1*1 a *69 (lida do desenho de cada um). Todos são 1×1 com 1 de altura.
+  const PX_BLOCOS = ('f7ebbc ffd837 ff9900 ff99bc e14218 672913 007223 92d13d ac5ab1 835ab1 5eaaf8 abd0d2 525252 fffffe 99ffcc '
+    + '666600 6f3d0c 778084 bcc0c4 a1e8fd 2cbfff 0074ff 0000ff 0000c8 0085ff 6685ff bcb7ff ddb6fe 9c73ff 683eff '
+    + '3f1bc7 96008e de00d7 fe72ff feb6fe f5bfe1 ff549c e7005f ae0024 ff3600 ff7852 f5d1b3 fde1b1 fea13d e76000 '
+    + '8d1600 513100 ad8100 fdd97e 9abd00 dbf96f bafa00 00ba00 007900 2e632e 00aa00 52da50 b6fa70 8aae00 0d380c '
+    + '005900 00a943 4efa99 aef0d8 00f8fd 00e9e5 008895 004059 336666').split(' ');
+  const pxRgb = hex => hex.match(/../g).map(v=>parseInt(v,16));
+  // OKLab: distância parecida com a que o olho vê. Só decide qual Blocão usar em cada quadrado.
+  function pxLab(rgb) {
+    const [r,g,b]=rgb.map(v=>{v/=255;return v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4;});
+    const l=Math.cbrt(0.4122214708*r+0.5363325363*g+0.0514459929*b);
+    const m=Math.cbrt(0.2119034982*r+0.6806995451*g+0.1073969566*b);
+    const n=Math.cbrt(0.0883024619*r+0.2817188376*g+0.6299787005*b);
+    return [0.2104542553*l+0.793617785*m-0.0040720468*n,1.9779984951*l-2.428592205*m+0.4505937099*n,0.0259040371*l+0.7827717662*m-0.808675766*n];
+  }
+  // Blocões que dá para usar. Com alguma oferta de Blocão já lida, fica só o que está à venda ou no estoque.
+  function pxBlocks() {
+    const rgbs=new Map(PX_BLOCOS.map((hex,i)=>['bc_block_1*'+(i+1),pxRgb(hex)]));
+    rgbs.set('bc_block_n',[4,4,4]);
+    const list=[];
+    S.furni.floor.forEach((f,id)=>{
+      const rgb=rgbs.get(f.classname);
+      if(!rgb)return;
+      const offer=S.catalog.offers[itemKey('floor',id)];
+      const m={id,name:f.name,classname:f.classname,rgb,block:true,qty:CNC.carregado?(CNC.conta.get(id)||0):null,sale:!!offer};
+      const old=list.findIndex(o=>o.classname===m.classname);
+      if(old<0)list.push(m);
+      else if((m.qty>0||m.sale)&&!(list[old].qty>0||list[old].sale))list[old]=m;
+    });
+    return list.some(m=>m.sale)?list.filter(m=>m.sale||m.qty>0):list;
+  }
+  // Cada pixel vai para o Blocão mais parecido. Passou do limite, sai a cor que menos muda a imagem.
+  function pxFitBlocks(data,w,h,limit,blocks) {
+    if(!Number.isInteger(limit)||limit<2||limit>24||w*h>1600||data.length!==w*h*4)throw Error('Grade ou paleta inválida.');
+    if(!blocks.length)throw Error('Não achei os Blocões. Aguarde a lista de mobis carregar ou use o seu inventário.');
+    const tones=new Map(),cells=Array(w*h).fill(-1);
+    for(let i=0;i<data.length;i+=4){
+      if(data[i+3]<96)continue;
+      const key=data[i]<<16|data[i+1]<<8|data[i+2];
+      if(!tones.has(key))tones.set(key,[]);
+      tones.get(key).push(i/4);
+    }
+    if(!tones.size)throw Error('A imagem ficou transparente. Escolha outra ou aumente o tamanho.');
+    const labs=blocks.map(b=>pxLab(b.rgb));
+    const points=[...tones].map(([key,at])=>{
+      const c=pxLab([key>>16,key>>8&255,key&255]);
+      return {at,d:labs.map(l=>(c[0]-l[0])**2+(c[1]-l[1])**2+(c[2]-l[2])**2)};
+    });
+    let active=blocks.map((_,i)=>i),best;
+    for(;;){
+      const loss=new Map(active.map(i=>[i,0])),used=new Set();
+      best=points.map(({at,d})=>{
+        let one=-1,two=-1;
+        for(const i of active){
+          if(one<0||d[i]<d[one]){two=one;one=i;}
+          else if(two<0||d[i]<d[two])two=i;
+        }
+        used.add(one);
+        if(two>=0)loss.set(one,loss.get(one)+(d[two]-d[one])*at.length);
+        return one;
+      });
+      if(used.size<=limit)break;
+      const out=[...used].sort((a,b)=>loss.get(a)-loss.get(b))[0];
+      active=active.filter(i=>i!==out);
+    }
+    const groups=new Map();
+    points.forEach(({at},k)=>{const i=best[k];groups.set(i,(groups.get(i)||[]).concat(at));});
+    const colors=[...groups].sort((a,b)=>b[1].length-a[1].length).map(([i,at],k)=>{
+      at.forEach(pos=>cells[pos]=k);
+      return {rgb:blocks[i].rgb,n:at.length,id:blocks[i].id};
+    });
+    return {w,h,cells,colors};
+  }
   function pxTint(f) {
     const named={preto:'15171c',black:'15171c',branco:'fafafa',white:'fafafa',cinza:'95989e',grey:'95989e',gray:'95989e',vermelho:'e33236',red:'e33236',verde:'35b451',green:'35b451',azul:'2872de',blue:'2872de',amarelo:'ffdc39',yellow:'ffdc39',rosa:'fa78ae',pink:'fa78ae',roxo:'8943bd',purple:'8943bd',laranja:'f78430',orange:'f78430',marrom:'855333',brown:'855333',ciano:'26cddc',cyan:'26cddc',turquesa:'26cdbc',lilas:'be92ef',dourado:'e6b83b'};
     const word=wmNorm(f.name+' '+f.classname).split(/[^a-z]+/).find(k=>Object.hasOwn(named,k));
@@ -6885,15 +6958,16 @@
     return hex?hex.match(/../g).map(s=>parseInt(s,16)):null;
   }
   function pxMaterials() {
+    const blocks=pxBlocks(),known=new Set(blocks.map(m=>m.id));
     const ids=new Set(CNC.carregado?CNC.conta.keys():[]);
     for(const b of BUILDS.list)for(const m of b.items)ids.add(m.spriteId);
     const list=[];
     for(const id of ids){
       const f=S.furni.floor.get(id);
-      if(!f||f.xdim!==1||f.ydim!==1||isWiredCls(f.classname)||!Number.isInteger(id)||id<1)continue;
+      if(!f||known.has(id)||f.xdim!==1||f.ydim!==1||isWiredCls(f.classname)||!Number.isInteger(id)||id<1)continue;
       list.push({id,name:f.name,classname:f.classname,rgb:pxTint(f),qty:CNC.carregado?(CNC.conta.get(id)||0):null});
     }
-    return list.sort((a,b)=>(b.qty||0)-(a.qty||0)||a.name.localeCompare(b.name));
+    return blocks.concat(list.sort((a,b)=>(b.qty||0)-(a.qty||0)||a.name.localeCompare(b.name)));
   }
   function pxSuggest(colors,list){
     const used=new Set();
@@ -6904,27 +6978,50 @@
       used.add(best.id);return String(best.id);
     });
   }
-  function pxPlan(grid,choices,materials) {
+  function pxSpot(col,row,{w,h},view) {
+    if(view==='esq')return {dx:col,dy:0,rz:h-1-row};
+    if(view==='dir')return {dx:0,dy:w-1-col,rz:h-1-row}; // nessa face, a esquerda de quem olha é o y maior
+    return {dx:col,dy:row,rz:0};
+  }
+  // Moedas do que falta comprar. Sem oferta lida ou cobrado em outra moeda: só conta quantos tipos ficaram sem preço.
+  function pxCost(counts) {
+    let credits=0,unknown=0;
+    for(const [m,n] of counts){
+      const need=Math.max(0,n-(m.qty||0)),o=S.catalog.offers[itemKey('floor',m.id)];
+      if(!need)continue;
+      if(!o||!(o.credits>0)||o.points>0)unknown++;
+      else credits+=Math.ceil(need/(o.count||1))*o.credits;
+    }
+    return {credits,unknown};
+  }
+  // view: 'chao' deitada; 'esq' em pé virada para a esquerda (face +y); 'dir' em pé virada para a direita (face +x).
+  // Em pé só entram Blocões: a altura deles é conhecida, então as fileiras encostam uma na outra.
+  function pxPlan(grid,choices,materials,view='chao') {
     const items=[],counts=new Map(),index=new Map(materials.map(m=>[String(m.id),m]));
     let pending=0,missing=0;
     grid.cells.forEach((k,i)=>{
       if(k<0||choices[k]==='skip')return;
       const m=index.get(choices[k]);
-      if(!m){pending++;return;}
+      if(!m||view!=='chao'&&!m.block){pending++;return;}
       counts.set(m,(counts.get(m)||0)+1);
-      items.push({name:m.name,classname:m.classname,spriteId:m.id,dx:i%grid.w,dy:Math.floor(i/grid.w),rz:0,rot:0,state:'0',height:null});
+      items.push({name:m.name,classname:m.classname,spriteId:m.id,...pxSpot(i%grid.w,Math.floor(i/grid.w),grid,view),rot:0,state:'0',height:m.block?1:null});
     });
     for(const [m,n] of counts)if(m.qty!=null)missing+=Math.max(0,n-m.qty);
     if(items.length){
-      const x=Math.min(...items.map(o=>o.dx)),y=Math.min(...items.map(o=>o.dy));
-      for(const o of items){o.dx-=x;o.dy-=y;}
+      const x=Math.min(...items.map(o=>o.dx)),y=Math.min(...items.map(o=>o.dy)),z=Math.min(...items.map(o=>o.rz));
+      for(const o of items){o.dx-=x;o.dy-=y;o.rz-=z;}
+      items.sort((a,b)=>a.rz-b.rz); // de baixo para cima: o 1º mobi é a âncora do clique
     }
     return {items,counts,pending,missing};
   }
+  const pxView = () => pxBox('.pxview').value;
+  const pxExact = () => pxView()!=='chao'||pxBox('.pxsource').value==='blocos';
+  // Com a paleta de Blocões cada cor já nasce com o mobi certo; no modo inventário vale a sugestão de antes.
+  const pxPick = () => pxExact()&&PIXEL.grid.colors.every(c=>c.id)?PIXEL.grid.colors.map(c=>String(c.id)):pxSuggest(PIXEL.grid.colors,PIXEL.materials);
   function pxPreview() {
     const p=PIXEL,g=p.grid;
     if(!g)return;
-    const plan=pxPlan(g,p.choices,p.materials);
+    const plan=pxPlan(g,p.choices,p.materials,pxView());
     const c=pxBox('canvas'),s=Math.floor(320/Math.max(g.w,g.h));
     c.width=g.w*s;c.height=g.h*s;
     const ctx=c.getContext('2d');
@@ -6935,6 +7032,8 @@
       ctx.fillRect(i%g.w*s,Math.floor(i/g.w)*s,s-1,s-1);
     });
     pxBox('.pxstat').textContent=g.w+' × '+g.h+'  ·  '+g.colors.length+' cores  ·  '+plan.items.length+' mobis'+(plan.pending?'  ·  '+plan.pending+' sem mobi':'')+(CNC.carregado?'  ·  faltam '+plan.missing:'  ·  estoque desconhecido');
+    const cost=pxCost(plan.counts);
+    pxBox('.pxprice').textContent=(cost.credits?'Comprar o que falta: cerca de '+cost.credits.toLocaleString('pt-BR')+' moedas':'')+(cost.unknown?(cost.credits?', mais ':'')+cost.unknown+(cost.unknown>1?' cores':' cor')+' sem preço conhecido':'')+(cost.credits||cost.unknown?'.':'');
     pxBox('.pxneeds').textContent=[...plan.counts].map(([m,n])=>m.name+' × '+n+(m.qty!=null&&m.qty<n?' (faltam '+(n-m.qty)+')':'')).join('  ·  ');
     pxBox('[data-a="bPxSave"]').disabled=p.busy||!!plan.pending||!plan.items.length;
   }
@@ -6942,9 +7041,9 @@
     const p=PIXEL;if(!p.grid)return;
     const search=wmNorm(pxBox('.pxfilter').value.trim());
     pxBox('.pxpalette').innerHTML=p.grid.colors.map(({rgb,n},k)=>{
-      const select=(v,label)=>'<option value="'+v+'"'+(p.choices[k]===String(v)?' selected':'')+'>'+esc(label)+'</option>';
-      const options=p.materials.filter(m=>String(m.id)===p.choices[k]||wmNorm(m.name+' '+m.classname+' '+m.id).includes(search));
-      return '<label><i style="background:'+pxHex(rgb)+'" title="'+pxHex(rgb)+'"></i>× '+n+'<select data-px="'+k+'" aria-label="Mobi para '+pxHex(rgb)+'">'+select('','Escolha um mobi')+select('skip','Ignorar esta cor')+options.map(m=>select(m.id,m.name+' #'+m.id+' · '+(m.qty??'?')+' no estoque')).join('')+'</select></label>';
+      const select=(v,label,m)=>'<option value="'+v+'"'+(p.choices[k]===String(v)?' selected':'')+(m?.block?' style="background:'+pxHex(m.rgb)+';color:'+(pxLab(m.rgb)[0]>0.6?'#000':'#fff')+'"':'')+'>'+esc(label)+'</option>';
+      const options=p.materials.filter(m=>pxView()==='chao'||m.block).filter(m=>String(m.id)===p.choices[k]||wmNorm(m.name+' '+m.classname+' '+m.id).includes(search));
+      return '<label><i style="background:'+pxHex(rgb)+'" title="'+pxHex(rgb)+'"></i>× '+n+'<select data-px="'+k+'" aria-label="Mobi para '+pxHex(rgb)+'">'+select('','Escolha um mobi')+select('skip','Ignorar esta cor')+options.map(m=>select(m.id,m.name+' #'+m.id+' · '+(m.qty??'?')+' no estoque',m)).join('')+'</select></label>';
     }).join('');
     pxPreview();
   }
@@ -6953,8 +7052,11 @@
     const [w,h]=pxSize(p.image.width,p.image.height,+pxBox('.pxsize').value);
     const c=document.createElement('canvas');c.width=w;c.height=h;
     const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(p.image,0,0,w,h);
-    p.grid=pxQuantize(ctx.getImageData(0,0,w,h).data,w,h,+pxBox('.pxcolors').value);
-    p.materials=pxMaterials();p.choices=pxSuggest(p.grid.colors,p.materials);
+    const data=ctx.getImageData(0,0,w,h).data,limit=+pxBox('.pxcolors').value;
+    pxBox('.pxsource').disabled=pxView()!=='chao';
+    p.materials=pxMaterials();
+    p.grid=pxExact()?pxFitBlocks(data,w,h,limit,p.materials.filter(m=>m.block)):pxQuantize(data,w,h,limit);
+    p.choices=pxPick();
     pxBox('.pxout').hidden=false;pxRows();
   }
   async function pxLoad(file){
@@ -6988,17 +7090,17 @@
         if(id!==S.me?.id||token!==p.token)return;
         cncGuarda(items);p.materials=pxMaterials();
         p.choices=p.choices.map(v=>v==='skip'||p.materials.some(m=>String(m.id)===v)?v:'');
-        if(!p.choices.some(Boolean))p.choices=pxSuggest(p.grid.colors,p.materials);
+        if(!p.choices.some(Boolean))p.choices=pxPick();
         pxRows();renderBuild();
         toast(p.materials.some(m=>m.qty)?'Inventário atualizado.':'Nenhum mobi 1×1 disponível no inventário.');
       }finally{p.busy=false;pxBox('.pxinv').disabled=false;pxBox('.pxinv').textContent='Ler inventário';pxPreview();}
     }else if(a==='bPxAuto'){
-      p.choices=pxSuggest(p.grid.colors,p.materials);pxRows();
+      p.choices=pxPick();pxRows();
       if(!p.choices.some(Boolean))toast('Sem cores reconhecidas no estoque. Escolha os mobis manualmente.');
     }else if(a==='bPxSave'){
-      const {items,pending}=pxPlan(p.grid,p.choices,p.materials);
+      const {items,pending}=pxPlan(p.grid,p.choices,p.materials,pxView());
       if(pending||!items.length||items.some(m=>S.furni.floor.get(m.spriteId)?.classname!==m.classname))throw Error('Confira os mobis da paleta.');
-      buildSaveVariant({name:pxBox('.pxname').value.trim()||'Mosaico'},'Pixel Art',{items,...buildDimensions({items})});
+      buildSaveVariant({name:pxBox('.pxname').value.trim()||'Mosaico'},pxView()==='chao'?'Pixel Art':'Pixel Art em pé',{items,...buildDimensions({items})});
       BUILDS.place.n=BUILDS.copies=1;BUILDS.place.buy=false;renderBuild();
       ui.root.querySelector('.pxstudio').open=false;
       ui.root.querySelector('.bsel').scrollIntoView({block:'nearest'});
@@ -9618,14 +9720,17 @@
         <div class="buildview" hidden>
           <details class="pxstudio">
             <summary>Pixel Art · Construir por imagem</summary>
-            <div class="dim">Transforme uma imagem em mosaico de chão. O arquivo fica neste navegador. Até 1.600 mobis de 1×1, se o quarto tiver espaço suficiente.</div>
+            <div class="dim">Transforme uma imagem em mosaico no chão ou em painel em pé. O arquivo fica neste navegador. Até 1.600 mobis de 1×1, se o quarto tiver espaço suficiente.</div>
             <div class="ctline"><input class="pxfile" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Imagem PNG, JPG ou WebP"><button data-a="bPxClear">Limpar</button></div>
             <div class="ctline"><label>Lado maior (máx.)<select class="pxsize"><option>8</option><option>12</option><option selected>16</option><option>20</option><option>24</option><option>30</option><option>36</option><option>40</option></select></label>
-              <label>Máximo de cores<select class="pxcolors"><option>2</option><option>4</option><option selected>6</option><option>8</option><option>10</option><option>12</option></select></label></div>
+              <label>Máximo de cores<select class="pxcolors"><option>2</option><option>4</option><option selected>6</option><option>8</option><option>10</option><option>12</option><option>16</option><option>24</option></select></label></div>
+            <div class="ctline"><label>Posição<select class="pxview"><option value="chao" selected>Deitada no chão</option><option value="esq">Em pé, virada para a esquerda ↙</option><option value="dir">Em pé, virada para a direita ↘</option></select></label>
+              <label>Mobis<select class="pxsource"><option value="blocos" selected>Blocões (cores exatas)</option><option value="meus">Meu inventário e projetos</option></select></label></div>
             <div class="pxout" hidden>
               <div class="ctline"><button class="pxinv" data-a="bPxInv">Ler inventário</button><button data-a="bPxAuto">Sugerir mobis</button></div>
-              <div class="dim">Use mobis do inventário ou de projetos salvos. As cores são estimadas pelo nome e pelos dados do mobi. Confira antes de salvar. Mudar tamanho ou cores refaz a paleta.</div>
+              <div class="dim">Os Blocões têm a cor exata. A dos outros mobis é estimada pelo nome e pelos dados: confira antes de salvar. Em pé só funciona com Blocões. Mudar tamanho, cores, posição ou mobis refaz a paleta.</div>
               <div class="pxstat" role="status"></div>
+              <div class="pxprice dim"></div>
               <div class="pxstage"><div><canvas aria-label="Prévia da arte"></canvas><label><input class="pxreal" type="checkbox"> Usar tons estimados quando disponíveis</label></div>
                 <div><input class="pxfilter" placeholder="Filtrar por nome ou ID" aria-label="Filtrar mobis"><div class="pxpalette"></div></div></div>
               <div class="pxneeds dim"></div>
@@ -10174,7 +10279,7 @@
       try{
         const t=e.target;
         if(t.matches('.pxfile'))await pxLoad(t.files[0]);
-        else if(t.matches('.pxsize,.pxcolors'))pxSample();
+        else if(t.matches('.pxsize,.pxcolors,.pxview,.pxsource'))pxSample();
         else if(t.matches('.pxreal'))pxPreview();
         else if(t.matches('[data-px]')){PIXEL.choices[+t.dataset.px]=t.value;pxPreview();}
       }catch(err){
