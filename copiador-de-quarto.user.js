@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.8
+// @version      3.2.9
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.8
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.8
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.9
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.9
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.8';
+  const VERSION = '3.2.9';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -7634,6 +7634,10 @@
     .cd-search { width:100%; min-height:36px; border:1px solid #345340; border-radius:9px; background:#0b1710; color:#eff8f1; padding:7px 10px; }
     .cd-search::placeholder { color:#91ac99; }
     .cd-group { margin:0; }
+    .cd-mini-tabs {display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px;}
+    .cd-mini-tabs button {font-size:11px;padding:5px 7px;border-radius:6px;}
+    .cd-mini-tabs button[aria-pressed="true"] {outline:2px solid var(--cb-accent);color:var(--cb-accent);}
+    .cobra-dock-head .cd-restart {font-size:11px;color:#ff9999;white-space:nowrap;}
     .cd-row { display:flex; align-items:center; gap:2px; }
     .cd-row .cobra-dock-item { min-width:0; flex:1; }
     .cd-fav { flex:none; width:30px; min-height:30px; color:#91ac99; font-size:17px; border-radius:7px; }
@@ -7725,7 +7729,7 @@
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 
-    /* Cobra Control 3.2.8 — cores por ferramenta */
+    /* Cobra Control 3.2.9 — cores por ferramenta */
     .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
@@ -9104,10 +9108,10 @@
         ['build', 'Construção', ui.fabcn, '🧰', 'Ajudante de construção', ui.cnpanel],
         ['mode', 'Construção', ui.fabcnmode, '🧱', 'Modo construtor', ui.cnmodepanel],
         ['wired', 'Construção', ui.fabw, '⚡', 'Wired', ui.wpanel],
-        ['vip', 'Ferramentas', ui.fab, '👑', 'Quartos / VIP', null],
-        ['rare', 'Ferramentas', ui.fabrr, '💎', 'Comprar raros', ui.rrpanel],
+        ['vip', 'VIP', ui.fab, '👑', 'Quartos / VIP', null],
+        ['rare', 'VIP', ui.fabrr, '💎', 'Comprar raros', ui.rrpanel],
         ['value', 'Ferramentas', ui.fabrv, '💎', 'Valor do raro', null],
-        ['click', 'Ferramentas', ui.fabac, '🖱', 'Autoclick', ui.acpanel],
+        ['click', 'Autoclick', ui.fabac, '🖱', 'Autoclick', ui.acpanel],
         ['colorindo', 'Jogos', ui.fabgame, '🎨', 'Colorindo', ui.gamepanel],
         ['chat', 'Comunidade', ui.fabchat, '💬', 'Chat', ui.chatpanel]
       ];
@@ -9128,7 +9132,7 @@
       dock.hidden = true;
       dock.setAttribute('role', 'region');
       dock.setAttribute('aria-label', 'Ferramentas CobraTools');
-      dock.innerHTML = '<div class="cobra-dock-head"><strong>🐍 CobraTools v' + VERSION + '</strong><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-ops"><div class="cd-ops-title">CENTRAL DE ATIVIDADES</div><div class="cd-ops-state" role="status">Nenhuma atividade em execução</div><button type="button" class="cd-stop-ops" disabled>■ Interromper atividades</button></div><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">🐍 Cobra Tools (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label><div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label><label><input type="checkbox" class="cd-native"> Skin Cobra no jogo (chat, barra e janelas)</label><button type="button" class="cd-native-report">Copiar diagnóstico visual</button><button type="button" class="cd-replay">🐍 Repetir entrada da cobra</button><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
+      dock.innerHTML = '<div class="cobra-dock-head"><strong>🐍 CobraTools v' + VERSION + '</strong><button type="button" class="cd-restart" title="Parar atividades e recarregar o jogo">↻ Reiniciar</button><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><div class="cd-mini-tabs" role="group" aria-label="Categorias"></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-ops"><div class="cd-ops-title">CENTRAL DE ATIVIDADES</div><div class="cd-ops-state" role="status">Nenhuma atividade em execução</div><button type="button" class="cd-stop-ops" disabled>■ Interromper atividades</button></div><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">🐍 Cobra Tools (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label><div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label><label><input type="checkbox" class="cd-native"> Skin Cobra no jogo (chat, barra e janelas)</label><button type="button" class="cd-native-report">Copiar diagnóstico visual</button><button type="button" class="cd-replay">🐍 Repetir entrada da cobra</button><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
       const items = dock.querySelector('.cd-items');
       const check = dock.querySelector('.cd-clean');
       const search = dock.querySelector('.cd-search');
@@ -9136,8 +9140,15 @@
       const theme = dock.querySelector('.cd-theme');
       const display = dock.querySelector('.cd-display');
       const empty = dock.querySelector('.cd-empty');
+      let activeCategory = 'Todas';
+      const miniTabs = dock.querySelector('.cd-mini-tabs');
+      for (const category of ['Todas','Construção','VIP','Autoclick','Ferramentas','Jogos','Comunidade']) {
+        const tab = document.createElement('button'); tab.type = 'button'; tab.textContent = category; tab.dataset.category = category;
+        tab.setAttribute('aria-pressed', String(category === activeCategory));
+        tab.addEventListener('click', () => { activeCategory = category; arrange(); sync(); }); miniTabs.appendChild(tab);
+      }
       const groups = new Map();
-      for (const section of ['Favoritos','Construção','Ferramentas','Jogos','Comunidade']) {
+      for (const section of ['Favoritos','Construção','VIP','Autoclick','Ferramentas','Jogos','Comunidade']) {
         const group = document.createElement('section');
         group.className = 'cd-group';
         const heading = document.createElement('div');
@@ -9174,7 +9185,7 @@
       function arrange() {
         for (const {id, section, row, star, title} of links) {
           const pinned = favorites.has(id);
-          groups.get(pinned ? 'Favoritos' : section).appendChild(row);
+          groups.get(pinned && activeCategory === 'Todas' ? 'Favoritos' : section).appendChild(row);
           star.textContent = pinned ? '★' : '☆';
           const label = (pinned ? 'Remover dos favoritos: ' : 'Adicionar aos favoritos: ') + title;
           star.title = label; star.setAttribute('aria-label', label);
@@ -9184,9 +9195,10 @@
       function sync() {
         cobraOpsRender(dock);
         const terms = normalize(search.value).split(/\s+/).filter(Boolean);
+        for (const tab of miniTabs.children) tab.setAttribute('aria-pressed', String(tab.dataset.category === activeCategory));
         for (const {source, title, section, row, button, star, state, panel} of links) {
           const haystack = normalize(title + ' ' + section);
-          row.hidden = !available(source) || !terms.every(term => haystack.includes(term));
+          row.hidden = !available(source) || (activeCategory !== 'Todas' && section !== activeCategory) || !terms.every(term => haystack.includes(term));
           button.disabled = source.disabled; star.disabled = source.disabled;
           const on = source === ui.fabcnmode ? CN.modo : source === ui.fabrv ? raroValorLigado() : source === ui.fabac ? AC.on && AC.modo !== 'colorindo' : source === ui.fabgame ? AC.on && AC.modo === 'colorindo' : false;
           const current = source === ui.fabcnmode || source === ui.fabrv || source === ui.fabac || source === ui.fabgame
@@ -9229,6 +9241,10 @@
       });
       dock.querySelector('.cd-close').addEventListener('click', () => close(true));
       dock.querySelector('.cd-stop-ops').addEventListener('click',()=>cobraStopTasks());
+      dock.querySelector('.cd-restart').addEventListener('click', () => {
+        if (!W.confirm('Reiniciar o jogo e parar as atividades? As preferências salvas serão mantidas. Ações já enviadas podem ser concluídas.')) return;
+        cobraStopTasks(); W.location.reload();
+      });
       check.addEventListener('change', () => mode(check.checked));
       density.addEventListener('change', () => setDensity(density.value));
       theme.addEventListener('change', () => setTheme(theme.value));
