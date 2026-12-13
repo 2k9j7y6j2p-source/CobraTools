@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.55
+// @version      3.2.56
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.55';
+  const VERSION = '3.2.56';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -2797,12 +2797,12 @@
   const RR_PAUSA_COMPRA = 1100;         // o hotel ignora compras com menos de 1 s entre elas
   const RR_ABAS_PADRAO = 'raros, edição limitada, black';
   const RR_ABAS_ANTIGAS = ['raro', 'raros, edição limitada'];
-  const RR_GUARDA = ['on', 'qtd', 'intervalo', 'limite', 'soAvisar', 'jaTem', 'fechaAnuncio', 'abasNovas', 'conhecidas', 'alvo', 'base', 'gasto', 'ligouEm'];
+  const RR_GUARDA = ['on', 'qtd', 'intervalo', 'limite', 'soAvisar', 'rapido', 'jaTem', 'fechaAnuncio', 'abasNovas', 'conhecidas', 'alvo', 'base', 'gasto', 'ligouEm'];
   const RR = Object.assign(
-    { on: false, qtd: 1, intervalo: 1000, limite: 0, soAvisar: true, jaTem: false, fechaAnuncio: false, abasNovas: true, conhecidas: null, alvo: { tipo: 'nome', texto: RR_ABAS_PADRAO }, base: {}, gasto: 0, ligouEm: 0 },
+    { on: false, qtd: 1, intervalo: 1000, limite: 0, soAvisar: true, rapido: false, jaTem: false, fechaAnuncio: false, abasNovas: true, conhecidas: null, alvo: { tipo: 'nome', texto: RR_ABAS_PADRAO }, base: {}, gasto: 0, ligouEm: 0 },
     store.get(RAROS_KEY) || {},
     { on: false, rodando: false, ligando: false, generation: 0, atual: null, paginas: [], todas: [], indiceEm: 0, republicou: false, olhadas: 0, ultima: 0, fila: [], comprando: false,
-      proxCompra: 0, log: [], erro: '', falhou: '', aviso: '', vistas: {}, compras: [], acorda: null, todasVer: 0, pubEm: 0, fechados: 0,
+      proxCompra: 0, log: [], erro: '', falhou: '', aviso: '', vistas: {}, vistaEm: {}, compras: [], rapidoArmado: false, tab: 'config', acorda: null, todasVer: 0, pubEm: 0, fechados: 0,
       novas: {}, velhos: null, tempo: 0, tempos: [], tempoIdx: 0, tempoPg: {}, medida: null, medindo: false });
   // quem guardou a aba padrão antiga ("raro", "raros, edição limitada") passa para a nova (com as abas "black")
   if (RR.alvo && RR.alvo.tipo === 'nome' && RR_ABAS_ANTIGAS.includes(RR.alvo.texto)) RR.alvo = { tipo: 'nome', texto: RR_ABAS_PADRAO };
@@ -2957,6 +2957,7 @@
     }
     if (kind !== 'catalogPage' || !RR.paginas.some((p) => p.id === d.pageId)) return;
     RR.vistas[d.pageId] = d.offers;
+    RR.vistaEm[d.pageId] = Date.now();
     if (RR.on) rrPagina(d);
   });
   function rrPagina(d) {
@@ -2999,17 +3000,16 @@
     const resta = pl && pl.limitedLeft != null ? pl.limitedLeft : null;
     const ltdTxt = ltd ? ` · LTD${resta != null ? `, restam ${resta}` : ''}` : '';
     const manual = RR.soAvisar || !(RR.qtd > 0) || o.points > 0; // pontos e diamantes exigem confirmação explícita
-    const it = { id: ++rrSeq, pageId, offerId: o.offerId, nome, onde, preco, credits: o.credits || 0, points: o.points || 0, pointsType: o.pointsType,
+    const it = { id: ++rrSeq, pageId, offerId: o.offerId, ass: rrAss(o), nome, onde, preco, credits: o.credits || 0, points: o.points || 0, pointsType: o.pointsType,
       bundle: !!o.bundle && !ltd, por, ltd, resta, falta: manual ? 0 : Math.ceil(RR.qtd / por), veio: 0, tentou: 0, fim: manual ? 'espera' : '',
       quando: Date.now(), ms: 0, manual: false };
     RR.compras.unshift(it);
-    if (RR.compras.length > 30) RR.compras.pop();
-    if (manual) { // 👆 só mostro: você compra clicando no botão do item
+    if (RR.compras.length > 200) { const i = RR.compras.findLastIndex(c => c !== RR.atual && !RR.fila.includes(c) && c.fim !== 'espera'); if (i >= 0) RR.compras.splice(i, 1); }
+    if (manual) { // Resultado pronto para clicar, sem uma nova leitura.
+      RR.tab = 'novos'; rrAbreJanela(); rrRender();
       rrLog(`💎 Novo em ${onde}: ${nome} (${preco}${ltdTxt}) · esperando você clicar em comprar`);
       toast(`💎 Novo: ${nome} (${preco}${ltdTxt}) · clique em comprar na janela 💎`, false, 8000);
       gameNotice(`💎 Novo no catálogo (${onde}): ${nome}, ${preco}`);
-      rrAbreJanela();
-      rrRender();
       return;
     }
     rrLog(`💎 Novo em ${onde}: ${nome} (${preco}${ltdTxt}) → comprando ${RR.qtd}`);
@@ -3024,17 +3024,32 @@
     ui.root.appendChild(ui.rrpanel);
   }
   // 👆 o botão "comprar" de um item novo da lista (também serve para comprar mais de um que já veio)
-  function rrCompraUm(id) {
+  function rrOfertaAtual(it) {
+    const age = Date.now() - (RR.vistaEm[it.pageId] || 0);
+    if (age > Math.max(6000, RR.intervalo + 5000)) return null;
+    return (RR.vistas[it.pageId] || []).find(o => o.offerId === it.offerId && rrAss(o) === it.ass &&
+      (o.credits || 0) === it.credits && (o.points || 0) === it.points && o.pointsType === it.pointsType &&
+      Math.max(1, (o.products[0] && o.products[0].count) || 1) === it.por &&
+      (!it.ltd || o.products.some(p => p.limited && p.limitedLeft !== 0))) || null;
+  }
+  function rrReserva() {
+    return [...new Set([RR.atual, ...RR.fila].filter(Boolean))].reduce((sum,c) => sum + Math.max(0,c.falta)*c.credits,0);
+  }
+  function rrCompraUm(id, direto = false) {
     const it = RR.compras.find((c) => c.id === Number(id));
     if (!it) throw new Error('esse item não está mais na lista');
     if (!connected() || S.nivel !== 'total' || S.bloqueado || !S.liberado) throw new Error('Conexão e VIP completo necessários');
-    if (RR.atual === it || RR.fila.includes(it)) return false;
+    if (RR.atual === it || RR.fila.includes(it) || (direto && it.fim !== 'espera')) return false;
     if (!RR.on) throw new Error('Inicie uma nova vigia para atualizar as ofertas');
     if (it.fim === 'semResposta') throw new Error('Compra sem confirmação. Confira o inventário e saldo antes de iniciar outra sessão.');
     if (!(RR.qtd > 0)) throw new Error('escolha quantos comprar de cada item (em ⚙ ajustes)');
     const vezes = Math.ceil(RR.qtd / it.por);
-    if (!W.confirm(`Comprar ${RR.qtd}x ${it.nome}? Custo previsto: ${rrPreco(vezes * it.credits, vezes * it.points, it.pointsType)}.`)) return false;
-    Object.assign(it, { falta: vezes, fim: '', tentou: 0, quando: Date.now(), ms: 0, manual: true });
+    if (!rrOfertaAtual(it)) throw new Error('Oferta mudou, esgotou ou não está atualizada. Aguarde a próxima leitura.');
+    const rapido = direto && RR.soAvisar && RR.rapidoArmado && it.points === 0;
+    if (rapido) {
+      if (!(RR.limite > 0) || RR.gasto + rrReserva() + vezes * it.credits > RR.limite) throw new Error('Orçamento insuficiente para essa quantidade.');
+    } else if (!W.confirm(`Comprar ${vezes * it.por}x ${it.nome}? Custo previsto: ${rrPreco(vezes * it.credits, vezes * it.points, it.pointsType)}.`)) return false;
+    Object.assign(it, { falta: vezes, fim: '', tentou: 0, quando: Date.now(), ms: 0, manual: true, rapido });
     rrLog(`🛒 Comprando ${RR.qtd}x ${it.nome} (${it.preco} cada)`);
     RR.fila.push(it);
     rrCompra();
@@ -3065,6 +3080,9 @@
           qtd = Math.min(qtd, cabe);
         }
         if (!(qtd > 0)) { it.fim = 'cancelado'; continue; }
+        if (it.rapido && (!RR.on || !RR.rapidoArmado || !rrOfertaAtual(it))) {
+          it.fim = 'oferta alterada'; RR.atual = null; rrLog('Oferta desatualizada ou indisponível: ' + it.nome); continue;
+        }
         const p = waitFor(PURCHASE_KINDS, null, 4000);
         send(OUT.PURCHASE, (w) => w.int(it.pageId).int(it.offerId).str('').int(qtd));
         RR.proxCompra = Date.now() + RR_PAUSA_COMPRA;
@@ -3151,7 +3169,9 @@
     if (RR.alvo.tipo === 'nome' && !rrNomes(RR.alvo.texto).length) throw new Error('escreva o nome das abas (ex.: raros, edição limitada)');
     if (!(RR.qtd > 0) && !RR.soAvisar) throw new Error('escolha quantos comprar de cada item');
     if (!RR.soAvisar && !(RR.limite > 0)) throw new Error('Defina um orçamento em moedas ou escolha o modo manual');
+    if (RR.soAvisar && RR.rapido && (!(RR.limite > 0) || !(RR.qtd > 0))) throw new Error('Para compra em 1 clique, defina quantidade e orçamento em moedas nos ajustes.');
     const socket = S.ws, account = S.me && S.me.id;
+    RR.vistas = {}; RR.vistaEm = {};
     const pags = await rrIndice();
     if (RR.alvo.tipo === 'id' && !pags.length) throw new Error('essa aba não está mais no catálogo: escolha de novo');
     await Promise.all(pags.map((p) => rrOlha(p.id)));
@@ -3177,6 +3197,7 @@
     }
     // ela pediu sem perguntar: o botão já é a ordem. Só confirmo quando vou gastar na hora com o que já está na aba.
     if (!RR.soAvisar && !confirmar(msg + '\n\nItens com pontos ou diamantes exigem confirmação manual. Ligar?')) return false;
+    if (RR.soAvisar && RR.rapido && !confirmar(msg + '\n\nCompra em 1 clique: ao clicar no nome, compra a quantidade configurada de '+RR.qtd+' (ou o pacote equivalente), até '+RR.limite+' moedas no total, sem nova confirmação. Pontos e diamantes continuam com confirmação. Ligar?')) return false;
     if (generation !== RR.generation || !connected() || S.ws !== socket || (S.me && S.me.id) !== account || !S.liberado || S.bloqueado || S.nivel !== 'total') return false;
     rrLog(msg.split('\n')[0]);
     RR.base = {};
@@ -3187,6 +3208,8 @@
     RR.gasto = 0;
     RR.fila = [];
     RR.compras = [];
+    RR.rapidoArmado = RR.soAvisar && RR.rapido;
+    RR.tab = 'config';
     RR.on = true;
     RR.ligouEm = Date.now();
     rrSalva();
@@ -3200,6 +3223,7 @@
     if (!RR.on && !RR.ligando && !RR.comprando && !RR.fila.length) return;
     RR.generation++;
     RR.on = false;
+    RR.rapidoArmado = false;
     for (const it of RR.fila) it.fim = 'cancelado';
     RR.fila = [];
     rrSalva();
@@ -3262,6 +3286,7 @@
     if ('intervalo' in o) RR.intervalo = Math.max(200, Math.min(60000, Number(o.intervalo) || 1000));
     if ('limite' in o) RR.limite = Math.max(0, Math.round(Number(o.limite) || 0));
     if ('soAvisar' in o) RR.soAvisar = !!o.soAvisar;
+    if ('rapido' in o) RR.rapido = !!o.rapido;
     if ('jaTem' in o) RR.jaTem = !!o.jaTem;
     if ('fechaAnuncio' in o) { RR.fechaAnuncio = !!o.fechaAnuncio; rrVigiaAnuncios(); }
     if ('abasNovas' in o) RR.abasNovas = !!o.abasNovas;
@@ -7231,6 +7256,17 @@
     .panel.rrpanel { top: 60px; width: min(500px, calc(100vw - 24px)); max-height: calc(100vh - 80px); }
     .rrpanel .rrview { display: flex; flex-direction: column; overflow: auto; flex: 1; }
     .rrpanel .rrview > * { flex-shrink: 0; }
+    .rrpanel .rrview[hidden] { display:none!important; }
+    .rrpanel .rrtabs { display:flex; gap:5px; padding:6px 9px; }
+    .rrpanel .rrtabs button { flex:1; }
+    .rrpanel .rrquickstatus { padding:8px 10px; font-size:12px; color:var(--fg); }
+    .rrpanel .rrquicklist { display:flex; flex-direction:column; gap:5px; padding:4px 10px; min-height:40px; }
+    .rrpanel button.rrquickitem { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 8px; text-align:left; padding:9px 10px; min-height:45px; background:#fff!important; color:#15251b!important; border:1px solid #78a187!important; text-shadow:none!important; border-radius:6px; }
+    .rrpanel button.rrquickitem b { grid-column:1; font-size:14px; white-space:normal; overflow-wrap:anywhere; }
+    .rrpanel button.rrquickitem span { grid-column:1; font-size:12px; color:#334b3c; }
+    .rrpanel button.rrquickitem small { grid-column:2; grid-row:1 / 3; align-self:center; font-weight:700; color:#145c2c; }
+    .rrpanel button.rrquickitem:not(:disabled):hover { background:#e2f5e5!important; }
+    .rrpanel button.rrquickitem:disabled { opacity:.65; cursor:default; }
     .rrlog { margin: 4px 10px 10px; max-height: 160px; overflow: auto; white-space: pre-wrap; font: 11px/1.45 ui-monospace, Menlo, monospace;
       background: rgba(0, 0, 0, .25); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
     /* ---------------- tema Habbo 3.0.53: janelas como as do Habbo (sem o verde de terminal) ---------------- */
@@ -8765,7 +8801,9 @@
       </div>
       <div class="panel rrpanel" hidden>
         <header class="rrhead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">💎 Comprar Raros</span><span class="sp"></span><button class="x" data-a="rrFechar" title="Fechar">[x]</button></header>
-        <div class="rrview">
+        <div class="rrtabs" role="group" aria-label="Abas de raros"><button data-a="rrTab" data-tab="config">⚙ Vigia e ajustes</button><button data-a="rrTab" data-tab="novos">💎 Raros novos</button></div>
+        <div class="rrview rrquickview" hidden><div class="rrquickstatus"></div><div class="rrquicklist"></div><div class="actions"><button class="danger" data-a="rrLigaQuickStop">■ Parar compras e vigia</button></div></div>
+        <div class="rrview rrnormalview">
           <div class="lvpad"><span class="dim">Clique no botão e pode deixar: eu fico lendo o catálogo nas abas
             <b>Raros</b>, <b>Edição Limitada</b> e <b>Black Friday</b> e, quando surgir algo novo, mostro o preço e compro na hora, sem perguntar
             (ou, no modo 👆, só mostro e você compra clicando no item).
@@ -8773,7 +8811,7 @@
             Defina um orçamento para compras automáticas. Ofertas com pontos ou diamantes pedem confirmação manual. O catálogo pode mudar de aba durante a vigia.</span></div>
           <div class="opts rrmodo"><span class="dim">quando aparecer mobi novo:</span>
             <label><input type="radio" name="rrModo" data-o="rrModoAuto"> 🤖 comprar todos automático</label>
-            <label><input type="radio" name="rrModo" data-o="rrModoManual"> 👆 só mostrar o preço: eu compro clicando no item</label></div>
+            <label><input type="radio" name="rrModo" data-o="rrModoManual"> 👆 só mostrar o preço: eu compro clicando no item</label><label><input type="checkbox" data-o="rrRapido"> ⚡ Compra em 1 clique (defina orçamento nos ajustes)</label></div>
           <div class="actions"><button class="primary rrbig" data-a="rrLiga">▶ Comprar raros</button><button data-a="rrMedir" title="leio as abas uma vez e mostro quanto tempo leva (não liga nada, não compra nada)">⏱ medir a leitura</button></div>
           <div class="cb-metrics rrmetrics" aria-label="Resumo de compras"><div><small>Estado</small><b class="rr-mstate">Parado</b></div><div><small>Moedas confirmadas</small><b class="rr-mspent">0</b></div><div><small>Pendentes</small><b class="rr-mqueue">0</b></div></div><div class="rr-budget" hidden><div class="rr-budget-label"></div><progress class="rr-budget-progress" max="100" value="0"></progress></div>
           <div class="lvpad rrst"></div>
@@ -8790,7 +8828,7 @@
               <option value="2000">2 s</option><option value="5000">5 s</option></select></label>
           </div>
           <div class="opts">
-            <label>gastar no máximo <input type="number" data-o="rrLimite" min="0" step="1" style="width:76px"> moedas <span class="dim">(obrigatório para modo automático)</span></label>
+            <label>gastar no máximo <input type="number" data-o="rrLimite" min="0" step="1" style="width:76px"> moedas <span class="dim">(obrigatório para automático ou 1 clique)</span></label>
           </div>
           <div class="opts">
             <label><input type="checkbox" data-o="rrFecha"> fechar na hora o anúncio do hotel</label>
@@ -9444,6 +9482,7 @@
     $('[data-o="rrNovas"]').addEventListener('change', (e) => rrConfig({ abasNovas: e.target.checked }));
     $('[data-o="rrModoAuto"]').addEventListener('change', (e) => { if (e.target.checked) rrConfig({ soAvisar: false }); });
     $('[data-o="rrModoManual"]').addEventListener('change', (e) => { if (e.target.checked) rrConfig({ soAvisar: true }); });
+    $('[data-o="rrRapido"]').addEventListener('change', (e) => rrConfig({ rapido: e.target.checked }));
     // Menu Clean: usa os botões reais; não duplica ações nem altera a autorização.
     (() => {
       const key = 'copiadorDeQuarto.cleanDock.v1';
@@ -10097,6 +10136,9 @@
       return;
     }
     if (a === 'rrFechar') { ui.rrpanel.hidden = true; return; }
+    if (a === 'rrTab') { RR.tab = el.dataset.tab === 'novos' ? 'novos' : 'config'; rrRender(); return; }
+    if (a === 'rrLigaQuickStop') { rrDesligar('parada manual'); return; }
+    if (a === 'rrCompraRapida') { try { rrCompraUm(el.dataset.i, true); } catch (e) { toast(e.message, true, 5000); } return; }
     if (a === 'rrCompraUm') { try { rrCompraUm(el.dataset.i); } catch (e) { toast(e.message, true, 5000); } return; }
     if (a === 'rrMedir') {
       try { const m = await rrMedir(); toast(m.n ? `⏱ ${m.n} aba(s) lidas em ${rrSeg(m.abas)}` : '⏱ nenhuma aba vigiada existe agora'); } catch (e) { toast(e.message, true, 5000); rrLog('✗ ' + e.message); }
@@ -10751,6 +10793,42 @@
   // Aba "Construções": gravação, lista e a construção escolhida.
   // A aba 💎 Raros (a compra rápida no catálogo).
   let rrPediuAbas = false;
+  function rrRenderRapido() {
+    const root = ui.root, quick = root.querySelector('.rrquickview'), normal = root.querySelector('.rrnormalview');
+    if (!quick || !normal) return false;
+    const show = RR.tab === 'novos';
+    quick.hidden = !show; normal.hidden = show;
+    for (const btn of root.querySelectorAll('[data-a="rrTab"]')) {
+      const active = btn.dataset.tab === RR.tab;
+      btn.classList.toggle('primary', active); btn.setAttribute('aria-pressed', String(active));
+      if (btn.dataset.tab === 'novos') btn.textContent = '💎 Raros novos (' + RR.compras.filter(c => c.fim === 'espera').length + ')';
+    }
+    if (!show) return false;
+    const status = quick.querySelector('.rrquickstatus');
+    const label = RR.on ? (RR.rapidoArmado ? '⚡ Clique no nome para comprar · ' + RR.gasto + ' / ' + RR.limite + ' moedas' : 'Clique no nome para escolher e confirmar a compra') : 'Vigia parada. Volte aos ajustes para iniciar.';
+    if (status.textContent !== label) status.textContent = label;
+    const list = quick.querySelector('.rrquicklist');
+    const rows = RR.compras.map(c => {
+      const count = Math.ceil(Math.max(1,RR.qtd)/c.por), cost = rrPreco(count*c.credits,count*c.points,c.pointsType);
+      const pending = RR.atual === c || RR.fila.includes(c) || c.fim === '';
+      const state = pending ? 'Comprando…' : c.fim === 'espera' ? (c.points > 0 || !RR.rapidoArmado ? 'Confirmar' : 'Comprar') : c.fim === 'ok' ? 'Comprado ✓' : c.fim;
+      const disabled = !RR.on || pending || c.fim !== 'espera';
+      return {id:c.id,html:`<b>${esc(c.nome)}</b><span>${esc(cost)} · ${count*c.por}x${c.ltd?' · LTD':''}</span><small>${esc(state)}</small>`,disabled};
+    });
+    const ids = new Set(rows.map(r => String(r.id)));
+    for (const child of [...list.children]) if (!ids.has(child.dataset.i)) child.remove();
+    // Mantém cada botão vivo durante novas leituras, para que o clique não se perca.
+    // Novos resultados são acrescentados no fim, sem mover os nomes já exibidos.
+    for (const row of rows.slice().reverse()) {
+      let button = list.querySelector('[data-i="'+row.id+'"]');
+      if (!button) { button=document.createElement('button'); button.className='rrquickitem'; button.dataset.a='rrCompraRapida'; button.dataset.i=String(row.id); list.appendChild(button); }
+      if (button.__html !== row.html) { button.innerHTML=row.html; button.__html=row.html; }
+      if (button.disabled !== row.disabled) button.disabled=row.disabled;
+    }
+    if (!rows.length && !list.firstChild) { const empty=document.createElement('div'); empty.className='dim'; empty.textContent='Aguardando novos raros…'; list.appendChild(empty); }
+    quick.querySelector('[data-a="rrLigaQuickStop"]').disabled = !(RR.on||RR.ligando||RR.comprando);
+    return true;
+  }
   function rrRender() {
     if (!ui || !ui.fabrr) return;
     cobraOpsRender();
@@ -10759,6 +10837,7 @@
     if (ui.fabrr.textContent !== rot) ui.fabrr.textContent = rot;
     ui.fabrr.classList.toggle('on', RR.on);
     if (ui.rrpanel.hidden) return;
+    if (rrRenderRapido()) return;
     const $ = (sel) => ui.root.querySelector(sel);
     const act = ui.root.activeElement;
     const set = (sel, v) => { const el = $(sel); if (!el || act === el) return; if ((el.type === 'checkbox' || el.type === 'radio')) el.checked = !!v; else if (String(el.value) !== String(v)) el.value = v; };
@@ -10770,6 +10849,7 @@
     set('[data-o="rrJaTem"]', RR.jaTem);
     set('[data-o="rrModoAuto"]', !RR.soAvisar);
     set('[data-o="rrModoManual"]', RR.soAvisar);
+    set('[data-o="rrRapido"]', RR.rapido);
     set('[data-o="rrFecha"]', RR.fechaAnuncio);
     set('[data-o="rrNovas"]', RR.abasNovas);
     // a lista de abas: as do catálogo com algum dos nomes digitados
