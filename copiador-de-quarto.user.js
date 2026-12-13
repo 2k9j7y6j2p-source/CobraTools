@@ -950,6 +950,12 @@
       b.setAttribute('aria-selected', String(b.dataset.cntab === 'comandos')));
     renderCommandCatalog();
   }
+  function commandKind(cmd) {
+    const base = String(cmd).trim().split(/\s+/)[0].toLowerCase();
+    if ([':pickarea',':recolherarea',':moverarea',':formas',':substituir',':print',':screenshot'].includes(base)) return 'manual';
+    if ([':comandos',':floor',':bfloor',':wiredtool',':clonarwired',':mover',':bmover',':enviarlogs',':up',':state',':spin'].includes(base)) return 'local';
+    return 'hotel';
+  }
   function renderCommandCatalog() {
     if (!ui || !ui.root) return;
     const box = ui.root.querySelector('.cncommands');
@@ -962,13 +968,14 @@
     box.querySelector('.cnbcount').textContent = `${found.length}/${COMMAND_CATALOG.length}`;
     box.querySelector('.cnblist').innerHTML = found.map(([cmd, category, desc]) =>
       `<div class="cnbcmd" data-cmd="${esc(cmd)}">
-        <code>${esc(cmd)}</code><span title="${esc(category)}">${esc(desc)}</span>
+        <code>${esc(cmd)}</code><span title="${esc(category)}">${esc(desc)} <small class="cb-command-kind" data-kind="${commandKind(cmd)}">${commandKind(cmd) === 'local' ? 'CobraTools' : commandKind(cmd) === 'manual' ? 'Não integrado' : 'Hotel'}</small></span>
         <div class="cnbacts"><button data-a="cnbCopy" title="Copiar comando">⧉</button><button data-a="cnbRun" title="Executar comando">▶</button></div>
       </div>`).join('');
   }
   async function runCommandCatalog(cmd) {
     const text = String(cmd || '').trim();
     if (!text) return;
+    if (!COMMAND_CATALOG.some(([cmd]) => cmd === text)) { toast('Comando não encontrado no catálogo', true); return; }
     let executable = text;
     const placeholders = [...new Set(executable.split(/\s+/).slice(1).filter((part) =>
       /^(username|número|nome|n1|n2|pergunta|valor)$/i.test(part)))];
@@ -983,7 +990,9 @@
       const answer = W.prompt ? W.prompt(`Valor para ${label}:`, '') : null;
       if (answer == null) return;
       const value = String(answer).trim();
-      if (!value) { toast(`Informe ${label}`, true); return; }
+      if (!value || /[\r\n]/.test(value)) { toast(`Informe ${label}`, true); return; }
+      if (/^(número|n1|n2)$/i.test(placeholder) && !/^-?\d+(?:[.,]\d+)?$/.test(value)) { toast('Informe um número válido', true); return; }
+      if (placeholder === 'username' && /\s/.test(value)) { toast('Informe apenas um nick', true); return; }
       executable = executable.split(/\s+/).map((part) =>
         part.toLowerCase() === placeholder.toLowerCase() ? value : part).join(' ');
     }
@@ -992,6 +1001,9 @@
     if (DESTRUCTIVE_COMMANDS.has(base) || [...DESTRUCTIVE_COMMANDS].some((x) => base === x.split(' ')[0])) {
       if (!W.confirm(`Executar ação ampla “${finalText}”? Esta operação pode apagar ou recolher muitos itens.`)) return;
     }
+    if (base === ':comandos') { openCommandTab(); return; }
+    if (base === ':enviarlogs') { await action('diag'); return; }
+    if (commandKind(base) === 'manual') { toast('Este comando não está integrado ao CobraTools. Consulte o recurso correspondente no hotel.', true, 5000); return; }
     if (!connected()) { toast('Sem conexão com o jogo', true); return; }
     try {
       if (/^:(up|state|spin)(?:\s+(-?\d+(?:[.,]\d+)?))?$/.test(finalText)) {
@@ -1001,16 +1013,10 @@
         else cnDigitou(tipo, m[2], true, true);
         return;
       }
-      if (base === ':comandos') { openCommandTab(); return; }
       if (base === ':floor') { await action('cnAbrirFloor'); return; }
       if (base === ':bfloor') { await action('map'); return; }
       if (base === ':wiredtool' || base === ':clonarwired') { await action('cnAbrirWired'); return; }
       if (base === ':mover' || base === ':bmover') { plwTroca(); return; }
-      if (base === ':recolherarea' || base === ':pickarea') { toast('Selecione a área no jogo com a ferramenta de área'); return; }
-      if (base === ':moverarea') { toast('Selecione os mobis da área no jogo com a ferramenta da área'); return; }
-      if (base === ':formas') { toast('Use a ferramenta de formas no Ajudante'); return; }
-      if (base === ':substituir') { toast('Substituidor não integrado nesta versão. Consulte os comandos disponíveis no hotel.', true); return; }
-      if (base === ':print' || base === ':screenshot') { toast('Use o recurso de captura do jogo ou do navegador'); return; }
       if (await cnCreativeSend(finalText)) toast(`Enviado ao hotel: ${finalText} (aguarde a resposta)`, false, 2500);
     } catch (e) {
       toast(`Erro no comando: ${e.message}`, true);
@@ -7573,6 +7579,14 @@
     :host([data-cobra-display="large"]) .panel select, :host([data-cobra-display="large"]) .panel textarea { font-size:14px; }
     :host([data-cobra-density="compact"]) .cobra-dock-item { min-height:calc(var(--cb-control) - 6px); }
     @media (max-height:480px) { .cobra-dock { width:min(300px,calc(100vw - 80px)); } }
+
+    /* Cobra Live — legibilidade do catálogo e feedback das ações */
+    .cb-command-kind { display:inline-block; font-size:10px; font-weight:650; color:var(--cb-muted); border:1px solid var(--cb-line); border-radius:5px; padding:1px 5px; margin-left:3px; }
+    .cb-command-kind[data-kind="local"] { color:var(--cb-accent); }
+    .cb-command-kind[data-kind="manual"] { color:#f3cd83; }
+    .panel .cnbcmd { padding:8px 7px; border-bottom:1px solid var(--cb-line); }
+    .panel .cnbacts button { min-height:30px; min-width:30px; }
+    .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 `;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -8821,13 +8835,13 @@
   }
   async function cnCreativeSend(text, confirmText) {
     if (confirmText && !W.confirm(confirmText)) return false;
-    if (!connected()) { toast('Sem conexão com o jogo', true); return false; }
-    const socket = S.ws, account = S.me && S.me.id;
+    if (!connected() || S.bloqueado) { toast('Sem conexão ou acesso ao jogo', true); return false; }
+    const socket = S.ws, account = S.me && S.me.id, room = S.room.id;
     try {
       let espera;
       while ((espera = Math.max(lastCommandAt + 900, S.mutedUntil || 0) - Date.now()) > 0) {
         await sleep(espera);
-        if (!connected() || S.ws !== socket || (S.me && S.me.id) !== account || S.bloqueado) throw new Error('A conexão ou conta mudou');
+        if (!connected() || S.ws !== socket || (S.me && S.me.id) !== account || S.room.id !== room || S.bloqueado) throw new Error('A conexão, conta ou quarto mudou');
       }
       send(OUT.CHAT, (w) => w.str(text).int(0));
       lastCommandAt = Date.now();
@@ -11673,7 +11687,13 @@
     if (!CN.modo && !forca) { toast('Ligue o modo construtor primeiro', true); return; }
     if (!connected()) { toast('Sem conexão com o jogo', true); return; }
     const espera = Math.max(lastCommandAt + 900, S.mutedUntil || 0) - Date.now();
-    if (espera > 0) { CN.timer[tipo] = setTimeout(() => cnManda(tipo, forca), espera + 50); return; }
+    if (espera > 0) {
+      const socket = S.ws, room = S.room.id, account = S.me && S.me.id;
+      CN.timer[tipo] = setTimeout(() => {
+        if (S.ws !== socket || S.room.id !== room || (S.me && S.me.id) !== account || S.bloqueado) return;
+        cnManda(tipo, forca);
+      }, espera + 50); return;
+    }
     const cmd = `${cnCmd(tipo)} ${cnFmt(CN[cnChave(tipo)])}`;
     try { send(OUT.CHAT, (w) => w.str(cmd).int(0)); } catch (e) { toast('Não foi possível enviar: ' + e.message, true); return; }
     lastCommandAt = Date.now();
