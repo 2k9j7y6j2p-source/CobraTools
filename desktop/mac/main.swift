@@ -110,8 +110,10 @@ final class GameWindow: NSObject, NSApplicationDelegate, WKNavigationDelegate, W
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
-let app = NSApplication.shared
-let delegate = GameWindow()
-app.setActivationPolicy(.regular)
-app.delegate = delegate
-app.run()
+MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    let delegate = GameWindow()
+    app.setActivationPolicy(.regular)
+    app.delegate = delegate
+    withExtendedLifetime(delegate) { app.run() }
+}
