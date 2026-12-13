@@ -6809,6 +6809,7 @@
   // Transformações locais dos projetos: preservam o original e todos os estados.
   function buildTransform(b,mode){
     if(!['r90','r180','r270','mx','my'].includes(mode)||!b.items.length)throw Error('Transformação inválida.');
+    if(b.pruned)throw Error('Esta arte 3D foi salva sem os blocos escondidos e ficaria furada. Gere de novo no Pixel Art com outra posição ou com Economizar desligado.');
     const {w,h}=buildDimensions(b),turn={r90:2,r180:4,r270:6}[mode]||0;
     const point=(x,y)=>mode==='r90'?[h-1-y,x]:mode==='r180'?[w-1-x,h-1-y]:mode==='r270'?[y,w-1-x]:mode==='mx'?[w-1-x,y]:[x,h-1-y];
     const items=b.items.map(i=>{
@@ -6849,8 +6850,11 @@
   }
   // Pixel Art. A imagem fica na memória da página e só os mobis entram no projeto.
   const PX_MAX = 6000, PX_CELLS = 3600, PX_SIDE = 60; // mobis por projeto · quadrados da grade · lado maior
-  const PIXEL = { image:null, grid:null, choices:[], materials:[], owner:null, busy:false, token:0, off:new Set(), looks:new Map(), read:0 };
+  const PIXEL = { image:null, grid:null, choices:[], materials:[], owner:null, busy:false, token:0, off:new Set(), looks:new Map(), read:0, touched:false };
   const pxBox = sel => ui.root.querySelector('.pxstudio '+(sel==='canvas'?'.pxflat':sel));
+  // O estoque lido só vale para a conta que está no jogo agora.
+  const pxHasStock = () => CNC.carregado&&CNC.dono===S.me?.id;
+  const pxAllowed = () => !!S.me&&S.liberado&&!S.bloqueado&&S.nivel==='total';
   const pxHex = rgb => '#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('');
   const pxDistance = (a,b) => 3*(a[0]-b[0])**2+6*(a[1]-b[1])**2+2*(a[2]-b[2])**2;
   function pxSize(w,h,side) {
@@ -6912,7 +6916,7 @@
       const rgb=rgbs.get(f.classname);
       if(!rgb)return;
       const offer=S.catalog.offers[itemKey('floor',id)];
-      const m={id,name:f.name,classname:f.classname,rgb,block:true,qty:CNC.carregado?(CNC.conta.get(id)||0):null,sale:!!offer};
+      const m={id,name:f.name,classname:f.classname,rgb,block:true,qty:pxHasStock()?(CNC.conta.get(id)||0):null,sale:!!offer};
       const old=list.findIndex(o=>o.classname===m.classname);
       if(old<0)list.push(m);
       else if((m.qty>0||m.sale)&&!(list[old].qty>0||list[old].sale))list[old]=m;
@@ -7011,7 +7015,7 @@
   }
   async function pxLook(classname,url) {
     const res=await (nativeFetch||W.fetch).call(W,url,{cache:'force-cache'});
-    if(!res.ok)throw Error('Desenho indisponível.');
+    if(!res.ok)return null;
     const {json,png}=await pxOpenDrawing(await res.arrayBuffer()),art=pxLayers(json,classname);
     if(!art||!art.list.length||art.dim[0]!==1||art.dim[1]!==1)return null;
     const sheet=await createImageBitmap(new Blob([png],{type:'image/png'}));
@@ -7043,7 +7047,7 @@
   }
   // Mobis 1×1 que interessam: inventário, quarto e projetos salvos.
   function pxCandidates() {
-    const ids=new Set(CNC.carregado?CNC.conta.keys():[]);
+    const ids=new Set(pxHasStock()?CNC.conta.keys():[]);
     S.floor.forEach(o=>ids.add(o.spriteId));
     for(const b of BUILDS.list)for(const m of b.items)ids.add(m.spriteId);
     return [...ids].filter(id=>{
@@ -7067,7 +7071,7 @@
     const work=async()=>{
       for(let next;(next=todo.shift());){
         try{const look=await pxLook(...next);PIXEL.looks.set(next[0],look);if(look)found++;}
-        catch{PIXEL.looks.set(next[0],null);}
+        catch(_){/* sem rede agora: tenta na próxima */}
       }
     };
     await Promise.all([work(),work(),work(),work()]);
@@ -7087,7 +7091,7 @@
       const seen=Number(STATES[id]?.h?.['0']); // altura que o hotel mandou para este mobi vale mais que a do desenho
       const height=Number.isFinite(seen)?seen:look?look.z:null;
       list.push({id,name:f.name,classname:f.classname,rgb:look?look.rgb:pxTint(f),exact:!!look,rot:look?look.rot:0,
-        height,cube:!!look?.cube&&Math.abs(height-1)<=0.02,qty:CNC.carregado?(CNC.conta.get(id)||0):null,
+        height,cube:!!look?.cube&&Math.abs(height-1)<=0.02,qty:pxHasStock()?(CNC.conta.get(id)||0):null,
         sale:!!S.catalog.offers[itemKey('floor',id)]});
     }
     return blocks.concat(list.sort((a,b)=>(b.qty||0)-(a.qty||0)||a.name.localeCompare(b.name)));
@@ -7127,10 +7131,10 @@
   }
   // Tira o fundo: a cor que mais aparece na borda some, só onde está ligada à borda.
   function pxCutBackground(data,w,h) {
-    const out=Uint8ClampedArray.from(data),lab=i=>pxLab([data[i*4],data[i*4+1],data[i*4+2]]),near=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2<0.012;
-    const edge=[];
-    for(let i=0;i<w*h;i++)if((i%w===0||i%w===w-1||i<w||i>=w*(h-1))&&data[i*4+3]>=96)edge.push(i);
-    if(!edge.length)return out;
+    const out=Uint8ClampedArray.from(data),lab=i=>pxLab([data[i*4],data[i*4+1],data[i*4+2]]),near=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2<0.004;
+    const edge=[];let clear=0;
+    for(let i=0;i<w*h;i++)if((i%w===0||i%w===w-1||i<w||i>=w*(h-1))){if(data[i*4+3]>=96)edge.push(i);else clear++;}
+    if(!edge.length||clear>edge.length*0.05)return out; // já veio recortada
     const labs=edge.map(lab);let back=labs[0],most=0;
     for(const a of labs){const n=labs.filter(b=>near(a,b)).length;if(n>most){most=n;back=a;}}
     const seen=new Set(),todo=edge.filter((_,k)=>near(labs[k],back));
@@ -7149,7 +7153,7 @@
     const used=new Set();
     return colors.map(({rgb,n})=>{
       const rank=m=>pxDistance(rgb,m.rgb)+(m.qty>=n?0:9000)+(/piso|tile|floor|bloco|pixel|lajota|tapete/i.test(m.name+' '+m.classname)?0:5000);
-      const best=list.filter(m=>m.rgb&&m.qty>0&&!used.has(m.id)&&pxDistance(rgb,m.rgb)<90000).sort((a,b)=>rank(a)-rank(b))[0];
+      const best=list.filter(m=>m.rgb&&m.qty>0&&!PIXEL.off.has(m.id)&&!used.has(m.id)&&pxDistance(rgb,m.rgb)<90000).sort((a,b)=>rank(a)-rank(b))[0];
       if(!best)return '';
       used.add(best.id);return String(best.id);
     });
@@ -7245,12 +7249,12 @@
     }
   }
   function pxStock() {
-    const p=PIXEL,solid=pxSolid(),own=p.materials.filter(m=>m.qty>0&&m.rgb&&(m.cube||!solid&&m.exact)),total=own.reduce((n,m)=>n+m.qty,0);
-    pxBox('.pxstockinfo').textContent=!CNC.carregado?'Inventário ainda não lido.'
-      :total+' mobis seus servem aqui, de '+own.length+(own.length===1?' tipo':' tipos')+(p.read?' · lido às '+new Date(p.read).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'')+'. Toque num mobi para tirar ou devolver à paleta.';
+    const p=PIXEL,solid=pxSolid(),own=p.materials.filter(m=>(m.qty>0||p.off.has(m.id))&&m.rgb&&(m.cube||!solid&&m.exact)),total=own.reduce((n,m)=>n+(m.qty||0),0),kinds=own.filter(m=>m.qty>0).length;
+    pxBox('.pxstockinfo').textContent=!pxHasStock()?'Inventário ainda não lido.'
+      :total+' mobis seus servem aqui, de '+kinds+(kinds===1?' tipo':' tipos')+(p.read?' · lido às '+new Date(p.read).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'')+'. Toque num mobi para tirar ou devolver à paleta.';
     pxBox('.pxstock').innerHTML=own.sort((a,b)=>b.qty-a.qty).slice(0,80).map(m=>{
-      const label=m.name+' · '+m.qty+' no inventário'+(p.off.has(m.id)?' · fora da paleta':'');
-      return '<button type="button" data-a="bPxOff" data-id="'+m.id+'" aria-pressed="'+!p.off.has(m.id)+'" title="'+esc(label)+'" aria-label="'+esc(label)+'"><i style="background:'+pxHex(m.rgb)+'"></i>'+m.qty+'</button>';
+      const label=m.name+' · '+(m.qty||0)+' no inventário'+(p.off.has(m.id)?' · fora da paleta':'');
+      return '<button type="button" data-a="bPxOff" data-id="'+m.id+'" aria-pressed="'+!p.off.has(m.id)+'" title="'+esc(label)+'" aria-label="'+esc(label)+'"><i style="background:'+pxHex(m.rgb)+'"></i>'+(m.qty||0)+'</button>';
     }).join('');
   }
   function pxPreview() {
@@ -7269,7 +7273,7 @@
     const iso=pxBox('.pxiso');iso.hidden=!pxSolid()||!plan.items.length||plan.over;
     if(!iso.hidden)pxIso(iso,plan.items,o=>byId.get(o.spriteId).rgb);
     const size=plan.items.length?buildDimensions({items:plan.items}):{w:0,h:0},tall=plan.items.reduce((n,o)=>Math.max(n,o.rz),0)+1;
-    pxBox('.pxstat').textContent=(pxSolid()?'ocupa '+size.w+' × '+size.h+', altura '+tall:g.w+' × '+g.h)+'  ·  '+g.colors.length+' cores  ·  '+plan.items.length+' mobis'+(plan.pending?'  ·  '+plan.pending+' sem mobi':'')+(CNC.carregado?'  ·  faltam '+plan.missing:'  ·  estoque desconhecido');
+    pxBox('.pxstat').textContent=(pxSolid()?'ocupa '+size.w+' × '+size.h+', altura '+tall:g.w+' × '+g.h)+'  ·  '+g.colors.length+' cores  ·  '+plan.items.length+' mobis'+(plan.pending?'  ·  '+plan.pending+' sem mobi':'')+(pxHasStock()?'  ·  faltam '+plan.missing:'  ·  estoque desconhecido');
     const cost=pxCost(plan.counts);
     pxBox('.pxprice').textContent=plan.over?'Passou de '+PX_MAX.toLocaleString('pt-BR')+' mobis. Diminua o tamanho ou a profundidade.'
       :(cost.credits?'Comprar o que falta: cerca de '+cost.credits.toLocaleString('pt-BR')+' moedas':'')+(cost.unknown?(cost.credits?', mais ':'')+cost.unknown+(cost.unknown>1?' cores':' cor')+' sem preço conhecido':'')+(cost.credits||cost.unknown?'.':'');
@@ -7279,11 +7283,17 @@
   }
   function pxRows(){
     const p=PIXEL;if(!p.grid)return;
-    const search=wmNorm(pxBox('.pxfilter').value.trim());
+    const search=wmNorm(pxBox('.pxfilter').value.trim()),stock=pxSource()==='tenho',solid=pxSolid();
+    const byId=new Map(p.materials.map(m=>[String(m.id),m])),usable=p.materials.filter(m=>!solid||m.cube);
+    pxBox('.pxfilter').hidden=stock;
     pxBox('.pxpalette').innerHTML=p.grid.colors.map(({rgb,n},k)=>{
       const select=(v,label,m)=>'<option value="'+v+'"'+(p.choices[k]===String(v)?' selected':'')+(m?.rgb&&(m.block||m.exact)?' style="background:'+pxHex(m.rgb)+';color:'+(pxLab(m.rgb)[0]>0.6?'#000':'#fff')+'"':'')+'>'+esc(label)+'</option>';
-      const options=p.materials.filter(m=>!pxSolid()||m.cube).filter(m=>String(m.id)===p.choices[k]||wmNorm(m.name+' '+m.classname+' '+m.id).includes(search));
-      return '<label><i style="background:'+pxHex(rgb)+'" title="'+pxHex(rgb)+'"></i>× '+n+'<select data-px="'+k+'" aria-label="Mobi para '+pxHex(rgb)+'">'+select('','Escolha um mobi')+select('skip','Ignorar esta cor')+options.map(m=>select(m.id,m.name+' #'+m.id+' · '+(m.qty??'?')+' no estoque',m)).join('')+'</select></label>';
+      const head='<label><i style="background:'+pxHex(rgb)+'" title="'+pxHex(rgb)+'"></i>× '+n;
+      // Só o que eu tenho: a paleta vem do estoque; quem tira ou devolve são os botões de Meu inventário.
+      if(stock){const m=byId.get(p.choices[k]);return head+'<span>'+esc(m?m.name+' · '+(m.qty||0)+' no estoque':'')+'</span></label>';}
+      const options=usable.filter(m=>String(m.id)===p.choices[k]||wmNorm(m.name+' '+m.classname+' '+m.id).includes(search)).slice(0,200);
+      const chosen=byId.get(p.choices[k]);if(chosen&&!options.includes(chosen))options.unshift(chosen);
+      return head+'<select data-px="'+k+'" aria-label="Mobi para '+pxHex(rgb)+'">'+select('','Escolha um mobi')+select('skip','Ignorar esta cor')+options.map(m=>select(m.id,m.name+' #'+m.id+' · '+(m.qty??'?')+' no estoque',m)).join('')+'</select></label>';
     }).join('');
     pxPreview();
   }
@@ -7306,13 +7316,22 @@
       for(const v of pxVoxels({w,h,lum},full,view,pxOpts()))weights[v.i]++;
       p.grid=pxFitStock(data,w,h,pxPool(p.materials,source,solid),weights);
     }else p.grid=pxFitBlocks(data,w,h,limit,pxPool(p.materials,source,solid));
-    p.grid.lum=lum;p.choices=pxPick();
-    pxBox('.pxout').hidden=false;pxRows();
+    p.grid.lum=lum;p.choices=pxPick();p.touched=false;
+    pxBox('.pxbad').textContent='';pxBox('.pxout').hidden=false;pxRows();
+  }
+  // Estoque ou desenhos novos: refaz a paleta, mas nunca apaga o que a pessoa escolheu à mão.
+  function pxUpdate(){
+    const p=PIXEL;
+    if(!p.image||p.busy)return;
+    if(!p.grid||!p.touched){pxSample();return;}
+    p.materials=pxMaterials();
+    p.choices=p.choices.map(v=>v==='skip'||p.materials.some(m=>String(m.id)===v)?v:'');
+    pxRows();
   }
   // Lê os desenhos que o jogo já tem e refaz a paleta se apareceu algum mobi novo.
   async function pxRefreshLooks(fetchOwned){
     const p=PIXEL,token=p.token,found=await pxLearnLooks(fetchOwned);
-    if(found&&token===p.token&&p.grid&&!p.busy)pxSample();
+    if(found&&token===p.token)pxUpdate();
   }
   async function pxReadStock(){
     const id=S.me?.id,token=PIXEL.token,items=await readInventory(8000);
@@ -7334,13 +7353,14 @@
     try{pxSample();}catch(e){pxBox('.pxbad').textContent=e.message;}
     // Em segundo plano: conta o inventário (uma vez) e mede os mobis que o jogo já carregou.
     (async()=>{
-      try{if(!CNC.carregado&&connected()&&await pxReadStock()&&p.image)pxSample();}catch(_){/* o botão Ler inventário tenta de novo */}
+      try{if(!pxHasStock()&&pxAllowed()&&connected()&&await pxReadStock())pxUpdate();}catch(_){/* o botão Ler inventário tenta de novo */}
       await pxRefreshLooks(false);
     })().catch(()=>{});
   }
   async function pxAction(a,el) {
     const p=PIXEL;
     if(a==='bPxOff'){
+      if(!p.image||p.busy||!pxAllowed())return;
       const id=+el.dataset.id;
       if(p.off.has(id))p.off.delete(id);else p.off.add(id);
       try{pxSample();}catch(e){p.off.delete(id);pxSample();throw e;}
@@ -7351,8 +7371,10 @@
       pxBox('.pxout').hidden=true;pxBox('.pxfile').value='';pxBox('canvas').width=1;
       pxBox('.pxpalette').textContent='';pxBox('.pxfilter').value='';return;
     }
-    if(!p.image||p.busy||!p.grid&&a!=='bPxInv')return;
-    if(!S.me||p.owner!==S.me.id||!S.liberado||S.bloqueado||S.nivel!=='total')throw Error('Carregue a imagem de novo nesta conta.');
+    if(p.busy)return;
+    if(!p.image)throw Error('Escolha uma imagem primeiro.');
+    if(!p.grid&&a!=='bPxInv')throw Error('Confira o aviso acima: ainda não há uma prévia.');
+    if(!pxAllowed()||p.owner!==S.me.id)throw Error('Carregue a imagem de novo nesta conta.');
     if(a==='bPxInv'){
       if(!connected())throw Error('Entre no jogo para ler o inventário.');
       p.busy=true;pxBox('.pxinv').disabled=true;pxBox('.pxinv').textContent='Lendo…';pxPreview();
@@ -7362,7 +7384,7 @@
         if(ok)await pxLearnLooks(true);
       }finally{p.busy=false;pxBox('.pxinv').disabled=false;pxBox('.pxinv').textContent='Ler inventário';pxPreview();}
       if(!ok||!p.image)return;
-      pxSample();pxBox('.pxbad').textContent='';renderBuild();
+      pxUpdate();renderBuild();
       toast(p.materials.some(m=>m.qty)?'Inventário atualizado.':'Nenhum mobi 1×1 disponível no inventário.');
     }else if(a==='bPxAuto'){
       p.choices=pxPick();pxRows();
@@ -7371,7 +7393,7 @@
       const {items,pending}=pxPlan(p.grid,p.choices,p.materials,pxView(),pxOpts());
       if(items.length>PX_MAX)throw Error('Passou do limite de '+PX_MAX+' mobis.');
       if(pending||!items.length||items.some(m=>S.furni.floor.get(m.spriteId)?.classname!==m.classname))throw Error('Confira os mobis da paleta.');
-      buildSaveVariant({name:pxBox('.pxname').value.trim()||'Mosaico'},(pxBox('.pxshape').value==='plano'?'Pixel Art':'Pixel Art 3D')+(pxView()==='chao'?'':' em pé'),{items,...buildDimensions({items})});
+      buildSaveVariant({name:pxBox('.pxname').value.trim()||'Mosaico'},(pxBox('.pxshape').value==='plano'?'Pixel Art':'Pixel Art 3D')+(pxView()==='chao'?'':' em pé'),{items,...buildDimensions({items}),...(pxSolid()&&pxOpts().prune?{pruned:true}:{})});
       BUILDS.place.n=BUILDS.copies=1;BUILDS.place.buy=false;renderBuild();
       ui.root.querySelector('.pxstudio').open=false;
       ui.root.querySelector('.bsel').scrollIntoView({block:'nearest'});
@@ -10566,7 +10588,7 @@
         if(t.matches('.pxfile'))await pxLoad(t.files[0]);
         else if(t.matches('.pxsize,.pxcolors,.pxview,.pxsource,.pxshape,.pxdepth,.pxprune,.pxbg')){pxBox('.pxbad').textContent='';pxSample();}
         else if(t.matches('.pxreal'))pxPreview();
-        else if(t.matches('[data-px]')){PIXEL.choices[+t.dataset.px]=t.value;pxPreview();}
+        else if(t.matches('[data-px]')){PIXEL.choices[+t.dataset.px]=t.value;PIXEL.touched=true;pxPreview();}
       }catch(err){
         if(!e.target.matches('[data-px],.pxreal')){PIXEL.grid=null;pxBox('.pxout').hidden=true;pxBox('.pxbad').textContent=err.message;}
         toast(err.message,true);
@@ -13922,6 +13944,7 @@
   }
   const CNC = { lote: 0, inv: new Map(), conta: new Map(), carregado: false, carregando: null, pendente: null, comprando: false, comprados: 0, gasto: 0, frags: new Map() };
   function cncGuarda(items) {
+    CNC.dono = S.me?.id;
     CNC.inv.clear(); CNC.conta.clear();
     for (const it of items) {
       if (it.type !== 'S' || it.expires > -1) continue;
