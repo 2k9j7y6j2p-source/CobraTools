@@ -102,6 +102,29 @@ test('comandos locais e estilos das abas e tabela nativa estão registrados',()=
 test('botões aparecem no topo da aba Floor e executam a mesma rotina',()=>{
   assert.ok(src.includes('data-a="floorMaxApply"'));
   assert.ok(src.includes('data-a="floorMaxUndo"'));
-  assert.ok(src.includes('return controls + `<div class="plans">'));
+  assert.ok(src.includes('return controls + `<div class="floor-tutorial">'));
   assert.ok(src.includes("await cobraFloorMax(a === 'floorMaxUndo')"));
+});
+
+test('tutorial aparece no editor e no importador sem duplicar nem alterar campos',()=>{
+  const lo=src.indexOf('  const FLOOR_TUTORIAL_SELECTOR =');
+  const hi=src.indexOf('  const FLOOR_MAX_SIZE =',lo);
+  const S={liberado:true,bloqueado:false};
+  const cards=[];
+  const makeCard=()=> {
+    const notes=[];
+    const card={notes,querySelector(sel){return sel==='[data-cobra-floor-tutorial]'?notes[0]||null:{prepend(note){notes.unshift(note);note.remove=()=>notes.splice(notes.indexOf(note),1);}};}};
+    cards.push(card);return card;
+  };
+  const doc={querySelectorAll:s=>s==='[data-cobra-floor-tutorial]'?cards.flatMap(c=>c.notes):cards,
+    createElement:()=>({style:{},setAttribute(){}})};
+  const api=new Function('S','document','FLOOR_NATIVE_EDITOR','FLOOR_NATIVE_IMPORT',src.slice(lo,hi)+'\nreturn {floorTutorialSync,floorTutorialHtml};')(S,doc,'.editor','.importer');
+  const editor=makeCard();api.floorTutorialSync();api.floorTutorialSync();
+  assert.equal(editor.notes.length,1);
+  assert.ok(editor.notes[0].innerHTML.includes(':floor → Importar/Exportar'));
+  assert.ok(editor.notes[0].innerHTML.includes(':floormaxundo'));
+  assert.ok(editor.notes[0].innerHTML.includes('4.096'));
+  const importer=makeCard();api.floorTutorialSync();assert.equal(importer.notes.length,1);
+  S.bloqueado=true;api.floorTutorialSync();assert.equal(editor.notes.length,0);assert.equal(importer.notes.length,0);
+  assert.ok(!src.slice(lo,hi).includes('.click()'));
 });

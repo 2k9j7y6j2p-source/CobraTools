@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.62
+// @version      3.2.63
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.62';
+  const VERSION = '3.2.63';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -5981,6 +5981,45 @@
   }
 
   // Piso máximo: abre o :floor nativo e salva pelo Importar/Exportar do cliente.
+  // Tutorial passivo do floor: acompanha a abertura do editor, sem executar comandos nem alterar a planta.
+  const FLOOR_TUTORIAL_SELECTOR = '[data-cobra-floor-tutorial]';
+  let floorTutorialObserver = null, floorTutorialTimer = null;
+  function floorTutorialHtml() {
+    return '<strong style="color:#c1fa99">💡 Tutorial do Floor — CobraTools</strong>' +
+      '<div>Para editar manualmente: abra <b>:floor → Importar/Exportar</b>, copie o código atual, cole a nova planta e clique em <b>Salvar</b>.</div>' +
+      '<div><b>:floormax</b> (acesso completo): importa e salva automaticamente um piso de 64 × 64, com 4.096 blocos de altura 0. Cada 0 é um bloco, e x é espaço sem piso.</div>' +
+      '<div>Use <b>:floormaxundo</b> para restaurar o desenho anterior salvo pelo CobraTools. Altere apenas o seu próprio quarto.</div>';
+  }
+  function floorTutorialSync() {
+    if (!S.liberado || S.bloqueado) {
+      document.querySelectorAll(FLOOR_TUTORIAL_SELECTOR).forEach(note => note.remove());
+      return;
+    }
+    for (const card of document.querySelectorAll(FLOOR_NATIVE_EDITOR + ',' + FLOOR_NATIVE_IMPORT)) {
+      if (card.querySelector(FLOOR_TUTORIAL_SELECTOR)) continue;
+      const content = card.querySelector('.nitro-card-content,.nitro-card-body,.card-body');
+      if (!content) continue;
+      const note = document.createElement('aside');
+      note.setAttribute('data-cobra-floor-tutorial','');
+      note.setAttribute('aria-label','Tutorial do Floor');
+      note.style.cssText = 'box-sizing:border-box;flex:0 0 auto;min-width:0;max-height:110px;overflow:auto;padding:7px 9px;margin:0 0 6px;border:1px solid #78bc55;border-radius:6px;background:#17251a;color:#f1faee;font:12px/1.45 system-ui,Arial,sans-serif;overflow-wrap:anywhere;user-select:text;';
+      note.innerHTML = floorTutorialHtml();
+      content.prepend(note);
+    }
+  }
+  function floorTutorialStart() {
+    if (floorTutorialObserver || !document.body || typeof W.MutationObserver !== 'function') return;
+    const selector = FLOOR_NATIVE_EDITOR + ',' + FLOOR_NATIVE_IMPORT;
+    const relevant = node => node && node.nodeType === 1 &&
+      (node.matches(selector) || node.closest(selector) || node.querySelector(selector));
+    floorTutorialObserver = new W.MutationObserver(records => {
+      if (floorTutorialTimer !== null) return;
+      if (!records.some(r => r.target.nodeType === 1 && (r.target.matches(selector) || r.target.closest(selector)) || [...r.addedNodes].some(relevant))) return;
+      floorTutorialTimer = setTimeout(() => { floorTutorialTimer = null; floorTutorialSync(); }, 40);
+    });
+    floorTutorialObserver.observe(document.body, {childList:true,subtree:true});
+    floorTutorialSync();
+  }
   const FLOOR_MAX_SIZE = 64;
   const floorMaxMap = () => Array(FLOOR_MAX_SIZE).fill('0'.repeat(FLOOR_MAX_SIZE)).join('\r');
   let floorMaxBusy = false;
@@ -8282,6 +8321,9 @@
     /* Normal até a entrada: nem menus focáveis nem cliques invisíveis. Só o mascote fica acima do jogo. */
     :host([data-cobra-intro="pending"]) :is(.cobra-launch,.cobra-dock,.fab,.panel,.negprev,.iapanel,.iabar,.toast),
     :host([data-cobra-intro="playing"]) :is(.cobra-launch,.cobra-dock,.fab,.panel,.negprev,.iapanel,.iabar,.toast) { display:none!important; }
+    .floor-tutorial { margin:8px 10px; padding:10px 12px; border:1px solid #78bc55; border-radius:6px; background:#17251a; color:#f1faee; font-size:13px; line-height:1.55; overflow-wrap:anywhere; }
+    .floor-tutorial div { margin-top:4px; }
+    .floor-tutorial b { color:#f1faee; }
     .floormaxbox { padding:12px; line-height:1.5; border:1px solid var(--cb-line); background:var(--cb-surface); color:var(--cb-ink); }
     .floormaxbox > b { display:block; font-size:15px; color:var(--cb-ink); }
     .floormax-actions { display:flex; flex-wrap:wrap; gap:8px; margin:9px 0; }
@@ -9949,6 +9991,7 @@
     setTimeout(showWelcome, 0); // se o nick já chegou antes do painel
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!cobraIntroPlayed)try{cobraIntro();}catch(e){host.dataset.cobraIntro='landed';entryIntroReady=true;}});
     vigiaAmigos();
+    floorTutorialStart();
     if (S.log.length) root.querySelectorAll('.log').forEach((pre) => { pre.textContent = S.log.join('\n'); });
     syncHeightInputs();
     render();
@@ -16643,7 +16686,7 @@
       <div class="floormax-actions"><button class="primary" data-a="floorMaxApply"${ready && !atMax ? '' : ' disabled'}>Aplicar Floor Max</button>
       <button data-a="floorMaxUndo"${ready && atMax && backup && backup.map ? '' : ' disabled'}>Restaurar floor anterior</button></div>
       <div class="dim">${!mine ? 'Entre no seu próprio quarto com acesso completo.' : !ready ? 'Aguarde o carregamento da planta.' : atMax ? 'O floor máximo já está aplicado.' : 'Também disponível pelo comando :floormax.'}</div></div>`;
-    return controls + `<div class="plans">${box('Cópia', 'copy', cp && cp.heightmap, cp && (cp.door || guessDoor(cp.heightmap)))}` +
+    return controls + `<div class="floor-tutorial">${floorTutorialHtml()}</div><div class="plans">${box('Cópia', 'copy', cp && cp.heightmap, cp && (cp.door || guessDoor(cp.heightmap)))}` +
       `${box('Este quarto', 'room', cur.heightmap, cur.door)}</div><div class="planbar">${diff}</div>` +
       `<div class="planbar dim">Cada número é o nível do piso naquele quadrado (0 = chão). O quadrado com borda verde é a porta.</div>` +
       floorTeachHtml() +
@@ -16688,6 +16731,7 @@
     if (!ui) return;
     try { cobraIntro(); } catch (_) { ui.host.dataset.cobraIntro='landed'; entryIntroReady=true; }
     cobraNativeSync();cobraOpsRender();cobraGroupSync();
+    floorTutorialSync();
     const total = S.floor.size + S.wall.size;
     ui.root.querySelector('.n').textContent = String(total);
     ui.root.querySelector('.mkon').hidden = S.markMode !== 'game';
