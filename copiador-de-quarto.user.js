@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.72
+// @version      3.2.73
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.72';
+  const VERSION = '3.2.73';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -673,6 +673,11 @@
         S.room = emptyRoom();
         S.room.id = d.id;
         S.room.model = d.model;
+        if(WM.mode==='visual'){
+          WM.sys.cancelled=true;
+          if(WM.step!=='busy')Object.assign(WM,{mode:null,step:null,sys:null,picks:{},tile:null,role:-1});
+        }
+        WV.pile=null;WV.dirty=true;
         S.floor.clear();
         S.wall.clear();
         S.owners.clear();
@@ -1980,9 +1985,13 @@
 
   function ingestFurnidata(text, url) {
     let added = 0;
-    const put = (kind, id, classname, name, xdim, ydim, offerid, pisa) => {
+    const put = (kind, id, classname, name, xdim, ydim, offerid, pisa, colors) => {
       if (!Number.isFinite(id) || !classname) return;
       const e = { classname, name: name || classname, xdim: +xdim || 1, ydim: +ydim || 1 };
+      if(kind==='floor'&&Array.isArray(colors)){
+        const tint=colors.find(v=>typeof v==='string'&&/^#?[0-9a-f]{6}$/i.test(v));
+        if(tint)e.tint=tint.replace('#','');
+      }
       if (pisa != null) e.pisa = pisa; // dá para pisar, sentar ou deitar em cima
       if (+offerid > 0) e.offerid = +offerid; // o índice do catálogo diz em que página está esta oferta
       S.furni[kind].set(id, e);
@@ -1995,7 +2004,7 @@
         const list = j[key] && j[key].furnitype;
         const sim = (v) => v === true || v === 1 || v === '1' || v === 'true';
         const pisa = (f) => ('canstandon' in f || 'cansiton' in f || 'canlayon' in f ? sim(f.canstandon) || sim(f.cansiton) || sim(f.canlayon) : null);
-        if (Array.isArray(list)) list.forEach((f) => put(kind, +f.id, f.classname, f.name, f.xdim, f.ydim, f.offerid, pisa(f)));
+        if (Array.isArray(list)) list.forEach((f) => put(kind, +f.id, f.classname, f.name, f.xdim, f.ydim, f.offerid, pisa(f), f.partcolors?.color || f.partcolors));
       }
     } else if (t[0] === '<' && typeof DOMParser !== 'undefined') {
       const doc = new DOMParser().parseFromString(t, 'text/xml');
@@ -2003,7 +2012,7 @@
         doc.querySelectorAll(tag + ' > furnitype').forEach((f) => {
           const n = f.querySelector('name');
           const dim = (tag) => { const e = f.querySelector(tag); return e && e.textContent; };
-          put(kind, +f.getAttribute('id'), f.getAttribute('classname'), n && n.textContent, dim('xdim'), dim('ydim'), dim('offerid'));
+          put(kind, +f.getAttribute('id'), f.getAttribute('classname'), n && n.textContent, dim('xdim'), dim('ydim'), dim('offerid'), null, [...f.querySelectorAll('partcolors > color')].map(n=>n.textContent.trim()));
         });
       }
     }
@@ -6769,8 +6778,175 @@
     if(BUILDS.list.length>=50)throw Error('Biblioteca cheia (50 projetos). Apague um projeto antes de salvar outro.');
     const id=Math.max(Date.now(),...BUILDS.list.map(b=>Number(b.id)+1||0));
     const b={id,name:(source.name.slice(0,24)+' · '+suffix).slice(0,40),at:new Date().toISOString(),...variant};
-    BUILDS.list.push(b);BUILDS.sel=id;BUILDS.pick=null;saveBuilds();renderBuild();
+    if(!store.set(BUILDS_KEY,[...BUILDS.list,b]))throw Error('Sem espaço no navegador para salvar o projeto.');
+    BUILDS.list.push(b);BUILDS.sel=id;BUILDS.pick=null;scheduleRender();renderBuild();
     toast('Projeto salvo: '+b.name+' · '+b.items.length+' mobis. Nada foi colocado.');
+  }
+  // Pixel Art. A imagem fica na memória da página e só os mobis entram no projeto.
+  const PIXEL = { image:null, grid:null, choices:[], materials:[], owner:null, busy:false, token:0 };
+  const pxBox = sel => ui.root.querySelector('.pxstudio '+sel);
+  const pxHex = rgb => '#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('');
+  const pxDistance = (a,b) => 3*(a[0]-b[0])**2+6*(a[1]-b[1])**2+2*(a[2]-b[2])**2;
+  function pxSize(w,h,side) {
+    if(!w||!h||!Number.isInteger(side)||side<2||side>30)throw Error('Use de 2 a 30 quadrados no lado maior.');
+    const k=Math.min(side/Math.max(w,h),Math.sqrt(400/(w*h)));
+    const size=[Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k))];
+    while(size[0]*size[1]>400)size[size[0]/w>size[1]/h?0:1]--;
+    return size;
+  }
+  // Divide primeiro a faixa de cor mais ampla, ponderando pelo número de pixels.
+  function pxQuantize(data,w,h,limit) {
+    if(!Number.isInteger(limit)||limit<2||limit>12||w*h>400||data.length!==w*h*4)throw Error('Grade ou paleta inválida.');
+    const points=[];
+    for(let i=0;i<data.length;i+=4)if(data[i+3]>=96)points.push({pos:i/4,rgb:Array.from(data.slice(i,i+3))});
+    if(!points.length)throw Error('A imagem ficou transparente. Escolha outra ou aumente o tamanho.');
+    const groups=[points];
+    while(groups.length<limit){
+      let index=-1,channel=0,score=0;
+      groups.forEach((g,j)=>{
+        for(let c=0;c<3;c++){
+          const vs=g.map(p=>p.rgb[c]),s=(Math.max(...vs)-Math.min(...vs))*Math.sqrt(g.length);
+          if(s>score){index=j;channel=c;score=s;}
+        }
+      });
+      if(index<0)break;
+      const group=groups[index].sort((a,b)=>a.rgb[channel]-b.rgb[channel]);
+      let cut=0;
+      for(let j=1;j<group.length;j++)if(group[j-1].rgb[channel]!==group[j].rgb[channel]&&Math.abs(j-group.length/2)<Math.abs(cut-group.length/2))cut=j;
+      groups.push(group.splice(cut));
+    }
+    const cells=Array(w*h).fill(-1);
+    const colors=groups.sort((a,b)=>b.length-a.length).map((g,j)=>{
+      g.forEach(p=>cells[p.pos]=j);
+      return {rgb:[0,1,2].map(c=>Math.round(g.reduce((n,p)=>n+p.rgb[c],0)/g.length)),n:g.length};
+    });
+    return {w,h,cells,colors};
+  }
+  function pxTint(f) {
+    const named={preto:'15171c',black:'15171c',branco:'fafafa',white:'fafafa',cinza:'95989e',grey:'95989e',gray:'95989e',vermelho:'e33236',red:'e33236',verde:'35b451',green:'35b451',azul:'2872de',blue:'2872de',amarelo:'ffdc39',yellow:'ffdc39',rosa:'fa78ae',pink:'fa78ae',roxo:'8943bd',purple:'8943bd',laranja:'f78430',orange:'f78430',marrom:'855333',brown:'855333',ciano:'26cddc',cyan:'26cddc',turquesa:'26cdbc',lilas:'be92ef',dourado:'e6b83b'};
+    const word=wmNorm(f.name+' '+f.classname).split(/[^a-z]+/).find(k=>Object.hasOwn(named,k));
+    const hex=word?named[word]:f.tint;
+    return hex?hex.match(/../g).map(s=>parseInt(s,16)):null;
+  }
+  function pxMaterials() {
+    const ids=new Set(CNC.carregado?CNC.conta.keys():[]);
+    for(const b of BUILDS.list)for(const m of b.items)ids.add(m.spriteId);
+    const list=[];
+    for(const id of ids){
+      const f=S.furni.floor.get(id);
+      if(!f||f.xdim!==1||f.ydim!==1||isWiredCls(f.classname)||!Number.isInteger(id)||id<1)continue;
+      list.push({id,name:f.name,classname:f.classname,rgb:pxTint(f),qty:CNC.carregado?(CNC.conta.get(id)||0):null});
+    }
+    return list.sort((a,b)=>(b.qty||0)-(a.qty||0)||a.name.localeCompare(b.name));
+  }
+  function pxSuggest(colors,list){
+    const used=new Set();
+    return colors.map(({rgb,n})=>{
+      const rank=m=>pxDistance(rgb,m.rgb)+(m.qty>=n?0:9000)+(/piso|tile|floor|bloco|pixel|lajota|tapete/i.test(m.name+' '+m.classname)?0:5000);
+      const best=list.filter(m=>m.rgb&&m.qty>0&&!used.has(m.id)&&pxDistance(rgb,m.rgb)<90000).sort((a,b)=>rank(a)-rank(b))[0];
+      if(!best)return '';
+      used.add(best.id);return String(best.id);
+    });
+  }
+  function pxPlan(grid,choices,materials) {
+    const items=[],counts=new Map(),index=new Map(materials.map(m=>[String(m.id),m]));
+    let pending=0,missing=0;
+    grid.cells.forEach((k,i)=>{
+      if(k<0||choices[k]==='skip')return;
+      const m=index.get(choices[k]);
+      if(!m){pending++;return;}
+      counts.set(m,(counts.get(m)||0)+1);
+      items.push({name:m.name,classname:m.classname,spriteId:m.id,dx:i%grid.w,dy:Math.floor(i/grid.w),rz:0,rot:0,state:'0',height:null});
+    });
+    for(const [m,n] of counts)if(m.qty!=null)missing+=Math.max(0,n-m.qty);
+    if(items.length){
+      const x=Math.min(...items.map(o=>o.dx)),y=Math.min(...items.map(o=>o.dy));
+      for(const o of items){o.dx-=x;o.dy-=y;}
+    }
+    return {items,counts,pending,missing};
+  }
+  function pxPreview() {
+    const p=PIXEL,g=p.grid;
+    if(!g)return;
+    const plan=pxPlan(g,p.choices,p.materials);
+    const c=pxBox('canvas'),s=Math.floor(320/Math.max(g.w,g.h));
+    c.width=g.w*s;c.height=g.h*s;
+    const ctx=c.getContext('2d');
+    g.cells.forEach((k,i)=>{
+      if(k<0||p.choices[k]==='skip')return;
+      const m=p.materials.find(t=>String(t.id)===p.choices[k]);
+      ctx.fillStyle=pxHex(pxBox('.pxreal').checked&&m?.rgb?m.rgb:g.colors[k].rgb);
+      ctx.fillRect(i%g.w*s,Math.floor(i/g.w)*s,s-1,s-1);
+    });
+    pxBox('.pxstat').textContent=g.w+' × '+g.h+'  ·  '+g.colors.length+' cores  ·  '+plan.items.length+' mobis'+(plan.pending?'  ·  '+plan.pending+' sem mobi':'')+(CNC.carregado?'  ·  faltam '+plan.missing:'  ·  estoque desconhecido');
+    pxBox('.pxneeds').textContent=[...plan.counts].map(([m,n])=>m.name+' × '+n+(m.qty!=null&&m.qty<n?' (faltam '+(n-m.qty)+')':'')).join('  ·  ');
+    pxBox('[data-a="bPxSave"]').disabled=p.busy||!!plan.pending||!plan.items.length;
+  }
+  function pxRows(){
+    const p=PIXEL;if(!p.grid)return;
+    const search=wmNorm(pxBox('.pxfilter').value.trim());
+    pxBox('.pxpalette').innerHTML=p.grid.colors.map(({rgb,n},k)=>{
+      const select=(v,label)=>'<option value="'+v+'"'+(p.choices[k]===String(v)?' selected':'')+'>'+esc(label)+'</option>';
+      const options=p.materials.filter(m=>String(m.id)===p.choices[k]||wmNorm(m.name+' '+m.classname+' '+m.id).includes(search));
+      return '<label><i style="background:'+pxHex(rgb)+'" title="'+pxHex(rgb)+'"></i>× '+n+'<select data-px="'+k+'" aria-label="Mobi para '+pxHex(rgb)+'">'+select('','Escolha um mobi')+select('skip','Ignorar esta cor')+options.map(m=>select(m.id,m.name+' #'+m.id+' · '+(m.qty??'?')+' no estoque')).join('')+'</select></label>';
+    }).join('');
+    pxPreview();
+  }
+  function pxSample(){
+    const p=PIXEL;if(!p.image)return;
+    const [w,h]=pxSize(p.image.width,p.image.height,+pxBox('.pxsize').value);
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(p.image,0,0,w,h);
+    p.grid=pxQuantize(ctx.getImageData(0,0,w,h).data,w,h,+pxBox('.pxcolors').value);
+    p.materials=pxMaterials();p.choices=pxSuggest(p.grid.colors,p.materials);
+    pxBox('.pxout').hidden=false;pxRows();
+  }
+  async function pxLoad(file){
+    if(!file)return;
+    const p=PIXEL,token=++p.token,owner=S.me?.id;
+    p.image?.close();p.image=null;p.grid=null;pxBox('.pxout').hidden=true;
+    if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>10*1024*1024)throw Error('Use PNG, JPG ou WebP de até 10 MB.');
+    let bitmap;
+    try{bitmap=await createImageBitmap(file);}
+    catch{if(token!==p.token)return;throw Error('Não consegui abrir a imagem. Use um PNG, JPG ou WebP válido.');}
+    if(token!==p.token||owner!==S.me?.id){bitmap.close();return;}
+    if(bitmap.width*bitmap.height>24000000){bitmap.close();throw Error('Reduza a imagem para até 24 megapixels.');}
+    p.image=bitmap;p.owner=S.me?.id;pxBox('.pxname').value=file.name.replace(/\.[^.]+$/,'').slice(0,24);
+    pxSample();
+  }
+  async function pxAction(a) {
+    const p=PIXEL;
+    if(a==='bPxClear'){
+      p.token++;p.image?.close();p.image=null;p.grid=null;p.choices=[];p.materials=[];
+      pxBox('.pxout').hidden=true;pxBox('.pxfile').value='';pxBox('canvas').width=1;
+      pxBox('.pxpalette').textContent='';pxBox('.pxfilter').value='';return;
+    }
+    if(!p.grid||p.busy)return;
+    if(!S.me||p.owner!==S.me.id||!S.liberado||S.bloqueado||S.nivel!=='total')throw Error('Carregue a imagem de novo nesta conta.');
+    if(a==='bPxInv'){
+      if(!connected())throw Error('Entre no jogo para ler o inventário.');
+      const id=S.me?.id,token=p.token;
+      p.busy=true;pxBox('.pxinv').disabled=true;pxBox('.pxinv').textContent='Lendo…';pxPreview();
+      try{
+        const items=await readInventory(8000);
+        if(id!==S.me?.id||token!==p.token)return;
+        cncGuarda(items);p.materials=pxMaterials();
+        p.choices=p.choices.map(v=>v==='skip'||p.materials.some(m=>String(m.id)===v)?v:'');
+        if(!p.choices.some(Boolean))p.choices=pxSuggest(p.grid.colors,p.materials);
+        pxRows();renderBuild();
+        toast(p.materials.some(m=>m.qty)?'Inventário atualizado.':'Nenhum mobi 1×1 disponível no inventário.');
+      }finally{p.busy=false;pxBox('.pxinv').disabled=false;pxBox('.pxinv').textContent='Ler inventário';pxPreview();}
+    }else if(a==='bPxAuto'){
+      p.choices=pxSuggest(p.grid.colors,p.materials);pxRows();
+      if(!p.choices.some(Boolean))toast('Sem cores reconhecidas no estoque. Escolha os mobis manualmente.');
+    }else if(a==='bPxSave'){
+      const {items,pending}=pxPlan(p.grid,p.choices,p.materials);
+      if(pending||!items.length||items.some(m=>S.furni.floor.get(m.spriteId)?.classname!==m.classname))throw Error('Confira os mobis da paleta.');
+      buildSaveVariant({name:pxBox('.pxname').value.trim()||'Mosaico'},'Pixel Art',{items,...buildDimensions({items})});
+      BUILDS.place.n=BUILDS.copies=1;BUILDS.place.buy=false;renderBuild();
+      ui.root.querySelector('.pxstudio').open=false;
+      ui.root.querySelector('.bsel').scrollIntoView({block:'nearest'});
+    }
   }
   function buildPlanHtml(b){
     const {w,h}=buildDimensions(b);
@@ -8774,6 +8950,33 @@
       :host .cobra-dock button,:host .cobra-launch,:host .negprev button {transition:none!important;animation:none!important;}
     }
 
+    .panel :is(.pxstudio,.wvstudio) {font-size:14px;line-height:1.45;overflow-wrap:anywhere;min-width:0;}
+    .panel .pxstudio {border:1px solid var(--cb-border,var(--line));border-radius:11px;margin:10px;padding:10px;background:var(--cb-surface,var(--bg2));}
+    .pxstudio summary {font-weight:800;cursor:pointer;color:var(--cb-accent,var(--hi));padding:4px;}
+    .panel .ctline {display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:8px 0;}
+    .panel .ctline>:is(input,select) {flex:1 1 155px;min-width:0;}
+    .panel :is(.wvstudio,.pxstudio) :is(input:not([type="checkbox"]),select) {min-height:32px;max-width:100%;min-width:0;font:inherit;width:100%;box-sizing:border-box;}
+    .panel :is(.wvstudio,.pxstudio) button {min-height:32px;white-space:normal;}
+    .pxstudio .ctline label {flex:1 1 100px;}
+    .pxstage {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));align-items:start;gap:10px;margin:10px 0;}
+    .pxstage canvas {max-width:100%;max-height:300px;image-rendering:pixelated;display:block;margin:auto;background:repeating-conic-gradient(#25342e 0 25%,#101d18 0 50%) 0 0/14px 14px;}
+    .pxpalette {max-height:285px;overflow:auto;padding-right:4px;}
+    .pxpalette label {display:grid;grid-template-columns:20px 46px minmax(0,1fr);align-items:center;gap:5px;margin:6px 0;}
+    .pxpalette i {width:18px;height:18px;border:1px solid #98acaa;border-radius:4px;}
+    .wvstudio {overflow:auto;min-height:0;padding:0 12px 12px;scrollbar-color:var(--cb-border) var(--cb-bg);}
+    .wvnode {--wire:#81d9ff;position:relative;border:1px solid var(--cb-border,var(--line));border-left:4px solid var(--wire);background:var(--cb-surface,var(--bg2));border-radius:10px;padding:9px 12px;}
+    .wvnode.wv-se {--wire:#ffcc74;}
+    .wvnode.wv-faz {--wire:#73f4a8;}
+    .wvnode.wv-extra {--wire:#d9abff;}
+    .wvnode+.wvnode {margin-top:24px;}
+    .wvnode+.wvnode::before {content:'↓';position:absolute;top:-25px;left:23px;color:var(--cb-ink,var(--fg));font:bold 20px/24px sans-serif;}
+    .wvnode strong {font-weight:800;color:var(--wire);background:#10211d;padding:4px 8px;border-radius:6px;}
+    .wvnode ul {padding-left:18px;margin:7px 0 0;}
+    .wvnode .ctline {margin:0;}
+    .wvfields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px;margin-top:8px;}
+    .wvfields label {min-width:0;display:grid;gap:3px;}
+    .wvsummary,.pxstat {font-weight:700;margin:9px 0;}
+    .panel .wvstudio[inert] {opacity:.65;}
     .cobra-intro { position:fixed; left:50%; bottom:10vh; width:150px; height:132px; transform:translateX(-50%); pointer-events:none; z-index:2147483647; }
     .cobra-intro * { pointer-events:none!important; }
     .cobra-intro[hidden] { display:none!important; }
@@ -8819,7 +9022,7 @@
     if(cobraCatalogBusy)items.push('Comando nativo');
     if(CNC.comprando||CNC.pendente!=null)items.push('Reposição de mobis');
     if(CNA.modo)items.push('Preencher área');
-    if(job&&!job.aborted||BUILDS.queue.length||BUILDS.pick)items.push('Construção / Wired');
+    if(job&&!job.aborted||BUILDS.queue.length||BUILDS.pick||WM.mode==='visual')items.push('Construção / Wired');
     if(NP.at||PLW.at)items.push('Prévia');
     if(CL.timer)items.push('Observação de cores');
     return items;
@@ -8841,6 +9044,7 @@
     for(const k of Object.keys(CN.timer)){clearTimeout(CN.timer[k]);delete CN.timer[k];}
     if(CNA.modo==='colocando')CNA.parar=true;else if(CNA.modo)cnaLimpa('Cancelado pela central');
     if(job)job.aborted=true;
+    if(WM.mode==='visual'&&WM.step!=='busy')wmReset('');
     BUILDS.queue.length=0;BUILDS.pick=null;
     if(NP.at)npEsquece();
     if(PLW.at){plwEsquece();plwPinta();}
@@ -9356,6 +9560,23 @@
           <div class="cdnotes lvbox" hidden></div>
         </div>
         <div class="buildview" hidden>
+          <details class="pxstudio">
+            <summary>Pixel Art · Construir por imagem</summary>
+            <div class="dim">Transforme uma imagem em mosaico de chão. O arquivo fica neste navegador. Até 400 mobis de 1×1.</div>
+            <div class="ctline"><input class="pxfile" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Imagem PNG, JPG ou WebP"><button data-a="bPxClear">Limpar</button></div>
+            <div class="ctline"><label>Lado maior (máx.)<select class="pxsize"><option>8</option><option>12</option><option selected>16</option><option>20</option><option>24</option><option>30</option></select></label>
+              <label>Máximo de cores<select class="pxcolors"><option>2</option><option>4</option><option selected>6</option><option>8</option><option>10</option><option>12</option></select></label></div>
+            <div class="pxout" hidden>
+              <div class="ctline"><button class="pxinv" data-a="bPxInv">Ler inventário</button><button data-a="bPxAuto">Sugerir mobis</button></div>
+              <div class="dim">Use mobis do inventário ou de projetos salvos. As cores são estimadas pelo nome e pelos dados do mobi. Confira antes de salvar. Mudar tamanho ou cores refaz a paleta.</div>
+              <div class="pxstat" role="status"></div>
+              <div class="pxstage"><div><canvas aria-label="Prévia da arte"></canvas><label><input class="pxreal" type="checkbox"> Usar tons estimados quando disponíveis</label></div>
+                <div><input class="pxfilter" placeholder="Filtrar por nome ou ID" aria-label="Filtrar mobis"><div class="pxpalette"></div></div></div>
+              <div class="pxneeds dim"></div>
+              <div class="ctline"><input class="pxname" maxlength="24" aria-label="Nome do projeto"><button class="primary" data-a="bPxSave" disabled>Salvar projeto</button></div>
+              <div class="dim">Salvar não compra nem coloca mobis.</div>
+            </div>
+          </details>
           <div class="lvpad"><b>Aprender uma construção</b> <span class="dim">Clique em <b>Iniciar</b>, monte no quarto do seu jeito e clique em
             <b>Parar</b>: eu guardo cada mobi seu que apareceu (item, quantidade, posição, giro e altura).</span></div>
           <div class="actions"><button class="primary" data-a="bRec">● Iniciar</button><span class="brec"></span></div>
@@ -9475,10 +9696,14 @@
       <button class="fab fabw" title="Wired (arraste para mudar de lugar)">⚡ Wired</button>
       <div class="panel wpanel" hidden>
         <header class="whead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">⚡ Wired</span><span class="sp"></span><button class="x" data-a="wmFechar" title="Fechar">[x]</button></header>
-        <div class="lvpad wmtabs wtabs"><button data-a="wmSub" data-s="guia">📖 Guia</button> <button data-a="wmSub" data-s="montar">🧱 Pedir e montar</button>
+        <div class="lvpad wmtabs wtabs"><button data-a="wmSub" data-s="guia">📖 Guia</button> <button data-a="wmSub" data-s="visual">Wired Visual</button> <button data-a="wmSub" data-s="montar">🧱 Pedir e montar</button>
           <button data-a="wmSub" data-s="ler">🔎 Ler wired do quarto</button> <button data-a="wmSub" data-s="aprender">🎓 Aprender</button>
           <button data-a="wmSub" data-s="perg">❓ Perguntar</button></div>
         <div class="wmprompt" hidden></div>
+        <div class="wvstudio" hidden>
+          <div class="wmtabs ctline"><button data-a="wmVisMode" data-mode="edit">Criar fluxo</button><button data-a="wmVisMode" data-mode="map">Pilhas do quarto</button></div>
+          <div class="wvbody"></div>
+        </div>
         <div class="wguia">
           <div class="lvpad"><input class="wfilter" placeholder="Filtrar o guia…" spellcheck="false"></div>
           <div class="wbody lvpad"></div>
@@ -9884,6 +10109,23 @@
       renderW();
     });
     for (const t of ['keydown', 'keyup', 'keypress']) ui.wpanel.addEventListener(t, (e) => e.stopPropagation());
+    $('.wvstudio').addEventListener('input',e=>wvInput(e.target));
+    $('.wvstudio').addEventListener('change',e=>{
+      if(e.target.tagName==='SELECT'&&e.target.isConnected)wvInput(e.target);
+    });
+    $('.pxstudio').addEventListener('change',async e=>{
+      try{
+        const t=e.target;
+        if(t.matches('.pxfile'))await pxLoad(t.files[0]);
+        else if(t.matches('.pxsize,.pxcolors'))pxSample();
+        else if(t.matches('.pxreal'))pxPreview();
+        else if(t.matches('[data-px]')){PIXEL.choices[+t.dataset.px]=t.value;pxPreview();}
+      }catch(err){
+        if(!e.target.matches('[data-px],.pxreal')){PIXEL.grid=null;pxBox('.pxout').hidden=true;}
+        toast(err.message,true);
+      }
+    });
+    $('.pxfilter').addEventListener('input',pxRows);
     $('.wfilter').addEventListener('input', (e) => { ui.wfilter = e.target.value.trim().toLowerCase(); renderW(); });
     ui.fabcn.addEventListener('click', () => {
       if (ui.fabcn.__arrastou) { ui.fabcn.__arrastou = false; return; }
@@ -10847,6 +11089,9 @@
     if (S.nivel === 'construcao' && !/^(cn|cnb|ia|vip|chat|auto)/.test(a) && !['close','stop','diag'].includes(a)) { toast(`Acesso negado: sua conta tem só o Ajudante de construção. ${CONTATO}`, true, 5000); return; }
     const $ = (sel) => ui.root.querySelector(sel);
     const fail = (e) => { S.authMsg = `<span class="bad">✗ ${esc(e.message)}</span>`; };
+    if(a.startsWith('bPx'))return pxAction(a);
+    if(WM.mode==='visual'&&/^(wm|apr)/.test(a)&&!['wmCancel','wmUndo','wmDone','wmFechar'].includes(a))throw Error('Conclua ou cancele a montagem do fluxo atual.');
+    if(a.startsWith('wmVis'))return wvAction(a,el);
     if (a === 'cnbKickAll') { await runCommandCatalog(':kikartodos'); return; }
     if (a === 'cnbEnablePair') { await cobraEnablePair(); return; }
     if (a === 'cnbRun') {
@@ -11109,8 +11354,8 @@
       render();
       return;
     }
-    if (a === 'wmSub') { ui.wsub = el.dataset.s; renderW(); return; }
-    if (a === 'wmFechar') { ui.wpanel.hidden = true; return; }
+    if (a === 'wmSub') { ui.wsub = el.dataset.s; WV.dirty=true; renderW(); return; }
+    if (a === 'wmFechar') { if(WM.mode==='visual'&&WM.step!=='busy')wmReset('Montagem cancelada'); ui.wpanel.hidden = true; return; }
     if (a === 'iaEnviar') { iaEnviar(ui.iain ? ui.iain.value : ''); return; }
     if (a === 'iaFechar') { if (ui.iapanel) ui.iapanel.hidden = true; return; }
     if (a === 'iaLimpar') { IA.hist = []; store.set(IA_KEY, []); renderIa(); return; }
@@ -11243,6 +11488,13 @@
     if (a === 'diag') { copied(await copy(diagText()), 'Diagnóstico copiado: cole aqui na conversa'); return; }
     if (a === 'useText') {
       try { setCopy(parseCopyText(ui.root.querySelector('.pastebox textarea').value)); toast('Cópia carregada'); } catch (e) { toast('Erro: ' + e.message, true); }
+      return;
+    }
+    if(a==='stop'&&WM.mode==='visual'){
+      WM.sys.cancelled=true;
+      if(job)job.aborted=true;
+      pasteLog('Wired Visual · parada solicitada. Confira as caixas já colocadas.');
+      if(WM.step!=='busy')wmReset('');
       return;
     }
     if (a === 'stop') { if (job) { job.aborted = true; pasteLog('Parando…'); } return; }
@@ -12211,6 +12463,245 @@
         return { papeis, pilhas: [[T].concat(C ? [C] : [], E)] };
       } },
   ];
+  // Wired Visual. O diagrama usa os mesmos modelos da montagem guiada.
+  const WV_MODEL=SISTEMAS.find(s=>s.id==='faca');
+  const WV_TYPES={
+    quando:['entrar','senha','pisar','clicar','batida'],
+    se:['grupo','naogrupo','item','nomobi','foramobi'],
+    faz:['msg','msgtodos','tp','andar','efeito','hand','danca','estado','gira','deita','senta']
+  };
+  const wvNew=()=>({title:'Boas-vindas',nodes:[{kind:'quando',type:'entrar'},{kind:'faz',type:'msg',valor:'Bem-vindo(a), %executor%!',atraso:'0',estilo:'34'}]});
+  const WV={draft:wvNew(),mode:'edit',pile:null,owner:null,saved:[],dirty:true,stamp:null};
+  const wvKey=()=>'cobra.wiredVisual.v1.'+S.me?.id;
+  function wvFields(type,kind){
+    const fields=[];
+    if(type==='senha')fields.push(['texto','Palavra ou comando',':oi']);
+    if(type==='item')fields.push(['item','Nº do item de mão','1',null,1,65535]);
+    if(type==='msg'||type==='msgtodos')fields.push(['valor','Mensagem','Olá, %executor%!'],['estilo','Balão','34',ESTILOS]);
+    if(type==='efeito'||type==='hand')fields.push(['valor',type==='hand'?'Nº do item':'Nº do efeito','1',null,1,65535]);
+    if(type==='danca')fields.push(['valor','Dança','1',DANCAS]);
+    if(kind==='faz')fields.push(['atraso','Atraso em segundos','0',null,0,10,0.5]);
+    return fields;
+  }
+  function wvCompile(draft){
+    const nodes=draft.nodes,title=String(draft.title||'').trim();
+    if(!title||title.length>40)throw Error('Dê um nome de até 40 letras ao fluxo.');
+    if(!Array.isArray(nodes)||nodes[0]?.kind!=='quando'||!/^quando(,se){0,3}(,faz){1,5}$/.test(nodes.map(n=>n.kind).join(',')))throw Error('Escolha um ativador, até 3 condições e de 1 a 5 efeitos.');
+    const stack=[],papeis=[],vals={},seen=new Set();
+    nodes.forEach((node,j)=>{
+      const {kind,type}=node;
+      if(!Object.hasOwn(WV_TYPES,kind)||!WV_TYPES[kind].includes(type))throw Error('Bloco desconhecido.');
+      if(kind==='se'){
+        if(seen.has(type)||(['grupo','naogrupo'].includes(type)&&(seen.has('grupo')||seen.has('naogrupo'))))throw Error('Remova a condição repetida ou incompatível.');
+        seen.add(type);
+      }
+      const prefix='n'+j+'_';
+      for(const [key,label,initial,options,min,max,step=1] of wvFields(type,kind)){
+        const value=String(node[key]??initial).trim();
+        if(!value||value.length>150||(options&&!options.some(([k])=>k===value)))throw Error('Confira o campo '+label+'.');
+        if(min!=null&&(!Number.isInteger(Number(value)/step)||+value<min||+value>max))throw Error(label+' deve estar entre '+min+' e '+max+' com passo '+step+'.');
+        vals[prefix+key]=value;
+      }
+      // Cada bloco tem sua própria seleção, mesmo com dois efeitos iguais.
+      vals[prefix+'ver']='0';
+      const plan=WV_MODEL.gerar({quando:'entrar',se:'nada',faz:'msg',[kind]:type});
+      const spec={...plan.pilhas[0][kind==='quando'?0:1]};
+      const bind=s=>typeof s==='string'?s.replace(/\{(\w+)\}/g,'{'+prefix+'$1}'):s;
+      if(spec.s!=null)spec.s=bind(spec.s);
+      if(spec.ds!=null)spec.ds=bind(spec.ds);
+      if(spec.i)spec.i=spec.i.map(bind);
+      if(spec.ids){
+        const role=plan.papeis.find(r=>r[0]===spec.ids);
+        if(!role)throw Error('Seleção sem destino.');
+        spec.ids=prefix+role[0];papeis.push([spec.ids,role[1]+' (bloco '+(j+1)+')',role[2]]);
+      }
+      stack.push(spec);
+    });
+    return {sys:{id:'visual',visual:true,t:title,pilhas:[stack],papeis},vals};
+  }
+  const wvOptions=(list,cur)=>list.map(([k,label])=>'<option value="'+esc(k)+'"'+(k===cur?' selected':'')+'>'+esc(label)+'</option>').join('');
+  function wvNode(node,index){
+    const {kind,type}=node,choices=WV_MODEL.campos.find(f=>f[0]===kind)[3].filter(([k])=>WV_TYPES[kind].includes(k));
+    const label={quando:'Quando',se:'Só se',faz:'Então'}[kind],remove=kind==='se'||(kind==='faz'&&WV.draft.nodes.filter(n=>n.kind==='faz').length>1);
+    const fields=wvFields(type,kind).map(([key,title,initial,list,min,max,step=1])=>{
+      const v=String(node[key]??initial);
+      return '<label>'+esc(title)+(list?'<select data-wv="'+key+'">'+wvOptions(list,v)+'</select>':'<input data-wv="'+key+'" value="'+esc(v)+'" '+(min==null?'maxlength="150"':'type="number" min="'+min+'" max="'+max+'" step="'+step+'"')+'>')+'</label>';
+    }).join('');
+    return '<div class="wvnode wv-'+kind+'" data-node="'+index+'"><div class="ctline"><strong>'+(index+1)+' · '+label+'</strong><select aria-label="'+label+'" data-wv="type">'+wvOptions(choices,type)+'</select>'+
+      (remove?'<button data-a="wmVisRemove" aria-label="Excluir bloco '+(index+1)+'">×</button>':'')+'</div>'+(fields?'<div class="wvfields">'+fields+'</div>':'')+'</div>';
+  }
+  function wvCheck(){
+    const out=ui.root.querySelector('.wvsummary');if(!out)return;
+    const go=ui.root.querySelector('[data-a="wmVisGo"]');
+    try{
+      const {sys}=wvCompile(WV.draft);
+      const blocks=sys.pilhas[0],absent=blocks.filter(s=>spriteOfClass(s.c)==null);
+      out.textContent=blocks.length+' caixas · '+sys.papeis.length+' seleções no quarto. '+(absent.length?'Indisponível no catálogo de mobis do jogo — '+absent.map(s=>s.c).join(', '):blocks.map(s=>wiredName(s.c)).join('  ·  '));
+      go.disabled=!!absent.length||!!WM.step||WREAD.run;
+    }catch(e){out.textContent=e.message;go.disabled=true;}
+  }
+  function wvEditor(){
+    const d=WV.draft,count=k=>d.nodes.filter(n=>n.kind===k).length;
+    return '<div class="ctline"><input class="wvtitle" data-wv="title" maxlength="40" aria-label="Nome do fluxo" value="'+esc(d.title)+'"><button data-a="wmVisSave">Salvar fluxo</button><button data-a="wmVisNew">Novo</button></div>'+
+      (WV.saved.length?'<div class="ctline"><select class="wvlist" aria-label="Fluxos salvos">'+wvOptions(WV.saved.map((s,i)=>[String(i),s.title]),String(WV.saved.findIndex(s=>s.title===d.title)))+'</select><button data-a="wmVisOpen">Abrir</button><button data-a="wmVisDel">Excluir</button></div>':'')+
+      '<div class="wvpath">'+d.nodes.map(wvNode).join('')+'</div><div class="ctline"><button data-a="wmVisCondition"'+(count('se')>=3?' disabled':'')+'>+ Condição</button><button data-a="wmVisEffect"'+(count('faz')>=5?' disabled':'')+'>+ Efeito</button></div>'+
+      '<div class="dim">Os efeitos partem do mesmo gatilho. Defina atrasos diferentes para criar uma sequência.</div><div class="wvsummary" role="status"></div><button class="primary" data-a="wmVisGo">Montar no meu quarto</button><div class="dim">Escolha um quadrado livre e os alvos. A montagem usa apenas caixas do inventário, sem compras.</div>';
+  }
+  function wvMap(){
+    if(S.room.id==null||roomProtected())return '<p>Entre em um quarto permitido para ver as pilhas.</p>';
+    const piles=wiredPiles();
+    if(!piles.size)return '<p>Nenhuma pilha Wired encontrada neste quarto.</p>';
+    const key=piles.has(WV.pile)?WV.pile:piles.keys().next().value;
+    WV.pile=key;
+    const defs=WREAD.room===S.room.id?WREAD.defs:new Map();
+    const cls=o=>classnameOf('floor',o.spriteId);
+    const kind=o=>/^wf_trg_/.test(cls(o))?'quando':/^wf_cnd_/.test(cls(o))?'se':/^wf_(act|cstm)_/.test(cls(o))?'faz':'extra';
+    const rows=[...piles.get(key)],links=new Set(),antennas=new Set();
+    for(const o of rows){
+      const ids=defs.get(o.id)?.ids||[];
+      if(SIGNAL_RE.test(cls(o)))ids.forEach(id=>antennas.add(id));
+      if(CALLS_RE.test(cls(o)))for(const id of ids){
+        const target=S.floor.get(id);if(target&&isWiredCls(cls(target)))links.add(target.x+','+target.y);
+      }
+    }
+    if(antennas.size)for(const [k,list] of piles)if(list.some(o=>cls(o)==='wf_trg_recv_signal'&&defs.get(o.id)?.ids.some(id=>antennas.has(id))))links.add(k);
+    const path=Object.entries({quando:'Ativadores',se:'Condições',extra:'Seletores, variáveis e extras',faz:'Efeitos'}).map(([k,title])=>{
+      const group=rows.filter(o=>kind(o)===k);if(!group.length)return '';
+      return '<div class="wvnode wv-'+k+'"><strong>'+title+'</strong><ul>'+group.map(o=>defs.has(o.id)?wiredLine(o,defs.get(o.id)):'<li>'+esc(wiredName(cls(o)))+' · não lido</li>').join('')+'</ul></div>';
+    }).join('');
+    return '<div class="ctline"><select aria-label="Pilha do quarto" data-wv="pile">'+wvOptions([...piles].map(([k,list])=>[k,'Pilha ('+k+') · '+list.length+' caixas']),key)+'</select><button data-a="wmSub" data-s="ler">Ler configurações</button></div>'+
+      '<div class="dim">'+rows.filter(o=>defs.has(o.id)).length+' de '+rows.length+' configurações lidas. A última leitura mostra alvos e conexões.</div><div class="wvpath">'+path+'</div>'+
+      (links.size?'<div class="ctline">Conexões '+[...links].map(k=>'<button data-a="wmVisLink" data-pile="'+esc(k)+'">→ '+esc(k)+(key===k?' (retorno)':'')+'</button>').join('')+'</div>':'');
+  }
+  function renderWv(){
+    const box=ui.root.querySelector('.wvbody');
+    if(WV.owner!==S.me?.id){
+      WV.owner=S.me?.id;WV.draft=wvNew();WV.pile=null;WV.dirty=true;
+      const data=store.get(wvKey());WV.saved=Array.isArray(data)?data.filter(d=>{try{wvCompile(d);return true;}catch{return false;}}).slice(0,30):[];
+    }
+    const stamp=[S.room.id,S.furni.floor.size,WM.mode,WM.step,WREAD.run,WREAD.done,WREAD.defs.size,WV.mode==='map'?S.stats.handled:0].join('|');
+    if(!WV.dirty&&stamp===WV.stamp)return;
+    const redraw=WV.dirty;WV.stamp=stamp;WV.dirty=false;
+    ui.root.querySelectorAll('[data-a="wmVisMode"]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.mode===WV.mode)));
+    ui.root.querySelector('.wvstudio').inert=WM.mode==='visual';
+    if(WV.mode==='map'){
+      const html=wvMap();if(html!==box.__map||redraw){box.innerHTML=html;box.__map=html;}
+    }else{
+      if(redraw||!box.querySelector('.wvtitle'))box.innerHTML=wvEditor();
+      wvCheck();
+    }
+  }
+  function wvInput(el){
+    const field=el.dataset.wv;if(!field||WM.mode==='visual')return;
+    if(field==='pile'){if(WV.pile===el.value)return;WV.pile=el.value;WV.dirty=true;renderWv();return;}
+    if(field==='title')WV.draft.title=el.value;
+    else{
+      const j=Number(el.closest('[data-node]').dataset.node),node=WV.draft.nodes[j];
+      if(field==='type'){if(node.type===el.value)return;WV.draft.nodes[j]={kind:node.kind,type:el.value};WV.dirty=true;renderWv();return;}
+      node[field]=el.value;
+    }
+    wvCheck();
+  }
+  function wvReady(sys){
+    if(sys.cancelled)throw Error('Montagem interrompida. Confira os blocos já colocados.');
+    if(WM.step&&WM.sys!==sys||!connected()||!S.me||!S.liberado||S.bloqueado||S.nivel==='construcao'||S.room.id==null||!S.seen.floorList||!ownsRoom(roomInfoNow())||sys.room!==S.room.id||sys.account!==S.me.id||sys.generation!==cobraStopGen)throw Error('Entre no seu próprio quarto e reinicie a montagem.');
+  }
+  function wvAction(a,el){
+    const nodes=WV.draft.nodes;
+    if(a==='wmVisMode')WV.mode=el.dataset.mode;
+    if(a==='wmVisLink')WV.pile=el.dataset.pile;
+    if(a==='wmVisNew')WV.draft=wvNew();
+    if(a==='wmVisRemove')nodes.splice(+el.closest('[data-node]').dataset.node,1);
+    if(a==='wmVisCondition'){
+      const type=WV_TYPES.se.find(t=>!nodes.some(n=>n.type===t||t==='naogrupo'&&n.type==='grupo'));
+      nodes.splice(nodes.findIndex(n=>n.kind==='faz'),0,{kind:'se',type:type||'item'});
+    }
+    if(a==='wmVisEffect')nodes.push({kind:'faz',type:'estado'});
+    if(a==='wmVisSave'||a==='wmVisOpen'||a==='wmVisDel'){
+      const i=Number(ui.root.querySelector('.wvlist')?.value),saved=WV.saved.slice();
+      if(a==='wmVisOpen')WV.draft=JSON.parse(JSON.stringify(saved[i]));
+      else{
+        if(a==='wmVisSave'){
+          const {sys}=wvCompile(WV.draft);WV.draft.title=sys.t;
+          const j=saved.findIndex(s=>s.title===sys.t);
+          if(j>=0&&!W.confirm('Substituir o fluxo “'+sys.t+'”?'))return;
+          if(j<0&&saved.length>=30)throw Error('Você já tem 30 fluxos. Exclua um antes de salvar.');
+          saved[j<0?saved.length:j]=JSON.parse(JSON.stringify(WV.draft));
+        }else{
+          if(!W.confirm('Excluir “'+saved[i].title+'”?'))return;
+          saved.splice(i,1);
+        }
+        if(!store.set(wvKey(),saved))throw Error('Não consegui salvar neste navegador.');
+        WV.saved=saved;toast(a==='wmVisSave'?'Fluxo salvo neste navegador.':'Fluxo excluído.');
+      }
+    }
+    if(a==='wmVisGo'){
+      if(WM.step||WREAD.run||job||APR.on||BUILDS.pick||BUILDS.queue.length||AC.pick)throw Error('Termine a tarefa atual antes de montar.');
+      const {sys,vals}=wvCompile(WV.draft);
+      Object.assign(sys,{account:S.me?.id,room:S.room.id,generation:cobraStopGen});
+      wvReady(sys);
+      if(sys.pilhas[0].some(o=>spriteOfClass(o.c)==null))throw Error('Aguarde a lista de mobis do jogo.');
+      Object.assign(WM,{step:'tile',mode:'visual',sys,vals,picks:{},role:-1,tile:null,max:0,lastTap:null});
+      gameNotice('Escolha um quadrado livre para a pilha.');renderW();return;
+    }
+    WV.dirty=true;renderWv();
+  }
+  function wvCheckTile(sys,tile,picks){
+    wvReady(sys);
+    if(!tile||isVoid(tile.x,tile.y)||furniOn(tile.x,tile.y))throw Error('Escolha um quadrado livre para uma nova pilha.');
+    if(job||WREAD.run||APR.on||BUILDS.pick||BUILDS.queue.length)throw Error('Finalize a outra tarefa antes de montar.');
+    for(const [key] of sys.papeis)if(!picks[key]?.length||picks[key].some(id=>!S.floor.has(id)))throw Error('Escolha os alvos de novo. Um mobi saiu do quarto.');
+  }
+  async function wvBuild(sys,tile,vals,picks){
+    wvCheckTile(sys,tile,picks);
+    const items=sys.pilhas[0].map((s,k)=>{
+      const spriteId=spriteOfClass(s.c),f=S.furni.floor.get(spriteId);
+      if(!f)throw Error('Caixa indisponível — '+s.c);
+      return {spriteId,name:f.name,classname:s.c,dx:0,dy:0,rz:k*0.5,rot:0,height:null,state:'0'};
+    });
+    const inv=await readInventory(8000);
+    wvCheckTile(sys,tile,picks);cncGuarda(inv);
+    const need=new Map(),missing=[];
+    for(const o of items)need.set(o.spriteId,(need.get(o.spriteId)||0)+1);
+    for(const [id,n] of need){
+      const diff=n-(CNC.conta.get(id)||0);
+      if(diff>0)missing.push(diff+' × '+cncNome(id));
+    }
+    if(missing.length)throw Error('Faltam no inventário — '+missing.join(', ')+'. Nada colocado.');
+    if(!W.confirm('Montar “'+sys.t+'” em ('+tile.x+', '+tile.y+') com '+items.length+' caixas do inventário? Nenhuma compra será feita.'))return false;
+    wvCheckTile(sys,tile,picks);
+    const existing=new Set(S.floor.keys());
+    const b={id:'wired:visual',name:sys.t,items,w:1,h:1};
+    await buildJob('place',b,{anchors:[tile],buy:false,ctx:{forceUp:false,noUpRe:WIRED_CLS_RE,groupSame:false,adjustHeight:false,raiseDeep:false,applyPlan:false}});
+    await sleep(800);
+    wvReady(sys);
+    const placed=[...S.floor.values()].filter(o=>!existing.has(o.id)&&o.x===tile.x&&o.y===tile.y&&isMine(o)).sort((a,b)=>a.z-b.z);
+    const ids=items.map(it=>{
+      const i=placed.findIndex(o=>o.spriteId===it.spriteId);
+      if(i<0)throw Error('Pilha incompleta. Confira '+it.name+' e se os Wired estão visíveis.');
+      return placed.splice(i,1)[0].id;
+    });
+    for(const [k,id] of ids.entries()){
+      const spec=sys.pilhas[0][k];
+      const check=()=>{
+        wvReady(sys);
+        const o=S.floor.get(id);
+        if(!o||!isMine(o)||o.x!==tile.x||o.y!==tile.y||o.spriteId!==items[k].spriteId||job||WREAD.run||APR.on||WM.sys!==sys)throw Error('A montagem mudou. Confira a pilha no quarto.');
+      };
+      check();
+      const def=await openWired(id);check();
+      if(!def||def.id!==id||!WIRED_SAVE[def.kind])throw Error('Não consegui abrir o bloco '+(k+1)+'. Confira a pilha.');
+      const params=wiredParams(def,spec,vals,picks,[]);
+      if(spec.ids&&(params.ids.length>def.limit||params.ids.some(i=>!S.floor.has(i))))throw Error('Confira os alvos do bloco '+(k+1)+' (máximo '+def.limit+').');
+      const done=waitFor(['wiredSaved'],null,2500);
+      saveWired(def,params);
+      if(!(await done))throw Error('O jogo não confirmou o bloco '+(k+1)+'. Confira a pilha antes de continuar.');
+      pasteLog('Wired Visual · '+(k+1)+'/'+ids.length+' · '+items[k].name);
+      await sleep(400);
+      check();
+    }
+    return true;
+  }
   const WM_KEY = 'copiadorDeQuarto.sistemasWired.v1';
   const WM = { step: null, sys: null, vals: {}, picks: {}, role: -1, tile: null, mine: store.get(WM_KEY) || [] };
   // ---- copiar pilhas de wired lidas e colar programadas no seu quarto
@@ -12742,6 +13233,7 @@
   function wmStart(id) {
     const sys = wmAll().find((s) => s.id === id);
     if (!sys) return;
+    if(WM.mode==='visual')throw Error('Finalize o fluxo atual.');
     if (sys.copia) { S.wcopy = sys.copia; wcopyStart(); return; }
     if (S.room.id == null) { toast('Entre no seu quarto primeiro', true); return; }
     const vals = {};
@@ -12809,6 +13301,10 @@
     return false;
   }
   function wmTap(x, y, furniId) {
+    if(WM.mode==='visual'){
+      try{wvReady(WM.sys);}catch(e){wmReset(e.message);return;}
+      if(WM.step==='tile'&&(isVoid(x,y)||furniOn(x,y))){toast('Escolha um quadrado livre.',true);return;}
+    }
     if (wmEcho(x, y, furniId)) return;
     if (WM.step === 'tile') {
       WM.tile = { x, y };
@@ -12842,6 +13338,15 @@
     const sys = WM.sys;
     WM.step = 'busy';
     renderWm();
+    if(WM.mode==='visual'){
+      renderW();
+      try{
+        const ok=await wvBuild(sys,WM.tile,WM.vals,WM.picks);
+        toast(ok?'Wired Visual · montagem confirmada pelo jogo.':'Montagem cancelada.');
+      }catch(e){pasteLog('Wired Visual · '+e.message);toast(e.message,true,6000);}
+      finally{if(WM.sys===sys)wmReset('');}
+      return;
+    }
     const n = sys.pilhas.reduce((a, p) => a + p.length, 0);
     if (!W.confirm(`Montar “${sys.t}” a partir de x=${WM.tile.x} y=${WM.tile.y}: ${n} mobis wired em ${sys.pilhas.length} pilha(s), ` +
       'uma ao lado da outra. O que não estiver no inventário eu compro. Continuar?')) { wmReset('cancelado'); return; }
@@ -16744,14 +17249,17 @@
     renderPrompt();
     if (ui.wpanel.hidden) return;
     const $ = (sel) => ui.root.querySelector(sel);
-    if (!['guia', 'montar', 'ler', 'aprender', 'perg'].includes(ui.wsub)) ui.wsub = 'guia';
+    if (!['guia', 'montar', 'ler', 'aprender', 'perg', 'visual'].includes(ui.wsub)) ui.wsub = 'guia';
     const sub = ui.wsub;
     ui.wpanel.querySelectorAll('.wtabs [data-s]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.s === sub)));
     $('.wguia').hidden = sub !== 'guia';
     $('.wmview').hidden = sub !== 'montar' && sub !== 'ler';
     $('.aprview').hidden = sub !== 'aprender';
     $('.wperg').hidden = sub !== 'perg';
-    if (sub === 'perg') {
+    $('.wvstudio').hidden = sub !== 'visual';
+    if (sub === 'visual') {
+      renderWv();
+    } else if (sub === 'perg') {
       renderPerg();
     } else if (sub === 'guia') {
       const box = $('.wbody');
@@ -17408,6 +17916,7 @@
     renderChat();
     rrRender(); // o botão 💎 e a janela dele
     renderCn(); // a janela do ajudante se atualiza junto (só faz algo se estiver aberta)
+    if(PIXEL.image&&PIXEL.owner!==S.me?.id)pxAction('bPxClear');
     renderW(); // e a do Wired
     if (ui.panel.hidden) return;
 
