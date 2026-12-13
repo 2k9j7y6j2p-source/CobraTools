@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.63
+// @version      3.2.64
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.63';
+  const VERSION = '3.2.64';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -972,6 +972,7 @@
     if (!box) return;
     const kickButton=ui.root.querySelector('.cmdpanel .cmd-kick-all');
     if(kickButton)kickButton.textContent=cobraKickAllState?'■ Parar expulsões':'🚪 Kikar todos';
+    cobraEnablePairRender();
     const needle = (ui.cnbSearch || '').toLowerCase();
     const cat = ui.cnbCat || '';
     const found = COMMAND_CATALOG.filter(([cmd, category, desc]) =>
@@ -7981,6 +7982,9 @@
     .cmdpanel button.cmd-kick-all {display:block;width:100%;min-height:36px;font-weight:700;background:#a72d32!important;color:#fff!important;border:1px solid #782127!important;text-shadow:none!important;}
     .cmdpanel button.cmd-kick-all:hover {background:#bb363b!important;}
     .cmdpanel .cmd-kick-info {font-size:11px;color:var(--fg);}
+    .cmdpanel .cmd-effects {flex-shrink:0;display:grid;gap:4px;padding:8px 10px;border-bottom:1px solid var(--cb-line);}
+    .cmdpanel .cmd-enable-pair {width:100%;min-height:36px;font-weight:700;white-space:normal;}
+    .cmdpanel .cmd-effects small {font-size:12px;color:var(--cb-muted,var(--fg));}
     .cn-switch {display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;white-space:nowrap;}
     .cn-switch input {appearance:none;width:38px;height:20px;border-radius:20px;background:#643332;border:1px solid #e28d83;position:relative;cursor:pointer;margin:0;}
     .cn-switch input:before {content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;}
@@ -8386,6 +8390,7 @@
     if(AC.on||AC.pick)items.push(AC.modo==='colorindo'?'Colorindo':'Autoclick');
     if(RR.on||RR.ligando||RR.comprando||RR.fila.length)items.push('Raros');
     if(cobraKickAllState)items.push('Expulsões do quarto');
+    if(cobraEnablePairBusy)items.push('Efeitos 24 + 25');
     if(CNC.comprando||CNC.pendente!=null)items.push('Reposição de mobis');
     if(CNA.modo)items.push('Preencher área');
     if(job&&!job.aborted||BUILDS.queue.length||BUILDS.pick)items.push('Construção / Wired');
@@ -9239,6 +9244,7 @@
       <div class="panel cmdpanel" hidden>
         <header class="cmdhead"><span class="hd">⌘ Comandos</span><span class="sp"></span><button class="x" data-a="cnCloseCommands" title="Fechar">[x]</button></header>
         <div class="cmd-moderation"><button type="button" class="danger cmd-kick-all" data-a="cnbKickAll">🚪 Kikar todos</button><small class="cmd-kick-info">Expulsar jogadores do seu próprio quarto, com confirmação.</small></div>
+        <div class="cmd-effects"><button type="button" class="primary cmd-enable-pair" data-a="cnbEnablePair">✨ Ativar efeitos 24 + 25</button><small>:enable 24 → 200 ms → :enable 25</small></div>
             <div class="cncard cncommands">
               <div class="verdinho"><b>⌘ Comandos</b> <span class="cnbcount dim"></span></div>
               <input class="cnbsearch" data-o="cnbSearch" placeholder="Buscar comando…" spellcheck="false">
@@ -10201,6 +10207,50 @@
     render();
     toast('Backup carregado na aba Colar — confira antes de colocar');
   }
+  // Atalho visual: apenas dois comandos por clique, com intervalo de 200 ms.
+  let cobraEnablePairBusy = false;
+  function cobraEnablePairRender() {
+    const button = ui && ui.root.querySelector('.cmdpanel .cmd-enable-pair');
+    if (!button) return;
+    button.disabled = cobraEnablePairBusy;
+    button.textContent = cobraEnablePairBusy ? 'Enviando efeitos…' : '✨ Ativar efeitos 24 + 25';
+  }
+  async function cobraEnablePair() {
+    if (cobraEnablePairBusy) return;
+    if (!connected() || !sessionIdentitySeen || !S.me || S.room.id == null || !S.liberado || S.bloqueado)
+      throw new Error('Entre no quarto com a conta conectada.');
+    if (cobraOpsState().length || floorMaxBusy) throw new Error('Encerre as outras atividades antes de ativar os efeitos.');
+    if ((S.mutedUntil || 0) > Date.now()) throw new Error('O chat está bloqueado pelo hotel. Tente quando estiver liberado.');
+    const socket = S.ws, account = S.me.id, room = S.room.id, generation = cobraStopGen;
+    const valid = () => connected() && sessionIdentitySeen && S.liberado && !S.bloqueado && !document.hidden &&
+      S.ws === socket && S.me && S.me.id === account && S.room.id === room && generation === cobraStopGen &&
+      (S.mutedUntil || 0) <= Date.now() && !floorMaxBusy &&
+      !cobraOpsState().some(name => name !== 'Efeitos 24 + 25');
+    const check = () => { if (!valid()) throw new Error('Sequência interrompida: sessão alterada, chat bloqueado ou outra atividade iniciada.'); };
+    cobraEnablePairBusy = true;
+    cobraEnablePairRender(); cobraOpsRender();
+    try {
+      // Mantém a pausa habitual antes do primeiro comando. O intervalo especial vale só para o par.
+      let delay;
+      while ((delay = lastCommandAt + 900 - Date.now()) > 0) {
+        await sleep(delay);
+        check();
+      }
+      check();
+      send(OUT.CHAT, w => w.str(':enable 24').int(0));
+      lastCommandAt = Date.now();
+      const first = lastCommandAt;
+      await sleep(200);
+      check();
+      if (lastCommandAt !== first) throw new Error('Outro comando foi enviado; segundo efeito cancelado.');
+      send(OUT.CHAT, w => w.str(':enable 25').int(0));
+      lastCommandAt = Date.now();
+      toast('Comandos :enable 24 e :enable 25 enviados (200 ms entre eles).', false, 3000);
+    } finally {
+      cobraEnablePairBusy = false;
+      cobraEnablePairRender(); cobraOpsRender();
+    }
+  }
   async function cnCreativeSend(text, confirmText) {
     if (confirmText && !W.confirm(confirmText)) return false;
     if (!connected() || S.bloqueado) { toast('Sem conexão ou acesso ao jogo', true); return false; }
@@ -10226,6 +10276,7 @@
     const $ = (sel) => ui.root.querySelector(sel);
     const fail = (e) => { S.authMsg = `<span class="bad">✗ ${esc(e.message)}</span>`; };
     if (a === 'cnbKickAll') { await runCommandCatalog(':kikartodos'); return; }
+    if (a === 'cnbEnablePair') { await cobraEnablePair(); return; }
     if (a === 'cnbRun') {
       const cmd = el.closest('[data-cmd]');
       if (cmd) await runCommandCatalog(cmd.dataset.cmd);
