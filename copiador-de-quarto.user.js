@@ -10419,6 +10419,7 @@
     }
   }
   async function cnCreativeSend(text, confirmText) {
+    if (cobraCatalogBusy) { toast('Aguarde a conclusão do comando nativo.', true); return false; }
     if (confirmText && !W.confirm(confirmText)) return false;
     if (!connected() || S.bloqueado) { toast('Sem conexão ou acesso ao jogo', true); return false; }
     const socket = S.ws, account = S.me && S.me.id, room = S.room.id;
