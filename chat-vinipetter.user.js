@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Script do VINIPETTER – Chat
 // @namespace    copiador-de-quarto
-// @version      1.6.0
+// @version      1.7.0
 // @description  Ajudante do Chat čøbřǎ ťööłs: leva as mensagens entre quem tem o script, passando pelo bot do Discord (CHAT PRIVADO HABBLET).
 // @match        *://*.habblet.city/*
 // @match        *://habblet.city/*
@@ -25,11 +25,12 @@
 (function () {
   'use strict';
   const BASE = 'https://chatdoscrip.shardweb.app';
-  const VERSAO = '1.6.0';
+  const VERSAO = '1.7.0';
   let desde = 0;       // id da última mensagem recebida
   let aberto = false;  // janela do chat aberta: busca mais rápido
   let timer = null;
   let buscando = false;
+  let reler = false;
   let erros = 0;
   let vozTimer = null;
 
@@ -78,7 +79,7 @@
     if (buscando) return;
     buscando = true;
     try {
-      const r = await pedir('GET', `/app-chat/mensagens?desde=${desde}`);
+      const r = await pedir('GET', `/app-chat/mensagens?desde=${desde}`, undefined, true);
       const lista = r.status === 200 && r.json && Array.isArray(r.json.mensagens) ? r.json.mensagens : null;
       if (lista) {
         erros = 0;
@@ -90,7 +91,7 @@
       }
     } finally {
       buscando = false;
-      agendar();
+      if(reler){reler=false;desde=0;buscar();}else agendar();
     }
   }
 
@@ -125,13 +126,15 @@
 
   // Chats privados: o jogo pede, o ajudante põe a chave e leva ao bot. Só os caminhos dos chats privados.
   const Q = "(\\?q=[A-Za-z0-9%._~!*'()-]{0,120})?";
-  const PRIV = new RegExp('^/app-chat/(conta(/codigo|/entrar|/discord)?|voz/ticket|imagem(/[0-9a-f]{16})?|pessoas' + Q + '|discord/membros' + Q +
+  const PRIV = new RegExp('^/app-chat/(conta(/codigo|/entrar|/discord)?|voz/ticket|midia/(?:status|link)|imagem(/[0-9a-f]{16})?|pessoas' + Q + '|discord/membros' + Q +
     '|grupos(/\\d{1,9}/(convidar|sair|enviar|mensagens(\\?desde=\\d{1,12})?))?)$');
   document.addEventListener('vinichat:priv', async (e) => {
     const d = ler(e);
     if (!d || typeof d.id !== 'string' || typeof d.path !== 'string' || !PRIV.test(d.path) || !['GET', 'POST'].includes(d.method)) return;
     const r = await pedir(d.method, d.path, d.method === 'POST' ? (d.body && typeof d.body === 'object' ? d.body : {}) : undefined, true);
     avisar('vinichat:priv-resposta', { id: d.id, status: r.status, json: r.json });
+    if(r.status===200&&d.path==='/app-chat/conta/entrar'){if(buscando)reler=true;else{desde=0;buscar();}}
+    if(r.status===200&&(d.path==='/app-chat/midia/link'||d.path==='/app-chat/imagem'))buscar();
   });
 
   avisar('vinichat:pronto', { versao: VERSAO });

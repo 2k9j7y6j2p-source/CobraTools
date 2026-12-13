@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.59
+// @version      3.2.60
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.59';
+  const VERSION = '3.2.60';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -7709,6 +7709,8 @@
     .panel.chatpanel .chatin .chclip:hover { background: #30365a; color: var(--dc-gold); }
     .chimg { display: block; max-width: 100%; margin-top: 4px; border-radius: 10px; border: 1px solid var(--dc-line); cursor: zoom-in; background: #000; }
     .chimgph { color: var(--dc-mute); font-style: italic; }
+    .panel.chatpanel .chat-link { color:#78baff!important;text-decoration:underline!important;overflow-wrap:anywhere;word-break:break-word; }
+    .panel.chatpanel .chat-link:focus-visible {outline:2px solid #78baff;outline-offset:2px;}
     .chzoom { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
       background: rgba(10, 12, 20, .92); cursor: zoom-out; border-radius: 14px; }
     .chzoom[hidden] { display: none; }
@@ -9173,7 +9175,7 @@
             <div class="chatvoz" hidden></div>
             <div class="chatpv" hidden></div>
             <div class="chatmsgs"></div>
-            <div class="chatin"><button class="chclip" data-a="chatImagem" title="Mandar uma imagem (ou cole com Ctrl+V)">📎</button><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-o="chatArquivo" hidden><input data-o="chatTexto" maxlength="250" placeholder="Conversar no #chat-geral (todos leem)" autocomplete="off"><button class="primary" data-a="chatEnviar">Enviar</button></div>
+            <div class="chatin"><button class="chclip" data-a="chatImagem" title="Enviar foto (ou cole com Ctrl/Cmd+V)">📷 Foto</button><button class="chclip" data-a="chatLink" title="Inserir link HTTPS ou HTTP">🔗</button><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-o="chatArquivo" hidden><input data-o="chatTexto" maxlength="250" placeholder="Conversar no #chat-geral (todos leem)" autocomplete="off"><button class="primary" data-a="chatEnviar">Enviar</button></div>
             <div class="chzoom" data-a="chatZoomFechar" hidden><canvas></canvas><span>clique para fechar</span></div>
             <div class="chatinfo">👀 Todo mundo que usa o čøbřǎ ťööłs lê o que você escrever aqui.</div>
           </main>
@@ -9267,6 +9269,8 @@
       if (f) { e.preventDefault(); chatImagemEnviar(f); }
     });
     $('[data-o="chatArquivo"]').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (f) chatImagemEnviar(f); });
+    ui.chatpanel.addEventListener('dragover', e=>{if(e.dataTransfer&&Array.from(e.dataTransfer.types).includes('Files'))e.preventDefault();});
+    ui.chatpanel.addEventListener('drop', e=>{const f=[...((e.dataTransfer&&e.dataTransfer.files)||[])].find(x=>/^image\//.test(x.type));if(f){e.preventDefault();chatImagemEnviar(f);}});
     setTimeout(chatOla, 1500); // o ajudante começa a contar as mensagens novas
     setTimeout(pvCiclo, 4000); // chats privados: confere a conta e conta as novas
 
@@ -10126,6 +10130,7 @@
       renderChat();
       return;
     }
+    if (a === 'chatLink') { const field=ui.root.querySelector('[data-o="chatTexto"]'); if(field){field.focus(); const url=W.prompt('Cole o link HTTP ou HTTPS:',''); if(url){const next=(field.value+' '+url.trim()).trim(); if(next.length<=CHAT_MAX)field.value=next;else toast('O link ultrapassa o limite da mensagem.',true);field.focus();}} return; }
     if (a === 'chatImagem') { const f = ui.root.querySelector('[data-o="chatArquivo"]'); if (f) { f.value = ''; f.click(); } return; }
     if (a === 'chatZoom') { imgZoom(el.dataset.img); return; }
     if (a === 'chatZoomFechar') { ui.root.querySelector('.chzoom').hidden = true; return; }
@@ -13393,7 +13398,7 @@
   // 💬 Chat do app: só quem tem o čøbřǎ ťööłs fala. Quem leva as mensagens é o ajudante "čøbřǎ ťööłs –
   // Chat" (outro script, porque o hotel não deixa este falar com sites de fora), que passa pelo bot do Discord.
   const CHAT_LIDO_KEY = 'copiadorDeQuarto.chatLido.v1';
-  const CHAT_AJUDANTE = 'https://cobritabot.shardweb.app/chat-vinipetter.user.js';
+  const CHAT_AJUDANTE = 'https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/chat-vinipetter.user.js';
   const CHAT_CONVITE = 'https://discord.gg/FqTXNbNcNC'; // servidor do chat do app (convite que não expira)
   const CHAT_MAX = 250;
   const CH = { versao: '', pronto: false, ok: true, voz: null, msgs: [], lido: Number(store.get(CHAT_LIDO_KEY)) || 0, aberto: false, n: 0, esperando: new Map(), enviando: false };
@@ -13480,7 +13485,14 @@
     if (!nick) return CHAT_ERROS.nick;
     if (!CH.pronto) { chatOla(); await sleep(700); }
     if (!CH.pronto) return 'Instale o ajudante do chat (link na janela do chat) e recarregue o hotel';
-    if (PV.aba) return pvEnviar(PV.aba, t);
+    if (PV.aba) { if (!chatContaAtual() || !PV.grupos.some(g=>g.id===PV.aba)) return 'Entre na sua conta para enviar neste canal.'; return pvEnviar(PV.aba, t); }
+    if (chatTemLink(t)) {
+      if (!await chatMidiaPronta()) return 'Links no geral precisam do ajudante 1.7.0 e da proteção de mídia no servidor. Use um chat privado ou atualize o ajudante.';
+      if (PV.aba || !chatContaAtual()) return 'O canal ou a conta mudou. Envie novamente.';
+      const r=await pvPedir('POST','/app-chat/midia/link',{texto:t},10000);
+      if(r.status===200){chatOla();return null;}
+      return pvErro(r);
+    }
     const id = `c${Date.now()}-${++CH.n}`;
     const resp = new Promise((resolve) => {
       CH.esperando.set(id, resolve);
@@ -13596,7 +13608,10 @@
       const e = await pvPedir('POST', '/app-chat/conta/entrar', { nick: meu }, 8000);
       if (e.status === 200 && e.json) conta = pvLerConta(e.json.conta);
     }
-    PV.conta = conta;
+    PV.conta = conta && meu && conta.nick.toLowerCase()===meu.toLowerCase() ? conta : null;
+    if ((antes && antes.nick.toLowerCase()) !== (PV.conta && PV.conta.nick.toLowerCase())) {
+      PV.grupos=[]; PV.msgs={}; PV.aba=0; PV.autoJoin=false; imgLimpar();
+    }
     if (PV.conta) {
       PV.codigo = null;
       store.set(PV_AUTO_GROUP_KEY, PV_AUTO_GROUP_DEFAULT);
@@ -13750,11 +13765,41 @@
   // 📷 Imagens no chat: o bot guarda a imagem e a mensagem leva "[img:<id>]"; o script busca pelo ajudante (1.6.0)
   // e desenha num canvas, porque o hotel não deixa carregar imagens de fora.
   const IMG_RE = /\[img:([0-9a-f]{16})\]$/;
+  function chatTemLink(texto) { return /(?:https?:\/\/|www\.)/i.test(texto); }
+  function chatContaAtual() {
+    return !!(sessionIdentitySeen && S.liberado && !S.bloqueado && connected() && S.me && PV.conta &&
+      S.me.name.toLowerCase()===PV.conta.nick.toLowerCase());
+  }
+  async function chatMidiaPronta() {
+    if (!versaoMin(CH.versao,'1.7.0')) return false;
+    if (!chatContaAtual()) await pvConta();
+    if (!chatContaAtual()) return false;
+    const r=await pvPedir('GET','/app-chat/midia/status',null,6000);
+    return chatContaAtual() && r.status===200 && r.json && r.json.midiaPrivada===1;
+  }
+  // Só HTTP(S), sem carregamento automático de sites, previews ou imagens externas.
+  function chatLinks(texto) {
+    const re=/(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+    let out='', last=0;
+    for(const m of String(texto).matchAll(re)){
+      out+=esc(texto.slice(last,m.index));
+      const raw=m[0], clean=raw.replace(/[.,!?;:)\]}]+$/,'');
+      try{
+        const u=new URL(/^www\./i.test(clean)?'https://'+clean:clean);
+        if(!['https:','http:'].includes(u.protocol)||!u.hostname||u.username||u.password)throw Error('link inválido');
+        out+='<a class="chat-link" href="'+esc(u.href)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" title="Abrir link externo">'+esc(clean)+'</a>'+esc(raw.slice(clean.length));
+      }catch(_){out+=esc(raw);}
+      last=m.index+raw.length;
+    }
+    return out+esc(texto.slice(last));
+  }
   const IMGS = new Map(); // id -> { estado: 'indo'|'ok'|'erro'|'velho', bmp, w, h }
   let imgFila = 0;
+  function imgLimpar() { for(const it of IMGS.values()) if(it.bmp)try{it.bmp.close();}catch(_){} IMGS.clear(); if(ui&&ui.root){const z=ui.root.querySelector('.chzoom');if(z)z.hidden=true;} }
   function chatCorpo(texto) {
     const m = IMG_RE.exec(texto);
-    if (!m) return esc(texto);
+    if (!m) return chatLinks(texto);
+    if(!chatContaAtual())return '<span class="chimgph">📷 Entre na sua conta para ver a imagem.</span>';
     const id = m[1];
     const it = IMGS.get(id) || imgCarregar(id);
     if (it.estado === 'ok') return `<canvas class="chimg" data-img="${id}" data-a="chatZoom" width="${it.w}" height="${it.h}" title="clique para ver grande"></canvas>`;
@@ -13776,11 +13821,11 @@
         const bin = W.atob(b64); const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         const bmp = await W.createImageBitmap(new W.Blob([bytes], { type: String(r.json.tipo || 'image/jpeg') }));
+        if(IMGS.get(id)!==it||!chatContaAtual()){bmp.close();return;}
         const k = Math.min(1, 240 / bmp.width, 180 / bmp.height);
         Object.assign(it, { estado: 'ok', bmp, w: Math.max(1, Math.round(bmp.width * k)), h: Math.max(1, Math.round(bmp.height * k)) });
       } catch (_) { it.estado = 'erro'; }
-      imgFila--;
-      renderChat();
+      finally { imgFila--; renderChat(); }
     };
     vai();
     return it;
@@ -13803,9 +13848,14 @@
   }
   // Reduz a imagem (até 960 px, JPG) para caber no limite de 300 KB e manda para o canal aberto.
   async function chatImagemEnviar(file) {
-    if (!file || !/^image\//.test(file.type || '')) return;
+    if (!file || !/^image\//.test(file.type || '') || CH.imagemEnviando) return;
+    CH.imagemEnviando=true;
+    const gid=PV.aba, nick=S.me&&S.me.name;
+    try {
     if (!CH.pronto || !versaoMin(CH.versao, '1.6.0')) { toast('Para mandar imagens, atualize o ajudante do chat (1.6.0) e dê F5 no hotel', true, 7000); return; }
-    if (!PV.conta) { await pvConta(); if (!PV.conta) { toast('Entre no hotel com o seu nick para mandar imagens', true); return; } }
+    if (!chatContaAtual()) await pvConta();
+    if (!chatContaAtual() || PV.aba!==gid || S.me.name!==nick || (gid && !PV.grupos.some(g=>g.id===gid))) { toast('Entre na sua conta e escolha o canal antes de enviar.',true); return; }
+    if (!gid && !await chatMidiaPronta()) {toast('Para enviar no geral, atualize o ajudante 1.7.0 e aguarde a proteção de mídia no servidor. Chats privados já aceitam fotos.',true,7000);return;}
     if (file.size > 15e6) { toast('Imagem muito grande (máximo 15 MB)', true); return; }
     toast('📷 Mandando a imagem…');
     let dados = null;
@@ -13822,14 +13872,17 @@
       }
     } catch (_) { /* imagem que o navegador não abre */ }
     if (!dados) { toast('Não consegui abrir essa imagem', true); return; }
-    const sala = PV.aba ? `g${PV.aba}` : 'geral';
+    if (!chatContaAtual() || PV.aba!==gid || S.me.name!==nick || (gid && !PV.grupos.some(g=>g.id===gid))) {toast('O canal ou a conta mudou. Imagem não enviada.',true);return;}
+    const sala = gid ? `g${gid}` : 'geral';
     const r = await pvPedir('POST', '/app-chat/imagem', { sala, tipo: 'image/jpeg', dados }, 35000);
     if (r.status !== 200) {
       const e = r.json && r.json.erro;
       toast(e === 'devagar' ? 'Espere um pouquinho para mandar outra imagem' : e === 'bloqueado' ? CHAT_ERROS.bloqueado : 'Não consegui mandar a imagem. Tente de novo.', true, 5000);
       return;
     }
-    if (PV.aba) pvMensagens(PV.aba); else chatOla();
+    if (gid) pvMensagens(gid); else chatOla();
+    toast('📷 Foto enviada.');
+    } finally { CH.imagemEnviando=false; }
   }
   // A janelinha abre pequena, como janela (nunca aba), em cima do jogo logo acima do chat do jogo.
   function chatVozLugar() {
@@ -13993,7 +14046,7 @@
     inp.placeholder = g ? `Conversar em 🔒 ${g.nome}` : 'Conversar no #chat-geral (todos leem)';
     info.hidden = guia || (!naGeral && !g);
     info.classList.toggle('pub', !g);
-    info.textContent = g ? '🔒 Só as pessoas deste chat veem. Não vai para o Discord.' : '👀 Todo mundo que usa o čøbřǎ ťööłs lê o que você escrever aqui.';
+    info.textContent = g ? '🔒 Canal privado: links e fotos só para as contas membros.' : '🌐 Geral: texto comum pode ir ao Discord. Links e fotos exigem conta do app e proteção de mídia no servidor.';
     return g;
   }
   // 🔔 Mensagem nova de outra pessoa com o chat fechado: aviso, sonzinho e o botão 💬 piscando até abrir.
