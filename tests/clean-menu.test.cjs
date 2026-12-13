@@ -6,14 +6,14 @@ const src = fs.readFileSync('copiador-de-quarto.user.js','utf8');
 const start = src.indexOf('    // Menu Clean:');
 const end = src.indexOf('    setTimeout(showWelcome',start);
 assert.ok(start >= 0 && end > start);
-const mount = new Function('document','root','host','ui','store','CN','AC','raroValorLigado','MutationObserver','VERSION','cobraIntro','cobraNativeOn','cobraNativeSet','cobraNativeReport','copy','toast',src.slice(start,end));
+const mount = new Function('document','root','host','ui','store','CN','AC','raroValorLigado','MutationObserver','VERSION','cobraIntro','cobraNativeOn','cobraNativeSet','cobraNativeReport','copy','toast','cobraOpsRender','cobraStopTasks',src.slice(start,end));
 
 class El {
   constructor(tag='div') { this.tagName=tag; this.children=[]; this.parentElement=null; this.dataset={}; this.style={}; this.attrs={}; this.listeners={}; this.hidden=false; this.disabled=false; this.value=''; this.textContent=''; this.checked=false; this.clicks=0; }
   set innerHTML(html) {
     // The test only needs elements queried by the isolated menu, not the game.
     this.children=[];
-    for(const name of ['cd-items','cd-clean','cd-search','cd-density','cd-theme','cd-display','cd-empty','cd-close','cd-replay','cd-native','cd-native-report','cd-reset']) {
+    for(const name of ['cd-items','cd-clean','cd-search','cd-density','cd-theme','cd-display','cd-empty','cd-close','cd-replay','cd-native','cd-native-report','cd-ops-state','cd-stop-ops','cd-reset']) {
       assert.ok(html.includes('class="'+name+'"'),name);
       const child=new El(); child.className=name; this.appendChild(child);
     }
@@ -45,7 +45,7 @@ function setup(saved={},hide=[]) {
   let refresh=()=>{};
   class Observer {constructor(fn){refresh=fn;} observe(){}}
   const store={get:k=>values[k]??null,set:(k,v)=>{values[k]=v;}};
-  mount({createElement:tag=>new El(tag)},root,host,ui,store,{modo:false},{on:false},()=>true,Observer,'3.2.5',()=>{},values.native!==false,on=>{values.native=on;},()=>({}),async()=>true,()=>{});
+  mount({createElement:tag=>new El(tag)},root,host,ui,store,{modo:false},{on:false},()=>true,Observer,'3.2.6',()=>{},values.native!==false,on=>{values.native=on;},()=>({}),async()=>true,()=>{},()=>{},()=>{});
   const dock=root.querySelector('.cobra-dock'), launcher=root.querySelector('.cobra-launch');
   function rows(){return dock.querySelector('.cd-items').children.flatMap(g=>g.children.filter(x=>x.className==='cd-row'));}
   function row(title){return rows().find(x=>x.children[0].querySelector('.cd-title').textContent===title);}
@@ -136,7 +136,7 @@ test('Colorindo aparece em Jogos e abre a ferramenta real',()=>{
 
 test('launcher mostra a versão instalada',()=>{
   const t=setup();
-  assert.ok(t.launcher.textContent.includes('v3.2.5'));
+  assert.ok(t.launcher.textContent.includes('v3.2.6'));
 });
 
 

@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.5
+// @version      3.2.6
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.5
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.5
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.6
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.6
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.5';
+  const VERSION = '3.2.6';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -7639,7 +7639,7 @@
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 
-    /* Cobra Control 3.2.5 — cores por ferramenta */
+    /* Cobra Control 3.2.6 — cores por ferramenta */
     .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
@@ -7799,6 +7799,10 @@
     @media(prefers-reduced-motion:reduce) { :host([data-cobra-theme="slime"]) button { transition:none; } }
 
 
+    .cd-ops {border:1px solid var(--cb-line);border-radius:8px;background:var(--cb-surface);padding:8px;margin:6px 0 10px;}
+    .cd-ops-title {font-size:10px;font-weight:800;letter-spacing:1px;color:var(--cb-accent);}
+    .cd-ops-state {font-size:11px;color:var(--cb-muted);margin:5px 0;overflow-wrap:anywhere;}
+    .cd-stop-ops {width:100%;padding:6px;font-size:12px;}
     .np-title {font-weight:850;font-size:12px;letter-spacing:1px;color:#b8ff6a;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
     .np-title[hidden]{display:none!important}
     .np-title span {font:700 11px monospace;border:1px solid #76bd3b;border-radius:4px;padding:3px 6px;}
@@ -7845,6 +7849,42 @@
   let mounting = false;
   let renderTimer = null;
   let job = null;
+
+  // Central de operações: cancela próximos envios, sem desfazer transações confirmadas.
+  let cobraStopGen=0;
+  function cobraOpsState(){
+    const items=[];
+    if(AC.on||AC.pick)items.push(AC.modo==='colorindo'?'Colorindo':'Autoclick');
+    if(RR.on||RR.ligando||RR.comprando||RR.fila.length)items.push('Raros');
+    if(CNC.comprando||CNC.pendente!=null)items.push('Reposição de mobis');
+    if(CNA.modo)items.push('Preencher área');
+    if(job&&!job.aborted)items.push('Construção / Wired');
+    if(NP.at||PLW.at)items.push('Prévia');
+    if(CL.timer)items.push('Observação de cores');
+    return items;
+  }
+  function cobraOpsRender(dock){
+    const p=dock||(ui&&ui.root.querySelector('.cobra-dock'));if(!p)return;
+    const label=p.querySelector('.cd-ops-state'),stop=p.querySelector('.cd-stop-ops');if(!label||!stop)return;
+    const active=cobraOpsState(),text=active.length?active.join(' · '):'Nenhuma atividade em execução';
+    if(label.textContent!==text)label.textContent=text;
+    const disabled=!active.length;if(stop.disabled!==disabled)stop.disabled=disabled;
+  }
+  function cobraStopTasks(){
+    const active=cobraOpsState();
+    cobraStopGen++;
+    if(AC.on||AC.pick)acPara('parada pela central');
+    if(RR.on||RR.ligando||RR.comprando||RR.fila.length)rrDesligar('central de atividades');
+    CNC.pendente=null;
+    for(const k of Object.keys(CN.timer)){clearTimeout(CN.timer[k]);delete CN.timer[k];}
+    if(CNA.modo==='colocando')CNA.parar=true;else if(CNA.modo)cnaLimpa('Cancelado pela central');
+    if(job)job.aborted=true;
+    if(NP.at)npEsquece();
+    if(PLW.at){plwEsquece();plwPinta();}
+    if(CL.timer)colorLearnStop('Observação encerrada pela central');
+    cobraOpsRender();
+    toast(active.length?'Parada solicitada. Ações já enviadas ao hotel podem ser concluídas.':'Nenhuma atividade para interromper.');
+  }
 
   // Cobra Tools: tema local das interfaces DOM nativas do Nitro.
   const COBRA_NATIVE_KEY='copiadorDeQuarto.nativeSkin.v1';
@@ -8987,7 +9027,7 @@
       dock.hidden = true;
       dock.setAttribute('role', 'region');
       dock.setAttribute('aria-label', 'Ferramentas CobraTools');
-      dock.innerHTML = '<div class="cobra-dock-head"><strong>🐍 CobraTools v' + VERSION + '</strong><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">🐍 Cobra Tools (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label><div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label><label><input type="checkbox" class="cd-native"> Skin Cobra no jogo (chat, barra e janelas)</label><button type="button" class="cd-native-report">Copiar diagnóstico visual</button><button type="button" class="cd-replay">🐍 Repetir entrada da cobra</button><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
+      dock.innerHTML = '<div class="cobra-dock-head"><strong>🐍 CobraTools v' + VERSION + '</strong><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-ops"><div class="cd-ops-title">CENTRAL DE ATIVIDADES</div><div class="cd-ops-state" role="status">Nenhuma atividade em execução</div><button type="button" class="cd-stop-ops" disabled>■ Interromper atividades</button></div><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">🐍 Cobra Tools (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label><div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label><label><input type="checkbox" class="cd-native"> Skin Cobra no jogo (chat, barra e janelas)</label><button type="button" class="cd-native-report">Copiar diagnóstico visual</button><button type="button" class="cd-replay">🐍 Repetir entrada da cobra</button><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
       const items = dock.querySelector('.cd-items');
       const check = dock.querySelector('.cd-clean');
       const search = dock.querySelector('.cd-search');
@@ -9041,6 +9081,7 @@
         }
       }
       function sync() {
+        cobraOpsRender(dock);
         const terms = normalize(search.value).split(/\s+/).filter(Boolean);
         for (const {source, title, section, row, button, star, state, panel} of links) {
           const haystack = normalize(title + ' ' + section);
@@ -9086,6 +9127,7 @@
         search.value = ''; sync(); root.appendChild(dock); dock.hidden = false; launch.setAttribute('aria-expanded', 'true');
       });
       dock.querySelector('.cd-close').addEventListener('click', () => close(true));
+      dock.querySelector('.cd-stop-ops').addEventListener('click',()=>cobraStopTasks());
       check.addEventListener('change', () => mode(check.checked));
       density.addEventListener('change', () => setDensity(density.value));
       theme.addEventListener('change', () => setTheme(theme.value));
@@ -10163,6 +10205,7 @@
   let rrPediuAbas = false;
   function rrRender() {
     if (!ui || !ui.fabrr) return;
+    cobraOpsRender();
     // o botão 💎: ligado (com o tempo da última leitura) ou desligado
     const rot = RR.on ? `💎 ligado${RR.tempo ? ` · ⏱ ${rrSeg(RR.tempo)}` : ''}` : '💎 Comprar Raros';
     if (ui.fabrr.textContent !== rot) ui.fabrr.textContent = rot;
@@ -11352,19 +11395,22 @@
     let veio = 0;
     if (CNC.comprando || !connected() || !lote) return 0;
     CNC.comprando = true;
+    const gen=cobraStopGen,room=S.room.id,ws=S.ws,account=S.me&&S.me.id;
+    const valid=()=>gen===cobraStopGen&&connected()&&S.ws===ws&&S.room.id===room&&(S.me&&S.me.id)===account&&S.liberado&&!S.bloqueado&&!document.hidden&&CN.modo&&!CNA.parar;
     const key = itemKey('floor', sp);
     try {
       if (!S.catalog.offers[key]) { // como no "Comprar o que falta": direto pela página do mobi quando o catálogo guardado já é grande
         const big = Object.keys(S.catalog.offers).length >= BIG_CATALOG;
         await ensureOffers([key], makeCtx({ log: (m) => pasteLog(m), confirm: () => true }), big ? { direct: true } : {});
       }
+      if(!valid())return 0;
       const o = S.catalog.offers[key];
       if (!o) { toast(`Não achei ${cncNome(sp)} à venda no catálogo`, true); return 0; }
       // +50 (pedido dela): de uma vez quando a oferta deixa comprar vários; senão um por um, com a pausa do hotel
       const por = o.count || 1;
       let falta = Math.ceil(lote / por), fim = 'ok';
       toast(`🛒 Comprando +${lote} ${cncNome(sp)}…`);
-      while (falta > 0 && connected()) {
+      while (falta > 0 && valid()) {
         const qtd = o.bundle ? Math.min(falta, 99) : 1;
         const p = waitFor(PURCHASE_KINDS, null, 8000);
         send(OUT.PURCHASE, (w) => w.int(o.pageId).int(o.offerId).str('').int(qtd));
@@ -11383,7 +11429,8 @@
       if (fim === 'notEnoughBalance') toast(veio ? `Acabaram as moedas depois de ${veio}` : 'Sem moedas para comprar mais', true);
       else if (fim === 'semResposta' || (!veio && fim === 'ok')) toast(`O hotel não respondeu à compra${veio ? ` (parei em ${veio})` : ''}`, true);
       else if (fim !== 'ok') toast(`O hotel não vendeu ${cncNome(sp)}${veio ? ` (parei em ${veio})` : ''}`, true);
-      if (veio) { await sleep(400); await cncCarrega(true); }
+      if(falta>0&&!valid())toast('Reposição interrompida. Confira os pedidos já enviados.');
+      if (veio&&S.ws===ws&&connected()) { await sleep(400); await cncCarrega(true); }
     } catch (e) { toast('Erro na compra: ' + e.message, true); } finally { CNC.comprando = false; renderCn(); }
     return veio;
   }
@@ -11450,7 +11497,7 @@
     return cnLimite('up', Math.round((z - (macro().placeRel ? piso : 0)) * 100) / 100);
   }
   function cnSegura(data, solta) {
-    if (!CN.modo || !CN.clique || NP.modo==='studio' || S.room.id == null) return false;
+    if (!CN.modo || !CN.clique || NP.modo==='studio' || CNA.modo==='colocando' || S.room.id == null) return false;
     const tag = Object.prototype.toString.call(data);
     const u8 = tag === '[object ArrayBuffer]' ? new Uint8Array(data) : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
     if (!u8 || u8.length < 8) return false;
@@ -11463,12 +11510,16 @@
     if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
     const idNovo = Number(ids);
     const alvo = cnAlturaDoClique(x, y, CNC.inv.has(idNovo) ? CNC.inv.get(idNovo) : CNC.ultimo && CNC.ultimo.id === idNovo ? CNC.ultimo.sp : null);
-    cnFila = cnFila.then(async () => {
+    const gen=cobraStopGen,ws=S.ws,room=S.room.id,account=S.me&&S.me.id;
+    const valid=()=>gen===cobraStopGen&&connected()&&S.ws===ws&&S.room.id===room&&(S.me&&S.me.id)===account&&S.liberado&&!S.bloqueado&&!document.hidden&&CN.modo&&CN.clique&&NP.modo!=='studio';
+    cnFila = cnFila.catch(()=>{}).then(async () => {
       try {
+        if(!valid())return;
         const ja = upKnown() ? S.up.mode === 'on' && Math.abs(S.up.z - alvo) <= 0.005 : CN.ligado.up && Math.abs(CN.up - alvo) <= 0.005;
         if (!ja && connected()) {
           const espera = Math.max(lastCommandAt + 900, S.mutedUntil || 0) - Date.now();
           if (espera > 0) await sleep(espera);
+          if(!valid())return;
           const ok = waitFor(['whisper'], (k, d) => { const u = parseUp(d.text); return !!u && u.mode === 'on' && Math.abs(u.z - alvo) <= 0.01; }, 1500);
           ownSend = true;
           try { S.ws.send(encodePacket(OUT.CHAT, (w) => w.str(`:up ${cnFmt(alvo)}`).int(0)).buffer); } finally { ownSend = false; }
@@ -11476,9 +11527,11 @@
           CN.up = alvo; CN.ligado.up = true; CN.enviado.up = `:up ${cnFmt(alvo)}`;
           const inp = ui && ui.root.querySelector('[data-o="cnUp"]');
           if (inp) inp.value = cnFmt(alvo);
-          await ok; // o hotel confirmou (ou passou o tempo): agora o mobi vai na altura certa
+          if(!await ok){toast('Altura automática não confirmada; coloque novamente.',true);return;}
         }
-      } finally { solta(); renderCn(); }
+        if(valid())solta();
+      } catch(e){toast('Altura automática: '+e.message,true);}
+      finally { renderCn(); }
     });
     return true;
   }
@@ -11911,7 +11964,7 @@
     return npLugar({ id, x, y, rot, ws, sprite: it ? it.spriteId : null, move: true });
   }
   function npPega(data, ws) {
-    if (NP.modo === 'off' || S.room.id == null || (NP.modo!=='studio' && CN.modo && CN.clique) || CNA.modo === 'colocando' || !S.liberado) return false;
+    if (NP.modo === 'off' || S.room.id == null || (NP.modo!=='studio' && CN.modo && CN.clique) || CNA.modo === 'colocando' || CNA.modo === 'esperando' || !S.liberado) return false;
     const up = NP.modo === 'lugar' ? npBase() : npUp();
     if (NP.modo !== 'studio' && (up == null || !(up < 0))) return false;
     const tag = Object.prototype.toString.call(data);
@@ -12190,7 +12243,7 @@
     if (txt.includes(':w=')) return; // mobi de parede não preenche área
     const [ids, xs, ys] = txt.split(' ');
     const id = Number(ids), px = Number(xs), py = Number(ys);
-    if (!Number.isFinite(id)) return;
+    if (!Number.isFinite(id)||!CNA.keys.has(px+','+py)) return;
     CNA.modo = 'colocando';
     CNA.parar = false;
     CNC.pendente = null; // quem compra o que falta aqui é o "preencher área" (pergunta antes)
@@ -12198,7 +12251,11 @@
     cnaPreenche(id, px, py).catch((e) => { CNA.msg = 'erro: ' + e.message; gameNotice('📐 ' + CNA.msg); }).finally(() => cnaLimpa(CNA.msg));
   }
   async function cnaPreenche(id, px, py) {
-    const r = await waitFor(['floorAdd'], (k, d) => d.id === id || (d.x === px && d.y === py), 5000);
+    const room=S.room.id,ws=S.ws,gen=cobraStopGen,account=S.me&&S.me.id;
+    const valid=()=>gen===cobraStopGen&&connected()&&S.ws===ws&&S.room.id===room&&(S.me&&S.me.id)===account&&S.liberado&&!S.bloqueado&&!document.hidden&&!CNA.parar&&CNA.modo==='colocando';
+    const spHint=CNC.inv.get(id)??(CNC.ultimo&&CNC.ultimo.id===id?CNC.ultimo.sp:undefined);
+    const r = await waitFor(['floorAdd'], (k, d) => d.id === id || (account!=null&&d.ownerId===account&&spHint!=null&&d.spriteId===spHint&&d.x===px&&d.y===py), 5000);
+    if(!valid()){CNA.msg='Área interrompida';return;}
     const o = (r && r.data) || S.floor.get(id);
     if (!o) { CNA.msg = 'o hotel não colocou o primeiro mobi'; gameNotice('📐 ' + CNA.msg); return; }
     const sp = o.spriteId, rot = o.rot || 0, nome = cncNome(sp);
@@ -12216,13 +12273,16 @@
     renderCn();
     const meus = async () => (await readInventory(10000)).filter((it) => it.type === 'S' && it.spriteId === sp && !(it.expires > -1));
     let inv = await meus();
+    if(!valid()){CNA.msg='Área interrompida';return;}
     if (inv.length < alvos.length) {
       const falta = alvos.length - inv.length;
       const of = S.catalog.offers[itemKey('floor', sp)];
       const preco = of && of.credits ? ` (cerca de ${Math.ceil(falta / (of.count || 1)) * of.credits} moedas)` : '';
       if (W.confirm(`Preencher a área: a área precisa de ${alvos.length} ${nome} e você tem ${inv.length}.\n` +
         `Comprar os ${falta} que faltam${preco}?\n(Cancelar = coloco só os que você tem)`)) {
+        if(!valid()){CNA.msg='Área interrompida';return;}
         await cncCompra(sp, falta);
+        if(!valid()){CNA.msg='Área interrompida';return;}
         inv = await meus();
       }
     }
@@ -12231,13 +12291,14 @@
     gameNotice(`📐 Colocando ${n} ${nome} na área, no mesmo :up${n < alvos.length ? ` (faltam ${alvos.length - n})` : ''}`);
     let ok = 0, erro = 0;
     for (let i = 0; i < n; i++) {
-      if (CNA.parar || !connected() || S.room.id == null) break;
+      if (!valid()) break;
       const it = inv[i], t = alvos[i];
       const p = waitFor(['floorAdd', 'notification'],
         (k, d) => (k === 'notification' ? /placement/i.test(d.type) : d.id === it.id || d.id === it.ref), 3000);
       send(OUT.PLACE, (w) => w.str(`${it.id} ${t.x} ${t.y} ${rot}`));
       const res = await p;
       if (res && res.kind === 'floorAdd') ok++; else erro++;
+      if(!valid())break;
       CNA.feito = i + 1;
       renderCn();
       await sleep(350);
@@ -12315,7 +12376,8 @@
     renderCn();
   }
   function renderCn() {
-    if (!ui || !ui.cnpanel || ui.cnpanel.hidden) return;
+    if (!ui || !ui.cnpanel) return;
+    cobraOpsRender();if(ui.cnpanel.hidden)return;
     renderPerg();
     renderCommandCatalog();
     const $ = (q) => ui.root.querySelector(q);
@@ -14008,7 +14070,7 @@
   }
   function renderAc() {
     if (!ui || !ui.acpanel) return;
-    renderColorindo();
+    cobraOpsRender();renderColorindo();
     ui.fabac.classList.toggle('on', AC.on && AC.modo !== 'colorindo');
     ui.fabac.querySelector('.acon').hidden = !AC.on || AC.modo === 'colorindo';
     renderAcMarcas();
@@ -15176,7 +15238,7 @@
   function render() {
     if (!ui) return;
     try { cobraIntro(); } catch (_) { ui.host.dataset.cobraIntro='landed'; entryIntroReady=true; }
-    cobraNativeSync();
+    cobraNativeSync();cobraOpsRender();
     const total = S.floor.size + S.wall.size;
     ui.root.querySelector('.n').textContent = String(total);
     ui.root.querySelector('.mkon').hidden = S.markMode !== 'game';
