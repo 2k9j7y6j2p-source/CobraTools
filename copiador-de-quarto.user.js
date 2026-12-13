@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.4
+// @version      3.2.5
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.4
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.4
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.5
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.5
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.4';
+  const VERSION = '3.2.5';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1156,6 +1156,7 @@
       return;
     }
     S.bloqueado = true;
+    if(typeof document!=='undefined'&&document.documentElement)document.documentElement.removeAttribute('data-cobra-native');
     if (host) host.remove();
     if (typeof document === 'undefined' || !document.body || document.getElementById('copiador-aviso')) return;
     const proprio = aviso ? TRAVA.msgs[aviso] : null;
@@ -7638,7 +7639,7 @@
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 
-    /* Cobra Control 3.2.4 — cores por ferramenta */
+    /* Cobra Control 3.2.5 — cores por ferramenta */
     .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
@@ -7797,6 +7798,18 @@
     :host([data-cobra-theme="slime"]) .cd-replay { width:100%;margin:5px 0;padding:7px; }
     @media(prefers-reduced-motion:reduce) { :host([data-cobra-theme="slime"]) button { transition:none; } }
 
+
+    .np-title {font-weight:850;font-size:12px;letter-spacing:1px;color:#b8ff6a;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+    .np-title[hidden]{display:none!important}
+    .np-title span {font:700 11px monospace;border:1px solid #76bd3b;border-radius:4px;padding:3px 6px;}
+    .negprev.np-spatial {width:min(390px,calc(100vw - 24px));padding:12px;border:2px solid #77cd3d!important;background:linear-gradient(135deg,#10280f,#071b0a)!important;color:#e8ffcf!important;box-shadow:0 0 16px #91e34755,0 9px 35px #0009!important;}
+    .np-spatial .np-coords {display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:9px 0;}
+    .np-spatial .np-coords span {background:#0b1f0c;border:1px solid #4d813e;border-radius:5px;padding:7px 4px;text-align:center;font:700 11px monospace;color:#b5ed83;}
+    .np-spatial .np-coords b {display:block;font:800 16px monospace;color:#edffdd;margin-top:3px;}
+    .np-spatial .npbts {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+    .np-spatial .npbts button {min-height:30px;padding:5px 8px;}
+    .np-spatial .npdica {color:#bce99c!important;font-size:11px;}
+
     /* Normal até a entrada: nem menus focáveis nem cliques invisíveis. Só o mascote fica acima do jogo. */
     :host([data-cobra-intro="pending"]) :is(.cobra-launch,.cobra-dock,.fab,.panel,.negprev,.iapanel,.iabar,.toast),
     :host([data-cobra-intro="playing"]) :is(.cobra-launch,.cobra-dock,.fab,.panel,.negprev,.iapanel,.iabar,.toast) { display:none!important; }
@@ -7833,6 +7846,92 @@
   let renderTimer = null;
   let job = null;
 
+  // Cobra Tools: tema local das interfaces DOM nativas do Nitro.
+  const COBRA_NATIVE_KEY='copiadorDeQuarto.nativeSkin.v1';
+  const COBRA_NATIVE_STYLE='cobra-tools-native-skin';
+  const COBRA_NATIVE_CSS = `
+    :root[data-cobra-native="on"] {
+      --ct-deep:#0b2111;--ct-panel:#17391e;--ct-raised:#254c28;--ct-edge:#83d449;
+      --ct-light:#e4ffcf;--ct-muted:#b8dba9;--ct-lime:#b2ff69;
+      --ct-gel:radial-gradient(ellipse at 22% 12%,#f1ffc899,transparent 58%),linear-gradient(180deg,#b8f57a 0%,#8cda4c 39%,#67b736 42%,#448b24 100%);
+      --ct-head:linear-gradient(180deg,#628e32 0%,#365f28 45%,#23451e 48%,#16351b 100%);
+    }
+    :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,.nitro-room-info,.nitro-friend-bar,.nitro-friends-bar,#toolbar-friend-bar-container,.nitro-chat-input-container,.chatinput-container,#toolbar-chat-input-container) {
+      background-color:var(--ct-deep)!important;color:var(--ct-light)!important;border-color:var(--ct-edge)!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,.nitro-friend-bar,.nitro-friends-bar) {
+      box-shadow:inset 0 1px 0 #c4ff7d55,0 0 10px #87db3533!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,#toolbar-friend-bar-container) :is(.navigation-item,.toolbar-item,.friend-bar-item,.friend-item) {
+      border-radius:8px;filter:drop-shadow(0 1px 2px #a0ff5166);
+      background-color:#254c28!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,#toolbar-friend-bar-container) :is(.navigation-item,.toolbar-item,.friend-bar-item,.friend-item):hover {
+      background-color:#5ba332!important;outline:1px solid #afff6a;box-shadow:0 0 8px #afff6a88!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container) {
+      border:1px solid #83d449!important;border-radius:12px!important;box-shadow:inset 0 1px 2px #c5ff8855,0 0 9px #8ce94444!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container) :is(.input-sizer,input,textarea,.chat-input) {
+      background-color:var(--ct-deep)!important;color:var(--ct-light)!important;border-color:#579c37!important;caret-color:#b2ff69!important;
+    }
+    :root[data-cobra-native="on"] :is(.chat-input,.nitro-chat-input-container input,.chatinput-container input)::placeholder {color:#b8dba9!important;opacity:1;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-chat-style-selector-container,.nitro-context-menu,.nitro-room-widget-context-menu,.nitro-toolbar-me) {
+      --bs-body-color:var(--ct-light);--bs-body-bg:var(--ct-panel);--bs-border-color:#619943;
+      --bs-primary:#77c544;--bs-secondary:#315a2d;--bs-light:#24462a;--bs-dark:#0b2111;
+      color:var(--ct-light)!important;background-color:var(--ct-panel)!important;border-color:var(--ct-edge)!important;
+      box-shadow:0 4px 14px #0006,0 0 9px #76e32b44!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.nitro-card-content,.nitro-card-body,.nitro-card-tabs,.nitro-card-tab,.nitro-card-tabs-item,.nitro-card-tab-item,.card-body,.modal-body,.bg-white,.bg-light,.bg-secondary,.list-group-item,.dropdown-menu,.dropdown-item,.table,.table-striped,.nav-tabs,.nav-link) {
+      background-color:var(--ct-raised)!important;color:var(--ct-light)!important;border-color:#629a45!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.nitro-card-header,.card-header,.modal-header) {
+      background:var(--ct-head)!important;color:#efffe5!important;border-color:#83d449!important;box-shadow:inset 0 1px 1px #e4ffbf66!important;
+    }
+    :root[data-cobra-native="on"] .nitro-card-header-text {color:#efffe5!important;text-shadow:0 1px 2px #09200a!important;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-toolbar,.nitro-toolbar-me,.nitro-chat-input-container,.chatinput-container,.nitro-context-menu,.nitro-room-widget-context-menu,.nitro-room-tools,#toolbar-friend-bar-container) :is(button,.btn,input[type="button"],input[type="submit"],.nitro-card-header-close,.nitro-card-header-report-camera) {
+      background-color:#78c63b!important;background-image:var(--ct-gel)!important;color:#112b0b!important;border-color:#96dc53!important;
+      border-radius:9px!important;box-shadow:inset 0 1px 1px #f4ffc999,0 2px 0 #244d18!important;text-shadow:none!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-toolbar,.nitro-toolbar-me,.nitro-chat-input-container,.chatinput-container,.nitro-context-menu,.nitro-room-widget-context-menu,.nitro-room-tools,#toolbar-friend-bar-container) :is(button,.btn,input[type="button"],input[type="submit"],.nitro-card-header-close):not(:disabled):hover {
+      filter:brightness(1.13) saturate(1.12);box-shadow:inset 0 1px 2px #f4ffc9aa,0 0 9px #afff6a99!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.nav-link.active,.nitro-card-tab.active,.nitro-card-tabs-item.active,.nitro-card-tab-item.active,[role="tab"][aria-selected="true"]) {
+      background:var(--ct-gel)!important;color:#112b0b!important;border-color:#c3ff8b!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-context-menu,.nitro-room-widget-context-menu) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea,.form-control,.form-select) {
+      background-color:#0b2111!important;color:#e4ffcf!important;border-color:#78bd4a!important;caret-color:#b2ff69;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.text-dark,.text-black,.text-black-50,.text-muted,.text-secondary) {color:var(--ct-muted)!important;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(input[type="checkbox"],input[type="radio"],progress) {accent-color:#91de51;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-toolbar,.nitro-chat-input-container,.chatinput-container) :is(button,.btn,input,select,textarea):focus-visible {
+      outline:2px solid #dcffa6!important;outline-offset:1px;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.btn-danger,button.danger) {border-color:#edb579!important;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-toolbar) :is(button,.btn):disabled {opacity:.55!important;}
+`;
+  let cobraNativeOn=store.get(COBRA_NATIVE_KEY)!==false;
+  function cobraNativeSync() {
+    if(typeof document==='undefined'||!document.documentElement)return;
+    const enabled=cobraNativeOn&&entryIntroReady&&S.liberado&&!S.bloqueado;
+    if(!enabled){document.documentElement.removeAttribute('data-cobra-native');return;}
+    let style=document.getElementById(COBRA_NATIVE_STYLE);
+    if(!style){
+      style=document.createElement('style');style.id=COBRA_NATIVE_STYLE;style.textContent=COBRA_NATIVE_CSS;
+      (document.head||document.documentElement).appendChild(style);
+    }
+    document.documentElement.setAttribute('data-cobra-native','on');
+  }
+  function cobraNativeSet(on) {
+    cobraNativeOn=!!on;store.set(COBRA_NATIVE_KEY,cobraNativeOn);cobraNativeSync();
+  }
+  function cobraNativeReport() {
+    const selectors=['.nitro-toolbar','#toolbar-chat-input-container','.nitro-chat-input-container','.chatinput-container','.chat-input','.nitro-room-tools','#toolbar-friend-bar-container','.nitro-card','.nitro-card-header','.nitro-alert','.nitro-context-menu'];
+    return {version:VERSION,skin:cobraNativeOn,applied:document.documentElement.getAttribute('data-cobra-native')==='on',
+      style:!!document.getElementById(COBRA_NATIVE_STYLE),intro:ui&&ui.host.dataset.cobraIntro||'pending',
+      matches:Object.fromEntries(selectors.map(x=>[x,document.querySelectorAll(x).length]))};
+  }
+
   // Intro independente do CSS dos menus: cronograma JS, overlay isolado e replay.
   let cobraIntroPlayed=false, cobraIntroBusy=false;
   function cobraIntro(replay=false) {
@@ -7845,14 +7944,14 @@
       if(timeout!=null)clearTimeout(timeout);
       if(raf!=null)W.cancelAnimationFrame(raf);
       if(overlay)overlay.remove();
-      host.dataset.cobraIntro='landed';entryIntroReady=true;
+      host.dataset.cobraIntro='landed';entryIntroReady=true;cobraNativeSync();
       if(S.liberado&&!S.bloqueado){
         const launch=root.querySelector('.cobra-launch'),dock=root.querySelector('.cobra-dock');
         if(!document.hidden&&launch&&dock&&dock.hidden&&host.dataset.cobraClean==='on')launch.click();
         showWelcome();
       }
     };
-    host.dataset.cobraIntro='pending';
+    host.dataset.cobraIntro='pending';entryIntroReady=false;cobraNativeSync();
     if(entryCard)entryCard.hidden=true;
     setTimeout(()=>{
       if(!S.liberado||S.bloqueado||!host.isConnected){land();return;}
@@ -8300,8 +8399,8 @@
               <label class="chk"><input type="checkbox" data-o="cnEmCima"> 📐 clicar num mobi põe o :up no topo dele (o próximo mobi vai em cima, apoiado)</label>
               <label class="chk"><input type="checkbox" data-o="cnMesma"> 🎯 clicar num mobi põe o :up na mesma altura dele (o mais usado nas sombras)</label>
               <label class="chk"><input type="checkbox" data-o="cnClique"> 📍 só clicar: o mobi vai na altura do quadrado onde você clicou (sombra em cima de sombra vai 0,1 acima)</label>
-              <label class="chk">Posicionamento visual: <select data-o="cnPrevia"><option value="studio">🧲 Estúdio 3D — prévia em qualquer altura</option><option value="lugar">🎯 o mobi fica onde aparece na tela</option><option value="previa">👁 mostrar a prévia antes (2 cliques)</option><option value="off">normal do jogo</option></select></label>
-              <div class="dim">Estúdio 3D: solte o mobi, ajuste posição, altura e giro na prévia, depois confirme. Desative “só clicar” para usar este modo.</div>
+              <label class="chk">Posicionamento visual: <select data-o="cnPrevia"><option value="studio">🎯 Posicionador Espacial — prévia em qualquer altura</option><option value="lugar">🎯 o mobi fica onde aparece na tela</option><option value="previa">👁 mostrar a prévia antes (2 cliques)</option><option value="off">normal do jogo</option></select></label>
+              <div class="dim">Posicionador Espacial: solte o mobi, ajuste posição, altura e giro, depois confirme. A altura automática fica suspensa neste modo.</div>
               <div class="cnupst dim"></div>
             </div>
             <div class="cncard">
@@ -8403,14 +8502,15 @@
         <div class="npbts"><button data-a="cnGiraMobi">⟳ girar</button><button class="npoff" data-a="cnGiraFecha">fechar</button></div>
       </div>
       <div class="negprev negprevia" hidden>
-        <div class="npinfo"></div>
+        <div class="np-title">🐍 POSICIONADOR ESPACIAL <span>XYZ</span></div>
+        <div class="npinfo" role="status" aria-live="polite"></div>
         <div class="npbts">
           <button data-a="cnPrevMove" data-d="-1,0" title="mover">↖</button><button data-a="cnPrevMove" data-d="0,-1" title="mover">↗</button><button data-a="cnPrevMove" data-d="0,1" title="mover">↙</button><button data-a="cnPrevMove" data-d="1,0" title="mover">↘</button>
           <button data-a="cnPrevGira" title="girar">⟳ girar</button>
           <button data-a="cnPrevZ" data-d="-1" title="diminuir altura">↓ altura</button>
           <button data-a="cnPrevZ" data-d="1" title="aumentar altura">↑ altura</button>
           <button data-a="cnPrevAlign" data-d="top">⊤ topo</button><button data-a="cnPrevAlign" data-d="floor">▁ piso</button>
-          <button class="primary" data-a="cnPrevOk">✓ Colocar</button>
+          <button data-a="cnPrevReset">↺ Restaurar</button><button class="primary" data-a="cnPrevOk">✓ Confirmar</button>
           <button class="danger" data-a="cnPrevNao">✖ Cancelar</button>
           <button class="npoff" data-a="cnPrevDesliga" title="Para ligar de novo: 🧰 Ajudante de construção">desligar prévia</button>
         </div>
@@ -8887,7 +8987,7 @@
       dock.hidden = true;
       dock.setAttribute('role', 'region');
       dock.setAttribute('aria-label', 'Ferramentas CobraTools');
-      dock.innerHTML = '<div class="cobra-dock-head"><strong>🐍 CobraTools v' + VERSION + '</strong><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">🐍 Cobra Slime (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label><div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label><button type="button" class="cd-replay">🐍 Repetir entrada da cobra</button><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
+      dock.innerHTML = '<div class="cobra-dock-head"><strong>🐍 CobraTools v' + VERSION + '</strong><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">🐍 Cobra Tools (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label><div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label><label><input type="checkbox" class="cd-native"> Skin Cobra no jogo (chat, barra e janelas)</label><button type="button" class="cd-native-report">Copiar diagnóstico visual</button><button type="button" class="cd-replay">🐍 Repetir entrada da cobra</button><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
       const items = dock.querySelector('.cd-items');
       const check = dock.querySelector('.cd-clean');
       const search = dock.querySelector('.cd-search');
@@ -8991,10 +9091,14 @@
       theme.addEventListener('change', () => setTheme(theme.value));
       display.addEventListener('change', () => setDisplay(display.value));
       search.addEventListener('input', sync);
+      const nativeCheck=dock.querySelector('.cd-native');
+      nativeCheck.checked=cobraNativeOn;
+      nativeCheck.addEventListener('change',()=>cobraNativeSet(nativeCheck.checked));
+      dock.querySelector('.cd-native-report').addEventListener('click',async()=>{if(await copy(JSON.stringify(cobraNativeReport(),null,2)))toast('Diagnóstico visual copiado');});
       dock.querySelector('.cd-replay').addEventListener('click', () => { cobraIntro(true); });
       dock.querySelector('.cd-reset').addEventListener('click', () => {
         favorites = new Set(['build','wired']); store.set(favKey, [...favorites]);
-        mode(true); setDensity('comfort'); setTheme('slime'); setDisplay('normal'); search.value = ''; arrange(); sync();
+        mode(true); setDensity('comfort'); setTheme('slime'); setDisplay('normal'); nativeCheck.checked=true; cobraNativeSet(true); search.value = ''; arrange(); sync();
       });
       for (const type of ['keydown','keyup','keypress']) dock.addEventListener(type, e => {
         e.stopPropagation();
@@ -9292,6 +9396,7 @@
     if (a === 'cnPrevGira') { npGira(); return; }
     if (a === 'cnPrevZ') { npStudioZ(Number(el.dataset.d)*CN.upPasso); return; }
     if (a === 'cnPrevAlign') { npStudioAlign(el.dataset.d); return; }
+    if (a === 'cnPrevReset') { npStudioReset(); return; }
     if (a === 'cnPrevOk') { npOk(); return; }
     if (a === 'cnPrevMove') { const [dx, dy] = String(el.dataset.d).split(',').map(Number); npMove(dx, dy); return; }
     if (a === 'cnPrevDesliga') { npModo('off'); toast('👁 Prévia desligada. Para ligar de novo: 🧰 Ajudante de construção', false, 5000); return; }
@@ -11345,7 +11450,7 @@
     return cnLimite('up', Math.round((z - (macro().placeRel ? piso : 0)) * 100) / 100);
   }
   function cnSegura(data, solta) {
-    if (!CN.modo || !CN.clique || S.room.id == null) return false;
+    if (!CN.modo || !CN.clique || NP.modo==='studio' || S.room.id == null) return false;
     const tag = Object.prototype.toString.call(data);
     const u8 = tag === '[object ArrayBuffer]' ? new Uint8Array(data) : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
     if (!u8 || u8.length < 8) return false;
@@ -11796,7 +11901,7 @@
     const [id, x, y, rot] = [6, 10, 14, 18].map((o) => dv.getInt32(o));
     if (id >= 2100000000) { // mover ou girar a própria prévia
       const at = NP.at;
-      if (at && !at.busy && at.fake === id && (at.studio ? npStudioFits(at,x,y,rot) : !isVoid(x, y))) { Object.assign(at, { x, y, rot, t: Date.now() }); npDesenha(); }
+      if(at&&!at.busy&&at.fake===id){if(at.studio)npStudioMoveTo(at,x,y,rot);else if(!isVoid(x,y)){Object.assign(at,{x,y,rot,t:Date.now()});npDesenha();}}
       return true;
     }
     const base = npBase();
@@ -11806,7 +11911,7 @@
     return npLugar({ id, x, y, rot, ws, sprite: it ? it.spriteId : null, move: true });
   }
   function npPega(data, ws) {
-    if (NP.modo === 'off' || S.room.id == null || (CN.modo && CN.clique) || CNA.modo === 'colocando') return false;
+    if (NP.modo === 'off' || S.room.id == null || (NP.modo!=='studio' && CN.modo && CN.clique) || CNA.modo === 'colocando' || !S.liberado) return false;
     const up = NP.modo === 'lugar' ? npBase() : npUp();
     if (NP.modo !== 'studio' && (up == null || !(up < 0))) return false;
     const tag = Object.prototype.toString.call(data);
@@ -11817,18 +11922,20 @@
     const m = /^(\d+) (-?\d+) (-?\d+) (\d+)$/.exec(new TextDecoder().decode(u8.subarray(8, 8 + dv.getUint16(6))).trim());
     if (!m) return false; // mobi de parede
     const [id, x, y, rot] = m.slice(1).map(Number);
+    if(NP.at&&NP.at.studio&&NP.at.busy)return true;
+    if(NP.modo==='studio'&&NP.at&&NP.at.id===id){if(NP.at.sprite!=null)npStudioMoveTo(NP.at,x,y,rot);return true;}
     if (NP.modo === 'lugar') return npLugar({ id, x, y, rot, ws });
     const antes = NP.at;
     // clicou de novo no mesmo lugar, com o mesmo mobi: confirma
     if (antes && !antes.studio && antes.x === x && antes.y === y && (antes.id === id || (antes.sprite != null && antes.sprite === CNC.inv.get(id)))) { npOk(); return true; }
     npEsquece();
-    const studio=NP.modo==='studio', sprite=CNC.inv.get(id);
+    const studio=NP.modo==='studio', sprite=CNC.inv.get(id)??(CNC.ultimo&&CNC.ultimo.id===id?CNC.ultimo.sp:undefined);
     const at = { id, x, y, rot, up, ws, sprite, fake: null, t: Date.now(), studio, room:S.room.id };
     if(studio){
       if(!S.room.heightmap || !npStudioFits(at,x,y,rot)){toast('O mobi precisa caber no piso do quarto.',true);return true;}
-      if(up==null)at.up=npStudioUp(npTopo(x,y,sprite,rot),x,y,macro().placeRel,tileHeight(S.room.heightmap,x,y));
+      if(sprite!=null&&!npStudioInit(at))return true;
     }
-    NP.at = at;
+    NP.at = at;npRender();
     if (at.sprite != null) npDesenha();
     else npAcha(at);
     npVigia();
@@ -11852,15 +11959,19 @@
     const d = Math.round(tileHeight(S.room.heightmap, at.x, at.y) - npAltura(at));
     if(at.studio && eFalso) return true; // só o botão Colocar confirma no estúdio
     if(!at.studio && (eFalso || (p.x === at.x && p.y === at.y) || (p.x === at.x + d && p.y === at.y + d))) { NP.solta = Date.now(); npOk(); return true; }
-    if (at.studio ? npStudioFits(at,p.x,p.y,at.rot) : !isVoid(p.x,p.y)) { at.x = p.x; at.y = p.y; at.t = Date.now(); npDesenha(); }
+    if(at.studio)npStudioMoveTo(at,p.x,p.y,at.rot);
+    else if (!isVoid(p.x,p.y)) { at.x = p.x; at.y = p.y; at.t = Date.now(); npDesenha(); }
     return true;
   }
   // ainda não sei que mobi é: leio o inventário (sem achar, coloca direto, como sempre)
   async function npAcha(at) {
     await cncCarrega(true);
     if (NP.at !== at) return;
-    at.sprite = CNC.inv.get(at.id);
-    if (at.sprite != null) { npDesenha(); return; }
+    at.sprite = CNC.inv.get(at.id)??(CNC.ultimo&&CNC.ultimo.id===at.id?CNC.ultimo.sp:undefined);
+    if (at.sprite != null) {
+      if(at.studio&&!npStudioInit(at)){npEsquece();return;}
+      npDesenha();return;
+    }
     if(at.studio){npEsquece();toast('Não identifiquei o mobi no inventário. Nada foi colocado.',true);return;}
     npOk();
     toast('Não consegui mostrar a prévia desse mobi: coloquei direto', true);
@@ -11874,6 +11985,7 @@
   function npDesenha() {
     const at = NP.at;
     if (!at || at.sprite == null) return;
+    npRender(); // controles continuam disponíveis mesmo se o cliente não desenhar a prévia
     npApaga(at);
     at.fake = npId++;
     toClient(encodePacket(1534, (w) => w.int(at.fake).int(at.sprite).int(at.x).int(at.y).int(at.rot).str(String(npAltura(at))).str('0').int(0)
@@ -11884,6 +11996,7 @@
   function npVigia() {
     clearTimeout(NP.timer);
     if (!NP.at) return;
+    if(NP.at.studio&&(NP.at.room!==S.room.id||NP.at.ws!==S.ws||!connected())){npEsquece();return;}
     const up = npUp();
     if (!NP.at.studio && up !== NP.at.up) { NP.at.up = up; npDesenha(); }
     NP.timer = setTimeout(npVigia, 250);
@@ -11902,11 +12015,28 @@
   function npStudioFits(at,x,y,rot){
     return !!S.room.heightmap&&footprintOf(at.sprite,x,y,rot).every(([a,b])=>a>=0&&b>=0&&!isVoid(a,b));
   }
+  function npStudioInit(at){
+    if(!npStudioFits(at,at.x,at.y,at.rot)){toast('A área inteira do mobi precisa caber no piso.',true);return false;}
+    if(at.up==null)at.up=npStudioUp(npTopo(at.x,at.y,at.sprite,at.rot),at.x,at.y,macro().placeRel,tileHeight(S.room.heightmap,at.x,at.y));
+    if(!Number.isFinite(at.up)||outOfReach(at.up)){toast('Altura fora do limite do :up.',true);return false;}
+    at.initial={x:at.x,y:at.y,rot:at.rot,up:at.up};at.msg='Ajuste e confirme. O hotel decide a colocação final.';return true;
+  }
+  function npStudioMoveTo(at,x,y,rot){
+    if(!at||at.busy||!npStudioFits(at,x,y,rot))return false;
+    const z=npAltura(at),up=npStudioUp(z,x,y,macro().placeRel,tileHeight(S.room.heightmap,x,y));
+    if(!Number.isFinite(up)||outOfReach(up)){toast('Não cabe nessa altura.',true);return false;}
+    Object.assign(at,{x,y,rot,up,t:Date.now(),msg:'Posição atualizada; Z preservado.'});npDesenha();return true;
+  }
+  function npStudioReset(){
+    const at=NP.at;if(!at||!at.studio||at.busy||!at.initial)return;
+    if(!npStudioFits(at,at.initial.x,at.initial.y,at.initial.rot)){toast('A posição inicial não está mais disponível.',true);return;}
+    Object.assign(at,at.initial,{msg:'Prévia restaurada.'});npDesenha();
+  }
   function npStudioZ(delta){
     const at=NP.at;if(!at||!at.studio||at.busy||!Number.isFinite(delta))return;
     const up=Math.round(((at.up??0)+delta)*100)/100;
     if(outOfReach(up)){toast('Altura fora do limite do :up.',true);return;}
-    at.up=up;npDesenha();
+    at.up=up;at.msg='Altura ajustada.';npDesenha();
   }
   function npStudioAlign(mode){
     const at=NP.at;if(!at||!at.studio||at.busy)return;
@@ -11914,30 +12044,50 @@
     const z=mode==='top'?npTopo(at.x,at.y,at.sprite,at.rot):floor;
     const up=npStudioUp(z,at.x,at.y,macro().placeRel,floor);
     if(outOfReach(up)){toast('Altura fora do limite do :up.',true);return;}
-    at.up=up;npDesenha();
+    at.up=up;at.msg=mode==='top'?'Alinhado ao topo.':'Alinhado ao piso.';npDesenha();
+  }
+  function npStudioMatch(at,d,target,existing,owner){
+    if(!d)return false;
+    if(d.id===at.id)return true;
+    return owner!=null&&d.ownerId===owner&&!existing.has(d.id)&&d.spriteId===at.sprite&&d.x===target.x&&d.y===target.y;
   }
   async function npStudioCommit(at){
     if(at.busy||at.sprite==null)return;
+    if(job||CNA.modo==='colocando'){toast('Termine a construção em andamento antes de confirmar.',true);return;}
     if(!npStudioFits(at,at.x,at.y,at.rot)||!Number.isFinite(at.up)||outOfReach(at.up)){toast('Posição ou altura inválida.',true);return;}
     const valid=()=>NP.at===at&&S.room.id===at.room&&at.ws===S.ws&&connected()&&S.liberado&&!S.bloqueado&&!document.hidden;
     if(!valid()){npEsquece();return;}
-    at.busy=true;npRender();
-    const target={x:at.x,y:at.y,rot:at.rot,up:at.up};
+    at.busy=true;at.msg='Aguardando confirmação da altura…';npRender();
+    const target={x:at.x,y:at.y,rot:at.rot,up:at.up,z:npAltura(at)};
+    let sent=false;
     try{
+      clearTimeout(CN.timer.up);
+      await cnFila;
+      if(!valid())return;
       if(!(S.up.mode==='on'&&Math.abs(S.up.z-target.up)<0.005)){
         const delay=Math.max(lastCommandAt+900,S.mutedUntil||0)-Date.now();
         if(delay>0)await sleep(delay);
         if(!valid())return;
         const p=waitFor(['whisper'],(k,d)=>{const u=parseUp(d.text);return !!u&&u.mode==='on'&&Math.abs(u.z-target.up)<=0.01;},2500);
         send(OUT.CHAT,w=>w.str(':up '+cnFmt(target.up)).int(0));lastCommandAt=Date.now();
-        if(!await p){toast('O hotel não confirmou a altura. Nada foi colocado.',true);return;}
+        if(!await p){at.msg='Altura não confirmada; nada foi enviado. Confira o :up e tente novamente.';toast('O hotel não confirmou a altura. Nada foi colocado.',true);return;}
       }
       if(!valid())return;
       if(!npStudioFits(at,target.x,target.y,target.rot)||target.x!==at.x||target.y!==at.y||target.rot!==at.rot||target.up!==at.up){toast('Prévia mudou; confirme de novo.',true);return;}
-      npEsquece();
+      at.msg='Enviando posição; aguardando retorno do hotel…';npRender();
+      const existing=new Set(S.floor.keys()),owner=S.me&&S.me.id;
+      const ack=waitFor(['floorAdd'],(k,d)=>npStudioMatch(at,d,target,existing,owner),4500);
+      sent=true;
       send(OUT.PLACE,w=>w.str(at.id+' '+target.x+' '+target.y+' '+target.rot));
-      toast('Posição enviada ao hotel; confira o mobi colocado.');
-    }catch(e){toast(e.message,true);}
+      const result=await ack;
+      if(!valid())return;
+      npEsquece();
+      if(result){
+        const d=result.data,exact=d.x===target.x&&d.y===target.y&&Math.abs(d.z-target.z)<=.05&&d.rot===target.rot;
+        toast(exact?'✓ Posição confirmada pelo hotel.':'O hotel colocou o mobi em outra posição/altura. Confira no quarto.',!exact,4500);
+      }else toast('Pedido enviado, sem confirmação. Confira o quarto antes de repetir.',true,5000);
+      cncCarrega(true);
+    }catch(e){if(sent&&NP.at===at)npEsquece();else at.msg='Falha: '+e.message;toast(e.message,true);}
     finally{at.busy=false;npRender();}
   }
   function npOk() {
@@ -11952,10 +12102,11 @@
   function npMove(dx, dy) {
     const at = NP.at;
     if (!at || at.busy || (at.studio ? !npStudioFits(at,at.x+dx,at.y+dy,at.rot) : isVoid(at.x + dx, at.y + dy))) return;
+    if(at.studio){npStudioMoveTo(at,at.x+dx,at.y+dy,at.rot);return;}
     at.x += dx; at.y += dy;
     npDesenha();
   }
-  function npGira() { if (NP.at && !NP.at.busy) { const at=NP.at, rot=(at.rot+2)%8; if(at.studio&&!npStudioFits(at,at.x,at.y,rot))return; at.rot=rot; npDesenha(); } }
+  function npGira() { if (NP.at && !NP.at.busy) { const at=NP.at, rot=(at.rot+2)%8; if(at.studio){npStudioMoveTo(at,at.x,at.y,rot);return;} at.rot=rot; npDesenha(); } }
   function npModo(m) {
     NP.modo = npModoOk(m);
     store.set(NP_KEY, NP.modo);
@@ -11965,11 +12116,16 @@
   function npRender() {
     const el = ui && ui.root.querySelector('.negprevia');
     if (!el) return;
-    const at = NP.at && NP.at.sprite != null ? NP.at : null;
+    const at = NP.at;
     el.hidden = !at;
     if (!at) return;
+    el.classList.toggle('np-spatial',!!at.studio);
+    el.querySelector('.np-title').hidden=!at.studio;
+    if(at.sprite==null){el.querySelector('.npinfo').textContent='Identificando o mobi no inventário…';for(const b of el.querySelectorAll('.npbts button'))b.disabled=b.dataset.a!=='cnPrevNao';return;}
+    for(const b of el.querySelectorAll('.npbts button'))b.disabled=!!at.busy&&b.dataset.a!=='cnPrevNao';
     const z = npAltura(at), d = round(tileHeight(S.room.heightmap, at.x, at.y) - z);
-    for(const b of el.querySelectorAll('[data-a="cnPrevZ"],[data-a="cnPrevAlign"],[data-a="cnPrevOk"]')) { b.hidden=!at.studio; b.disabled=!!at.busy; }
+    for(const b of el.querySelectorAll('[data-a="cnPrevZ"],[data-a="cnPrevAlign"],[data-a="cnPrevOk"],[data-a="cnPrevReset"]')) { b.hidden=!at.studio; b.disabled=!!at.busy; }
+    if(at.studio){el.querySelector('.npinfo').innerHTML='<b>'+esc(cncNome(at.sprite))+'</b> · Colocar mobi<div class="np-coords"><span>X <b>'+esc(at.x)+'</b></span><span>Y <b>'+esc(at.y)+'</b></span><span>Z <b>'+esc(z)+'</b></span><span>Giro <b>'+esc(at.rot)+'</b></span></div><div class="npdica">'+esc(at.msg||'Ajuste e confirme.')+'</div>';return;}
     el.querySelector('.npinfo').innerHTML = `<b>👁 Prévia de ${esc(cncNome(at.sprite))}</b> · só você está vendo<br>` +
       `altura <b>${esc(z)}</b> · quadrado x=${at.x} y=${at.y}${d > 0 ? ` (na tela aparece perto de x=${round(at.x + d)} y=${round(at.y + d)})` : ''}<br><span class="npdica">${at.studio ? "Ajuste altura, posição e giro. Confirme em Colocar." : "👆 Clique nele para colocar · clique em outro quadrado para mudar de lugar"}</span>`;
   }
@@ -15020,6 +15176,7 @@
   function render() {
     if (!ui) return;
     try { cobraIntro(); } catch (_) { ui.host.dataset.cobraIntro='landed'; entryIntroReady=true; }
+    cobraNativeSync();
     const total = S.floor.size + S.wall.size;
     ui.root.querySelector('.n').textContent = String(total);
     ui.root.querySelector('.mkon').hidden = S.markMode !== 'game';
