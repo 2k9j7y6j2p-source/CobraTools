@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.50
+// @version      3.2.51
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.50';
+  const VERSION = '3.2.51';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -8793,13 +8793,13 @@
             <label class="acop"><input type="radio" name="acModo" value="bang"> 🎯 Bang Bang</label>
             <div class="ac-bang cncard" hidden>
               <div class="act">🎯 Bang Bang · teclas de disparo</div>
-              <div class="dim">Continua clicando no cursor. Dispara somente na direção em que seu avatar está mirando, com outro avatar alinhado (até 15 quadrados). Use apenas em quartos que permitem automação.</div>
+              <div class="dim">Continua clicando no cursor. Dispara somente na direção em que seu avatar está mirando, com outro avatar alinhado dentro da distância de proximidade escolhida (1 a 3 quadrados). Use apenas em quartos que permitem automação.</div>
               <div class="acrow"><label><input type="checkbox" name="bbKey" value="ctrl"> Ctrl</label><label><input type="checkbox" name="bbKey" value="alt"> Alt</label><label><input type="checkbox" name="bbKey" value="space"> Espaço</label><label><input type="checkbox" name="bbKey" value="shift"> Shift</label></div>
               <div class="acrow">Repetir a cada <select data-o="bbRepeat"><option value="30">30 ms</option><option value="50">50 ms</option><option value="100">100 ms</option><option value="150">150 ms</option><option value="200">200 ms</option><option value="300">300 ms</option><option value="500">500 ms</option></select></div>
               <div class="acrow">Duração da tecla <select data-o="bbHold"><option value="10">10 ms</option><option value="16">16 ms</option><option value="20">20 ms</option><option value="30">30 ms</option><option value="50">50 ms</option></select></div>
               <div class="acrow"><label><input type="checkbox" data-o="bbRandom"> Jogadores aleatórios (todos os outros avatares)</label></div>
               <div class="acrow">Oponentes <input type="text" data-o="bbNames" placeholder="Nicks separados por vírgula"></div>
-              <div class="dim">Radar de 10 ms + eventos de posição. Disparo imediato ao adquirir uma nova mira; repetição configurável. Jogadores aleatórios inclui aliados. Desmarque para usar apenas os nicks escolhidos.</div>
+              <div class="dim">Somente alvos próximos (1 a 3 quadrados), sem radar de 15. Disparo imediato ao adquirir uma nova mira; repetição configurável. Jogadores aleatórios inclui aliados. Desmarque para usar apenas os nicks escolhidos.</div>
               <div class="acrow"><label><input type="checkbox" data-o="bbAim"> Mirar e prever movimentos nas 8 direções</label></div>
               <div class="act">Clique de proximidade</div>
               <div class="acrow" hidden><input type="checkbox" data-o="bbNear" checked></div><div class="dim">Autoclick no chão e no adversário + sensor dos 8 blocos vizinhos.</div>
@@ -14661,9 +14661,9 @@
   // Direções Nitro: N, NE, E, SE, S, SW, W, NW.
   const BB_DIRS=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
   // A previsão orienta o corpo, mas nunca autoriza um disparo sozinha.
-  function bbRay(me,p,rows){
+  function bbRay(me,p,rows,range=3){
     const x=p.x-me.x,y=p.y-me.y,d=Math.max(Math.abs(x),Math.abs(y));
-    if(!Number.isInteger(d)||!d||d>15)return null;
+    if(!Number.isInteger(d)||!d||d>range)return null;
     const exact=!x||!y||Math.abs(x)===Math.abs(y);
     if(!exact)return null;
     const dir=(Math.round(Math.atan2(x,-y)/(Math.PI/4))+8)%8;
@@ -14807,8 +14807,8 @@
       if(bbIsSelf(id,u)||u.type!==1||(!bb.random&&!bb.names.has(String(u.name||'').toLowerCase())))continue;
       if(!Number.isInteger(u.x)||!Number.isInteger(u.y))continue;
       const d=Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y));
-      if(!d)continue; // never click the tile currently occupied by our avatar
-      const score=(d<=bb.range?0:10000)+d;
+      if(!d||d>bb.range)continue; // only nearby opponents, never our own tile
+      const score=d;
       if(score<rank||(score===rank&&id===bb.focusId)){best={id,u};rank=score;}
     }
     return best;
@@ -14980,7 +14980,7 @@
   function bbCheck(){
     if(!AC.on||AC.modo!=='bang'||!AC.bb||Date.now()<AC.comecaEm||document.hidden||S.room.id!==AC.room||!S.liberado||S.bloqueado||!connected())return;
     const me=bbOwnUnit(),bb=AC.bb;
-    bb.seen=[...S.floorObs.units].filter(([id,u])=>!bbIsSelf(id,u)&&u.type===1).length;
+    bb.seen=me?[...S.floorObs.units].filter(([id,u])=>{const d=Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y));return !bbIsSelf(id,u)&&u.type===1&&Number.isInteger(d)&&d>0&&d<=bb.range;}).length:0;
     bb.aligned=0;bb.direction=me?.dir;bb.headDirection=me?.headDir;bb.targetName='';bb.desiredDirection=null;bb.fireAllowed=false;
     if(!me||bbTyping()){bbReleaseAll();bb.status=!me?'Avatar próprio não identificado':'Campo de texto em foco';return;}
     if(bb.turnPending&&me.bodySeq>bb.turnPending.seq&&me.dir===bb.turnPending.dir)bb.turnPending=null;
@@ -14991,13 +14991,12 @@
     for(const [id,u] of S.floorObs.units){
       if(bbIsSelf(id,u)||u.type!==1||Math.abs((u.z||0)-(me.z||0))>.6||(!bb.random&&!bb.names.has(String(u.name||'').toLowerCase())))continue;
       const d=Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y));
-      if(!d||d>15)continue;
-      const ray=bbRay(me,u,rows),p=bbPredict(u,now),pred=p&&bbRay(me,p,rows);
+      if(!Number.isInteger(d)||!d||d>bb.range)continue;
+      const ray=bbRay(me,u,rows,bb.range),p=bbPredict(u,now),pred=p&&bbRay(me,p,rows,bb.range);
       if(bbCanFire(me,ray,bb.turnPending))bb.aligned++;
-      if(d>3&&!ray&&!pred)continue;
-      const rank=(d<=3?0:100)+d+(ray?0:.25)+(bb.nearTarget===id?-.1:0);
+      const rank=d+(ray?0:.25)+(bb.nearTarget===id?-.1:0);
       const candidate={id,u,d,ray,pred,p};
-      if(d<=3){nearby.push(candidate);if(id===bb.focusId)locked=candidate;}
+      nearby.push(candidate);if(id===bb.focusId)locked=candidate;
       if(rank<score){score=rank;choice=candidate;}
     }
     const hovered=bbMouseTarget(nearby);
