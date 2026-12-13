@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.56
+// @version      3.2.57
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.56';
+  const VERSION = '3.2.57';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -932,6 +932,7 @@
     [':pickwired','Mobis do quarto','Recolher os wired próprios da sala'],
     [':ejectall','Mobis do quarto','Retirar todos os seus mobis da sala'],
     [':eject username','Mobis do quarto','Retirar os mobis de um usuário específico'],
+    [':kikartodos','Gerenciamento do quarto','Kikar todos os jogadores do seu quarto (exceto você)'],
     [':kickpets','Gerenciamento do quarto','Expulsar todas as pets'],
     [':kickbots','Gerenciamento do quarto','Expulsar todos os bots'],
     [':setspeed número','Gerenciamento do quarto','Ajustar a velocidade dos rolos'],
@@ -960,7 +961,7 @@
   function commandKind(cmd) {
     const base = String(cmd).trim().split(/\s+/)[0].toLowerCase();
     if ([':pickarea',':recolherarea',':moverarea',':formas',':substituir',':print',':screenshot'].includes(base)) return 'manual';
-    if ([':comandos',':floor',':bfloor',':wiredtool',':clonarwired',':mover',':bmover',':enviarlogs',':up',':state',':spin',':versao',':changelog',':bug'].includes(base)) return 'local';
+    if ([':kikartodos',':comandos',':floor',':bfloor',':wiredtool',':clonarwired',':mover',':bmover',':enviarlogs',':up',':state',':spin',':versao',':changelog',':bug'].includes(base)) return 'local';
     return 'hotel';
   }
   function renderCommandCatalog() {
@@ -976,7 +977,7 @@
     box.querySelector('.cnblist').innerHTML = found.map(([cmd, category, desc]) =>
       `<div class="cnbcmd" data-cmd="${esc(cmd)}">
         <code>${esc(cmd)}</code><span title="${esc(category)}">${esc(desc)} <small class="cb-command-kind" data-kind="${commandKind(cmd)}">${commandKind(cmd) === 'local' ? 'CobraTools' : commandKind(cmd) === 'manual' ? 'Não integrado' : 'Hotel'}</small></span>
-        <div class="cnbacts"><button data-a="cnbCopy" title="Copiar comando">⧉</button><button data-a="cnbRun" title="Executar comando">▶</button></div>
+        <div class="cnbacts">${cmd === ':kikartodos' ? '<button class="danger" data-a="cnbRun">'+(cobraKickAllState ? '■ Parar expulsões' : 'Kikar todos')+'</button>' : '<button data-a="cnbCopy" title="Copiar comando">⧉</button><button data-a="cnbRun" title="Executar comando">▶</button>'}</div>
       </div>`).join('');
   }
   async function runCommandCatalog(cmd) {
@@ -1008,6 +1009,7 @@
     if (DESTRUCTIVE_COMMANDS.has(base) || [...DESTRUCTIVE_COMMANDS].some((x) => base === x.split(' ')[0])) {
       if (!W.confirm(`Executar ação ampla “${finalText}”? Esta operação pode apagar ou recolher muitos itens.`)) return;
     }
+    if (base === ':kikartodos') { try { await cobraKickAll(); } catch (e) { toast(e.message, true, 6000); } return; }
     if (base === ':comandos') { openCommandTab(); return; }
     if (base === ':enviarlogs' || base === ':bug') { await action('diag'); return; }
     if (base === ':versao') { toast('CobraTools v' + VERSION); return; }
@@ -1029,6 +1031,76 @@
       if (await cnCreativeSend(finalText)) toast(`Enviado ao hotel: ${finalText} (aguarde a resposta)`, false, 2500);
     } catch (e) {
       toast(`Erro no comando: ${e.message}`, true);
+    }
+  }
+  // Moderação em lote pelo menu original, somente no próprio quarto.
+  let cobraKickAllState = null;
+  function cobraKickAllStop() {
+    if (cobraKickAllState) cobraKickAllState.cancelled = true;
+  }
+  function cobraKickMenu(name) {
+    const matches = [...document.querySelectorAll('.nitro-context-menu,.nitro-room-widget-context-menu')].filter(el => {
+      const header = el.querySelector('.menu-header');
+      return header && header.textContent.trim().toLowerCase() === name.toLowerCase() &&
+        el.getClientRects().length && W.getComputedStyle(el).visibility !== 'hidden';
+    });
+    return matches.length === 1 ? matches[0] : null;
+  }
+  function cobraKickOption(menu, labels) {
+    if (!menu) return null;
+    const matches = [...menu.querySelectorAll('.menu-item,.list-item,button,[role="button"]')].filter(el =>
+      labels.includes(el.textContent.trim().toLowerCase()) && !el.disabled &&
+      !el.classList.contains('disabled') && el.getAttribute('aria-disabled') !== 'true' &&
+      el.getClientRects().length && W.getComputedStyle(el).visibility !== 'hidden');
+    return matches.length === 1 ? matches[0] : null;
+  }
+  async function cobraKickWait(get, valid, ms=2000) {
+    const end=Date.now()+ms;
+    while (valid() && Date.now()<end) {
+      const value=get(); if(value) return value;
+      await sleep(80);
+    }
+    return null;
+  }
+  async function cobraKickAll() {
+    if (cobraKickAllState) { cobraKickAllStop(); toast('Parada solicitada.'); return; }
+    if (!connected() || !sessionIdentitySeen || !S.liberado || S.bloqueado ||
+        S.room.id == null || !ownsRoom(roomInfoNow())) throw new Error('Kikar todos: entre no seu próprio quarto com a identidade confirmada.');
+    if (job || RR.comprando || AC.on || AC.pick) throw new Error('Encerre as outras atividades primeiro.');
+    const snapshot = [...S.floorObs.units].filter(([id,u])=>u.type===1 && !bbIsSelf(id,u) &&
+      Number.isInteger(u.userId) && u.userId>0 && typeof u.name==='string' && u.name.trim())
+      .map(([id,u])=>({id,userId:u.userId,name:u.name}));
+    if (!snapshot.length) { toast('Nenhum outro jogador identificado no quarto.'); return; }
+    if (!W.confirm('Expulsar os '+snapshot.length+' jogadores atualmente no seu quarto? Você, bots, pets e novos visitantes não serão incluídos.')) return;
+    const state={cancelled:false,room:S.room.id,ws:S.ws,account:S.me.id,units:S.floorObs.units};
+    cobraKickAllState=state;
+    const valid=()=>!state.cancelled && !document.hidden && connected() && sessionIdentitySeen && S.liberado && !S.bloqueado &&
+      S.room.id===state.room && S.ws===state.ws && S.me && S.me.id===state.account && ownsRoom(roomInfoNow()) && !job && !RR.comprando && !AC.on && !AC.pick;
+    const still=(target)=>{ const u=S.floorObs.units.get(target.id); return !!(u && u.type===1 && u.userId===target.userId && u.name===target.name && !bbIsSelf(target.id,u)); };
+    let confirmed=0,skipped=0,unconfirmed=0;
+    renderCommandCatalog(); cobraOpsRender();
+    try {
+      for (const target of snapshot) {
+        if (!valid()) break;
+        if (!still(target)) { skipped++; continue; }
+        if (!bbNativeSelect(target.id)) { skipped++; break; }
+        const alive=()=>valid()&&still(target);
+        const moderate=await cobraKickWait(()=>cobraKickOption(cobraKickMenu(target.name),['moderar','moderate']),alive);
+        if (!moderate) { skipped++; if (!alive()) continue; break; }
+        if (!alive() || !moderate.isConnected || moderate.closest('.nitro-context-menu,.nitro-room-widget-context-menu')!==cobraKickMenu(target.name)) break;
+        moderate.click();
+        const kick=await cobraKickWait(()=>cobraKickOption(cobraKickMenu(target.name),['expulsar','kick','kikar']),alive);
+        if (!kick) { skipped++; if (!alive()) continue; break; }
+        if (!alive() || !kick.isConnected || kick.closest('.nitro-context-menu,.nitro-room-widget-context-menu')!==cobraKickMenu(target.name)) break;
+        kick.click();
+        const removed=await cobraKickWait(()=>!still(target),valid,2500);
+        if (removed) confirmed++;
+        else { unconfirmed++; break; }
+        await sleep(750);
+      }
+    } finally {
+      cobraKickAllState=null; renderCommandCatalog(); cobraOpsRender();
+      toast('Kikar todos: '+confirmed+' saída(s) observada(s), '+skipped+' ignorado(s), '+unconfirmed+' sem confirmação. Restantes não executados: '+Math.max(0,snapshot.length-confirmed-skipped-unconfirmed)+'.',unconfirmed>0,7000);
     }
   }
   // Cobra Live: mostra apenas estados observados, sem pedir credenciais.
@@ -8108,6 +8180,7 @@
     const items=[];
     if(AC.on||AC.pick)items.push(AC.modo==='colorindo'?'Colorindo':'Autoclick');
     if(RR.on||RR.ligando||RR.comprando||RR.fila.length)items.push('Raros');
+    if(cobraKickAllState)items.push('Expulsões do quarto');
     if(CNC.comprando||CNC.pendente!=null)items.push('Reposição de mobis');
     if(CNA.modo)items.push('Preencher área');
     if(job&&!job.aborted||BUILDS.queue.length||BUILDS.pick)items.push('Construção / Wired');
@@ -8125,6 +8198,7 @@
   function cobraStopTasks(){
     const active=cobraOpsState();
     cobraStopGen++;
+    cobraKickAllStop();
     if(AC.on||AC.pick)acPara('parada pela central');
     if(RR.on||RR.ligando||RR.comprando||RR.fila.length)rrDesligar('central de atividades');
     CNC.pendente=null;
