@@ -1138,7 +1138,8 @@
     const host = typeof document !== 'undefined' && document.getElementById('copiador-de-quarto');
     const remoteEntry = vipRemoteEntry(S.me.name);
     const remoteOverride = remoteEntry != null;
-    const hasVip = remoteOverride ? vipRemoteActive(remoteEntry) : naLista(TRAVA.nicks, S.me.name);
+    const hasVip = remoteOverride ? vipRemoteActive(remoteEntry)
+      : (Date.now() <= Date.parse('2027-12-13T23:59:59Z') && naLista(TRAVA.nicks, S.me.name));
     const soWired = !remoteOverride && naLista(TRAVA.wired, S.me.name);
     const aviso = Object.keys(TRAVA.msgs || {}).find((k) => naLista([k], S.me.name));
     if (hasVip || soWired) {
