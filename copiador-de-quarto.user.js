@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.10
+// @version      3.2.11
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.10
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.10
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.11
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.11
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.10';
+  const VERSION = '3.2.11';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -7602,7 +7602,8 @@
     }
 
     /* Cobra Clean 3.1.4 — menu compacto, espaçamento e conforto */
-    :host([data-cobra-clean="on"]) .fab { visibility: hidden !important; pointer-events: none !important; }
+    :host([data-cobra-clean="on"]) .fab:not(.fabcn) { visibility: hidden !important; pointer-events: none !important; }
+    :host([data-cobra-clean="on"]) .fab.fabcn:not([data-movido]):not([data-colado]) { bottom: 98px !important; }
     .cobra-launch, .cobra-dock { position: fixed; right: 12px; pointer-events: auto; font-family: system-ui, sans-serif; color: var(--fg); }
     .cobra-launch { bottom: 53px; min-height: 36px; border: 1px solid #609e73; border-radius: 12px; padding: 8px 14px; background: #193322; font-size: 13px; font-weight: 750; box-shadow: 0 5px 18px #0006; }
     .cobra-launch:hover, .cobra-launch[aria-expanded="true"] { background: #294d34; }
@@ -7729,7 +7730,7 @@
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 
-    /* Cobra Control 3.2.10 — cores por ferramenta */
+    /* Cobra Control 3.2.11 — cores por ferramenta */
     .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
@@ -9115,7 +9116,6 @@
       const themes = new Set(['slime','classic','cobra','graphite','ocean','violet','contrast']);
       // IDs estáveis: os favoritos não dependem de rótulos ou idioma.
       const sources = [
-        ['build', 'Construção', ui.fabcn, '🧰', 'Ajudante de construção', ui.cnpanel],
         ['mode', 'Construção', ui.fabcnmode, '🧱', 'Modo construtor', ui.cnmodepanel],
         ['wired', 'Construção', ui.fabw, '⚡', 'Wired', ui.wpanel],
         ['vip', 'VIP', ui.fab, '👑', 'Quartos / VIP', null],
@@ -9127,7 +9127,7 @@
       ];
       const saved = store.get(favKey);
       const known = new Set(sources.map(x => x[0]));
-      let favorites = new Set((Array.isArray(saved) ? saved : ['build','wired']).filter(id => known.has(id)));
+      let favorites = new Set((Array.isArray(saved) ? saved : ['mode','wired']).filter(id => known.has(id)));
       const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
       const available = source => !!source && !source.hidden && source.style.display !== 'none';
       const launch = document.createElement('button');
@@ -9266,7 +9266,7 @@
       dock.querySelector('.cd-native-report').addEventListener('click',async()=>{if(await copy(JSON.stringify(cobraNativeReport(),null,2)))toast('Diagnóstico visual copiado');});
       dock.querySelector('.cd-replay').addEventListener('click', () => { cobraIntro(true); });
       dock.querySelector('.cd-reset').addEventListener('click', () => {
-        favorites = new Set(['build','wired']); store.set(favKey, [...favorites]);
+        favorites = new Set(['mode','wired']); store.set(favKey, [...favorites]);
         mode(true); setDensity('comfort'); setTheme('slime'); setDisplay('normal'); nativeCheck.checked=true; cobraNativeSet(true); search.value = ''; arrange(); sync();
       });
       for (const type of ['keydown','keyup','keypress']) dock.addEventListener(type, e => {
