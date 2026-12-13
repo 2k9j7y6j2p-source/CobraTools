@@ -1486,6 +1486,12 @@
         }
         // Montando wired: o clique escolhe o quadrado / o mobi e o boneco não anda.
         // Autoclick: o clique escolhe o mobi e o boneco não anda.
+        // Um único clique pode gerar WALK, LOOK e USE: não deixa o último
+        // clique de marcação virar movimento manual nem tocar no modelo.
+        if (AC.on && AC.modo === 'colorindo' && COLOR.lastTap && Date.now() - COLOR.lastTap.t < 450) {
+          const tap = walk || tapOf(data);
+          if (tap && colorKey(tap.x,tap.y) === COLOR.lastTap.key) return undefined;
+        }
         if ((AC.pick === 'mobi' || AC.pick === 'andar1' || AC.pick === 'andar2' || AC.pick === 'desviar' || AC.pick === 'colorindo') && S.room.id != null) {
           const tap = walk || tapOf(data);
           if (tap) { try { acTap(tap); } catch (e) { console.warn(TAG, e); } return undefined; }
@@ -8559,6 +8565,7 @@
       if (ui.fabgame.__arrastou) { ui.fabgame.__arrastou = false; return; }
       ui.gamepanel.hidden = !ui.gamepanel.hidden;
       if (!ui.gamepanel.hidden) root.appendChild(ui.gamepanel);
+      else if (AC.modo === 'colorindo' && (AC.on || AC.pick)) acPara('janela fechada');
       renderColorindo();
     });
     makeDraggable(ui.fabrv, ui.fabrv, 'b-raro', true);
@@ -13962,7 +13969,7 @@
   }
   async function colorLoop(gen) {
     const alive=()=>AC.on&&AC.gen===gen;
-    const session=()=>connected()&&S.room.id===COLOR.room&&!S.bloqueado&&S.liberado&&!document.hidden;
+    const session=()=>connected()&&S.room.id===COLOR.room&&!!S.room.heightmap&&!S.bloqueado&&S.liberado&&!document.hidden;
     const start=Date.now(), failures=new Map();
     let best=-1, stagnant=0, pending=null, stable=0;
     while(alive()){
@@ -13973,7 +13980,8 @@
       const pos={x:eu.x,y:eu.y}, now=Date.now();
       if(pending){
         if(!moving&&pos.x===pending.x&&pos.y===pending.y){
-          if(now-pending.t<500){await sleep(100);continue;}
+          if(!pending.arrived)pending.arrived=now;
+          if(now-pending.arrived<300){await sleep(100);continue;}
           failures.delete(colorKey(pending.x,pending.y)); pending=null;
         }else if(now-pending.t>2600){
           const k=colorKey(pending.x,pending.y);failures.set(k,(failures.get(k)||0)+1);pending=null;

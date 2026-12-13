@@ -39,7 +39,7 @@ class El {
 }
 function setup(saved={},hide=[]) {
   const values={...saved}, root=new El(), host=new El(), ui={};
-  for(const name of ['fabcn','fabcnmode','fabw','fab','fabrr','fabrv','fabac','fabchat','cnpanel','cnmodepanel','wpanel','rrpanel','acpanel','chatpanel']) {
+  for(const name of ['fabcn','fabcnmode','fabw','fab','fabrr','fabrv','fabac','fabchat','fabgame','gamepanel','cnpanel','cnmodepanel','wpanel','rrpanel','acpanel','chatpanel']) {
     ui[name]=new El(); ui[name].hidden=hide.includes(name)||name.endsWith('panel');
   }
   let refresh=()=>{};
@@ -119,4 +119,16 @@ test('temas e tamanho de leitura persistem e restauram os padrões',()=>{
   const invalid=setup({'copiadorDeQuarto.studioTheme.v1':'desconhecido','copiadorDeQuarto.studioDisplay.v1':'invalid'});
   assert.equal(invalid.host.dataset.cobraTheme,'cobra');
   assert.equal(invalid.host.dataset.cobraDisplay,'normal');
+});
+
+
+test('Colorindo aparece em Jogos e abre a ferramenta real',()=>{
+  const t=setup();
+  const row=t.row('Colorindo');
+  assert.equal(row.parentElement.children[0].textContent,'Jogos');
+  t.search('jogos');
+  assert.equal(row.hidden,false);
+  assert.equal(t.row('Autoclick').hidden,true);
+  row.children[0].click();
+  assert.equal(t.ui.fabgame.clicks,1);
 });
