@@ -7388,6 +7388,14 @@
       border: 9px solid transparent; border-top-color: #111; border-bottom: 0; }
     .rvfala::before { content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); z-index: 1;
       border: 7px solid transparent; border-top-color: #fff; border-bottom: 0; }
+    /* Cobra Visão · display local em Canvas, sem sobrecarregar o jogo */
+    .cnviz .cnvizarea[hidden] { display: none; }
+    .cnviz .cnrow { flex-wrap: wrap; align-items: center; }
+    .cnviz .cnrow input { flex: 1; min-width: 90px; }
+    .cnvizcanvas { display: block; width: 100%; max-height: 450px; margin: 8px 0 5px;
+      background: #0c1620; border: 1px solid var(--line); border-radius: 9px;
+      cursor: crosshair; image-rendering: auto; }
+    .cnvizinfo { min-height: 20px; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
     .rvfala b { display: block; font-size: 12.5px; }
     .rvfala .rvv { display: block; font-size: 18px; font-weight: 700; color: #00800b; }
     .rvfala .rvl { display: block; font-size: 11px; font-weight: 700; color: #a35f00; }
@@ -7395,6 +7403,19 @@
   `;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // Cobra Visão: configurações locais do display do Ajudante de Construção.
+  const COBRA_VIZ_KEY = 'copiadorDeQuarto.cobraVisao.v1';
+  const COBRA_VIZ_SAVED = store.get(COBRA_VIZ_KEY) || {};
+  const COBRA_VIZ = {
+    quality: ['leve', 'equilibrado', 'realista'].includes(COBRA_VIZ_SAVED.quality) ? COBRA_VIZ_SAVED.quality : 'equilibrado',
+    effects: COBRA_VIZ_SAVED.effects !== false,
+    visible: !!COBRA_VIZ_SAVED.visible,
+    search: '', selected: null, hits: [], w: 0, h: 0, updated: 0,
+  };
+  const saveCobraViz = () => store.set(COBRA_VIZ_KEY, {
+    quality: COBRA_VIZ.quality, effects: COBRA_VIZ.effects, visible: COBRA_VIZ.visible,
+  });
 
   let ui = null;
   let mounting = false;
@@ -7768,6 +7789,20 @@
               </div>
               <div class="cncreatest dim"></div>
             </div>
+            <div class="cncard cnviz">
+              <div class="verdinho"><b>🎨 Cobra Visão</b> <span class="dim">Prévia isométrica · mobis esquemáticos</span></div>
+              <div class="cnrow">
+                <label>Qualidade <select data-o="cnVizQuality"><option value="leve">Leve</option><option value="equilibrado">Equilibrado</option><option value="realista">Realista</option></select></label>
+                <button data-a="cnVizFx">✨ Desligar efeitos</button>
+                <button data-a="cnVizToggle">👁 Abrir display</button>
+              </div>
+              <div class="cnvizarea" hidden>
+                <div class="cnrow"><input data-o="cnVizSearch" placeholder="🔎 Encontrar mobi…" spellcheck="false">
+                  <button data-a="cnVizExport">📷 PNG HD</button></div>
+                <canvas class="cnvizcanvas" width="520" height="180" title="Clique em um mobi para inspecionar"></canvas>
+                <div class="cnvizinfo dim" role="status">Abra um quarto com planta para visualizar.</div>
+              </div>
+            </div>
             <div class="cncard cnwallfree">
               <label class="chk verdinho"><input type="checkbox" data-o="cnWallFree"> <b>🖼 Parede livre</b></label>
               <div class="plwstatus dim">Movimente o mobi de parede e leve a prévia até o lugar desejado.</div>
@@ -8026,6 +8061,23 @@
     $('[data-o="cnUpPasso"]').addEventListener('change', (e) => { CN.upPasso = Number(e.target.value) || 0.5; $('[data-o="cnUp"]').step = String(CN.upPasso); });
     $('[data-o="cnModo"]').addEventListener('change', (e) => cnModo(e.target.checked));
     $('[data-o="cnWallFree"]').addEventListener('change', (e) => { if (e.target.checked !== PLW.on) plwTroca(); });
+    $('[data-o="cnVizQuality"]').addEventListener('change', (e) => {
+      COBRA_VIZ.quality = ['leve', 'equilibrado', 'realista'].includes(e.target.value) ? e.target.value : 'equilibrado';
+      saveCobraViz(); renderCobraViz(true);
+    });
+    $('[data-o="cnVizSearch"]').addEventListener('input', (e) => {
+      COBRA_VIZ.search = e.target.value.trim().toLowerCase(); renderCobraViz(true);
+    });
+    $('.cnvizcanvas').addEventListener('click', (e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      if (!r.width || !r.height || !COBRA_VIZ.w) return;
+      const x = (e.clientX - r.left) * COBRA_VIZ.w / r.width;
+      const y = (e.clientY - r.top) * COBRA_VIZ.h / r.height;
+      const hit = [...COBRA_VIZ.hits].reverse().find((b) =>
+        x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1);
+      COBRA_VIZ.selected = hit ? hit.item.id : null;
+      renderCobraViz(true);
+    });
     $('[data-o="cnFps"]').addEventListener('change', async (e) => {
       await cnCreativeSend(':bfps ' + e.target.value);
       toast(`FPS solicitado: ${e.target.options[e.target.selectedIndex].text}`);
@@ -8558,6 +8610,25 @@
     }
     if (a === 'close') { ui.panel.hidden = true; return; }
     if (a === 'cnFechar') { ui.cnpanel.hidden = true; return; }
+    if (a === 'cnVizToggle') {
+      COBRA_VIZ.visible = !COBRA_VIZ.visible; saveCobraViz(); renderCobraViz(true); return;
+    }
+    if (a === 'cnVizFx') {
+      COBRA_VIZ.effects = !COBRA_VIZ.effects; saveCobraViz(); renderCobraViz(true); return;
+    }
+    if (a === 'cnVizExport') {
+      try {
+        if (roomProtected()) throw new Error('quarto protegido');
+        const cv = document.createElement('canvas');
+        if (!paintCobraViz(cv, true)) throw new Error('entre num quarto com planta disponível');
+        const link = document.createElement('a');
+        link.href = cv.toDataURL('image/png');
+        link.download = 'cobra-visao-quarto-' + (S.room.id ?? 'atual') + '.png';
+        document.body.appendChild(link); link.click(); link.remove();
+        toast('📷 Cobra Visão exportada em PNG HD');
+      } catch (e) { toast('Erro ao exportar: ' + e.message, true); }
+      return;
+    }
     if (a === 'cnPrevNao') { npEsquece(); return; }
     if (a === 'cnGiraMobi') { if (NP.sel != null) npGiraMobi(NP.sel); return; }
     if (a === 'cnGiraFecha') { npSelFecha(); return; }
@@ -11396,6 +11467,7 @@
     $('.cnstst').innerHTML = CN.enviado.st ? `Último enviado: <b>${esc(CN.enviado.st)}</b>` : 'Escolha o estado: eu mando o :state por você.';
     $('.cnspst').innerHTML = `Direção ${CN.sp}: <b>${esc(SPIN_NOME[CN.sp] || '')}</b>` +
       (CN.enviado.sp ? ` · último enviado: <b>${esc(CN.enviado.sp)}</b>` : ' · eu mando o :spin por você');
+    renderCobraViz();
   }
 
   // ---- Aprender wired: aprende junto enquanto alguém monta os wired do quarto
@@ -13958,6 +14030,132 @@
   // Cores dos mapas: tons de verde, mais claro quanto mais alto o piso.
   const lvFill = (lv) => (lv == null ? '#0d1a12' : `hsl(145, ${55 + Math.min(lv, 16) * 1.9}%, ${9 + Math.min(lv, 16) * 3.1}%)`);
   const lvInk = (lv) => (lv != null && lv >= 11 ? '#00190a' : '#a8ffc6');
+
+
+  // Vista isométrica de trabalho: blocos representam mobis, sem alterar os sprites reais do Habblet.
+  // O painel fica inativo quando fechado e usa renderização limitada a ~3 quadros/segundo.
+  function paintCobraViz(cv, exportHd = false) {
+    if (!S.room.heightmap || roomProtected()) return false;
+    const rows = planRows(S.room.heightmap);
+    if (!rows.length) return false;
+    const w = Math.max(...rows.map((r) => r.length)), h = rows.length;
+    if (!w || w > 128 || h > 128) return false;
+    const tile = Math.max(4, Math.min(24, Math.floor(610 / Math.max(1, w + h))));
+    const half = tile * .52, elev = Math.max(1.7, tile * .22);
+    let tallest = 0;
+    for (const row of rows) for (const c of row) if (c !== 'x') tallest = Math.max(tallest, parseInt(c, 36) || 0);
+    tallest = Math.min(35, tallest);
+    const ww = Math.ceil((w + h) * tile + 96);
+    const hh = Math.ceil((w + h) * half + tallest * elev + tile * 7 + 80);
+    const scale = exportHd ? 2 : Math.max(1, Math.min(2, W.devicePixelRatio || 1));
+    cv.width = Math.ceil(ww * scale); cv.height = Math.ceil(hh * scale);
+    const g = cv.getContext('2d');
+    if (!g) return false;
+    g.setTransform(scale, 0, 0, scale, 0, 0);
+    g.fillStyle = '#0b1520'; g.fillRect(0, 0, ww, hh);
+    const fancy = COBRA_VIZ.effects && COBRA_VIZ.quality === 'realista';
+    const fx = COBRA_VIZ.effects && COBRA_VIZ.quality !== 'leve';
+    if (fancy) {
+      const grad = g.createLinearGradient(0, 0, ww, hh);
+      grad.addColorStop(0, 'rgba(57,136,109,.18)');
+      grad.addColorStop(1, 'rgba(16,33,58,.04)');
+      g.fillStyle = grad; g.fillRect(0, 0, ww, hh);
+    }
+    const iso = (x, y, z) => ({
+      x: h * tile + 48 + (x - y) * tile,
+      y: 38 + tallest * elev + tile * 2 + (x + y) * half - z * elev,
+    });
+    const polygon = (points, color, outline) => {
+      g.beginPath(); g.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) g.lineTo(points[i].x, points[i].y);
+      g.closePath(); g.fillStyle = color; g.fill();
+      if (outline) { g.strokeStyle = outline; g.lineWidth = .7; g.stroke(); }
+    };
+    for (let sum = 0; sum < w + h - 1; sum++) {
+      for (let x = 0; x < w; x++) {
+        const y = sum - x;
+        if (y < 0 || y >= h || !rows[y] || !rows[y][x] || rows[y][x] === 'x') continue;
+        const level = Math.min(35, parseInt(rows[y][x], 36) || 0);
+        const p = iso(x, y, level), a = iso(x + 1, y, level);
+        const b = iso(x + 1, y + 1, level), c = iso(x, y + 1, level);
+        const depth = Math.max(2, tile * .2);
+        if (fx) {
+          polygon([c, b, {x:b.x,y:b.y+depth}, {x:c.x,y:c.y+depth}], '#16412f');
+          polygon([a, b, {x:b.x,y:b.y+depth}, {x:a.x,y:a.y+depth}], '#1c5942');
+        }
+        polygon([p, a, b, c], 'hsl(155,' + (fx ? 48 : 33) + '%,' + (24 + Math.round(level * .6)) + '%)',
+          'rgba(165,255,201,.10)');
+      }
+    }
+    const items = floorRows().filter((it) => Number.isFinite(it.x) && Number.isFinite(it.y) &&
+      it.x >= 0 && it.y >= 0 && it.x < w && it.y < h).sort((a,b) =>
+      a.x + a.y - b.x - b.y || a.z - b.z || a.id - b.id);
+    const hits = [];
+    let found = 0;
+    for (const it of items.slice(0, 1800)) {
+      const match = !!COBRA_VIZ.search && ((it.name || '').toLowerCase().includes(COBRA_VIZ.search) ||
+        (it.classname || '').toLowerCase().includes(COBRA_VIZ.search));
+      if (match) found++;
+      const focus = match || it.id === COBRA_VIZ.selected;
+      const z = Math.max(-3, Math.min(70, Number(it.z) || 0));
+      const heightUnits = Math.max(.65, Math.min(4.5, Number(it.height) || 1));
+      const top = z + heightUnits;
+      const p = iso(it.x + .14, it.y + .14, top), a = iso(it.x + .86, it.y + .14, top);
+      const b = iso(it.x + .86, it.y + .86, top), c = iso(it.x + .14, it.y + .86, top);
+      const down = heightUnits * elev;
+      const hue = 28 + Math.abs((Number(it.spriteId) || 0) * 47) % 290;
+      g.globalAlpha = COBRA_VIZ.search && !match && !focus ? .28 : 1;
+      if (fx) {
+        const foot = iso(it.x + .5, it.y + .5, z);
+        g.fillStyle = 'rgba(0,0,0,.24)';
+        g.beginPath(); g.ellipse(foot.x, foot.y + tile * .16, tile * .55, tile * .2, 0, 0, Math.PI * 2); g.fill();
+      }
+      if (fancy && focus) { g.shadowColor = '#7dffd0'; g.shadowBlur = 7; }
+      polygon([c,b,{x:b.x,y:b.y+down},{x:c.x,y:c.y+down}], 'hsl('+hue+',38%,24%)');
+      polygon([a,b,{x:b.x,y:b.y+down},{x:a.x,y:a.y+down}], 'hsl('+hue+',43%,32%)');
+      polygon([p,a,b,c], focus ? '#b9ffe0' : 'hsl('+hue+',49%,51%)', focus ? '#46ffc0' : '#173329');
+      g.shadowBlur = 0; g.globalAlpha = 1;
+      hits.push({item:it, x0:Math.min(p.x,c.x)-tile*.3, x1:Math.max(a.x,b.x)+tile*.3,
+        y0:Math.min(p.y,a.y)-tile*.1, y1:Math.max(b.y,c.y)+down+tile*.2});
+    }
+    g.fillStyle = '#b7decf'; g.font = 'bold 12px monospace'; g.textBaseline = 'top';
+    g.fillText('COBRA VISÃO | Quarto ' + (S.room.id ?? '?'), 14, 12);
+    g.fillStyle = '#94b9ac'; g.font = '11px monospace';
+    g.fillText(items.length + ' mobis · ' + COBRA_VIZ.quality + (COBRA_VIZ.effects ? ' · efeitos' : ' · sem efeitos'), 14, 30);
+    if (!exportHd) {
+      COBRA_VIZ.w = ww; COBRA_VIZ.h = hh; COBRA_VIZ.hits = hits;
+      const info = ui && ui.root.querySelector('.cnvizinfo');
+      if (info) {
+        const hit = hits.find((p) => p.item.id === COBRA_VIZ.selected);
+        info.textContent = hit
+          ? (hit.item.name || hit.item.classname || 'Mobi') + ' · id ' + hit.item.id +
+            ' · x=' + hit.item.x + ' y=' + hit.item.y + ' z=' + hit.item.z +
+            ' · giro=' + hit.item.rot + ' · estado=' + hit.item.state
+          : COBRA_VIZ.search ? found + ' mobi(s) encontrados. Clique em um bloco.'
+            : 'Clique em um bloco para inspecionar. Volumes ilustrativos, não sprites oficiais.';
+      }
+    }
+    return true;
+  }
+  function renderCobraViz(force = false) {
+    if (!ui || !ui.cnpanel || ui.cnpanel.hidden) return;
+    const q = (s) => ui.root.querySelector(s), area = q('.cnvizarea');
+    if (!area) return;
+    q('[data-o="cnVizQuality"]').value = COBRA_VIZ.quality;
+    q('[data-a="cnVizFx"]').textContent = COBRA_VIZ.effects ? '✨ Desligar efeitos' : '✨ Ligar efeitos';
+    q('[data-a="cnVizToggle"]').textContent = COBRA_VIZ.visible ? '👁 Fechar display' : '👁 Abrir display';
+    area.hidden = !COBRA_VIZ.visible;
+    if (!COBRA_VIZ.visible || (!force && Date.now() - COBRA_VIZ.updated < 350)) return;
+    COBRA_VIZ.updated = Date.now();
+    const cv = q('.cnvizcanvas');
+    if (!paintCobraViz(cv)) {
+      cv.width = 520; cv.height = 140; COBRA_VIZ.w = 0; COBRA_VIZ.hits = [];
+      const g = cv.getContext('2d');
+      if (g) { g.fillStyle = '#0e1722'; g.fillRect(0, 0, 520, 140);
+        g.fillStyle = '#ccead8'; g.font = '14px sans-serif'; g.fillText('Entre em um quarto com planta disponível.', 20, 72); }
+      q('.cnvizinfo').textContent = roomProtected() ? 'Quarto protegido: prévia indisponível.' : 'Aguardando planta do quarto.';
+    }
+  }
 
   function drawPlan(canvas, map, door) {
     const rows = planRows(map);
