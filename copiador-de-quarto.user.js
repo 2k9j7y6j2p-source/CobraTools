@@ -14592,7 +14592,7 @@
   // Guardo os últimos passos de cada mobi que se mexe (wired que move, rolo) para prever onde ele vai estar, e ando
   // um quadrado por vez até o destino, só por quadrados seguros; se não tiver, espero ou recuo.
   const MEXE = new Map(); // id do mobi → últimos passos [{x, y, t}]
-  const DV_TICK = 35, DV_RADIUS = 15, DV_RADAR_HORIZ = 300;
+  const DV_TICK = 35, DV_RADIUS = 15, DV_RADAR_HORIZ = 300, DV_LEARN_MS = 180000;
   const DV_DIRS = [[0,-1],[1,0],[0,1],[-1,0]];
   const DV_LINES = [...DV_DIRS,[1,-1],[-1,-1],[1,1],[-1,1]];
   const dvKey=(x,y)=>x+','+y;
@@ -14602,11 +14602,11 @@
     if(!h){h=de?[{x:de.x,y:de.y,t:null}]:[];MEXE.set(id,h);}
     const last=h[h.length-1];
     if(last&&last.x===x&&last.y===y)return;
-    h.push({x,y,t:Date.now()});if(h.length>8)h.shift();
+    h.push({x,y,t:Date.now()});if(h.length>128)h.shift();
   }
   // Trajetórias retas. Sem direção observada, testa as oito linhas possíveis.
   function dvForecast(history,origin,now,valid,horizon=DV_RADAR_HORIZ){
-    const h=history.slice(-6),last=h[h.length-1],prev=h[h.length-2],rates=[];
+    const h=history.filter(p=>p.t==null||now-p.t<=DV_LEARN_MS),last=h[h.length-1],prev=h[h.length-2],rates=[];
     for(let i=1;i<h.length;i++){
       const a=h[i-1],b=h[i],dt=b.t-a.t,d=dvDist(a,b);
       if(a.t!=null&&dt>0&&dt<=2500&&d>0)rates.push(dt/d);
@@ -14639,7 +14639,7 @@
     for(const [id] of MEXE)if(!S.floor.has(id))MEXE.delete(id);
     for(const o of S.floor.values()){
       const h=MEXE.get(o.id)||[],f=S.furni.floor.get(o.spriteId)||{};
-      if(!h.length&&!/esfera|sphere|bola|ball/i.test([f.name,f.classname,f.className].filter(Boolean).join(' ')))continue;
+      if(!h.some(p=>p.t!=null&&now-p.t<=DV_LEARN_MS))continue;
       const shape=footprintOf(o.spriteId,o.x,o.y,o.rot);
       if(!shape.some(([x,y])=>Math.max(Math.abs(x-pos.x),Math.abs(y-pos.y))<=DV_RADIUS))continue;
       mexendo++;
@@ -14711,7 +14711,7 @@
       if(!connected()||S.room.id!==AC.room||S.bloqueado||!S.liberado||document.hidden){acPara('quarto ou sessão alterada');return;}
       if(!S.room.heightmap){acPara('aguarde o mapa carregar');return;}
       const limit=AC.limiteMin>0?Math.min(30,AC.limiteMin):30;
-      if(now-AC.inicio>limit*60000){acPara('tempo limite atingido');return;}
+      if(now-AC.inicio>DV_LEARN_MS+limit*60000){acPara('tempo limite atingido');return;}
       const eu=S.floorObs.me!=null&&S.floorObs.units.get(S.floorObs.me);
       if(!eu){acPara('não achei o seu boneco');return;}
       const pos={x:eu.x,y:eu.y},pk=dvKey(pos.x,pos.y),m=/mv (-?\d+),(-?\d+),/.exec(eu.st||'');
@@ -14737,6 +14737,11 @@
       const eta=chegada.get(pk);
       AC.dv.ameaca=eta==null?null:Math.ceil(eta/100)/10;
       AC.dv.mexendo=mexendo;AC.dv.falta=field.get(pk)??dvDist(pos,AC.dest);
+      if(now-AC.inicio<DV_LEARN_MS){
+        AC.dv.status='Aprendendo movimentos · '+Math.ceil((DV_LEARN_MS-(now-AC.inicio))/1000)+'s';
+        if(now-renderedAt>=150){renderAc();renderedAt=now;}
+        await sleep(DV_TICK);continue;
+      }
       const target=moving||pending;
       const unsafe=target&&perigo.has(dvKey(target.x,target.y));
       const issue=(q)=>{
