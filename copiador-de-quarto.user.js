@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.51
+// @version      3.2.52
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.51';
+  const VERSION = '3.2.52';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -8327,6 +8327,59 @@
     },replay?120:850);
   }
 
+  // Limite local do ticker Pixi/Nitro, sem alterar WebSocket, mobis ou timers.
+  const CT_FPS_KEY='copiadorDeQuarto.renderFps.v1';
+  const CT_FPS_VALUES=['default','15','20','24','30','45','60','0'];
+  const CT_FPS_OPTIONS='<option value="default">Padrão do jogo</option><option value="15">15 FPS · mínimo</option><option value="20">20 FPS · econômico</option><option value="24">24 FPS · leve</option><option value="30">30 FPS · equilibrado</option><option value="45">45 FPS · suave</option><option value="60">60 FPS</option><option value="0">Sem limite</option>';
+  const CT_FPS={value:'default',ticker:null,original:null,applied:null,timer:null,root:null};
+  function ctFpsTicker(){
+    for(const n of [W.Nitro?.instance,W.Nitro,W.nitro?.instance,W.nitro]){
+      try{
+        const t=n?.application?.ticker;
+        if(t&&typeof t.maxFPS==='number'&&Number.isFinite(t.maxFPS)&&typeof t.update==='function')return t;
+      }catch(_){}
+    }
+    return null;
+  }
+  function ctFpsEqual(a,b){return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<0.001;}
+  function ctFpsRestore(){
+    const t=CT_FPS.ticker;
+    try{if(t&&ctFpsEqual(t.maxFPS,CT_FPS.applied)&&CT_FPS.original!=null)t.maxFPS=CT_FPS.original;}catch(_){}
+    CT_FPS.ticker=null;CT_FPS.original=null;CT_FPS.applied=null;
+  }
+  function ctFpsStatus(text){
+    if(!CT_FPS.root)return;
+    for(const e of CT_FPS.root.querySelectorAll('.ct-fps-status'))if(e.textContent!==text)e.textContent=text;
+    for(const e of CT_FPS.root.querySelectorAll('[data-ct-fps]'))if(e.value!==CT_FPS.value)e.value=CT_FPS.value;
+  }
+  function ctFpsApply(){
+    if(CT_FPS.value==='default'){ctFpsRestore();ctFpsStatus('Modo normal: sem limite adicional do CobraTools.');return;}
+    const ticker=ctFpsTicker();
+    if(!ticker){ctFpsRestore();ctFpsStatus('Renderizador não exposto. Se continuar assim, use :bfps '+CT_FPS.value+' no chat do jogo.');return;}
+    if(ticker!==CT_FPS.ticker){ctFpsRestore();CT_FPS.ticker=ticker;CT_FPS.original=ticker.maxFPS;}
+    const fps=Number(CT_FPS.value);
+    try{
+      if(!ctFpsEqual(ticker.maxFPS,fps)&&!ctFpsEqual(ticker.maxFPS,CT_FPS.applied))CT_FPS.original=ticker.maxFPS;
+      if(!ctFpsEqual(ticker.maxFPS,fps))ticker.maxFPS=fps;
+      CT_FPS.applied=ticker.maxFPS;
+      ctFpsStatus(ctFpsEqual(CT_FPS.applied,fps)?(fps===0?'Limite removido no renderizador.':'Limite ativo: '+fps+' FPS (ticker do jogo).'):'O renderizador ajustou o limite para '+Math.round(CT_FPS.applied)+' FPS.');
+    }catch(_){ctFpsStatus('Não foi possível aplicar o limite neste renderizador.');}
+  }
+  function ctFpsSet(value){
+    CT_FPS.value=CT_FPS_VALUES.includes(value)?value:'default';
+    store.set(CT_FPS_KEY,CT_FPS.value);
+    if(CT_FPS.timer!=null){clearInterval(CT_FPS.timer);CT_FPS.timer=null;}
+    ctFpsApply();
+    if(CT_FPS.value!=='default')CT_FPS.timer=setInterval(ctFpsApply,2000);
+  }
+  function ctFpsMount(root){
+    CT_FPS.root=root;
+    for(const e of root.querySelectorAll('[data-ct-fps]'))e.addEventListener('change',()=>ctFpsSet(e.value));
+    ctFpsSet(store.get(CT_FPS_KEY)||'default');
+    W.addEventListener('pagehide',()=>{if(CT_FPS.timer!=null)clearInterval(CT_FPS.timer);CT_FPS.timer=null;ctFpsRestore();});
+    W.addEventListener('pageshow',()=>ctFpsSet(CT_FPS.value));
+  }
+
   function mountUI() {
     if (ui || mounting || typeof document === 'undefined') return;
     if (!document.documentElement || !document.body) {
@@ -8688,7 +8741,7 @@
                 <button data-a="cnPickBackup">📦 Recolher com backup</button>
               </div>
               <div class="cnrow">
-                <label>FPS <select data-o="cnFps"><option value="24">24</option><option value="30">30</option><option value="60" selected>60</option><option value="0">ilimitado</option><option value="default">padrão</option></select></label>
+                <label>FPS <select data-o="cnFps" data-ct-fps>${CT_FPS_OPTIONS}</select></label><div class="dim ct-fps-status" role="status"></div>
                 <button data-a="cnCopyLook">👤 Copiar visual</button>
                 <button data-a="cnHideMouse">🖱 Ocultar mouse</button>
                 <button data-a="cnReload">🔄 Reconectar</button>
@@ -9024,10 +9077,7 @@
     $('[data-o="cnUpPasso"]').addEventListener('change', (e) => { CN.upPasso = Number(e.target.value) || 0.5; $('[data-o="cnUp"]').step = String(CN.upPasso); });
     $('[data-o="cnModo"]').addEventListener('change', (e) => cnModo(e.target.checked));
     $('[data-o="cnWallFree"]').addEventListener('change', (e) => { if (e.target.checked !== PLW.on) plwTroca(); });
-    $('[data-o="cnFps"]').addEventListener('change', async (e) => {
-      const value = e.target.value, label = e.target.options[e.target.selectedIndex].text;
-      if (await cnCreativeSend(':bfps ' + value)) toast(`FPS solicitado: ${label}`);
-    });
+    // O controle de FPS é ligado junto com o menu principal.
     const cnbCat = $('[data-o="cnbCat"]');
     const cats = [...new Set(COMMAND_CATALOG.map(([, cat]) => cat))].sort();
     cnbCat.innerHTML = '<option value="">Todas as categorias</option>' + cats.map((cat) => `<option>${esc(cat)}</option>`).join('');
@@ -9343,7 +9393,8 @@
       dock.hidden = true;
       dock.setAttribute('role', 'region');
       dock.setAttribute('aria-label', 'Ferramentas CobraTools');
-      dock.innerHTML = '<div class="cobra-dock-head"><strong>CobraTools</strong><button type="button" class="cd-restart" title="Parar atividades e recarregar o jogo">↻ Reiniciar</button><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><div class="cd-mini-tabs" role="group" aria-label="Categorias"></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-ops"><div class="cd-ops-title">CENTRAL DE ATIVIDADES</div><div class="cd-ops-state" role="status">Nenhuma atividade em execução</div><button type="button" class="cd-stop-ops" disabled>■ Interromper atividades</button></div><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">🐍 Cobra Tools (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label><div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label><label><input type="checkbox" class="cd-native"> Skin Cobra no jogo (chat, barra e janelas)</label><label><input type="checkbox" class="cd-group-auto"> Entrar automaticamente no grupo CobraTools (585560)</label><label><input type="checkbox" class="cd-group-favorite"> Favoritar CobraTools automaticamente (substitui o favorito atual)</label><div class="cd-group-status" role="status">Adesão automática desligada</div><button type="button" class="cd-group-copy">Copiar ID do grupo</button><button type="button" class="cd-group-retry">Tentar adesão novamente</button><button type="button" class="cd-native-report">Copiar diagnóstico visual</button><button type="button" class="cd-replay">🐍 Repetir entrada da cobra</button><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
+      dock.innerHTML = '<div class="cobra-dock-head"><strong>CobraTools</strong><button type="button" class="cd-restart" title="Parar atividades e recarregar o jogo">↻ Reiniciar</button><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><div class="cd-mini-tabs" role="group" aria-label="Categorias"></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-ops"><div class="cd-ops-title">CENTRAL DE ATIVIDADES</div><div class="cd-ops-state" role="status">Nenhuma atividade em execução</div><button type="button" class="cd-stop-ops" disabled>■ Interromper atividades</button></div><div class="cncard" style="margin:6px 0"><div class="verdinho"><b>⚡ Desempenho / Mobis</b></div><label>Limite de FPS <select data-ct-fps aria-label="Limite de FPS"></select></label><div class="dim ct-fps-status" role="status">Modo normal.</div><div class="dim">Reduz a frequência de renderização do jogo; não altera mobis nem comandos.</div></div><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">🐍 Cobra Tools (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label><div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label><label><input type="checkbox" class="cd-native"> Skin Cobra no jogo (chat, barra e janelas)</label><label><input type="checkbox" class="cd-group-auto"> Entrar automaticamente no grupo CobraTools (585560)</label><label><input type="checkbox" class="cd-group-favorite"> Favoritar CobraTools automaticamente (substitui o favorito atual)</label><div class="cd-group-status" role="status">Adesão automática desligada</div><button type="button" class="cd-group-copy">Copiar ID do grupo</button><button type="button" class="cd-group-retry">Tentar adesão novamente</button><button type="button" class="cd-native-report">Copiar diagnóstico visual</button><button type="button" class="cd-replay">🐍 Repetir entrada da cobra</button><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
+      dock.querySelector('[data-ct-fps]').innerHTML=CT_FPS_OPTIONS;
       const items = dock.querySelector('.cd-items');
       const check = dock.querySelector('.cd-clean');
       const search = dock.querySelector('.cd-search');
@@ -9447,6 +9498,7 @@
         if (launch.textContent !== title) launch.textContent = title;
       }
       root.append(launch, dock);
+      ctFpsMount(root);
       arrange(); mode(store.get(key) !== false); setDensity(store.get(densityKey)); setTheme(store.get(themeKey)); setDisplay(store.get(displayKey)); updateLaunch();
       launch.addEventListener('click', () => {
         if (!dock.hidden) return close(false);
@@ -9489,7 +9541,7 @@
       dock.querySelector('.cd-replay').addEventListener('click', () => { cobraIntro(true); });
       dock.querySelector('.cd-reset').addEventListener('click', () => {
         favorites = new Set(['mode','wired']); store.set(favKey, [...favorites]);
-        mode(true); setDensity('comfort'); setTheme('slime'); setDisplay('normal'); nativeCheck.checked=true; cobraNativeSet(true); search.value = ''; arrange(); sync();
+        mode(true); setDensity('comfort'); setTheme('slime'); setDisplay('normal'); ctFpsSet('default'); nativeCheck.checked=true; cobraNativeSet(true); search.value = ''; arrange(); sync();
       });
       for (const type of ['keydown','keyup','keypress']) dock.addEventListener(type, e => {
         e.stopPropagation();
