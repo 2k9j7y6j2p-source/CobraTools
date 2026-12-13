@@ -2753,7 +2753,7 @@
   const RR_ABAS_ANTIGAS = ['raro', 'raros, edição limitada'];
   const RR_GUARDA = ['on', 'qtd', 'intervalo', 'limite', 'soAvisar', 'jaTem', 'fechaAnuncio', 'abasNovas', 'conhecidas', 'alvo', 'base', 'gasto', 'ligouEm'];
   const RR = Object.assign(
-    { on: false, qtd: 1, intervalo: 1000, limite: 0, soAvisar: false, jaTem: false, fechaAnuncio: true, abasNovas: true, conhecidas: null, alvo: { tipo: 'nome', texto: RR_ABAS_PADRAO }, base: {}, gasto: 0, ligouEm: 0 },
+    { on: false, qtd: 1, intervalo: 1000, limite: 0, soAvisar: true, jaTem: false, fechaAnuncio: false, abasNovas: true, conhecidas: null, alvo: { tipo: 'nome', texto: RR_ABAS_PADRAO }, base: {}, gasto: 0, ligouEm: 0 },
     store.get(RAROS_KEY) || {},
     { on: false, rodando: false, ligando: false, generation: 0, atual: null, paginas: [], todas: [], indiceEm: 0, republicou: false, olhadas: 0, ultima: 0, fila: [], comprando: false,
       proxCompra: 0, log: [], erro: '', falhou: '', aviso: '', vistas: {}, compras: [], acorda: null, todasVer: 0, pubEm: 0, fechados: 0,
@@ -2983,6 +2983,7 @@
     if (!it) throw new Error('esse item não está mais na lista');
     if (!connected() || S.nivel !== 'total' || S.bloqueado || !S.liberado) throw new Error('Conexão e VIP completo necessários');
     if (RR.atual === it || RR.fila.includes(it)) return false;
+    if (!RR.on) throw new Error('Inicie uma nova vigia para atualizar as ofertas');
     if (it.fim === 'semResposta') throw new Error('Compra sem confirmação. Confira o inventário e saldo antes de iniciar outra sessão.');
     if (!(RR.qtd > 0)) throw new Error('escolha quantos comprar de cada item (em ⚙ ajustes)');
     const vezes = Math.ceil(RR.qtd / it.por);
@@ -3068,8 +3069,8 @@
     RR.rodando = true;
     rrRender();
     try {
-      while (RR.on && connected()) {
-        if (S.nivel !== 'total') { rrLog(`Sua conta não tem a compra rápida. ${CONTATO}`); break; }
+      while (RR.on && connected() && S.liberado && !S.bloqueado) {
+        if (S.nivel !== 'total') { rrDesligar('acesso VIP indisponível'); break; }
         // a lista de abas: de novo quando o hotel atualiza o catálogo, a cada 5 s enquanto a aba não existe e a cada 10 s
         // (é assim que acho a aba nova da Black Friday, mesmo se o hotel não avisar)
         if (RR.republicou || Date.now() - RR.indiceEm > (RR.paginas.length ? 10000 : 5000)) {
@@ -3086,7 +3087,7 @@
         rrRender();
         if (RR.on) await rrDorme(RR.intervalo);
       }
-    } catch (e) { RR.erro = e.message; } finally { RR.rodando = false; rrRender(); }
+    } catch (e) { RR.erro = e.message; } finally { RR.rodando = false; if (RR.on) rrDesligar('vigia encerrada'); rrRender(); }
   }
   async function rrLigar(confirmar = (m) => W.confirm(m)) {
     if (RR.ligando || RR.comprando || RR.rodando) throw new Error('Aguarde a tarefa anterior terminar');
@@ -3100,6 +3101,7 @@
     if (S.nivel !== 'total') throw new Error(`sua conta não tem a compra rápida. ${CONTATO}`);
     if (!connected()) throw new Error('abra o hotel primeiro (eu olho o catálogo pela conexão do jogo)');
     if (RR.on) return true;
+    if (job) throw new Error('Termine a outra tarefa antes de iniciar compras');
     if (RR.alvo.tipo === 'nome' && !rrNomes(RR.alvo.texto).length) throw new Error('escreva o nome das abas (ex.: raros, edição limitada)');
     if (!(RR.qtd > 0) && !RR.soAvisar) throw new Error('escolha quantos comprar de cada item');
     if (!RR.soAvisar && !(RR.limite > 0)) throw new Error('Defina um orçamento em moedas ou escolha o modo manual');
@@ -7628,6 +7630,41 @@
     .panel .cnbcmd { padding:8px 7px; border-bottom:1px solid var(--cb-line); }
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
+
+    /* Cobra Control 3.1.8 — cores por ferramenta */
+    .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
+    .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
+    .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
+    .wpanel { --tool-accent:#e4b7ff; --tool-tint:#433253; }
+    .rrpanel { --tool-accent:#ffcf83; --tool-tint:#4c3b25; }
+    .acpanel { --tool-accent:#9bdcff; --tool-tint:#233f55; }
+    .chatpanel { --tool-accent:#f6aecb; --tool-tint:#492c42; }
+    .vippanel { --tool-accent:#ffe18b; --tool-tint:#4b402a; }
+    .panel header { border-top:3px solid var(--tool-accent); background:linear-gradient(115deg,var(--tool-tint),var(--cb-raised)); }
+    .panel header .hd { color:var(--tool-accent); }
+    .panel .cncard { border-left:3px solid var(--card-accent,var(--tool-accent)); }
+    .cnview > .cncard:nth-of-type(4n+1), .acview > .cncard:nth-of-type(4n+1) { --card-accent:#8af5a5; }
+    .cnview > .cncard:nth-of-type(4n+2), .acview > .cncard:nth-of-type(4n+2) { --card-accent:#9bdcff; }
+    .cnview > .cncard:nth-of-type(4n+3) { --card-accent:#e4b7ff; }
+    .cnview > .cncard:nth-of-type(4n) { --card-accent:#ffcf83; }
+    .cb-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding:8px 10px; }
+    .cb-metrics > div { background:var(--cb-surface); border:1px solid var(--cb-line); border-top:2px solid var(--tool-accent); border-radius:9px; padding:9px 7px; min-width:0; }
+    .cb-metrics > div:nth-child(2) { border-top-color:#8af5a5; }
+    .cb-metrics > div:nth-child(3) { border-top-color:#e4b7ff; }
+    .cb-metrics small { display:block; font-size:10px; color:var(--cb-muted); line-height:1.35; }
+    .cb-metrics b { display:block; margin-top:5px; font-size:13px; overflow-wrap:anywhere; color:var(--cb-ink); }
+    .rr-budget { margin:2px 10px 8px; padding:8px; border-radius:8px; background:var(--cb-surface); color:var(--cb-muted); font-size:11px; }
+    .rr-budget progress { display:block; width:100%; height:9px; margin-top:6px; accent-color:var(--tool-accent); }
+    .rrview .rrit { border-left:3px solid var(--tool-accent); padding:8px; border-radius:7px; margin:5px 0; background:var(--cb-surface); }
+    .acview .acbar, .rrview > .actions { position:sticky; top:0; z-index:2; background:var(--cb-bg); border-bottom:1px solid var(--cb-line); }
+    .cd-row[data-tool="build"] .cd-icon { color:#8af5a5; }
+    .cd-row[data-tool="mode"] .cd-icon { color:#78e6d7; }
+    .cd-row[data-tool="wired"] .cd-icon { color:#e4b7ff; }
+    .cd-row[data-tool="rare"] .cd-icon, .cd-row[data-tool="value"] .cd-icon { color:#ffcf83; }
+    .cd-row[data-tool="click"] .cd-icon { color:#9bdcff; }
+    .cd-row[data-tool="chat"] .cd-icon { color:#f6aecb; }
+    .cd-row[data-tool="vip"] .cd-icon { color:#ffe18b; }
+    :host([data-cobra-theme="contrast"]) .panel { --tool-tint:#181818; }
 `;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -7941,6 +7978,7 @@
             <label><input type="radio" name="rrModo" data-o="rrModoAuto"> 🤖 comprar todos automático</label>
             <label><input type="radio" name="rrModo" data-o="rrModoManual"> 👆 só mostrar o preço: eu compro clicando no item</label></div>
           <div class="actions"><button class="primary rrbig" data-a="rrLiga">▶ Comprar raros</button><button data-a="rrMedir" title="leio as abas uma vez e mostro quanto tempo leva (não liga nada, não compra nada)">⏱ medir a leitura</button></div>
+          <div class="cb-metrics rrmetrics" aria-label="Resumo de compras"><div><small>Estado</small><b class="rr-mstate">Parado</b></div><div><small>Moedas confirmadas</small><b class="rr-mspent">0</b></div><div><small>Pendentes</small><b class="rr-mqueue">0</b></div></div><div class="rr-budget" hidden><div class="rr-budget-label"></div><progress class="rr-budget-progress" max="100" value="0"></progress></div>
           <div class="lvpad rrst"></div>
           <div class="lvpad rrtempo"></div>
           <details class="exp rrcfg"><summary>⚙ ajustes</summary>
@@ -8097,6 +8135,7 @@
             <div class="acrow">Começar depois de <input type="number" data-o="acEspera" min="0" max="30" step="1"> s <span class="dim">(tempo para pôr o mouse no lugar)</span></div>
           </div>
           <div class="actions acbar"><button class="primary acgo" data-a="autoIniciar">▶ Começar</button><button class="danger" data-a="autoParar">■ Parar</button></div>
+          <div class="cb-metrics acmetrics" aria-label="Resumo do autoclick"><div><small>Estado</small><b class="ac-mstate">Parado</b></div><div><small>Ciclos concluídos</small><b class="ac-mcount">0</b></div><div><small>Intervalo</small><b class="ac-mtime">—</b></div></div>
           <div class="acst"></div>
           <div class="acdica dim">Atalhos: <b>F8</b> começa e para · <b>Esc</b> para. Só clico no quarto do jogo, nunca em botões ou janelas.
             Para não ficar ligado esquecido, paro sozinho depois de 30 min (cliques a menos de 1 s) ou de 3 horas.</div>
@@ -8504,7 +8543,9 @@
     ui.acpanel.addEventListener('change', (e) => { if (e.target.matches('input, select')) acLeCampos(); });
     // onde o mouse está (modo "onde o mouse estiver"); F8 começa e para; Esc para
     document.addEventListener('mousemove', (e) => { MOUSE.x = e.clientX; MOUSE.y = e.clientY; MOUSE.t = Date.now(); }, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && (AC.on || AC.pick)) acPara('aba em segundo plano'); });
     document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && (RR.on || RR.ligando || RR.comprando)) rrDesligar('Esc');
       if (e.key === 'Escape' && PLW.at) { plwEsquece(); plwPinta(); toast('Prévia de parede cancelada'); }
       if (e.key === 'Escape' && (AC.on || AC.pick)) acPara('você apertou Esc');
       if (e.key === 'F8' && !e.repeat) {
@@ -8594,7 +8635,7 @@
       const links = [];
       for (const [id, section, source, icon, title, panel] of sources) {
         if (!source) continue;
-        const row = document.createElement('div'); row.className = 'cd-row';
+        const row = document.createElement('div'); row.className = 'cd-row'; row.dataset.tool = id;
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'cobra-dock-item';
@@ -9771,6 +9812,12 @@
     liga.textContent = ativo ? '■ Parar compras e vigia' : RR.soAvisar ? '▶ Vigiar raros' : '▶ Iniciar compras';
     liga.className = (ativo ? 'danger' : 'primary') + ' rrbig';
     $('[data-a="rrTeste"]').disabled = !RR.on;
+    $('.rr-mstate').textContent = RR.ligando ? 'Preparando' : RR.comprando ? 'Comprando' : RR.on ? 'Vigiando' : 'Parado';
+    $('.rr-mspent').textContent = String(RR.gasto || 0);
+    $('.rr-mqueue').textContent = String(RR.fila.length + (RR.atual ? 1 : 0));
+    $('.rr-budget').hidden = !(RR.limite > 0);
+    $('.rr-budget-label').textContent = 'Orçamento: ' + RR.gasto + ' / ' + RR.limite + ' moedas';
+    $('.rr-budget-progress').value = RR.limite > 0 ? Math.min(100, 100 * RR.gasto / RR.limite) : 0;
     const st = [];
     if (RR.on) {
       st.push(`<b class="ok">● ligada</b> · ` + (RR.paginas.length ? 'olhando ' + RR.paginas.map((p) => `${p.nova ? '🆕 ' : ''}“${esc(p.nome)}”`).join(', ')
@@ -9810,7 +9857,7 @@
       const total = rrPreco(vezes * c.credits, vezes * c.points, c.pointsType);
       const naFila = RR.fila.includes(c) || RR.atual === c;
       const sit = c.fim === 'espera' ? '' : c.fim ? `<b>${esc(fim[c.fim] || c.fim)}</b>` : '<span class="dim">comprando…</span>';
-      const botao = naFila || c.fim === '' || c.fim === 'semResposta' ? '' : `<button class="${c.fim === 'espera' ? 'primary' : ''}" data-a="rrCompraUm" data-i="${c.id}">🛒 comprar ${q}${c.veio ? ' de novo' : ''} · ${esc(total)}</button>`;
+      const botao = !RR.on || naFila || c.fim === '' || c.fim === 'semResposta' ? '' : `<button class="${c.fim === 'espera' ? 'primary' : ''}" data-a="rrCompraUm" data-i="${c.id}">🛒 comprar ${q}${c.veio ? ' de novo' : ''} · ${esc(total)}</button>`;
       return `<div class="rrit"><b>${esc(c.nome)}</b> <span class="dim">${esc(c.onde || '')}</span><br>` +
         `💰 <b>${esc(c.preco || rrPreco(c.credits, c.points, c.pointsType))}</b>${c.por > 1 ? ` (vem ${c.por})` : ''}` +
         `${c.ltd ? ` · LTD${c.resta != null ? `, restam ${c.resta}` : ''}` : ''}${c.veio ? ` · comprei ${c.veio * c.por}` : ''} ${sit} ${botao}</div>`;
@@ -13489,6 +13536,9 @@
     r.querySelectorAll('.acview input, .acview select').forEach((i) => { if (i.name !== 'acTipo') i.disabled = AC.on || (dv && !!i.closest('.acint, .acrep')); });
     r.querySelector('[data-a="autoIniciar"]').disabled = AC.on;
     r.querySelector('[data-a="autoParar"]').disabled = !AC.on && !AC.pick;
+    r.querySelector('.ac-mstate').textContent = AC.pick ? 'Marcando' : AC.on ? (Date.now() < AC.comecaEm ? 'Preparando' : 'Ativo') : 'Parado';
+    r.querySelector('.ac-mcount').textContent = String(AC.modo === 'desviar' && AC.dv ? AC.dv.passos : AC.modo === 'seq' ? AC.voltas : AC.feitos || 0);
+    r.querySelector('.ac-mtime').textContent = acSeg(AC.on ? AC.ms : Math.max(acMin(AC_CFG.modo, AC_CFG.duplo), acMsDoCfg(AC_CFG) || 1000));
     const st = r.querySelector('.acst');
     let t = AC.msg || 'Parado. Escolha onde clicar e clique em ▶ Começar.';
     if (AC.on) {
