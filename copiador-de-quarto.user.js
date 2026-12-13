@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.69
+// @version      3.2.70
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.69';
+  const VERSION = '3.2.70';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1206,7 +1206,7 @@
     const identified = sessionIdentitySeen && S.me && S.me.name;
     const ready = online && identified && S.liberado;
     const checking = ready && !vipRemote && (vipFetchBusy || !vipFetchTime);
-    if (ready && !checking && S.nivel === 'total') { clearTimeout(entryHide); entryCard.hidden = true; showCobraVipEntry(); return; }
+    if (ready && !checking && S.nivel === 'total') { entryState = ''; clearTimeout(entryHide); entryCard.hidden = true; showCobraVipEntry(); return; }
     const late = Date.now() - entryStartedAt >= 18000;
     let state, title, detail, pill;
     if (ready && !checking) {
@@ -1215,7 +1215,7 @@
       const entry = vipRemoteEntry(S.me.name);
       const expiry = entry && entry.expires && Date.parse(entry.expires);
       detail = level + (S.nivel === 'total' && expiry ? ' · até ' + new Date(expiry).toLocaleDateString('pt-BR') : '') + '. Abra o menu CobraTools para começar.';
-      pill = vipRemote ? 'Lista de acesso consultada' : 'Acesso local · lista online indisponível';
+      pill = vipListStatus();
     } else if (checking) {
       state = 'loading'; title = 'Conferindo seu acesso'; detail = 'Consultando a lista VIP.'; pill = 'Verificando permissões';
     } else if (S.ws && S.ws.readyState >= 2 && sessionIdentitySeen) {
@@ -1249,6 +1249,11 @@
   let vipRemote = null;
   let vipFetchTime = 0;
   let vipFetchBusy = false;
+  let vipFetchFailed = false;
+  function vipListStatus() {
+    if (vipFetchFailed) return vipRemote ? 'Falha ao atualizar · usando a última lista' : 'Acesso local · lista online indisponível';
+    return vipRemote ? 'Lista de acesso consultada' : 'Consultando a lista VIP…';
+  }
   function vipName(name) { return String(name || '').trim().toLowerCase().replace(/^@/, ''); }
   function vipRemoteEntry(name) {
     return vipRemote && Object.prototype.hasOwnProperty.call(vipRemote, vipName(name))
@@ -1312,13 +1317,17 @@
       if (data.version !== 1 || !data.users || typeof data.users !== 'object' ||
           Array.isArray(data.users) || Object.keys(data.users).length > 10000) throw new Error('formato de lista VIP inválido');
       vipRemote = data.users;
+      vipFetchFailed = false;
+    } catch (e) {
+      vipFetchFailed = true;
+      console.warn(TAG, 'não consegui atualizar a lista VIP:', e.message);
+    } finally { vipFetchBusy = false; }
+    // Mesmo sem rede, reavaliar o vencimento da última lista válida.
+    try {
       if (S.me && S.me.name) checkTrava();
       if (typeof pintaAmigos === 'function') pintaAmigos();
       if (typeof scheduleRender === 'function') scheduleRender();
-    } catch (e) {
-      // Sem rede: mantém os privilégios anteriores da lista embutida, nunca concede VIP novo.
-      console.warn(TAG, 'não consegui atualizar a lista VIP:', e.message);
-    } finally { vipFetchBusy = false; showWelcome(); }
+    } finally { showWelcome(); }
   }
   setTimeout(vipFetch, 1500);
   setInterval(vipFetch, 5 * 60 * 1000);
@@ -8611,21 +8620,6 @@
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),textarea)::placeholder {
       color:#b6d6a5!important;opacity:1!important;
     }
-    /* Contraste do Nitro: navigator-item é a linha real, inclusive as linhas alternadas. */
-    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item) {
-      background:#c5e0b3!important;color:#164c21!important;text-shadow:none!important;box-shadow:none!important;filter:none!important;opacity:1!important;
-    }
-    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item):nth-child(odd) {
-      background:#e2efd8!important;color:#164c21!important;
-    }
-    :root[data-cobra-native="on"] .nitro-navigator .navigator-grid .navigator-item:hover {
-      background:#a8d88d!important;
-    }
-    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item) :is(.text-truncate,.room-name,.room-title,[class*="room-name"],[class*="room-title"],.text-dark,.text-black,.text-muted,.text-secondary,span,a):not(.badge):not(.badge *) {
-      color:#164c21!important;text-shadow:none!important;-webkit-text-stroke:0!important;filter:none!important;opacity:1!important;font-weight:600;
-    }
-    :root[data-cobra-native="on"] .nitro-navigator .navigator-item .badge {color:#172b12!important;text-shadow:none!important;}
-    :root[data-cobra-native="on"] .nitro-navigator .navigator-item .badge :is(span,svg) {color:inherit!important;text-shadow:none!important;}
     /* A descrição do mobi pode manter o fundo cinza nativo do inventário. */
     :root[data-cobra-native="on"] .nitro-inventory :is(.text-truncate,[class*="furniture-name"],[class*="furni-name"]) {
       color:#164c21!important;background:#e2efd8!important;text-shadow:none!important;-webkit-text-stroke:0!important;filter:none!important;opacity:1!important;font-weight:600;border-radius:3px;
@@ -8637,10 +8631,6 @@
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console) :is(.text-dark,.text-black,.text-black-50,.text-muted,.text-secondary,.text-light,.text-white,.text-truncate,.fw-bold):not(button):not(.btn):not(.badge):not(.btn *) {color:#f5f5f5!important;text-shadow:none!important;-webkit-text-stroke:0!important;--bs-text-opacity:1;}
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console,.nitro-context-menu) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),textarea,select,.form-control,.form-select) {background:#101113!important;color:#fff!important;}
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console,.nitro-chat-input-container,.chatinput-container) :is(input,textarea)::placeholder {color:#bfc2c5!important;opacity:1!important;}
-    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item) {background:#232629!important;color:#fff!important;}
-    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item):nth-child(odd) {background:#191b1d!important;color:#fff!important;}
-    :root[data-cobra-native="on"] .nitro-navigator .navigator-grid .navigator-item:hover {background:#34383a!important;}
-    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item) :is(.text-truncate,.room-name,.room-title,[class*="room-name"],[class*="room-title"],.text-dark,.text-black,.text-muted,.text-secondary,span,a):not(.badge):not(.badge *) {color:#fff!important;}
     :root[data-cobra-native="on"] :is(.nitro-group-information-standalone,.nitro-group-information,[class*="nitro-group-info"],.nitro-inventory) :is(.fw-bold,.group-description,.text-black,.text-dark,.text-truncate,[class*="furniture-name"],[class*="furni-name"]) {color:#fff!important;background:#232629!important;}
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console,.nitro-context-menu) :is(button,.btn):not(.btn-primary):not(.nitro-card-header-close):not([aria-pressed="true"]):not([aria-selected="true"]) {background:#232629!important;color:#fff!important;box-shadow:none!important;}
     :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,#toolbar-friend-bar-container) :is(.navigation-item,.toolbar-item,.friend-bar-item,.friend-item) {background-color:#232629!important;}
@@ -8666,14 +8656,19 @@
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(tr,[role="row"]):is(.active,.selected,.table-active,[aria-selected="true"]) :is(td,[role="cell"],[role="gridcell"]) {background:#355329!important;color:#fff!important;}
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(table,.table,[role="table"],[role="grid"],.list-group) :is(span,label,a,small):not(.badge):not(.badge *):not(.btn):not(.btn *) {color:inherit!important;text-shadow:none!important;-webkit-text-stroke:0!important;}
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) select option {background:#101113!important;color:#fff!important;}
-    /* Navegador Nitro: nome real (.ubuntu-custom) na lista e nas miniaturas. */
-    :root[data-cobra-native="on"] .nitro-navigator .navigator-item {background:#15251b!important;color:#a8f5b0!important;}
-    :root[data-cobra-native="on"] .nitro-navigator .navigator-item:nth-child(odd) {background:#102017!important;color:#a8f5b0!important;}
-    :root[data-cobra-native="on"] .nitro-navigator .navigator-item:hover {background:#26452e!important;}
-    :root[data-cobra-native="on"] .nitro-navigator .navigator-item :is(.ubuntu-custom,.text-truncate):not(.badge):not(.badge *) {
-      color:#a8f5b0!important;background:transparent!important;text-shadow:none!important;-webkit-text-stroke:0!important;opacity:1!important;font-weight:650;
+    /* Navegador: mesma paleta na lista, grade e resultados de busca. */
+    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item) {
+      background:#15251b!important;color:#a8f5b0!important;text-shadow:none!important;box-shadow:none!important;filter:none!important;opacity:1!important;
     }
-    :root[data-cobra-native="on"] .nitro-navigator .navigator-item .badge :is(.count,span) {color:inherit!important;}
+    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item):nth-child(odd) {background:#102017!important;}
+    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item):is(:hover,:focus-within) {background:#26452e!important;}
+    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item):is(.selected,.active,[aria-selected="true"]) {background:#274c32!important;box-shadow:inset 3px 0 #a8f5b0!important;}
+    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item) :is(.ubuntu-custom,.text-truncate,[class*="room-name"],[class*="room-title"],.text-dark,.text-black,.text-muted,.text-secondary,span,a):not(.badge):not(.badge *):not(.btn):not(.btn *):not(button):not(button *) {
+      color:#a8f5b0!important;text-shadow:none!important;-webkit-text-stroke:0!important;filter:none!important;opacity:1!important;font-weight:600;
+    }
+    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item) :is(.ubuntu-custom,.text-truncate,.room-name,.room-title):not(.badge):not(.badge *):not(.btn):not(.btn *):not(button):not(button *) {background:transparent!important;}
+    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item) .badge {background:#cbefbc!important;color:#172b12!important;text-shadow:none!important;}
+    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item) .badge :is(.count,span,svg) {color:inherit!important;text-shadow:none!important;}
 
 
 
@@ -8687,7 +8682,7 @@
       const consoleTitle = /bate[- ]papos? ativos?|active chats?|conversas ativas/i.test(heading);
       const input = card.querySelector('input[placeholder],textarea[placeholder]');
       const consoleInput = input && /escrever para|write to|type.*message/i.test(input.getAttribute('placeholder') || '');
-      if (card.matches('.nitro-friends-messenger,.nitro-console') || consoleTitle || (consoleInput && card.querySelector('.chat-messages,.message-avatar,[class*="messenger"],[class*="message-group"],[class*="messages-group"]'))) {
+      if (card.matches('.nitro-friends-messenger,.nitro-console') || card.querySelector('.nitro-friends-messenger,.nitro-console') || consoleTitle || (consoleInput && card.querySelector('.chat-messages,.message-avatar,[class*="messenger"],[class*="message-group"],[class*="messages-group"]'))) {
         if (!card.hasAttribute('data-cobra-console-native')) card.setAttribute('data-cobra-console-native','');
       } else if (card.hasAttribute('data-cobra-console-native')) {
         card.removeAttribute('data-cobra-console-native');
@@ -16978,10 +16973,10 @@
     if (vipCurrent) {
       const entry = S.me && vipRemoteEntry(S.me.name);
       const valid = entry && entry.expires && Date.parse(entry.expires);
-      vipCurrent.textContent = S.nivel === 'total'
+      vipCurrent.textContent = (S.nivel === 'total'
         ? ('Seu acesso: VIP completo' + (valid ? ' · até ' + new Date(valid).toLocaleDateString('pt-BR') : ''))
         : S.nivel === 'wired' ? 'Seu acesso: Wired + Construção'
-          : 'Seu acesso: Construção básica';
+          : 'Seu acesso: Construção básica') + (vipFetchFailed ? ' · ' + vipListStatus() : '');
     }
     renderChat();
     rrRender(); // o botão 💎 e a janela dele
