@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.1.9
+// @version      3.2.0
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.9
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.9
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.0
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.0
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.1.9';
+  const VERSION = '3.2.0';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -7638,7 +7638,7 @@
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 
-    /* Cobra Control 3.1.9 — cores por ferramenta */
+    /* Cobra Control 3.2.0 — cores por ferramenta */
     .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
@@ -8083,7 +8083,8 @@
               <label class="chk"><input type="checkbox" data-o="cnEmCima"> 📐 clicar num mobi põe o :up no topo dele (o próximo mobi vai em cima, apoiado)</label>
               <label class="chk"><input type="checkbox" data-o="cnMesma"> 🎯 clicar num mobi põe o :up na mesma altura dele (o mais usado nas sombras)</label>
               <label class="chk"><input type="checkbox" data-o="cnClique"> 📍 só clicar: o mobi vai na altura do quadrado onde você clicou (sombra em cima de sombra vai 0,1 acima)</label>
-              <label class="chk">Com o :up negativo: <select data-o="cnPrevia"><option value="lugar">🎯 o mobi fica onde aparece na tela</option><option value="previa">👁 mostrar a prévia antes (2 cliques)</option><option value="off">normal do jogo</option></select></label>
+              <label class="chk">Posicionamento visual: <select data-o="cnPrevia"><option value="studio">🧲 Estúdio 3D — prévia em qualquer altura</option><option value="lugar">🎯 o mobi fica onde aparece na tela</option><option value="previa">👁 mostrar a prévia antes (2 cliques)</option><option value="off">normal do jogo</option></select></label>
+              <div class="dim">Estúdio 3D: solte o mobi, ajuste posição, altura e giro na prévia, depois confirme. Desative “só clicar” para usar este modo.</div>
               <div class="cnupst dim"></div>
             </div>
             <div class="cncard">
@@ -8169,6 +8170,12 @@
             <div class="cb-metrics"><div><small>Corretos</small><b class="game-count">0/0</b></div><div><small>Passos</small><b class="game-steps">0</b></div><div><small>Estado</small><b class="game-status">Parado</b></div></div>
             <div class="game-message" role="status" aria-live="polite">Selecione o modo acima.</div>
             <div class="game-swatches"></div>
+            <div class="cncard" style="--card-accent:#ffcf83">
+              <div class="act">🧪 Ensinar por demonstração</div>
+              <div class="dim">Observe por até 30 segundos: ande sobre os blocos manualmente ou use seu autoclick. Não envia movimentos.</div>
+              <div class="actions"><button data-a="colorLearn">● Observar</button><button data-a="colorLearnStop">■ Encerrar</button><button data-a="colorLearnCopy">Copiar diagnóstico</button></div>
+              <div class="game-learn dim" role="status">Nenhuma demonstração registrada.</div>
+            </div>
             <div class="actions"><button class="danger" data-a="colorStop">■ Parar</button></div>
             <div class="dim">Esc ou F8 para parar. Um clique para andar manualmente também cancela a execução.</div>
           </div>
@@ -8183,6 +8190,10 @@
         <div class="npbts">
           <button data-a="cnPrevMove" data-d="-1,0" title="mover">↖</button><button data-a="cnPrevMove" data-d="0,-1" title="mover">↗</button><button data-a="cnPrevMove" data-d="0,1" title="mover">↙</button><button data-a="cnPrevMove" data-d="1,0" title="mover">↘</button>
           <button data-a="cnPrevGira" title="girar">⟳ girar</button>
+          <button data-a="cnPrevZ" data-d="-1" title="diminuir altura">↓ altura</button>
+          <button data-a="cnPrevZ" data-d="1" title="aumentar altura">↑ altura</button>
+          <button data-a="cnPrevAlign" data-d="top">⊤ topo</button><button data-a="cnPrevAlign" data-d="floor">▁ piso</button>
+          <button class="primary" data-a="cnPrevOk">✓ Colocar</button>
           <button class="danger" data-a="cnPrevNao">✖ Cancelar</button>
           <button class="npoff" data-a="cnPrevDesliga" title="Para ligar de novo: 🧰 Ajudante de construção">desligar prévia</button>
         </div>
@@ -8360,7 +8371,7 @@
     $('[data-o="cnClique"]').addEventListener('change', (e) => { CN.clique = !!e.target.checked;
       toast(CN.clique ? 'Agora é só clicar para pôr: eu acerto a altura do quadrado' : 'Altura do clique: desligado'); });
     $('[data-o="cnPrevia"]').addEventListener('change', (e) => { npModo(e.target.value);
-      toast({ lugar: '🎯 :up negativo: o mobi fica onde aparece na tela', previa: '👁 :up negativo: mostro a prévia antes de colocar', off: ':up negativo: normal do jogo' }[NP.modo]); });
+      toast({ studio: '🧲 Estúdio 3D: solte um mobi e ajuste a prévia antes de confirmar', lugar: '🎯 :up negativo: o mobi fica onde aparece na tela', previa: '👁 :up negativo: mostro a prévia antes de colocar', off: ':up negativo: normal do jogo' }[NP.modo]); });
     $('[data-o="cnMesma"]').addEventListener('change', (e) => { CN.mesma = !!e.target.checked; if (CN.mesma) CN.emCima = false; renderCn();
       toast(CN.mesma ? 'Clique num mobi e o próximo fica na mesma altura dele' : 'Mesma altura do mobi clicado: desligado'); });
     $('.wmcanvas').addEventListener('click', (e) => {
@@ -8588,6 +8599,7 @@
     document.addEventListener('visibilitychange', () => { if (document.hidden && (AC.on || AC.pick)) acPara('aba em segundo plano'); });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && (RR.on || RR.ligando || RR.comprando)) rrDesligar('Esc');
+      if (e.key === 'Escape' && NP.at && NP.at.studio) npEsquece();
       if (e.key === 'Escape' && PLW.at) { plwEsquece(); plwPinta(); toast('Prévia de parede cancelada'); }
       if (e.key === 'Escape' && (AC.on || AC.pick)) acPara('você apertou Esc');
       if (e.key === 'F8' && !e.repeat) {
@@ -9059,11 +9071,17 @@
     if (a === 'cnGiraMobi') { if (NP.sel != null) npGiraMobi(NP.sel); return; }
     if (a === 'cnGiraFecha') { npSelFecha(); return; }
     if (a === 'cnPrevGira') { npGira(); return; }
+    if (a === 'cnPrevZ') { npStudioZ(Number(el.dataset.d)*CN.upPasso); return; }
+    if (a === 'cnPrevAlign') { npStudioAlign(el.dataset.d); return; }
+    if (a === 'cnPrevOk') { npOk(); return; }
     if (a === 'cnPrevMove') { const [dx, dy] = String(el.dataset.d).split(',').map(Number); npMove(dx, dy); return; }
     if (a === 'cnPrevDesliga') { npModo('off'); toast('👁 Prévia desligada. Para ligar de novo: 🧰 Ajudante de construção', false, 5000); return; }
     if (a === 'vipFechar') { ui.vippanel.hidden = true; return; }
-    if (a === 'colorClose') { if (AC.modo === 'colorindo' && (AC.on || AC.pick)) acPara('janela fechada'); ui.gamepanel.hidden = true; return; }
+    if (a === 'colorClose') { colorLearnStop('Janela fechada'); if (AC.modo === 'colorindo' && (AC.on || AC.pick)) acPara('janela fechada'); ui.gamepanel.hidden = true; return; }
     if (a === 'colorPattern' || a === 'colorSingle') { colorStart(a === 'colorSingle'); return; }
+    if (a === 'colorLearn') { colorLearnStart(); return; }
+    if (a === 'colorLearnStop') { colorLearnStop('Observação encerrada'); return; }
+    if (a === 'colorLearnCopy') { if(await copy(JSON.stringify(colorLearnReport(),null,2)))toast('Diagnóstico copiado'); return; }
     if (a === 'colorStop') { if (AC.modo === 'colorindo') acPara('você mandou parar'); return; }
     if (a === 'autoFechar') { ui.acpanel.hidden = true; renderAc(); return; }
     if (a === 'autoIniciar') { acLeCampos(); acIniciar(); return; }
@@ -11413,7 +11431,7 @@
     const NP_KEY = 'copiadorDeQuarto.previaNegativa.v1';
   // Dois jeitos (a pessoa escolhe no 🧰): 'lugar' = o mobi fica exatamente onde aparece na tela ao clicar;
   // 'previa' = mostra antes onde ele vai parar e o 2º clique confirma; 'off' = normal do jogo.
-  const npModoOk = (v) => (v === false || v === 'off' ? 'off' : v === 'previa' ? 'previa' : 'lugar');
+  const npModoOk = (v) => (v === 'studio' ? 'studio' : v === false || v === 'off' ? 'off' : v === 'previa' ? 'previa' : 'lugar');
   const NP = { modo: npModoOk(store.get(NP_KEY)), at: null, timer: null, solta: 0, base: null, corr: null, meu: false, sel: null, selT: null, devolve: false, devolveT: null, fila: Promise.resolve() };
   let npId = 2100000000;
   const npUp = () => (S.up.mode === 'on' ? S.up.z : !upKnown() && CN.ligado.up ? CN.up : null);
@@ -11559,7 +11577,7 @@
     const [id, x, y, rot] = [6, 10, 14, 18].map((o) => dv.getInt32(o));
     if (id >= 2100000000) { // mover ou girar a própria prévia
       const at = NP.at;
-      if (at && at.fake === id && !isVoid(x, y)) { Object.assign(at, { x, y, rot, t: Date.now() }); npDesenha(); }
+      if (at && !at.busy && at.fake === id && (at.studio ? npStudioFits(at,x,y,rot) : !isVoid(x, y))) { Object.assign(at, { x, y, rot, t: Date.now() }); npDesenha(); }
       return true;
     }
     const base = npBase();
@@ -11571,7 +11589,7 @@
   function npPega(data, ws) {
     if (NP.modo === 'off' || S.room.id == null || (CN.modo && CN.clique) || CNA.modo === 'colocando') return false;
     const up = NP.modo === 'lugar' ? npBase() : npUp();
-    if (up == null || !(up < 0)) return false;
+    if (NP.modo !== 'studio' && (up == null || !(up < 0))) return false;
     const tag = Object.prototype.toString.call(data);
     const u8 = tag === '[object ArrayBuffer]' ? new Uint8Array(data) : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
     if (!u8 || u8.length < 8) return false;
@@ -11583,9 +11601,14 @@
     if (NP.modo === 'lugar') return npLugar({ id, x, y, rot, ws });
     const antes = NP.at;
     // clicou de novo no mesmo lugar, com o mesmo mobi: confirma
-    if (antes && antes.x === x && antes.y === y && (antes.id === id || (antes.sprite != null && antes.sprite === CNC.inv.get(id)))) { npOk(); return true; }
+    if (antes && !antes.studio && antes.x === x && antes.y === y && (antes.id === id || (antes.sprite != null && antes.sprite === CNC.inv.get(id)))) { npOk(); return true; }
     npEsquece();
-    const at = { id, x, y, rot, up, ws, sprite: CNC.inv.get(id), fake: null, t: Date.now() };
+    const studio=NP.modo==='studio', sprite=CNC.inv.get(id);
+    const at = { id, x, y, rot, up, ws, sprite, fake: null, t: Date.now(), studio, room:S.room.id };
+    if(studio){
+      if(!S.room.heightmap || !npStudioFits(at,x,y,rot)){toast('O mobi precisa caber no piso do quarto.',true);return true;}
+      if(up==null)at.up=npStudioUp(npTopo(x,y,sprite,rot),x,y,macro().placeRel,tileHeight(S.room.heightmap,x,y));
+    }
     NP.at = at;
     if (at.sprite != null) npDesenha();
     else npAcha(at);
@@ -11606,10 +11629,11 @@
     const eFalso = (h === 355 || h === OUT.USE) && dv.getInt32(6) >= 2100000000;
     const p = eFalso ? null : h === OUT.USE ? null : walkOf(data) || tapOf(data);
     if (!eFalso && !p) return false;
-    if (!at || Date.now() - at.t < 300) return true;
+    if (!at || at.busy || Date.now() - at.t < 300) return true;
     const d = Math.round(tileHeight(S.room.heightmap, at.x, at.y) - npAltura(at));
-    if (eFalso || (p.x === at.x && p.y === at.y) || (p.x === at.x + d && p.y === at.y + d)) { NP.solta = Date.now(); npOk(); return true; }
-    if (!isVoid(p.x, p.y)) { at.x = p.x; at.y = p.y; at.t = Date.now(); npDesenha(); }
+    if(at.studio && eFalso) return true; // só o botão Colocar confirma no estúdio
+    if(!at.studio && (eFalso || (p.x === at.x && p.y === at.y) || (p.x === at.x + d && p.y === at.y + d))) { NP.solta = Date.now(); npOk(); return true; }
+    if (at.studio ? npStudioFits(at,p.x,p.y,at.rot) : !isVoid(p.x,p.y)) { at.x = p.x; at.y = p.y; at.t = Date.now(); npDesenha(); }
     return true;
   }
   // ainda não sei que mobi é: leio o inventário (sem achar, coloca direto, como sempre)
@@ -11618,6 +11642,7 @@
     if (NP.at !== at) return;
     at.sprite = CNC.inv.get(at.id);
     if (at.sprite != null) { npDesenha(); return; }
+    if(at.studio){npEsquece();toast('Não identifiquei o mobi no inventário. Nada foi colocado.',true);return;}
     npOk();
     toast('Não consegui mostrar a prévia desse mobi: coloquei direto', true);
   }
@@ -11641,7 +11666,7 @@
     clearTimeout(NP.timer);
     if (!NP.at) return;
     const up = npUp();
-    if (up !== NP.at.up) { NP.at.up = up; npDesenha(); }
+    if (!NP.at.studio && up !== NP.at.up) { NP.at.up = up; npDesenha(); }
     NP.timer = setTimeout(npVigia, 250);
   }
   function npEsquece() {
@@ -11651,9 +11676,55 @@
     if (at) npApaga(at);
     npRender();
   }
+  // Estúdio: coordenadas e altura explícitas, sem inferir a projeção de tela.
+  function npStudioUp(z,x,y,relative,floor) {
+    return Math.round((z-(relative?floor:0))*100)/100;
+  }
+  function npStudioFits(at,x,y,rot){
+    return !!S.room.heightmap&&footprintOf(at.sprite,x,y,rot).every(([a,b])=>a>=0&&b>=0&&!isVoid(a,b));
+  }
+  function npStudioZ(delta){
+    const at=NP.at;if(!at||!at.studio||at.busy||!Number.isFinite(delta))return;
+    const up=Math.round(((at.up??0)+delta)*100)/100;
+    if(outOfReach(up)){toast('Altura fora do limite do :up.',true);return;}
+    at.up=up;npDesenha();
+  }
+  function npStudioAlign(mode){
+    const at=NP.at;if(!at||!at.studio||at.busy)return;
+    const floor=tileHeight(S.room.heightmap,at.x,at.y);
+    const z=mode==='top'?npTopo(at.x,at.y,at.sprite,at.rot):floor;
+    const up=npStudioUp(z,at.x,at.y,macro().placeRel,floor);
+    if(outOfReach(up)){toast('Altura fora do limite do :up.',true);return;}
+    at.up=up;npDesenha();
+  }
+  async function npStudioCommit(at){
+    if(at.busy||at.sprite==null)return;
+    if(!npStudioFits(at,at.x,at.y,at.rot)||!Number.isFinite(at.up)||outOfReach(at.up)){toast('Posição ou altura inválida.',true);return;}
+    const valid=()=>NP.at===at&&S.room.id===at.room&&at.ws===S.ws&&connected()&&S.liberado&&!S.bloqueado&&!document.hidden;
+    if(!valid()){npEsquece();return;}
+    at.busy=true;npRender();
+    const target={x:at.x,y:at.y,rot:at.rot,up:at.up};
+    try{
+      if(!(S.up.mode==='on'&&Math.abs(S.up.z-target.up)<0.005)){
+        const delay=Math.max(lastCommandAt+900,S.mutedUntil||0)-Date.now();
+        if(delay>0)await sleep(delay);
+        if(!valid())return;
+        const p=waitFor(['whisper'],(k,d)=>{const u=parseUp(d.text);return !!u&&u.mode==='on'&&Math.abs(u.z-target.up)<=0.01;},2500);
+        send(OUT.CHAT,w=>w.str(':up '+cnFmt(target.up)).int(0));lastCommandAt=Date.now();
+        if(!await p){toast('O hotel não confirmou a altura. Nada foi colocado.',true);return;}
+      }
+      if(!valid())return;
+      if(!npStudioFits(at,target.x,target.y,target.rot)||target.x!==at.x||target.y!==at.y||target.rot!==at.rot||target.up!==at.up){toast('Prévia mudou; confirme de novo.',true);return;}
+      npEsquece();
+      send(OUT.PLACE,w=>w.str(at.id+' '+target.x+' '+target.y+' '+target.rot));
+      toast('Posição enviada ao hotel; confira o mobi colocado.');
+    }catch(e){toast(e.message,true);}
+    finally{at.busy=false;npRender();}
+  }
   function npOk() {
     const at = NP.at;
     if (!at) return;
+    if(at.studio){npStudioCommit(at);return;}
     npEsquece();
     if (at.ws !== S.ws || at.ws.readyState !== 1) { toast('Sem conexão com o jogo', true); return; }
     npLivre = true;
@@ -11661,15 +11732,15 @@
   }
   function npMove(dx, dy) {
     const at = NP.at;
-    if (!at || isVoid(at.x + dx, at.y + dy)) return;
+    if (!at || at.busy || (at.studio ? !npStudioFits(at,at.x+dx,at.y+dy,at.rot) : isVoid(at.x + dx, at.y + dy))) return;
     at.x += dx; at.y += dy;
     npDesenha();
   }
-  function npGira() { if (NP.at) { NP.at.rot = (NP.at.rot + 2) % 8; npDesenha(); } }
+  function npGira() { if (NP.at && !NP.at.busy) { const at=NP.at, rot=(at.rot+2)%8; if(at.studio&&!npStudioFits(at,at.x,at.y,rot))return; at.rot=rot; npDesenha(); } }
   function npModo(m) {
     NP.modo = npModoOk(m);
     store.set(NP_KEY, NP.modo);
-    if (NP.modo !== 'previa') npEsquece();
+    if (NP.modo !== 'previa' && NP.modo !== 'studio' || NP.at && NP.at.studio !== (NP.modo==='studio')) npEsquece();
     renderCn();
   }
   function npRender() {
@@ -11679,8 +11750,9 @@
     el.hidden = !at;
     if (!at) return;
     const z = npAltura(at), d = round(tileHeight(S.room.heightmap, at.x, at.y) - z);
+    for(const b of el.querySelectorAll('[data-a="cnPrevZ"],[data-a="cnPrevAlign"],[data-a="cnPrevOk"]')) { b.hidden=!at.studio; b.disabled=!!at.busy; }
     el.querySelector('.npinfo').innerHTML = `<b>👁 Prévia de ${esc(cncNome(at.sprite))}</b> · só você está vendo<br>` +
-      `altura <b>${esc(z)}</b> · quadrado x=${at.x} y=${at.y}${d > 0 ? ` (na tela aparece perto de x=${round(at.x + d)} y=${round(at.y + d)})` : ''}<br><span class="npdica">👆 Clique nele para colocar · clique em outro quadrado para mudar de lugar</span>`;
+      `altura <b>${esc(z)}</b> · quadrado x=${at.x} y=${at.y}${d > 0 ? ` (na tela aparece perto de x=${round(at.x + d)} y=${round(at.y + d)})` : ''}<br><span class="npdica">${at.studio ? "Ajuste altura, posição e giro. Confirme em Colocar." : "👆 Clique nele para colocar · clique em outro quadrado para mudar de lugar"}</span>`;
   }
   // ---- Preencher área (pedido dela): 2 cliques no chão marcam os cantos da área, ela põe 1 mobi e o ajudante põe o
   // mesmo mobi em todos os outros quadrados, em linhas retas, no mesmo :up e no mesmo giro (o :up do Habblet vale
@@ -13951,6 +14023,39 @@
     for(const c of COLOR.cells){c.want=stateAt(c.ref);c.now=stateAt(c);c.ok=c.want===c.now;}
     COLOR.done=COLOR.cells.filter(c=>c.ok).length;
   }
+  // A demonstração registra somente mudanças observadas, sem pressupor uma
+  // ordem das cores nem confundir proximidade com causalidade.
+  const CL={timer:null,room:null,started:0,states:new Map(),events:[],message:'Nenhuma demonstração registrada.'};
+  function colorLearnReport(){
+    return {room:CL.room,events:CL.events.slice(),note:'Estados observados perto do avatar; não comprovam que o passo causou a mudança.'};
+  }
+  function colorLearnStop(message){
+    if(!CL.timer)return;
+    clearInterval(CL.timer);CL.timer=null;
+    CL.message=message+' · '+CL.events.length+' mudanças observadas. Copie o diagnóstico.';
+    renderColorindo();
+  }
+  function colorLearnStart(){
+    if(!connected()||S.room.id==null||!myUnit()){CL.message='Entre no quarto e dê um passo manual.';renderColorindo();return;}
+    if(CL.timer)colorLearnStop('Reiniciando');
+    if(AC.modo==='colorindo'&&(AC.on||AC.pick))acPara('observação manual');
+    CL.room=S.room.id;CL.started=Date.now();CL.events=[];CL.states=new Map();
+    for(const o of S.floor.values())CL.states.set(o.id,colorState(o));
+    CL.message='Observando por 30 segundos… ande nos blocos.';
+    CL.timer=setInterval(()=>{
+      if(!connected()||S.room.id!==CL.room||document.hidden||S.bloqueado||!S.liberado){colorLearnStop('Sessão alterada');return;}
+      const eu=myUnit();if(!eu){colorLearnStop('Avatar não identificado');return;}
+      for(const o of S.floor.values()){
+        const state=colorState(o),prev=CL.states.get(o.id);CL.states.set(o.id,state);
+        if(state==null||prev==null||prev===state||Math.max(Math.abs(o.x-eu.x),Math.abs(o.y-eu.y))>1)continue;
+        if(CL.events.length<100)CL.events.push({ms:Date.now()-CL.started,sprite:o.spriteId,x:o.x,y:o.y,from:prev,to:state,avatar:{x:eu.x,y:eu.y}});
+      }
+      CL.message='Observando: '+CL.events.length+' mudanças · '+Math.max(0,Math.ceil((30000-(Date.now()-CL.started))/1000))+' s';
+      if(Date.now()-CL.started>=30000||CL.events.length>=100){colorLearnStop('Demonstração concluída');return;}
+      renderColorindo();
+    },150);
+    renderColorindo();
+  }
   function renderColorindo() {
     if(!ui||!ui.gamepanel)return;
     const active=AC.modo==='colorindo'&&AC.on, picking=AC.pick==='colorindo', p=ui.gamepanel;
@@ -13966,6 +14071,10 @@
     p.querySelector('[data-a="colorPattern"]').disabled=active||picking;
     p.querySelector('[data-a="colorSingle"]').disabled=active||picking;
     p.querySelector('[data-a="colorStop"]').disabled=!active&&!picking;
+    put('.game-learn',CL.message);
+    p.querySelector('[data-a="colorLearn"]').disabled=!!CL.timer||active||picking;
+    p.querySelector('[data-a="colorLearnStop"]').disabled=!CL.timer;
+    p.querySelector('[data-a="colorLearnCopy"]').disabled=!CL.events.length;
   }
   async function colorLoop(gen) {
     const alive=()=>AC.on&&AC.gen===gen;
