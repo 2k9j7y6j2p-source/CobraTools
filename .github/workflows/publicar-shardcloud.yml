@@ -1,6 +1,11 @@
 name: Publicar CobraTools no Shard Cloud
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - '.github/workflows/publicar-shardcloud.yml'
   workflow_dispatch:
     inputs:
       confirmacao:
@@ -18,7 +23,8 @@ concurrency:
 jobs:
   publicar:
     # Destino confirmado pelo CLI: cobratools, nunca cobritabot.
-    if: ${{ github.ref == 'refs/heads/main' && github.event.inputs.confirmacao == 'PUBLICAR' }}
+    if: >-
+      ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && github.event.inputs.confirmacao == 'PUBLICAR') || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'PUBLICAR PORTAL: '))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -38,10 +44,10 @@ jobs:
           sys.path.insert(0, ".github/scripts")
           from publicar_shardcloud import verify_portal_html
           source = Path("index.html").read_bytes()
-          assert b'Membros-2026.12.13-r4' in source
+          assert b'Console-2026.12.13-r5' in source
           verify_portal_html(source, source)
           verify_portal_html(source, source.replace(b"</body>", b'<script src="https://static.cloudflareinsights.com/beacon.min.js"></script></body>'))
-          for invalid in (source.replace(b'Membros-2026.12.13-r4', b'desenvolvimento'), source.replace(b'Baixar para Mac', b'Download antigo'), source.replace(b'CobraTools-macOS-universal.zip', b'old.zip')):
+          for invalid in (source.replace(b'Console-2026.12.13-r5', b'desenvolvimento'), source.replace(b'Baixar para Mac', b'Download antigo'), source.replace(b'CobraTools-macOS-universal.zip', b'old.zip')):
               assert invalid != source
               try:
                   verify_portal_html(source, invalid)

@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.53
+// @version      3.2.54
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.52';
+  const VERSION = '3.2.54';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -6321,7 +6321,7 @@
   const nickDe = (s) => String(s || '').replace(/^@/, '').trim().toLowerCase();
   // o nome na barra de baixo (.friend-name) e, no console, o texto da linha que não é a cabeça nem um ícone
   function nomesDeAmigos() {
-    const out = [...document.querySelectorAll('.friend-bar-item .friend-name')];
+    const out = [...document.querySelectorAll('.friend-bar-item .friend-name, .nitro-friends-messenger .messages-group-left > .fw-bold, .nitro-console .messages-group-left > .fw-bold')].filter(el => el.textContent.trim());
     for (const row of document.querySelectorAll('.friend-row')) {
       if (!row.querySelector('.friend-head')) continue; // cabeçalho de categoria
       const el = [...row.querySelectorAll('div')].find((d) => !d.children.length && d.textContent.trim() && !d.closest('.friend-head'));
@@ -8221,6 +8221,39 @@
     :root[data-cobra-native="on"] :is(.nitro-group-information-standalone,.nitro-group-information,[class*="nitro-group-info"],.nitro-inventory) :is(.fw-bold,.group-description,.text-black,.text-dark,.text-truncate,[class*="furniture-name"],[class*="furni-name"]) {color:#fff!important;background:#232629!important;}
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console,.nitro-context-menu) :is(button,.btn):not(.btn-primary):not(.nitro-card-header-close):not([aria-pressed="true"]):not([aria-selected="true"]) {background:#232629!important;color:#fff!important;box-shadow:none!important;}
     :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,#toolbar-friend-bar-container) :is(.navigation-item,.toolbar-item,.friend-bar-item,.friend-item) {background-color:#232629!important;}
+
+    /* Console privado do Nitro: cada fundo recebe texto com contraste explícito.
+       Não aplica ao chat público do quarto nem a outros cartões. */
+    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) :is(.chat-messages,.chat-messages.bg-muted) {
+      background:#121518!important;color:#f5f7fa!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) :is(.messages-group-left,.messages-group-right) {
+      background:#283038!important;color:#f5f7fa!important;border:1px solid #52616d!important;text-shadow:none!important;
+      -webkit-text-stroke:0!important;opacity:1!important;filter:none!important;line-height:1.45!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) .messages-group-right {
+      background:#203c30!important;border-color:#487459!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) :is(.messages-group-left,.messages-group-right) :is(.text-break,.text-black,.text-dark,.text-muted,.text-secondary,.text-light,.text-white,.fw-bold,span,p,a) {
+      color:#f5f7fa!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important;-webkit-text-stroke:0!important;--bs-text-opacity:1;opacity:1!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) :is(.messages-group-left,.messages-group-right) .text-break {
+      font-size:13px!important;font-weight:400!important;line-height:1.45!important;overflow-wrap:anywhere;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) .chat-messages :is(.bg-light,.bg-white,.bg-muted,.text-black,.text-dark,.text-muted,.text-secondary) {
+      color:#f5f7fa!important;text-shadow:none!important;-webkit-text-stroke:0!important;--bs-text-opacity:1;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) .chat-messages :is(.bg-light,.bg-white,.bg-muted):not(.messages-group-left):not(.messages-group-right) {
+      background:#283038!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) :is(input[type="text"],textarea,.form-control) {
+      background:#101317!important;color:#fff!important;-webkit-text-fill-color:currentColor!important;caret-color:#fff!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console) :is(input[type="text"],textarea)::placeholder {
+      color:#bfc7cf!important;opacity:1!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console,.nitro-card) [data-cobra-verde="basico"] {color:#5ce68b!important;-webkit-text-fill-color:currentColor!important;}
+    :root[data-cobra-native="on"] :is(.nitro-friends-messenger,.nitro-console,.nitro-card) [data-cobra-verde="vip"] {color:#b9ffd6!important;-webkit-text-fill-color:currentColor!important;}
 `;
   let cobraNativeOn=store.get(COBRA_NATIVE_KEY)!==false;
   function cobraNativeSync() {
