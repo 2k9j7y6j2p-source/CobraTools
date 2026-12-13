@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.38
+// @version      3.2.39
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.38';
+  const VERSION = '3.2.39';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -14599,7 +14599,7 @@
       keys: (Array.isArray(AC_CFG.bbKeys)?AC_CFG.bbKeys:['ctrl']).filter(k=>Object.hasOwn(BB_KEYS,k)).sort((a,b)=>(a==='ctrl'?-1:0)-(b==='ctrl'?-1:0)),
       repeat: [30,50,100,150,200,300,500].includes(+AC_CFG.bbRepeat)?+AC_CFG.bbRepeat:30,
       hold:[10,16,20,30,50].includes(+AC_CFG.bbHold)?+AC_CFG.bbHold:16,
-      random: AC_CFG.bbRandom!==false, aim:AC_CFG.bbAim!==false, aimLast:-Infinity, aimKey:null, aimUntil:0, turnPending:null, prediction:'—', turns:0,
+      random: AC_CFG.bbRandom!==false, aim:AC_CFG.bbAim!==false, aimLast:-Infinity, aimKey:null, aimUntil:0, turnPending:null, prediction:'—', turns:0, focusId:null, nearAttempt:-Infinity,
       names: new Set(String(AC_CFG.bbNames||'').split(',').map(n=>n.trim().toLowerCase()).filter(Boolean)) };
     const gen = ++AC.gen;
     if (AC.modo === 'mobi') {
@@ -14788,7 +14788,10 @@
     if(!best){bb.nearTarget=null;bb.nearStatus='Nenhum jogador próximo';return;}
     bb.nearStatus='Próximo: '+(best.u.name||'avatar');
     const now=Date.now();
-    if(now-bb.nearLast<10||(bb.nearTarget===best.id&&now-bb.nearLast<Math.max(300,bb.repeat)))return;
+    // Select once per target. Re-clicking a stationary target can reset the body turn.
+    if(bb.nearTarget===best.id){bb.nearStatus='Seleção mantida: '+(best.u.name||'avatar');return;}
+    if(now-bb.nearAttempt<250)return;
+    bb.nearAttempt=now;
     if(bbNativeSelect(best.id)){
       bb.nearLast=now;bb.nearTarget=best.id;bb.nearClicks++;bb.nearStatus='Avatar selecionado pelo renderizador';return;
     }
@@ -14867,7 +14870,7 @@
     if(!me||bbTyping()){bbReleaseAll();bb.status=!me?'Avatar próprio não identificado':'Campo de texto em foco';return;}
     if(bb.turnPending&&me.bodySeq>bb.turnPending.seq&&me.dir===bb.turnPending.dir)bb.turnPending=null;
     const rows=(S.room.heightmap||'').split(/\r\n?|\n/),now=Date.now();
-    let choice=null,score=Infinity;
+    let choice=null,score=Infinity,locked=null;
     const nearby=[];bb.selectionMode='Mais próximo';
     bb.prediction='—';
     for(const [id,u] of S.floorObs.units){
@@ -14879,17 +14882,18 @@
       if(d>3&&!ray&&!pred)continue;
       const rank=(d<=3?0:100)+d+(ray?0:.25)+(bb.nearTarget===id?-.1:0);
       const candidate={id,u,d,ray,pred,p};
-      if(d<=3)nearby.push(candidate);
+      if(d<=3){nearby.push(candidate);if(id===bb.focusId)locked=candidate;}
       if(rank<score){score=rank;choice=candidate;}
     }
     const hovered=bbMouseTarget(nearby);
     if(hovered){choice=hovered;bb.selectionMode='Prioridade do mouse';}
+    else if(locked){choice=locked;bb.selectionMode='Mira fixada';}
     if(!choice){
-      bbReleaseAll();bb.target=null;bb.turnPending=null;bb.aimUntil=0;bb.status='Nenhum alvo';bbNearClick(me,bb);return;
+      bbReleaseAll();bb.target=null;bb.focusId=null;bb.turnPending=null;bb.aimUntil=0;bb.status='Nenhum alvo';bbNearClick(me,bb);return;
     }
     const {id:target,u,d:dist,ray,pred,p}=choice;
     bb.targetName=u.name||String(target);
-    if(bb.focusId!==target){bbReleaseAll();bb.target=null;bb.turnPending=null;bb.focusId=target;}
+    if(bb.focusId!==target){bbReleaseAll();bb.target=null;bb.turnPending=null;bb.focusId=target;bb.nearTarget=null;bb.nearAttempt=-Infinity;}
     const desired=ray||pred;
     bb.desiredDirection=desired?.dir??null;
     bb.prediction=ray?'posição atual':pred?p?.source:'fora da linha reta';
@@ -14938,12 +14942,12 @@
       }
       const mudo = (S.mutedUntil || 0) - Date.now();
       if (pacote && mudo > 0) { await sleep(Math.min(5000, mudo + 100)); continue; }
-      if (AC.modo === 'bang') {bbCheck();if(AC.bb&&Date.now()<AC.bb.aimUntil){await sleep(10);continue;}}
+      if (AC.modo === 'bang') {await sleep(100);continue;} // bbLoop is the only periodic Bang Bang driver
       let ok = true;
       if (AC.modo === 'mobi') send(OUT.USE, (w) => w.int(AC.id).int(0));
       else if (AC.modo === 'andar') { const q = AC.feitos % 2 ? AC.q2 : AC.q1; send(OUT.WALK, (w) => w.int(q.x).int(q.y)); }
       else {
-        const pt = (AC.modo === 'mouse' || AC.modo === 'bang') ? MOUSE : AC.modo === 'ponto' ? AC.pontos[0] : AC.pontos[AC.idx % AC.pontos.length];
+        const pt = AC.modo === 'mouse' ? MOUSE : AC.modo === 'ponto' ? AC.pontos[0] : AC.pontos[AC.idx % AC.pontos.length];
         ok = cliqueNoJogo(pt && pt.x, pt && pt.y);
         if (ok && AC.duplo) {
           await sleep(80);
