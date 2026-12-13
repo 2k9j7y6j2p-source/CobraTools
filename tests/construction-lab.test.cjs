@@ -14,7 +14,7 @@ test('planejamento soma materiais por sprite, mesmo com estados distintos',()=>{
  assert.equal(calc(bld,2,new Map(),false)[0].missing,null);
 });
 test('espaço real inclui mobis largos e não aceita fora da planta',()=>{
- const a=src.indexOf('  function buildDimensions('),b=src.indexOf('  function buildSupply(',a);
+ const a=src.indexOf('  function buildDimensions('),b=src.indexOf('  // Transformações locais dos projetos:',a);
  const dims=new Function('buildCells',src.slice(a,b)+'\nreturn buildDimensions;')(()=>[[0,0],[1,0],[1,1]]);
  assert.deepEqual(dims({}),{w:2,h:2});
  const c=src.indexOf('  function buildFits('),d=src.indexOf('  function buildFit(',c);
