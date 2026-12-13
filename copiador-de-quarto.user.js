@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.41
+// @version      3.2.42
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.41';
+  const VERSION = '3.2.42';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -8790,7 +8790,7 @@
               <div class="dim">Radar de 10 ms + eventos de posição. Disparo imediato ao adquirir uma nova mira; repetição configurável. Jogadores aleatórios inclui aliados. Desmarque para usar apenas os nicks escolhidos.</div>
               <div class="acrow"><label><input type="checkbox" data-o="bbAim"> Mirar e prever movimentos nas 8 direções</label></div>
               <div class="act">Clique de proximidade</div>
-              <div class="acrow"><label><input type="checkbox" data-o="bbNear"> Clicar automaticamente no oponente próximo</label></div>
+              <div class="acrow"><label><input type="checkbox" data-o="bbNear"> Autoclick no chão (posição do mouse)</label></div>
               <div class="acrow">Distância <select data-o="bbRange"><option value="1">1 quadrado</option><option value="2">2 quadrados</option><option value="3">3 quadrados</option></select></div>
               <div class="acrow"><input data-o="bbCalNick" placeholder="Nick do jogador para calibrar"><button data-a="bbCal">Aprender clique</button></div>
               <div class="dim bbcalstatus">O clique tenta usar o renderizador. Se indisponível, calibre com dois jogadores diferentes.</div>
@@ -14775,7 +14775,7 @@
     return false;
   }
   function bbMouseClickTick(bb,now){
-    if(!bb.near||now-(bb.freeClickLast??-Infinity)<bb.repeat)return;
+    if(!bb.near||now<(bb.clickPauseUntil??0)||now-(bb.freeClickLast??-Infinity)<bb.repeat)return;
     bb.freeClickLast=now;
     if(cliqueNoJogo(MOUSE.x,MOUSE.y)){AC.feitos++;bb.nearClicks++;}else AC.fora++;
   }
@@ -14862,6 +14862,7 @@
     let lastRender=0;
     while(AC.on&&AC.gen===gen){
       bbCheck();
+      if(AC.on&&AC.gen===gen&&!document.hidden&&S.room.id===AC.room&&S.liberado&&!S.bloqueado&&connected()&&!bbTyping())bbMouseClickTick(AC.bb,Date.now());
       if(Date.now()-lastRender>=200){lastRender=Date.now();renderAc();}
       await sleep(10);
     }
@@ -14893,7 +14894,7 @@
     if(hovered){choice=hovered;bb.selectionMode='Prioridade do mouse';}
     else if(locked){choice=locked;bb.selectionMode='Mira fixada';}
     if(!choice){
-      bbReleaseAll();bb.target=null;bb.focusId=null;bb.turnPending=null;bb.aimUntil=0;bb.status='Nenhum alvo';bbNearClick(me,bb);bbMouseClickTick(bb,now);return;
+      bbReleaseAll();bb.target=null;bb.focusId=null;bb.turnPending=null;bb.aimUntil=0;bb.status='Nenhum alvo';return;
     }
     const {id:target,u,d:dist,ray,pred,p}=choice;
     bb.targetName=u.name||String(target);
@@ -14901,8 +14902,7 @@
     const desired=ray||pred;
     bb.desiredDirection=desired?.dir??null;
     bb.prediction=ray?'posição atual':pred?p?.source:'fora da linha reta';
-    // Selection tracks nearby avatars independently of the direction of our body.
-    bbNearClick(me,bb,target);
+    // Ground clicks are driven only by bbLoop, after checking shot alignment.
     // A predicted or approximate position may guide the turn, never the shot.
     if(!bbCanFire(me,ray,bb.turnPending)){
       bbReleaseAll();bb.target=null;
@@ -14926,7 +14926,7 @@
     if(!el){bb.status='Canvas não encontrado';return;}
     const sent=[];
     for(const k of bb.keys)if(bbPulse(el,k,bb.hold)){bb.shots++;sent.push(BB_KEYS[k].label);}
-    if(sent.length){bb.target=target;bb.last=Date.now();bb.status=sent.join(' + ')+' simulado por '+bb.hold+' ms';}
+    if(sent.length){bb.target=target;bb.last=Date.now();bb.clickPauseUntil=bb.last+Math.max(20,bb.hold);bb.status=sent.join(' + ')+' simulado por '+bb.hold+' ms';}
   }
   async function acLoop(gen) {
     while (AC.on && AC.gen === gen && Date.now() < AC.comecaEm) { // "começar depois de X s"
