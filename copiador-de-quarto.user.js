@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.37
+// @version      3.2.38
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.37';
+  const VERSION = '3.2.38';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -14521,7 +14521,7 @@
     r.querySelector('.ac-radar').hidden = !dv;
     r.querySelector('.ac-bang').hidden = modo !== 'bang';
     r.querySelector('.bbcalstatus').textContent = BB_CAL.status;
-    r.querySelector('.bbdiag').textContent = AC.bb ? `Avatares: ${AC.bb.seen||0} · alinhados: ${AC.bb.aligned||0}\nCorpo: ${AC.bb.direction??'—'} · mira: ${AC.bb.desiredDirection??'—'} · alvo: ${AC.bb.targetName||'—'}\nDisparo: ${AC.bb.fireAllowed?'AUTORIZADO':'BLOQUEADO'}\nPrevisão: ${AC.bb.prediction||'—'} · giros: ${AC.bb.turns||0}\nCtrl: ${AC.bb.status} · cliques: ${AC.bb.nearStatus||'—'}` : 'Inicie o Bang Bang para verificar.';
+    r.querySelector('.bbdiag').textContent = AC.bb ? `Avatares: ${AC.bb.seen||0} · alinhados: ${AC.bb.aligned||0}\nCorpo: ${AC.bb.direction??'—'} · mira: ${AC.bb.desiredDirection??'—'} · alvo: ${AC.bb.targetName||'—'}\nSeleção: ${AC.bb.selectionMode||'—'}\nDisparo: ${AC.bb.fireAllowed?'AUTORIZADO':'BLOQUEADO'}\nPrevisão: ${AC.bb.prediction||'—'} · giros: ${AC.bb.turns||0}\nCtrl: ${AC.bb.status} · cliques: ${AC.bb.nearStatus||'—'}` : 'Inicie o Bang Bang para verificar.';
     r.querySelector('.bbteststatus').textContent = BB_INPUT.testStatus;
     r.querySelector('[data-a="bbTestCtrl"]').disabled=AC.on;
     r.querySelector('[data-a="bbCal"]').disabled = AC.on;
@@ -14730,8 +14730,39 @@
   }
   // Nitro's ordinary avatar-click handler calls selectRoomObject with UNIT=100.
   // Only use a renderer exposed by the current page; never invent packet headers.
+  function bbEngines(){return [W.Nitro?.instance?.roomEngine,W.Nitro?.roomEngine,W.nitro?.roomEngine,W.nitro?.instance?.roomEngine,W.roomEngine].filter(Boolean);}
+  // Renderer-space rectangles already include room camera offset and zoom.
+  function bbHoverPick(candidates,point,boxes){
+    let best=null,score=Infinity;
+    for(const c of candidates){
+      const b=boxes(c.id);
+      if(!b||!(b.width>0&&b.height>0)||point.x<b.x||point.y<b.y||point.x>b.x+b.width||point.y>b.y+b.height)continue;
+      const dx=(point.x-b.x-b.width/2)/b.width,dy=(point.y-b.y-b.height/2)/b.height;
+      const rank=dx*dx+dy*dy;
+      if(rank<score){score=rank;best=c;}
+    }
+    return best;
+  }
+  function bbMouseTarget(candidates){
+    if(candidates.length<2)return null;
+    const canvas=document.elementFromPoint(MOUSE.x??-1,MOUSE.y??-1);
+    if(canvas?.tagName!=='CANVAS')return null;
+    const rect=canvas.getBoundingClientRect();
+    if(!(rect.width>0&&rect.height>0))return null;
+    for(const engine of bbEngines()){
+      try{
+        if(typeof engine.getRoomObjectBoundingRectangle!=='function'||typeof engine.getActiveRoomInstanceRenderingCanvas!=='function')continue;
+        if(engine.activeRoomId!=null&&engine.activeRoomId!==S.room.id)continue;
+        const rc=engine.getActiveRoomInstanceRenderingCanvas();
+        if(!rc||!(rc.width>0&&rc.height>0)||!Number.isInteger(rc.id))continue;
+        const point={x:(MOUSE.x-rect.left)*rc.width/rect.width,y:(MOUSE.y-rect.top)*rc.height/rect.height};
+        return bbHoverPick(candidates,point,id=>engine.getRoomObjectBoundingRectangle(S.room.id,id,100,rc.id));
+      }catch(_){}
+    }
+    return null;
+  }
   function bbNativeSelect(id){
-    const candidates=[W.Nitro?.instance?.roomEngine,W.Nitro?.roomEngine,W.nitro?.roomEngine,W.nitro?.instance?.roomEngine,W.roomEngine];
+    const candidates=bbEngines();
     for(const engine of candidates){
       if(!engine||typeof engine.getRoomObject!=='function'||typeof engine.selectRoomObject!=='function')continue;
       try{
@@ -14837,6 +14868,7 @@
     if(bb.turnPending&&me.bodySeq>bb.turnPending.seq&&me.dir===bb.turnPending.dir)bb.turnPending=null;
     const rows=(S.room.heightmap||'').split(/\r\n?|\n/),now=Date.now();
     let choice=null,score=Infinity;
+    const nearby=[];bb.selectionMode='Mais próximo';
     bb.prediction='—';
     for(const [id,u] of S.floorObs.units){
       if(id===S.floorObs.me||u.type!==1||Math.abs((u.z||0)-(me.z||0))>.6||(!bb.random&&!bb.names.has(String(u.name||'').toLowerCase())))continue;
@@ -14846,13 +14878,18 @@
       if(bbCanFire(me,ray,bb.turnPending))bb.aligned++;
       if(d>3&&!ray&&!pred)continue;
       const rank=(d<=3?0:100)+d+(ray?0:.25)+(bb.nearTarget===id?-.1:0);
-      if(rank<score){score=rank;choice={id,u,d,ray,pred,p};}
+      const candidate={id,u,d,ray,pred,p};
+      if(d<=3)nearby.push(candidate);
+      if(rank<score){score=rank;choice=candidate;}
     }
+    const hovered=bbMouseTarget(nearby);
+    if(hovered){choice=hovered;bb.selectionMode='Prioridade do mouse';}
     if(!choice){
       bbReleaseAll();bb.target=null;bb.turnPending=null;bb.aimUntil=0;bb.status='Nenhum alvo';bbNearClick(me,bb);return;
     }
     const {id:target,u,d:dist,ray,pred,p}=choice;
     bb.targetName=u.name||String(target);
+    if(bb.focusId!==target){bbReleaseAll();bb.target=null;bb.turnPending=null;bb.focusId=target;}
     const desired=ray||pred;
     bb.desiredDirection=desired?.dir??null;
     bb.prediction=ray?'posição atual':pred?p?.source:'fora da linha reta';
