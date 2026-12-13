@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.11
+// @version      3.2.12
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.11
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.11
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.12
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.12
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.11';
+  const VERSION = '3.2.12';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -941,13 +941,11 @@
   const DESTRUCTIVE_COMMANDS = new Set([':empty',':emptypets',':emptybots',':pickrare',':deletegroup',':emptyrel',':pickall',':ejectall',':eject username',':kickpets',':kickbots',':resetconfig',':blockroom']);
   function openCommandTab() {
     if (!ui || !ui.root) return;
-    ui.cntab = 'comandos';
-    ui.cnpanel.hidden = false;
-    ui.root.appendChild(ui.cnpanel);
-    const view = ui.root.querySelector('.cnview');
-    if (view) view.dataset.cntab = 'comandos';
-    ui.root.querySelectorAll('.cntabs [data-a="cnTab"]').forEach((b) =>
-      b.setAttribute('aria-selected', String(b.dataset.cntab === 'comandos')));
+    if (!S.liberado || S.bloqueado) return;
+    const panel = ui.root.querySelector('.cmdpanel');
+    if (!panel) return;
+    panel.hidden = false;
+    ui.root.appendChild(panel);
     renderCommandCatalog();
   }
   function commandKind(cmd) {
@@ -7602,8 +7600,17 @@
     }
 
     /* Cobra Clean 3.1.4 — menu compacto, espaçamento e conforto */
-    :host([data-cobra-clean="on"]) .fab:not(.fabcn) { visibility: hidden !important; pointer-events: none !important; }
+    :host([data-cobra-clean="on"]) .fab:not(.fabcn):not(.fabcmd) { visibility: hidden !important; pointer-events: none !important; }
     :host([data-cobra-clean="on"]) .fab.fabcn:not([data-movido]):not([data-colado]) { bottom: 98px !important; }
+    :host([data-cobra-clean="on"]) .fab.fabcmd:not([data-movido]):not([data-colado]) { bottom: 140px !important; }
+    .panel.cmdpanel {top:60px;width:min(480px,calc(100vw - 24px));max-height:calc(100vh - 85px);}
+    .cmdpanel .cncommands {margin-bottom:12px;overflow:auto;}
+    .cn-switch {display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;white-space:nowrap;}
+    .cn-switch input {appearance:none;width:38px;height:20px;border-radius:20px;background:#643332;border:1px solid #e28d83;position:relative;cursor:pointer;margin:0;}
+    .cn-switch input:before {content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;}
+    .cn-switch input:checked {background:#397c24;border-color:#a1ef6d;}
+    .cn-switch input:checked:before {left:20px;background:#d8ffbb;}
+    .cn-switch input:focus-visible {outline:2px solid #b6ff78;outline-offset:2px;}
     .cobra-launch, .cobra-dock { position: fixed; right: 12px; pointer-events: auto; font-family: system-ui, sans-serif; color: var(--fg); }
     .cobra-launch { bottom: 53px; min-height: 36px; border: 1px solid #609e73; border-radius: 12px; padding: 8px 14px; background: #193322; font-size: 13px; font-weight: 750; box-shadow: 0 5px 18px #0006; }
     .cobra-launch:hover, .cobra-launch[aria-expanded="true"] { background: #294d34; }
@@ -7730,7 +7737,7 @@
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 
-    /* Cobra Control 3.2.11 — cores por ferramenta */
+    /* Cobra Control 3.2.12 — cores por ferramenta */
     .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
@@ -8093,6 +8100,7 @@
       if(S.liberado&&!S.bloqueado){
         const launch=root.querySelector('.cobra-launch'),dock=root.querySelector('.cobra-dock');
         if(!document.hidden&&launch&&dock&&dock.hidden&&host.dataset.cobraClean==='on')launch.click();
+        if(!replay&&CN.modo&&!document.hidden){ui.cnpanel.hidden=false;root.appendChild(ui.cnpanel);renderCn();}
         showWelcome();
       }
     };
@@ -8165,6 +8173,7 @@
       <button class="fab fabvip" title="V.I.P (arraste para mudar de lugar)"><span class="mkon" hidden>📍 marcando · </span>👑 V.I.P <span class="n">0</span></button>
       <button class="fab fabcnmode" title="Modo construtor separado (arraste para mudar de lugar)">🧱 Modo construtor: OFF</button>
       <button class="fab fabcn" title="Ajudante de construção (arraste para mudar de lugar)">🧰 Ajudante de construção</button>
+      <button class="fab fabcmd" title="Comandos (arraste para mudar de lugar)">⌘ Comandos</button>
       <button class="fab fabrr" title="Comprar Raros: vigia o catálogo e compra o que lançar (arraste para mudar de lugar)">💎 Comprar Raros</button>
       <button class="fab fabchat" title="Chat čøbřǎ ťööłs: só quem tem o čøbřǎ ťööłs (arraste para mudar de lugar)">💬 Chat <span class="chn" hidden>0</span></button>
       <button class="fab fabac" title="Autoclick (arraste para mudar de lugar)">🖱 Autoclick <span class="acon" hidden>● ligado</span></button>
@@ -8482,12 +8491,9 @@
         </div>
       </div>
       <div class="panel cnpanel" hidden>
-        <header class="cnhead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">🧰 Ajudante de construção</span><span class="sp"></span><button class="x" data-a="cnFechar" title="Fechar">[x]</button></header>
+        <header class="cnhead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">🧰 Ajudante de construção</span><span class="sp"></span><label class="cn-switch"><input type="checkbox" role="switch" aria-label="Modo construtor" data-o="cnModo"><b class="cn-switch-state">OFF</b></label><button class="x" data-a="cnFechar" title="Fechar">[x]</button></header>
           <div class="cnview">
-            <div class="cntabs">
-              <button data-a="cnTab" data-cntab="ajudante" aria-selected="true">🧰 Ajudante</button>
-              <button data-a="cnTab" data-cntab="comandos" aria-selected="false">⌘ Comandos</button>
-            </div>
+            <div class="lvpad"><button data-a="cnOpenCommands">⌘ Abrir Comandos em janela separada</button></div>
             <div class="lvpad"><span class="dim">Mude o número e eu mando o comando no jogo por você: nada de digitar.
               Use ▲ ▼, digite o número ou as setinhas do teclado.</span></div>
             <div class="cncard cnlaunch">
@@ -8527,12 +8533,7 @@
               <div class="plwstatus dim">Movimente o mobi de parede e leve a prévia até o lugar desejado.</div>
               <div class="cnrow"><button data-a="cnWallFree">ligar / desligar</button><button data-a="cnWallCancel">cancelar prévia</button></div>
             </div>
-            <div class="cncard cncommands">
-              <div class="verdinho"><b>⌘ Comandos</b> <span class="cnbcount dim"></span></div>
-              <input class="cnbsearch" data-o="cnbSearch" placeholder="Buscar comando…" spellcheck="false">
-              <select class="cnbcat" data-o="cnbCat"><option value="">Todas as categorias</option></select>
-              <div class="cnblist"></div>
-            </div>
+
             <div class="cncard">
               <div class="verdinho"><b>▦ Preencher área / linha de mobis</b> <span class="dim">(o mesmo mobi em linha reta, no mesmo :up)</span></div>
               <div class="cnrow"><button data-a="cnAreaSel">📐 selecionar área</button>
@@ -8582,10 +8583,19 @@
             </div>
           </div>
       </div>
+      <div class="panel cmdpanel" hidden>
+        <header class="cmdhead"><span class="hd">⌘ Comandos</span><span class="sp"></span><button class="x" data-a="cnCloseCommands" title="Fechar">[x]</button></header>
+            <div class="cncard cncommands">
+              <div class="verdinho"><b>⌘ Comandos</b> <span class="cnbcount dim"></span></div>
+              <input class="cnbsearch" data-o="cnbSearch" placeholder="Buscar comando…" spellcheck="false">
+              <select class="cnbcat" data-o="cnbCat"><option value="">Todas as categorias</option></select>
+              <div class="cnblist"></div>
+            </div>
+      </div>
       <div class="panel cnmodepanel" hidden>
         <header class="cnmodehead"><span class="hd">🧱 Modo construtor</span><span class="sp"></span><button class="x" data-a="cnModeFechar" title="Fechar">[x]</button></header>
         <div class="cnmodeview">
-          <label class="chk verdinho"><input type="checkbox" data-o="cnModo"> <b>Modo construtor ligado</b></label>
+          <button data-a="cnOpenAssistant">Abrir Ajudante de construção</button>
           <div class="dim" style="margin-top:6px">Controla altura, estado, giro e compra automática sem misturar este modo com os outros menus.</div>
           <label style="display:block;margin-top:8px">Comprar ao acabar
             <input type="number" data-o="cnLote" value="50" step="1" min="0" max="500" title="0 = não comprar"> unidades
@@ -8757,6 +8767,9 @@
       if (!ui.cnpanel.hidden) root.appendChild(ui.cnpanel); // fica por cima do painel do copiador
       renderCn();
     });
+    const fabcmd = $('.fabcmd'), cmdpanel = $('.cmdpanel');
+    fabcmd.addEventListener('click', () => { if (fabcmd.__arrastou) { fabcmd.__arrastou = false; return; } if (!cmdpanel.hidden) cmdpanel.hidden = true; else openCommandTab(); });
+    for (const t of ['keydown','keyup','keypress']) cmdpanel.addEventListener(t, e => e.stopPropagation());
     ui.fabcnmode.addEventListener('click', () => {
       if (ui.fabcnmode.__arrastou) { ui.fabcnmode.__arrastou = false; return; }
       ui.cnmodepanel.hidden = !ui.cnmodepanel.hidden;
@@ -9029,6 +9042,8 @@
 
     makeDraggable(ui.panel, $('header'), 'copiador');
     makeDraggable(ui.cnpanel, $('.cnhead'), 'ajudante');
+    makeDraggable(cmdpanel, $('.cmdhead'), 'comandos');
+    makeDraggable(fabcmd, fabcmd, 'b-comandos', true);
     makeDraggable(ui.rrpanel, $('.rrhead'), 'raros');
     makeDraggable(ui.vippanel, $('.viphead'), 'vip');
     makeDraggable(ui.chatpanel, $('.chathead'), 'chat');
@@ -9592,6 +9607,9 @@
     }
     if (a === 'close') { ui.panel.hidden = true; return; }
     if (a === 'cnFechar') { ui.cnpanel.hidden = true; return; }
+    if (a === 'cnOpenCommands') { openCommandTab(); return; }
+    if (a === 'cnCloseCommands') { ui.root.querySelector('.cmdpanel').hidden = true; return; }
+    if (a === 'cnOpenAssistant') { ui.cnmodepanel.hidden = true; ui.cnpanel.hidden = false; ui.root.appendChild(ui.cnpanel); renderCn(); return; }
     if (a === 'cnPrevNao') { npEsquece(); return; }
     if (a === 'cnGiraMobi') { if (NP.sel != null) npGiraMobi(NP.sel); return; }
     if (a === 'cnGiraFecha') { npSelFecha(); return; }
@@ -12581,6 +12599,7 @@
     ui.root.querySelectorAll('.cntabs [data-a="cnTab"]').forEach((b) =>
       b.setAttribute('aria-selected', String(b.dataset.cntab === (ui.cntab || 'ajudante'))));
     $('[data-o="cnModo"]').checked = CN.modo;
+    $('.cn-switch-state').textContent = CN.modo ? 'ON' : 'OFF';
     { const l = $('[data-o="cnLote"]'); if (l && ui.root.activeElement !== l) l.value = CNC_LOTE; }
     $('[data-o="cnEmCima"]').checked = CN.emCima;
     $('[data-o="cnMesma"]').checked = CN.mesma;
@@ -15448,7 +15467,7 @@
     if (ui.fabrr.hidden) ui.rrpanel.hidden = true;
     // botões empilhados de baixo para cima, só os que aparecem (quem foi arrastado fica onde a pessoa pôs)
     let alto = 96;
-    for (const b of [ui.fab, ui.fabcn, ui.fabcnmode, ui.fabw, ui.fabrr, ui.fabchat, ui.fabac, ui.fabgame, ui.fabrv]) {
+    for (const b of [ui.fab, ui.fabcn, ui.fabcnmode, ui.fabw, ui.fabrr, ui.fabchat, ui.fabac, ui.fabgame, ui.fabrv, ui.root.querySelector('.fabcmd')]) {
       if (b.hidden || b.dataset.colado) continue;
       if (!b.dataset.movido) b.style.bottom = alto + 'px';
       alto += 38;
