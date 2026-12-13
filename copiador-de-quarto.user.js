@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.25
+// @version      3.2.26
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.25';
+  const VERSION = '3.2.26';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -8774,7 +8774,14 @@
             <label class="acop"><input type="radio" name="acModo" value="desviar"> 🏃 Atravessar sem tocar nos obstáculos móveis</label>
             <div class="dim ac-radar">Radar de 15 quadrados · aprendizado de 3 minutos · previsão de 300 ms. Use apenas em quartos que permitem automação.</div>
             <label class="acop"><input type="radio" name="acModo" value="bang"> 🎯 Bang Bang</label>
-            <div class="dim ac-bang" hidden>Continua clicando no cursor. Envia Ctrl ao detectar outro avatar alinhado à frente (até 15 quadrados). Use apenas em quartos que permitem automação.</div>
+            <div class="ac-bang cncard" hidden>
+              <div class="act">🎯 Bang Bang · teclas de disparo</div>
+              <div class="dim">Continua clicando no cursor. Dispara somente na direção em que seu avatar está mirando, com outro avatar alinhado (até 15 quadrados). Use apenas em quartos que permitem automação.</div>
+              <div class="acrow"><label><input type="checkbox" name="bbKey" value="ctrl"> Ctrl</label><label><input type="checkbox" name="bbKey" value="alt"> Alt</label><label><input type="checkbox" name="bbKey" value="space"> Espaço</label><label><input type="checkbox" name="bbKey" value="shift"> Shift</label></div>
+              <div class="acrow">Repetir a cada <select data-o="bbRepeat"><option value="150">150 ms</option><option value="200">200 ms</option><option value="300">300 ms</option><option value="500">500 ms</option></select></div>
+              <div class="acrow">Oponentes <input type="text" data-o="bbNames" placeholder="Nicks separados por vírgula"></div>
+              <div class="dim">Sem nicks, qualquer outro jogador alinhado pode ser detectado. Marque apenas teclas usadas pelo jogo.</div>
+            </div>
             <div class="actions acpts"><button data-a="autoMarcar">📍 marcar no jogo</button><button class="primary" data-a="autoPronto" hidden>✓ pronto</button><button data-a="autoLimpar">limpar pontos</button><span class="acptsinfo dim"></span></div>
           </div>
           <div class="cncard">
@@ -14278,7 +14285,7 @@
   const AC_TELA = (modo) => modo === 'mouse' || modo === 'ponto' || modo === 'seq' || modo === 'bang'; // cliques na tela (os outros vão como pacote)
   const acMin = (modo, duplo) => (AC_TELA(modo) ? (duplo ? 400 : 300) : 500);
   const AC_CFG_KEY = 'copiadorDeQuarto.autoclick.v1';
-  const AC_CFG = Object.assign({ modo: 'mouse', duplo: false, valor: 1, unidade: 's', vezes: 0, limite: 0, espera: 3 }, store.get(AC_CFG_KEY) || {});
+  const AC_CFG = Object.assign({ modo: 'mouse', duplo: false, valor: 1, unidade: 's', vezes: 0, limite: 0, espera: 3, bbKeys: ['ctrl','alt'], bbRepeat: 200, bbNames: '' }, store.get(AC_CFG_KEY) || {});
   const acMsDoCfg = (c) => Math.round(Number(c.valor) * (c.unidade === 'ms' ? 1 : c.unidade === 'min' ? 60000 : 1000));
   const acMarcando = () => AC.pick === 'ponto' || AC.pick === 'marcar1' || AC.pick === 'marcarN';
   const acSeg = (ms) => (ms >= 60000 && ms % 60000 === 0 ? `${ms / 60000} min` : ms < 1000 ? `${ms} ms` : `${cnFmt(ms / 1000)} s`);
@@ -14349,6 +14356,7 @@
   function acConfigura(modo, ms, vezes, extra = {}) {
     if (!AC_MODOS[modo]) throw new Error('escolha onde clicar');
     if (!connected() || S.room.id == null || !S.liberado || S.bloqueado) throw new Error('entre num quarto primeiro');
+    if (modo === 'bang' && !(Array.isArray(AC_CFG.bbKeys)&&AC_CFG.bbKeys.some(k=>Object.hasOwn(BB_KEYS,k)))) throw new Error('selecione pelo menos uma tecla de disparo');
     if (modo === 'seq' && !AC.pontos.length) throw new Error('marque os pontos da sequência primeiro (📍 marcar no jogo)');
     acPara(null);
     AC.modo = modo;
@@ -14424,6 +14432,9 @@
     r.querySelector('[data-o="acVezes"]').value = c.vezes;
     r.querySelector('[data-o="acLimite"]').value = c.limite;
     r.querySelector('[data-o="acEspera"]').value = c.espera;
+    r.querySelectorAll('input[name="bbKey"]').forEach(i=>{i.checked=(Array.isArray(c.bbKeys)?c.bbKeys:['ctrl','alt']).includes(i.value);});
+    r.querySelector('[data-o="bbRepeat"]').value = String([150,200,300,500].includes(+c.bbRepeat)?+c.bbRepeat:200);
+    r.querySelector('[data-o="bbNames"]').value = String(c.bbNames||'');
   }
   function acLeCampos() {
     if (!ui || !ui.acpanel) return;
@@ -14438,6 +14449,9 @@
       vezes: Math.round(num('[data-o="acVezes"]', 0, 0, 100000)),
       limite: num('[data-o="acLimite"]', 0, 0, 600),
       espera: num('[data-o="acEspera"]', 0, 0, 30),
+      bbKeys: Array.from(r.querySelectorAll('input[name="bbKey"]:checked'),i=>i.value),
+      bbRepeat: +r.querySelector('[data-o="bbRepeat"]').value || 200,
+      bbNames: r.querySelector('[data-o="bbNames"]').value.trim(),
     });
     store.set(AC_CFG_KEY, AC_CFG);
     renderAc();
@@ -14499,7 +14513,7 @@
             `${d.passos} ${d.passos === 1 ? 'passo confirmado' : 'passos confirmados'}` + (d.voltas ? ` · voltou ao começo ${d.voltas}×` : '') + (d.status ? ' · '+d.status : '') + (d.ameaca!=null ? ' · risco em '+d.ameaca.toFixed(1)+'s' : '')
           : `▶ ${AC_MODOS[AC.modo]}: ${conta}, a cada ${acSeg(AC.ms)}` + (AC.fora ? ` · ${AC.fora} fora do quarto` : '');
     }
-    if(AC.modo==='bang'&&AC.bb)t += ' · Ctrl enviados: '+AC.bb.shots+' · '+AC.bb.status;
+    if(AC.modo==='bang'&&AC.bb)t += ' · teclas enviadas: '+AC.bb.shots+' · '+AC.bb.status;
     if(!AC.on&&AC.modo==='desviar'&&AC.dv)t += ' · móveis no radar: '+AC.dv.mexendo;
     st.textContent = t;
     st.classList.toggle('on', AC.on);
@@ -14543,7 +14557,10 @@
     AC.comecaEm = Date.now() + ((AC.modo === 'desviar' || AC.modo === 'bang') ? 0 : AC.espera * 1000);
     AC.inicio = AC.comecaEm;
     AC.msg = '';
-    AC.bb = { shots: 0, target: null, last: -Infinity, status: 'Aguardando alinhamento' };
+    AC.bb = { shots: 0, target: null, last: -Infinity, status: 'Aguardando alinhamento',
+      keys: (Array.isArray(AC_CFG.bbKeys)?AC_CFG.bbKeys:['ctrl','alt']).filter(k=>Object.hasOwn(BB_KEYS,k)),
+      repeat: [150,200,300,500].includes(+AC_CFG.bbRepeat)?+AC_CFG.bbRepeat:200,
+      names: new Set(String(AC_CFG.bbNames||'').split(',').map(n=>n.trim().toLowerCase()).filter(Boolean)) };
     const gen = ++AC.gen;
     if (AC.modo === 'mobi') {
       const o = S.floor.get(AC.id);
@@ -14555,6 +14572,7 @@
       acAviso(`🏃 Atravessando até x=${AC.dest.x} y=${AC.dest.y}, desviando dos mobis que se mexem. Esc ou F8 para parar.`);
     }
     renderAc();
+    if(AC.modo==='bang')bbLoop(gen).catch(e=>{if(AC.gen===gen)acPara(e.message);});
     (AC.modo === 'colorindo' ? colorLoop(gen) : AC.modo === 'desviar' ? dvLoop(gen) : acLoop(gen)).catch((e) => { if (AC.gen === gen) acPara(e.message); });
   }
   function acPara(motivo) {
@@ -14589,6 +14607,18 @@
   // Bang Bang: reação ao pacote de posição, independente do intervalo dos cliques.
   // Direções Nitro: N, NE, E, SE, S, SW, W, NW.
   const BB_DIRS=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
+  const BB_KEYS={
+    ctrl:{key:'Control',code:'ControlLeft',keyCode:17,modifier:'ctrlKey',location:1,label:'Ctrl'},
+    alt:{key:'Alt',code:'AltLeft',keyCode:18,modifier:'altKey',location:1,label:'Alt'},
+    space:{key:' ',code:'Space',keyCode:32,location:0,label:'Espaço'},
+    shift:{key:'Shift',code:'ShiftLeft',keyCode:16,modifier:'shiftKey',location:1,label:'Shift'}
+  };
+  async function bbLoop(gen){
+    while(AC.on&&AC.gen===gen){
+      bbCheck();
+      await sleep(35);
+    }
+  }
   function bbCheck(){
     if(!AC.on||AC.modo!=='bang'||!AC.bb||Date.now()<AC.comecaEm||document.hidden||S.room.id!==AC.room||!S.liberado||S.bloqueado||!connected())return;
     const me=S.floorObs.units.get(S.floorObs.me),bb=AC.bb;
@@ -14600,6 +14630,7 @@
     let target=null,dist=Infinity;
     for(const [id,u] of S.floorObs.units){
       if(id===S.floorObs.me||u.type!==1||Math.abs((u.z||0)-(me.z||0))>0.6)continue;
+      if(bb.names.size&&!bb.names.has(String(u.name||'').toLowerCase()))continue;
       const x=u.x-me.x,y=u.y-me.y,n=x*dx+y*dy,d=Math.max(Math.abs(x),Math.abs(y));
       if(n<=0||x*dy!==y*dx||d>15||d>=dist)continue;
       let clear=true;
@@ -14608,14 +14639,17 @@
     }
     if(target==null){bb.target=null;bb.status='Aguardando alinhamento';return;}
     bb.status='Avatar alinhado';
-    if(bb.target===target||Date.now()-bb.last<200)return;
+    if(Date.now()-bb.last<bb.repeat)return;
     const el=document.elementFromPoint(MOUSE.x??-1,MOUSE.y??-1);
     if(!el||el.tagName!=='CANVAS')return;
     bb.target=target;bb.last=Date.now();
-    const opts={key:'Control',code:'ControlLeft',keyCode:17,which:17,bubbles:true,cancelable:true,composed:true,location:1};
-    el.dispatchEvent(new W.KeyboardEvent('keydown',{...opts,ctrlKey:true}));
-    el.dispatchEvent(new W.KeyboardEvent('keyup',{...opts,ctrlKey:false}));
-    bb.shots++;bb.status='Ctrl enviado';
+    for(const k of bb.keys){
+      const def=BB_KEYS[k],opts={key:def.key,code:def.code,keyCode:def.keyCode,which:def.keyCode,bubbles:true,cancelable:true,composed:true,location:def.location};
+      el.dispatchEvent(new W.KeyboardEvent('keydown',{...opts,...(def.modifier?{[def.modifier]:true}:{})}));
+      el.dispatchEvent(new W.KeyboardEvent('keyup',{...opts,...(def.modifier?{[def.modifier]:false}:{})}));
+      bb.shots++;
+    }
+    bb.status=bb.keys.map(k=>BB_KEYS[k].label).join(' + ')+' enviados';
   }
   async function acLoop(gen) {
     while (AC.on && AC.gen === gen && Date.now() < AC.comecaEm) { // "começar depois de X s"
