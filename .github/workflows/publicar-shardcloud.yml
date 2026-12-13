@@ -44,10 +44,10 @@ jobs:
           sys.path.insert(0, ".github/scripts")
           from publicar_shardcloud import verify_portal_html
           source = Path("index.html").read_bytes()
-          assert b'ComandosFixos-2026.12.13-r9' in source
+          assert b'ChatLimpo-2026.12.13-r10' in source
           verify_portal_html(source, source)
           verify_portal_html(source, source.replace(b"</body>", b'<script src="https://static.cloudflareinsights.com/beacon.min.js"></script></body>'))
-          for invalid in (source.replace(b'ComandosFixos-2026.12.13-r9', b'desenvolvimento'), source.replace(b'Baixar para Mac', b'Download antigo'), source.replace(b'CobraTools-macOS-universal.zip', b'old.zip')):
+          for invalid in (source.replace(b'ChatLimpo-2026.12.13-r10', b'desenvolvimento'), source.replace(b'Baixar para Mac', b'Download antigo'), source.replace(b'CobraTools-macOS-universal.zip', b'old.zip')):
               assert invalid != source
               try:
                   verify_portal_html(source, invalid)

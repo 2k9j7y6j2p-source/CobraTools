@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.58
+// @version      3.2.59
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.58';
+  const VERSION = '3.2.59';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -8344,6 +8344,11 @@
     :root[data-cobra-native="on"] :is(.nitro-group-information-standalone,.nitro-group-information,[class*="nitro-group-info"],.nitro-inventory) :is(.fw-bold,.group-description,.text-black,.text-dark,.text-truncate,[class*="furniture-name"],[class*="furni-name"]) {color:#fff!important;background:#232629!important;}
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console,.nitro-context-menu) :is(button,.btn):not(.btn-primary):not(.nitro-card-header-close):not([aria-pressed="true"]):not([aria-selected="true"]) {background:#232629!important;color:#fff!important;box-shadow:none!important;}
     :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,#toolbar-friend-bar-container) :is(.navigation-item,.toolbar-item,.friend-bar-item,.friend-item) {background-color:#232629!important;}
+    /* Chat público: remove apenas o friso branco decorativo nativo sobre a caixa de digitação. */
+    :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container)::before {content:none!important;display:none!important;}
+    :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container) :is(.input-sizer,.chat-input) {background:transparent!important;border:0!important;box-shadow:none!important;}
+    :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container) :is(.chat-input,input,textarea):focus-visible {outline:none!important;box-shadow:none!important;}
+    :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container):focus-within {border-color:#b6ed79!important;}
 
 
 `;
