@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.73
+// @version      3.2.74
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.73';
+  const VERSION = '3.2.74';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -6618,7 +6618,64 @@
   const BUILDS_KEY = 'copiadorDeQuarto.construcoes.v1';
   const BUILDS = { list: store.get(BUILDS_KEY) || [], rec: null, sel: null, pick: null, copies: 1,
     place: { n: 1, dir: 'x', gap: 0, buy: false }, gen:{kind:'stairs',w:3,h:6,step:0.5,levels:4,material:0}, queue: [] };
-  const saveBuilds = () => { store.set(BUILDS_KEY, BUILDS.list.slice(-50)); scheduleRender(); };
+  if(!Array.isArray(BUILDS.list))BUILDS.list=[];
+  BUILDS.legacy=BUILDS.list.map(b=>({...b}));
+  // Mantém a lista antiga como fonte inicial. A primeira gravação confirmada
+  // cria a lista no IndexedDB. Nunca apaga projetos para liberar espaço.
+  const buildStorage={pending:new Map(),busy:false,loading:true,failed:false};
+  function buildDbOpen(){
+    return new Promise((resolve,reject)=>{
+      let expired=false;
+      const timer=setTimeout(()=>{expired=true;reject(Error('Armazenamento indisponível.'));},6000);
+      idb().then(db=>{clearTimeout(timer);if(expired)db.close();else resolve(db);},e=>{clearTimeout(timer);reject(e);});
+    });
+  }
+  function mergeBuilds(previous,changes){
+    if(previous!==undefined&&!Array.isArray(previous))throw Error('Lista de projetos inválida.');
+    const list=new Map((previous??BUILDS.legacy).map(b=>[b.id,b]));
+    for(const [id,b] of changes)if(b===null)list.delete(id);else list.set(id,b);
+    return [...list.values()];
+  }
+  async function buildTransaction(changes){
+    const db=await buildDbOpen();
+    try{
+      return await new Promise((resolve,reject)=>{
+        const tx=db.transaction(IDB_STORE,changes.size?'readwrite':'readonly');
+        const table=tx.objectStore(IDB_STORE),req=table.get(BUILDS_KEY);
+        let list;
+        tx.oncomplete=()=>resolve(list);
+        tx.onabort=()=>reject(tx.error||Error('Gravação interrompida.'));
+        req.onsuccess=()=>{
+          try{
+            list=mergeBuilds(req.result,changes);
+            if(changes.size)table.put(list,BUILDS_KEY);
+          }catch(e){tx.abort();reject(e);}
+        };
+      });
+    }finally{db.close();}
+  }
+  async function saveBuilds(project,removedId){
+    const state=buildStorage;
+    if(project)state.pending.set(project.id,{...project});
+    if(removedId!=null)state.pending.set(removedId,null);
+    if(state.busy)return;
+    state.busy=true;state.failed=false;scheduleRender();
+    try{
+      do{
+        const batch=new Map(state.pending);
+        const list=await buildTransaction(batch);
+        for(const [id,b] of batch)if(state.pending.get(id)===b)state.pending.delete(id);
+        BUILDS.list=mergeBuilds(list,state.pending);
+        if(batch.size&&!state.pending.size)toast('Alterações salvas no navegador.');
+      }while(state.pending.size);
+    }catch(e){
+      state.failed=true;
+      if(state.pending.size)toast('Alterações só nesta aba. Tente salvar de novo ou baixe o projeto antes de sair.',true,7000);
+    }finally{
+      state.loading=false;state.busy=false;scheduleRender();
+    }
+  }
+
   const floorAt = (x, y) => { const o = tileObs(x, y); return o.void || o.level == null ? 0 : o.level; };
 
   function buildRecStart() {
@@ -6640,12 +6697,12 @@
       return { name: n.name, classname: n.classname, spriteId: o.spriteId, dx: o.x - x0, dy: o.y - y0,
         rz: round(o.z - floorAt(o.x, o.y)), rot: o.rot, state: o.state || '', height: o.height };
     });
-    const b = { id: Date.now(), name: `Construção ${BUILDS.list.length + 1}`, items, at: new Date().toISOString() };
+    const b = { id: Math.max(Date.now(),...BUILDS.list.map(x=>+x.id+1||0)), name: `Construção ${BUILDS.list.length + 1}`, items, at: new Date().toISOString() };
     Object.assign(b,buildDimensions(b));
     BUILDS.list.push(b);
     BUILDS.sel = b.id;
-    saveBuilds();
-    pasteLog(`Construção: guardei “${b.name}” com ${pl(items.length, 'mobi', 'mobis')} (${b.w}×${b.h})`);
+    saveBuilds(b);
+    pasteLog(`Construção: gravei “${b.name}” com ${pl(items.length, 'mobi', 'mobis')} (${b.w}×${b.h})`);
     return b;
   }
 
@@ -6775,12 +6832,11 @@
   }
   function buildSaveVariant(source,suffix,variant){
     if(!variant.items.length)throw Error('Projeto vazio.');
-    if(BUILDS.list.length>=50)throw Error('Biblioteca cheia (50 projetos). Apague um projeto antes de salvar outro.');
+    if(buildStorage.loading)throw Error('Aguarde a leitura dos projetos e tente salvar novamente.');
     const id=Math.max(Date.now(),...BUILDS.list.map(b=>Number(b.id)+1||0));
     const b={id,name:(source.name.slice(0,24)+' · '+suffix).slice(0,40),at:new Date().toISOString(),...variant};
-    if(!store.set(BUILDS_KEY,[...BUILDS.list,b]))throw Error('Sem espaço no navegador para salvar o projeto.');
-    BUILDS.list.push(b);BUILDS.sel=id;BUILDS.pick=null;scheduleRender();renderBuild();
-    toast('Projeto salvo: '+b.name+' · '+b.items.length+' mobis. Nada foi colocado.');
+    BUILDS.list.push(b);BUILDS.sel=id;BUILDS.pick=null;saveBuilds(b);renderBuild();
+    toast('Projeto criado: '+b.name+' · '+b.items.length+' mobis. Nada foi colocado.');
   }
   // Pixel Art. A imagem fica na memória da página e só os mobis entram no projeto.
   const PIXEL = { image:null, grid:null, choices:[], materials:[], owner:null, busy:false, token:0 };
@@ -9580,6 +9636,7 @@
           <div class="lvpad"><b>Aprender uma construção</b> <span class="dim">Clique em <b>Iniciar</b>, monte no quarto do seu jeito e clique em
             <b>Parar</b>: eu guardo cada mobi seu que apareceu (item, quantidade, posição, giro e altura).</span></div>
           <div class="actions"><button class="primary" data-a="bRec">● Iniciar</button><span class="brec"></span></div>
+          <div class="bstorage lvpad" role="status" hidden></div>
           <div class="blist lvpad"></div>
           <div class="bsel lvbox"></div>
         </div>
@@ -11702,23 +11759,32 @@
     }
     if (a === 'bRec') {
       try {
-        if (BUILDS.rec) { const b = buildRecStop(); toast(`Guardei “${b.name}”: ${pl(b.items.length, 'mobi', 'mobis')}`); }
+        if (BUILDS.rec) { const b = buildRecStop(); toast(`Gravei “${b.name}”: ${pl(b.items.length, 'mobi', 'mobis')}`); }
         else { buildRecStart(); toast('Gravando: monte a construção e clique em Parar'); }
       } catch (e) { toast('Erro: ' + e.message, true); }
       renderBuild();
+      return;
+    }
+    if(a==='bRetry'){await saveBuilds();renderBuild();return;}
+    if(a==='bBackup'){
+      const b=BUILDS.list.find(x=>x.id===BUILDS.sel);
+      if(!b)throw Error('Selecione uma construção.');
+      const data=buildAsCopy(b,null,null);
+      data.room.heightmap=null;
+      download('CobraTools-'+b.id+'.json',JSON.stringify(data),'application/json');
       return;
     }
     if (a === 'bSel') { BUILDS.sel = +el.dataset.id; BUILDS.copies = 1; BUILDS.gen.material=0; renderBuild(); return; }
     if (a === 'bRen') {
       const b = BUILDS.list.find((k) => k.id === +el.dataset.id);
       const name = b && W.prompt('Nome da construção:', b.name);
-      if (b && name && name.trim()) { b.name = name.trim().slice(0, 40); saveBuilds(); }
+      if (b && name && name.trim()) { b.name = name.trim().slice(0, 40); saveBuilds(b); }
       renderBuild();
       return;
     }
     if (a === 'bDel') {
       const i = BUILDS.list.findIndex((k) => k.id === +el.dataset.id);
-      if (i >= 0 && W.confirm(`Apagar “${BUILDS.list[i].name}”?`)) { BUILDS.list.splice(i, 1); saveBuilds(); }
+      if (i >= 0 && W.confirm(`Apagar “${BUILDS.list[i].name}”?`)) { BUILDS.list.splice(i, 1); saveBuilds(null,+el.dataset.id); }
       renderBuild();
       return;
     }
@@ -12138,6 +12204,11 @@
     brec.className = 'brec' + (r ? ' on' : '');
     brec.innerHTML = r ? `gravando… <b>${[...S.floor.values()].filter((o) => !r.base.has(o.id) && isMine(o)).length}</b> mobis novos até agora`
       : '<span class="dim">só mobis de chão; os seus</span>';
+    const state=buildStorage,notice=$('.bstorage');
+    notice.hidden=!state.busy&&!state.failed;
+    if(!notice.hidden)notice.innerHTML=state.failed
+      ? '<span class="warn">'+(state.pending.size?'Alterações só nesta aba. Baixe uma cópia antes de sair.':'Não foi possível ler todos os projetos deste navegador.')+'</span> <button data-a="bRetry">Tentar novamente</button>'
+      : state.loading?'Lendo projetos…':'Salvando alterações…';
     $('.blist').innerHTML = !BUILDS.list.length ? '<span class="dim">nenhuma construção ainda</span>'
       : BUILDS.list.map((b) => `<div class="bi${b.id === BUILDS.sel ? ' on' : ''}"><b>${esc(b.name)}</b>` +
         `<span class="dim">${pl(b.items.length, 'mobi', 'mobis')} · ${b.w}×${b.h}</span><span class="sp"></span>` +
@@ -12157,6 +12228,7 @@
     if(materials.length&&!materials.some(m=>m.i===g.material))g.material=materials[0].i;
     const genOptions=Object.entries({stairs:'Escada',platform:'Plataforma',wall:'Parede',pillar:'Pilar',outline:'Contorno'}).map(([k,v])=>'<option value="'+k+'"'+(g.kind===k?' selected':'')+'>'+v+'</option>').join('');
     sel.innerHTML = `<div><b>${esc(b.name)}</b> <span class="dim">${dims.w}×${dims.h} quadrados · ${pl(b.items.length, 'mobi', 'mobis')}</span></div>` +
+      '<button data-a="bBackup">Baixar projeto JSON</button> <span class="dim">Para usar a cópia, abra o arquivo na aba Colar.</span>'+
       buildPlanHtml(b)+
       `<div class="cnr-point"><b>Transformar projeto</b><div class="opts">${[['r90','↻ 90°'],['r180','180°'],['r270','270°'],['mx','Espelho X'],['my','Espelho Y']].map(([mode,label])=>'<button data-a="bTransform" data-mode="'+mode+'">'+label+'</button>').join('')}</div><div class="dim">Salva uma cópia. Espelhos alteram as posições e preservam o giro dos mobis.</div></div>`+
       `<div class="cnr-point"><b>Gerador de estruturas</b><div class="opts"><select data-o="bGenKind">${genOptions}</select><select data-o="bGenMaterial">${materials.map(({it,i})=>'<option value="'+i+'"'+(g.material===i?' selected':'')+'>'+esc(describe('floor',it).name)+'</option>').join('')}</select></div>`+
@@ -12930,6 +13002,7 @@
   }
   loadWcopies();
   loadCatalogIdb();
+  saveBuilds();
   function wcopyStart() {
     if (!S.wcopy) { toast('Copie as pilhas primeiro (no quarto que tem os wired)', true); return; }
     if (S.room.id == null) { toast('Entre no seu quarto primeiro', true); return; }
