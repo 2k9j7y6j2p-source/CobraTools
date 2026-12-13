@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.49
+// @version      3.2.50
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.24
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.24
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.49';
+  const VERSION = '3.2.50';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -3336,6 +3336,7 @@
         max = Math.max(max, h);
       }
     }
+    if (!tiles) return null; // mapa vazio ou sem níveis válidos
     return { w: Math.max(...rows.map((r) => r.length)), h: rows.length, tiles, min, max };
   }
 
@@ -5836,6 +5837,7 @@
       return true;
     }
     const info = planInfo(map);
+    if (!info) throw new Error('A planta não contém quadrados de piso válidos. Guarde novamente a cópia do quarto.');
     const extra = opts.build ? planRows(target).join('').split('').filter((c, i) => c !== 'x' && planRows(src.heightmap).join('')[i] === 'x').length : 0;
     if (!opts.confirmed && !ctx.confirm(`Mudar a planta do quarto ${S.room.id} para a do quarto copiado ` +
       `(${info.w}×${info.h}, níveis ${info.min} a ${info.max})?` +
