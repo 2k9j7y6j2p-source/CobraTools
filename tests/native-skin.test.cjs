@@ -7,8 +7,9 @@ const start=src.indexOf('  const COBRA_NATIVE_KEY='),end=src.indexOf('  // Intro
 assert.ok(start>=0&&end>start);
 function setup(){
   const attrs={},els={},saved={},S={liberado:true,bloqueado:false};
-  const root={setAttribute(k,v){attrs[k]=v},removeAttribute(k){delete attrs[k]},getAttribute(k){return attrs[k]??null},appendChild(e){els[e.id]=e}};
-  const document={documentElement:root,head:root,getElementById:id=>els[id],createElement:()=>({}),querySelectorAll:s=>s==='.nitro-card'?[{}]:[]};
+  const root={dataset:{},setAttribute(k,v){attrs[k]=v},removeAttribute(k){delete attrs[k]},getAttribute(k){return attrs[k]??null},appendChild(e){els[e.id]=e}};
+  const card={querySelector:()=>null,matches:()=>false,hasAttribute:()=>false};
+  const document={documentElement:root,head:root,getElementById:id=>els[id],createElement:()=>({dataset:{}}),querySelectorAll:s=>s==='.nitro-card'?[card]:[]};
   const api=new Function('document','store','S','VERSION','ui','entryIntroReady',src.slice(start,end)+'\nreturn {sync:cobraNativeSync,set:cobraNativeSet,report:cobraNativeReport,ready:v=>{entryIntroReady=v},css:COBRA_NATIVE_CSS};')(document,{get:k=>saved[k],set:(k,v)=>saved[k]=v},S,'3.2.5',{host:{dataset:{cobraIntro:'pending'}}},false);
   return {api,attrs,els,S};
 }
