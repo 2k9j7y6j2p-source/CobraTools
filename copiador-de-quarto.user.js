@@ -5998,7 +5998,7 @@
   }
   async function cobraFloorMax(undo = false) {
     requireFloor();
-    if (!connected() || !sessionIdentitySeen || !S.liberado || S.bloqueado ||
+    if (!connected() || !sessionIdentitySeen || !S.liberado || S.bloqueado || S.nivel !== 'total' ||
         S.room.id == null || !ownsRoom(roomInfoNow())) throw new Error('Entre no seu próprio quarto com a identidade confirmada.');
     if (floorMaxBusy || cobraOpsState().length) throw new Error('Encerre as outras atividades antes de alterar o floor.');
     const { id, heightmap, door, thickness, wallHeight, planDerived } = S.room;
@@ -8213,6 +8213,10 @@
     /* Normal até a entrada: nem menus focáveis nem cliques invisíveis. Só o mascote fica acima do jogo. */
     :host([data-cobra-intro="pending"]) :is(.cobra-launch,.cobra-dock,.fab,.panel,.negprev,.iapanel,.iabar,.toast),
     :host([data-cobra-intro="playing"]) :is(.cobra-launch,.cobra-dock,.fab,.panel,.negprev,.iapanel,.iabar,.toast) { display:none!important; }
+    .floormaxbox { padding:12px; line-height:1.5; border:1px solid var(--cb-line); background:var(--cb-surface); color:var(--cb-ink); }
+    .floormaxbox > b { display:block; font-size:15px; color:var(--cb-ink); }
+    .floormax-actions { display:flex; flex-wrap:wrap; gap:8px; margin:9px 0; }
+    .floormax-actions button { min-height:34px; font-size:13px; white-space:normal; }
     /* Legibilidade das cinco abas Wired, sem mudar o tema escolhido. */
     .panel.wpanel { width:min(680px, calc(100vw - 24px)); font-size:14px; line-height:1.5; min-height:0; }
     .wpanel :is(.wguia,.wmview,.aprview,.wperg) { min-height:0; overflow-y:auto; overflow-x:hidden; scrollbar-color:var(--cb-border) var(--cb-bg); }
@@ -10653,6 +10657,13 @@
       if (!map) { toast('A cópia não tem esse código', true); return; }
       const txt = planRows(map).join('\n');
       toast((await copy(txt)) ? (a === 'copyBuild' ? 'Código para montar copiado: cole no Importar do editor de planta' : 'Floor do quarto copiado: cole no Importar depois de colar os mobis') : 'Não consegui copiar', false);
+      return;
+    }
+    if (a === 'floorMaxApply' || a === 'floorMaxUndo') {
+      if (S.nivel !== 'total') { toast('Esta ferramenta exige VIP completo', true); return; }
+      try {
+        await cobraFloorMax(a === 'floorMaxUndo');
+      } finally { render(); }
       return;
     }
     if (a === 'planCode') {
@@ -16552,7 +16563,18 @@
       return `<span class="warn">${pl(n, 'quadrado diferente', 'quadrados diferentes')} da cópia.</span>` +
         ''; // o floor você importa na mão (o plugin não aplica planta)
     })();
-    return `<div class="plans">${box('Cópia', 'copy', cp && cp.heightmap, cp && (cp.door || guessDoor(cp.heightmap)))}` +
+    const mine = S.liberado && !S.bloqueado && S.nivel === 'total' && canFloor() &&
+      connected() && sessionIdentitySeen && ownsRoom(roomInfoNow());
+    const ready = mine && cur.id != null && cur.heightmap && !cur.planDerived && cur.door && cur.thickness &&
+      Number.isFinite(cur.wallHeight) && !floorMaxBusy;
+    const atMax = samePlan(cur.heightmap, floorMaxMap());
+    const backup = mine && cur.id != null && store.get('copiadorDeQuarto.floorMaxBackup.v1.' + S.me.id + '.' + cur.id);
+    const controls = `<div class="planbar floorbox floormaxbox"><b>🗺 Floor Max — 64 × 64</b>
+      <div class="dim">4.096 quadrados, altura 0. Aplica o piso completo neste quarto e guarda a planta anterior.</div>
+      <div class="floormax-actions"><button class="primary" data-a="floorMaxApply"${ready && !atMax ? '' : ' disabled'}>Aplicar Floor Max</button>
+      <button data-a="floorMaxUndo"${ready && atMax && backup && backup.map ? '' : ' disabled'}>Restaurar floor anterior</button></div>
+      <div class="dim">${!mine ? 'Entre no seu próprio quarto com acesso completo.' : !ready ? 'Aguarde o carregamento da planta.' : atMax ? 'O floor máximo já está aplicado.' : 'Também disponível pelo comando :floormax.'}</div></div>`;
+    return controls + `<div class="plans">${box('Cópia', 'copy', cp && cp.heightmap, cp && (cp.door || guessDoor(cp.heightmap)))}` +
       `${box('Este quarto', 'room', cur.heightmap, cur.door)}</div><div class="planbar">${diff}</div>` +
       `<div class="planbar dim">Cada número é o nível do piso naquele quadrado (0 = chão). O quadrado com borda verde é a porta.</div>` +
       floorTeachHtml() +
