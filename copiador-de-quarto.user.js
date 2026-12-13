@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.43
+// @version      3.2.44
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.43';
+  const VERSION = '3.2.44';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1494,7 +1494,7 @@
     const st = { ws, buf: new Uint8Array(0), chain: Promise.resolve() };
     const nativeSend = ws.send;
     ws.send = function (data) {
-      if(!ownSend){bbCalObserve(data);bbObserveTiming();}
+      
       // 👁 :up negativo: o colocar vira uma prévia só na sua tela, até confirmar
       if (!ownSend && !npLivre && !S.bloqueado) { try { npSel(data); if (plwChao(data) || plPega(data, ws) || npPega(data, ws) || npClique(data) || npMexe(data, ws)) return undefined; } catch (e) { console.warn(TAG, e); } }
       if (S.rec) { try { recordOut(data); } catch (_) { /* ignorado */ } }
@@ -8790,11 +8790,11 @@
               <div class="dim">Radar de 10 ms + eventos de posição. Disparo imediato ao adquirir uma nova mira; repetição configurável. Jogadores aleatórios inclui aliados. Desmarque para usar apenas os nicks escolhidos.</div>
               <div class="acrow"><label><input type="checkbox" data-o="bbAim"> Mirar e prever movimentos nas 8 direções</label></div>
               <div class="act">Clique de proximidade</div>
-              <div class="acrow"><label><input type="checkbox" data-o="bbNear"> Autoclick no chão (posição do mouse)</label></div>
+              <div class="acrow" hidden><input type="checkbox" data-o="bbNear" checked></div><div class="dim">Autoclick no chão sempre ativo durante o Bang Bang.</div>
               <div class="acrow">Distância <select data-o="bbRange"><option value="1">1 quadrado</option><option value="2">2 quadrados</option><option value="3">3 quadrados</option></select></div>
-              <div class="acrow"><input data-o="bbCalNick" placeholder="Nick do jogador para calibrar"><button data-a="bbCal">Aprender clique</button></div>
-              <div class="dim bbcalstatus">O clique tenta usar o renderizador. Se indisponível, calibre com dois jogadores diferentes.</div>
-              <div class="cncard"><div class="act">Diagnóstico ao vivo</div><div class="dim bbdiag" style="white-space:pre-line">Inicie o Bang Bang para verificar.</div><button data-a="bbTestCtrl">Testar Ctrl (uma vez)</button><div class="dim bbteststatus"></div></div>
+              <div class="acrow" hidden><input data-o="bbCalNick" placeholder="Nick do jogador para calibrar"><button data-a="bbCal">Aprender clique</button></div>
+              <div class="dim bbcalstatus" hidden>O clique tenta usar o renderizador. Se indisponível, calibre com dois jogadores diferentes.</div>
+              <div class="cncard"><div class="act">Diagnóstico ao vivo</div><div class="dim bbdiag" style="white-space:pre-line">Inicie o Bang Bang para verificar.</div><button data-a="bbTestCtrl" hidden>Testar Ctrl (uma vez)</button><div class="dim bbteststatus" hidden></div></div>
             </div>
             <div class="actions acpts"><button data-a="autoMarcar">📍 marcar no jogo</button><button class="primary" data-a="autoPronto" hidden>✓ pronto</button><button data-a="autoLimpar">limpar pontos</button><span class="acptsinfo dim"></span></div>
           </div>
@@ -9254,7 +9254,7 @@
       renderAc();
     });
     ui.acpanel.addEventListener('change', (e) => { if (e.target.matches('.ac-standard input, .ac-standard select')) acLeCampos(); });
-    ui.acpanel.addEventListener('pointerdown',e=>{if(e.button===0&&e.target.closest('[data-a="bbTestCtrl"]')&&!AC.on){BB_INPUT.pointerTest=performance.now();bbTestCtrl();}});
+
     // onde o mouse está (modo "onde o mouse estiver"); F8 começa e para; Esc para
     document.addEventListener('mousemove', (e) => { MOUSE.x = e.clientX; MOUSE.y = e.clientY; MOUSE.t = Date.now(); }, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden && (AC.on || AC.pick)) acPara('aba em segundo plano'); });
@@ -9826,8 +9826,8 @@
     if (a === 'colorLearnCopy') { if(await copy(JSON.stringify(colorLearnReport(),null,2)))toast('Diagnóstico copiado'); return; }
     if (a === 'colorStop') { if (AC.modo === 'colorindo') acPara('você mandou parar'); return; }
     if (a === 'autoFechar') { colorLearnStop('Janela fechada'); if (AC.modo === 'colorindo' && (AC.on || AC.pick)) acPara('janela fechada'); ui.acpanel.hidden = true; renderAc(); return; }
-    if (a === 'bbCal') { bbCalStart(); return; }
-    if (a === 'bbTestCtrl') { if(performance.now()-BB_INPUT.pointerTest>700)bbTestCtrl(); return; }
+    if (a === 'bbCal') return;
+    if (a === 'bbTestCtrl') return;
     if (a === 'autoIniciar') { acLeCampos(); acIniciar(); return; }
     if (a === 'autoParar') { acPara('você mandou parar'); return; }
     if (a === 'autoMarcar') { acLeCampos(); acMarcar(); return; }
@@ -14612,7 +14612,7 @@
       acAviso(`🏃 Atravessando até x=${AC.dest.x} y=${AC.dest.y}, desviando dos mobis que se mexem. Esc ou F8 para parar.`);
     }
     renderAc();
-    if(AC.modo==='bang')bbLoop(gen).catch(e=>{if(AC.gen===gen)acPara(e.message);});
+    if(AC.modo==='bang')bbLoop(gen).catch(e=>{if(AC.gen===gen&&AC.bb)AC.bb.status='Erro na mira: '+e.message;});
     (AC.modo === 'colorindo' ? colorLoop(gen) : AC.modo === 'desviar' ? dvLoop(gen) : acLoop(gen)).catch((e) => { if (AC.gen === gen) acPara(e.message); });
   }
   function acPara(motivo) {
@@ -14775,7 +14775,7 @@
     return false;
   }
   function bbMouseClickTick(bb,now){
-    if(!bb.near||now-(bb.freeClickLast??-Infinity)<bb.repeat)return;
+    if(now-(bb.freeClickLast??-Infinity)<bb.repeat)return;
     bb.freeClickLast=now;
     if(cliqueNoJogo(MOUSE.x,MOUSE.y)){AC.feitos++;bb.nearClicks++;}else AC.fora++;
   }
@@ -14862,7 +14862,6 @@
     let lastRender=0;
     while(AC.on&&AC.gen===gen){
       bbCheck();
-      if(AC.on&&AC.gen===gen&&!document.hidden&&S.room.id===AC.room&&S.liberado&&!S.bloqueado&&connected()&&!bbTyping())bbMouseClickTick(AC.bb,Date.now());
       if(Date.now()-lastRender>=200){lastRender=Date.now();renderAc();}
       await sleep(10);
     }
@@ -14946,7 +14945,7 @@
       }
       const mudo = (S.mutedUntil || 0) - Date.now();
       if (pacote && mudo > 0) { await sleep(Math.min(5000, mudo + 100)); continue; }
-      if (AC.modo === 'bang') {if(AC.vezes&&AC.feitos>=AC.vezes){acPara('terminei');return;}await sleep(100);continue;} // bbLoop owns all Bang Bang clicks and aim
+      if (AC.modo === 'bang') {bbMouseClickTick(AC.bb,Date.now());await sleep(10);continue;} // independent ground click driver
       let ok = true;
       if (AC.modo === 'mobi') send(OUT.USE, (w) => w.int(AC.id).int(0));
       else if (AC.modo === 'andar') { const q = AC.feitos % 2 ? AC.q2 : AC.q1; send(OUT.WALK, (w) => w.int(q.x).int(q.y)); }
