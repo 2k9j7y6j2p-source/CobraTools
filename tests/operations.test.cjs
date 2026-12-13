@@ -5,7 +5,7 @@ const start=src.indexOf('  let cobraStopGen=0;'),end=src.indexOf('  // Cobra Too
 assert.ok(start>=0&&end>start);
 test('central cancela atividades e gera invalidação de envios',()=>{
  const AC={on:true,modo:'colorindo'},RR={on:true,fila:[1]},CNC={comprando:true,pendente:7},CNA={modo:'colocando'},job={aborted:false},NP={at:{}},PLW={at:{}},CL={timer:1},CN={timer:{up:1}};
- const args={AC,RR,CNC,CNA,job,NP,PLW,CL,CN,ui:null,acPara:()=>{AC.on=false},rrDesligar:()=>{RR.on=false;RR.fila=[]},cnaLimpa:()=>{},npEsquece:()=>{NP.at=null},plwEsquece:()=>{PLW.at=null},plwPinta:()=>{},colorLearnStop:()=>{CL.timer=null},clearTimeout:()=>{},toast:()=>{}};
+ const args={AC,RR,CNC,CNA,job,NP,PLW,CL,CN,BUILDS:{queue:[1],pick:2},ui:null,acPara:()=>{AC.on=false},rrDesligar:()=>{RR.on=false;RR.fila=[]},cnaLimpa:()=>{},npEsquece:()=>{NP.at=null},plwEsquece:()=>{PLW.at=null},plwPinta:()=>{},colorLearnStop:()=>{CL.timer=null},clearTimeout:()=>{},toast:()=>{}};
  const api=new Function(...Object.keys(args),src.slice(start,end)+'\nreturn {state:cobraOpsState,stop:cobraStopTasks,gen:()=>cobraStopGen};')(...Object.values(args));
  assert.equal(api.state().length,7);api.stop();assert.equal(api.gen(),1);assert.equal(job.aborted,true);assert.equal(CNA.parar,true);assert.equal(CNC.pendente,null);assert.equal(AC.on,false);assert.equal(RR.on,false);assert.equal(NP.at,null);assert.equal(CL.timer,null);
 });
