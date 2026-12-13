@@ -8462,8 +8462,7 @@
         for (const {source, button, state, panel} of links) {
           button.hidden = source.hidden || source.style.display === 'none';
           button.disabled = source.disabled;
-          const label = source.textContent || '';
-          const on = /\\bON\\b|●\\s*ligado/i.test(label) && !/\\bOFF\\b/i.test(label);
+          const on = source === ui.fabcnmode ? CN.modo : source === ui.fabrv ? raroValorLigado() : source === ui.fabac ? AC.on : false;
           state.textContent = source === ui.fabcnmode || source === ui.fabrv || source === ui.fabac
             ? (on ? 'Ligado' : 'Desligado') : panel && !panel.hidden ? 'Aberto' : '';
         }
@@ -8491,9 +8490,9 @@
         if (e.key === 'Escape') { e.stopPropagation(); close(true); }
       });
       // Revalida a visibilidade e os estados sempre que os controles originais mudarem.
-      const observer = new MutationObserver(() => { if (!dock.hidden) sync(); });
+      const observer = new MutationObserver(() => { launch.textContent = AC.on ? '🐍 CobraTools · Autoclick ligado' : '🐍 CobraTools'; if (!dock.hidden) sync(); });
       for (const {source, panel} of links) {
-        observer.observe(source, {attributes:true, attributeFilter:['hidden','disabled','style'], childList:true, characterData:true, subtree:true});
+        observer.observe(source, {attributes:true, attributeFilter:['hidden','disabled','style','class'], childList:true, characterData:true, subtree:true});
         if (panel) observer.observe(panel, {attributes:true, attributeFilter:['hidden']});
       }
       root.addEventListener('pointerdown', e => {
