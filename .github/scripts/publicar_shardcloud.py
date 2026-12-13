@@ -60,22 +60,33 @@ def multipart(payload):
              "Content-Type: application/zip\r\n\r\n").encode()
     return start + payload + f"\r\n--{boundary}--\r\n".encode(), "multipart/form-data; boundary=" + boundary
 
-def health(expected):
-    for attempt in range(12):
+def health(expected, expected_html=None):
+    if expected_html is None:
+        expected_html = Path("index.html").read_bytes()
+
+    def read_route(route):
+        url = PORTAL + route + "?check=" + uuid.uuid4().hex
+        req = request.Request(url, headers={"Cache-Control": "no-cache", "Accept-Encoding": "identity", "User-Agent": "CobraTools-Deploy/1.0"})
+        with request.urlopen(req, timeout=15) as res:
+            if res.status != 200:
+                raise RuntimeError(f"{route}: HTTP {res.status}")
+            return res.read()
+
+    for attempt in range(18):
         try:
-            with request.urlopen(PORTAL + "/health", timeout=10) as res:
-                if res.status != 200 or res.read().strip() != b"OK":
-                    raise RuntimeError("health check failed")
-            url = PORTAL + "/copiador-de-quarto.user.js?check=" + uuid.uuid4().hex
-            with request.urlopen(url, timeout=15) as res:
-                if res.read() == expected:
-                    print("Portal respondeu e o userscript publicado corresponde ao GitHub.")
-                    return
-        except (error.URLError, TimeoutError, RuntimeError):
-            pass
-        if attempt < 11:
+            if read_route("/health").strip() != b"OK":
+                raise RuntimeError("/health: resposta inesperada")
+            if read_route("/copiador-de-quarto.user.js") != expected:
+                raise RuntimeError("Userscript publicado não corresponde ao commit")
+            if read_route("/") != expected_html:
+                raise RuntimeError("HTML publicado não corresponde ao commit")
+            print("Portal respondeu; HTML e userscript correspondem ao GitHub.", flush=True)
+            return
+        except (error.URLError, TimeoutError, RuntimeError) as ex:
+            print(f"Verificação {attempt + 1}/18: {ex}", flush=True)
+        if attempt < 17:
             time.sleep(10)
-    raise RuntimeError("Deploy solicitado, mas o portal não confirmou a versão. Consulte os logs da aplicação.")
+    raise RuntimeError("Deploy solicitado, mas o portal não confirmou HTML e userscript. Consulte os diagnósticos acima.")
 
 def main():
     key = os.environ["SHARDCLOUD_API_KEY"].strip()
