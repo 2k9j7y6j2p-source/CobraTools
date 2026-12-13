@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.74
+// @version      3.2.75
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.74';
+  const VERSION = '3.2.75';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -6844,15 +6844,15 @@
   const pxHex = rgb => '#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('');
   const pxDistance = (a,b) => 3*(a[0]-b[0])**2+6*(a[1]-b[1])**2+2*(a[2]-b[2])**2;
   function pxSize(w,h,side) {
-    if(!w||!h||!Number.isInteger(side)||side<2||side>30)throw Error('Use de 2 a 30 quadrados no lado maior.');
-    const k=Math.min(side/Math.max(w,h),Math.sqrt(400/(w*h)));
+    if(!w||!h||!Number.isInteger(side)||side<2||side>40)throw Error('Use de 2 a 40 quadrados no lado maior.');
+    const k=Math.min(side/Math.max(w,h),Math.sqrt(1600/(w*h)));
     const size=[Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k))];
-    while(size[0]*size[1]>400)size[size[0]/w>size[1]/h?0:1]--;
+    while(size[0]*size[1]>1600)size[size[0]/w>size[1]/h?0:1]--;
     return size;
   }
   // Divide primeiro a faixa de cor mais ampla, ponderando pelo número de pixels.
   function pxQuantize(data,w,h,limit) {
-    if(!Number.isInteger(limit)||limit<2||limit>12||w*h>400||data.length!==w*h*4)throw Error('Grade ou paleta inválida.');
+    if(!Number.isInteger(limit)||limit<2||limit>12||w*h>1600||data.length!==w*h*4)throw Error('Grade ou paleta inválida.');
     const points=[];
     for(let i=0;i<data.length;i+=4)if(data[i+3]>=96)points.push({pos:i/4,rgb:Array.from(data.slice(i,i+3))});
     if(!points.length)throw Error('A imagem ficou transparente. Escolha outra ou aumente o tamanho.');
@@ -9618,9 +9618,9 @@
         <div class="buildview" hidden>
           <details class="pxstudio">
             <summary>Pixel Art · Construir por imagem</summary>
-            <div class="dim">Transforme uma imagem em mosaico de chão. O arquivo fica neste navegador. Até 400 mobis de 1×1.</div>
+            <div class="dim">Transforme uma imagem em mosaico de chão. O arquivo fica neste navegador. Até 1.600 mobis de 1×1, se o quarto tiver espaço suficiente.</div>
             <div class="ctline"><input class="pxfile" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Imagem PNG, JPG ou WebP"><button data-a="bPxClear">Limpar</button></div>
-            <div class="ctline"><label>Lado maior (máx.)<select class="pxsize"><option>8</option><option>12</option><option selected>16</option><option>20</option><option>24</option><option>30</option></select></label>
+            <div class="ctline"><label>Lado maior (máx.)<select class="pxsize"><option>8</option><option>12</option><option selected>16</option><option>20</option><option>24</option><option>30</option><option>36</option><option>40</option></select></label>
               <label>Máximo de cores<select class="pxcolors"><option>2</option><option>4</option><option selected>6</option><option>8</option><option>10</option><option>12</option></select></label></div>
             <div class="pxout" hidden>
               <div class="ctline"><button class="pxinv" data-a="bPxInv">Ler inventário</button><button data-a="bPxAuto">Sugerir mobis</button></div>
