@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.22
+// @version      3.2.23
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.22
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.22
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.23
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.23
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.22';
+  const VERSION = '3.2.23';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -7768,7 +7768,7 @@
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 
-    /* Cobra Control 3.2.22 — cores por ferramenta */
+    /* Cobra Control 3.2.23 — cores por ferramenta */
     .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
@@ -8738,7 +8738,7 @@
             <label class="acop"><input type="radio" name="acModo" value="mobi"> 🪑 Usar um mobi (liga e desliga)</label>
             <label class="acop"><input type="radio" name="acModo" value="andar"> 🚶 Andar entre 2 quadrados</label>
             <label class="acop"><input type="radio" name="acModo" value="desviar"> 🏃 Atravessar sem tocar nos obstáculos móveis</label>
-            <div class="dim">Radar preditivo: estima mobis vindo na sua direção, procura refúgio lateral e confirma cada passo. Use apenas em quartos que permitem automação.</div>
+            <div class="dim">Radar 360°: verifica o alcance possível dos obstáculos nos próximos 300 ms, começa sem atraso e recalcula a cada passo. Use apenas em quartos que permitem automação.</div>
             <div class="actions acpts"><button data-a="autoMarcar">📍 marcar no jogo</button><button class="primary" data-a="autoPronto" hidden>✓ pronto</button><button data-a="autoLimpar">limpar pontos</button><span class="acptsinfo dim"></span></div>
           </div>
           <div class="cncard">
@@ -8747,7 +8747,7 @@
             <div class="acrow acint">A cada <input type="number" data-o="acValor" min="0.1" step="0.1"> <select data-o="acUnidade"><option value="ms">milissegundos</option><option value="s">segundos</option><option value="min">minutos</option></select></div>
             <div class="acrow acrep">Repetir <input type="number" data-o="acVezes" min="0" step="1"> <span class="acvu">vezes</span> <span class="dim">(0 = até eu parar)</span></div>
             <div class="acrow">Parar depois de <input type="number" data-o="acLimite" min="0" step="1"> min <span class="dim">(0 = sem limite)</span></div>
-            <div class="acrow">Começar depois de <input type="number" data-o="acEspera" min="0" max="30" step="1"> s <span class="dim">(tempo para pôr o mouse no lugar)</span></div>
+            <div class="acrow ac-delay">Começar depois de <input type="number" data-o="acEspera" min="0" max="30" step="1"> s <span class="dim">(tempo para pôr o mouse no lugar)</span></div>
           </div>
           <div class="actions acbar"><button class="primary acgo" data-a="autoIniciar">▶ Começar</button><button class="danger" data-a="autoParar">■ Parar</button></div>
           <div class="cb-metrics acmetrics" aria-label="Resumo do autoclick"><div><small>Estado</small><b class="ac-mstate">Parado</b></div><div><small>Ciclos concluídos</small><b class="ac-mcount">0</b></div><div><small>Intervalo</small><b class="ac-mtime">—</b></div></div>
@@ -14435,6 +14435,7 @@
     r.querySelectorAll('input[name="acTipo"]').forEach((i) => { i.disabled = !tela || AC.on; });
     r.querySelector('.acvu').textContent = modo === 'seq' ? 'voltas na sequência' : 'vezes';
     const dv = modo === 'desviar';
+    r.querySelector('.ac-delay').hidden = dv;
     for (const sel of ['.acint', '.acrep']) r.querySelector(sel).classList.toggle('off', dv);
     r.querySelectorAll('.ac-standard input, .ac-standard select').forEach((i) => { if (i.name !== 'acTipo') i.disabled = AC.on || (dv && !!i.closest('.acint, .acrep')); });
     r.querySelector('[data-a="autoIniciar"]').disabled = AC.on;
@@ -14498,7 +14499,7 @@
     AC.idx = 0;
     AC.voltas = 0;
     AC.room = S.room.id;
-    AC.comecaEm = Date.now() + AC.espera * 1000;
+    AC.comecaEm = Date.now() + (AC.modo === 'desviar' ? 0 : AC.espera * 1000);
     AC.inicio = AC.comecaEm;
     AC.msg = '';
     const gen = ++AC.gen;
@@ -14587,8 +14588,7 @@
   // Guardo os últimos passos de cada mobi que se mexe (wired que move, rolo) para prever onde ele vai estar, e ando
   // um quadrado por vez até o destino, só por quadrados seguros; se não tiver, espero ou recuo.
   const MEXE = new Map(); // id do mobi → últimos passos [{x, y, t}]
-  const DV_TICK = 100;    // de quanto em quanto tempo decido o próximo passo
-  const DV_HORIZ = 1200;   // quanto tempo à frente eu olho (um passo do boneco + a demora da internet)
+  const DV_TICK = 50;    // de quanto em quanto tempo decido o próximo passo
   const DV_DIRS = [[0,-1],[1,0],[0,1],[-1,0]]; // sem diagonais: não corta os cantos dos obstáculos
   const DV_VIZ = [[0, 0], [0, -1], [1, 0], [-1, 0], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]];
   function mexeu(id, x, y, de) {
@@ -14597,63 +14597,48 @@
     h.push({ x, y, t: Date.now() });
     if (h.length > 6) h.shift();
   }
-  // Radar de aproximação: estima velocidade em tiles/ms pelos movimentos reais.
-  // Projeta o caminho inteiro, inclusive o espaço ocupado por mobis grandes.
-  const DV_RADAR_HORIZ = 2400;
+  // Radar omnidirecional: mobis podem mudar de rumo a qualquer momento.
+  const DV_RADAR_HORIZ = 300;
   function dvForecast(history, origin, now, valid, horizon=DV_RADAR_HORIZ) {
-    const cells=[], samples=history.slice(-5), last=samples[samples.length-1], prev=samples[samples.length-2];
-    if(!last||!last.t||!prev||now-last.t>8000)return cells;
-    const dx=Math.sign(last.x-prev.x),dy=Math.sign(last.y-prev.y);
-    if(!dx&&!dy)return cells;
-    const rates=[];
+    const samples=history.slice(-6),last=samples[samples.length-1];
+    const speeds=[];
     for(let i=1;i<samples.length;i++){
-      const a=samples[i-1],b=samples[i],dist=Math.max(Math.abs(b.x-a.x),Math.abs(b.y-a.y)),dt=b.t-a.t;
-      if(a.t&&dt>0&&dt<=4000&&dist>0)rates.push(dt/dist);
+      const a=samples[i-1],b=samples[i],dt=b.t-a.t;
+      const dist=Math.max(Math.abs(b.x-a.x),Math.abs(b.y-a.y));
+      if(a.t&&dt>0&&dt<=4000&&dist>0)speeds.push(dist/dt);
     }
-    const period=Math.max(80,Math.min(900,rates.length?Math.min(...rates.slice(-3)):180));
-    const elapsed=Math.max(0,now-last.t);
-    const first=Math.max(0,period-elapsed);
-    const count=Math.min(32,Math.max(1,Math.ceil((horizon-first)/period)+1));
-    let x=origin.x,y=origin.y,sx=dx,sy=dy;
-    for(let i=0;i<count;i++){
-      if(!valid(x+sx,y+sy)){sx=-sx;sy=-sy;}
-      if(!valid(x+sx,y+sy))break;
-      x+=sx;y+=sy;
-      const eta=Math.max(0,first+i*period);
-      if(eta>horizon)break;
-      cells.push({x,y,eta,dx:sx,dy:sy});
+    // A maior velocidade recente, não a direção, determina o alcance possível.
+    // Reserva uma célula adicional para mudança de rumo ou fase desconhecida do movimento.
+    const speed=Math.max(1/300,...speeds);
+    const reach=Math.min(32,Math.max(1,Math.ceil(horizon*speed)+1));
+    const cells=[];
+    for(let dy=-reach;dy<=reach;dy++)for(let dx=-reach;dx<=reach;dx++){
+      const dist=Math.max(Math.abs(dx),Math.abs(dy));
+      if(!dist||!valid(origin.x+dx,origin.y+dy))continue;
+      cells.push({x:origin.x+dx,y:origin.y+dy,eta:Math.min(horizon,Math.max(0,(dist-1)/speed))});
     }
     return cells;
   }
   function dvPerigo(agora) {
-    const perigo=new Set(), chegada=new Map(), incoming=[];
+    const perigo=new Set(),chegada=new Map();
     let mexendo=0;
-    for(const [id,h] of MEXE){
-      const o=S.floor.get(id);
-      if(!o){MEXE.delete(id);continue;}
-      const last=h[h.length-1];
-      if(!last||!last.t)continue;
+    for(const [id,h] of MEXE)if(!S.floor.has(id))MEXE.delete(id);
+    for(const o of S.floor.values()){
+      const h=MEXE.get(o.id)||[];
+      const f=S.furni.floor.get(o.spriteId)||{};
+      const sphere=/esfera|sphere|bola|\bball\b/i.test([f.name,f.classname,f.className,f.description].filter(Boolean).join(' '));
+      if(!h.length&&!sphere)continue;
       mexendo++;
-      const mark=(x,y,eta,buffer=0)=>{
+      const mark=(x,y,eta)=>{
         for(const [a,b] of footprintOf(o.spriteId,x,y,o.rot)){
-          for(let dx=-buffer;dx<=buffer;dx++)for(let dy=-buffer;dy<=buffer;dy++){
-            const k=(a+dx)+','+(b+dy);perigo.add(k);
-            chegada.set(k,Math.min(chegada.get(k)??Infinity,eta));
-          }
+          const k=a+','+b;perigo.add(k);chegada.set(k,Math.min(chegada.get(k)??Infinity,eta));
         }
       };
       mark(o.x,o.y,0);
-      if(agora-last.t>8000)continue;
-      const forecast=dvForecast(h,o,agora,(x,y)=>!isVoid(x,y));
-      const prev=h[h.length-2];
-      const prev2=h[h.length-3];
-      const uncertain=!prev||!prev2||Math.sign(last.x-prev.x)!==Math.sign(prev.x-prev2.x)||Math.sign(last.y-prev.y)!==Math.sign(prev.y-prev2.y);
-      // Margem lateral de um tile na trajetória prevista para absorver atraso e giro.
-      for(const p of forecast)mark(p.x,p.y,p.eta,1);
-      if(uncertain)mark(o.x,o.y,0,1);
-      incoming.push({id,x:o.x,y:o.y,cells:forecast});
+      // Mesmo um obstáculo que parou pode voltar a se mover.
+      for(const p of dvForecast(h,o,agora,(x,y)=>!isVoid(x,y)))mark(p.x,p.y,p.eta);
     }
-    return {perigo,mexendo,chegada,incoming};
+    return {perigo,mexendo,chegada};
   }
   // Se um obstáculo se aproxima da posição atual, encontre um refúgio lateral.
   // Nunca escolhe tiles perigosos, mesmo quando não há caminho completo ao destino.
@@ -14737,8 +14722,8 @@
         if(pedido&&key(pedido)!==key(pos)){evita.set(key(pedido),agora+5000);pedido=null;}
         const emergency=eta!=null;
         const route=dvNext(pos,AC.dest,passable,perigo,evita,agora);
-        const alvo=emergency?(dvEscape(pos,AC.dest,passable,perigo,evita,agora,chegada)||route):route;
-        if(alvo&&agora-lastMove>=350){
+        const alvo=route||(emergency?dvEscape(pos,AC.dest,passable,perigo,evita,agora,chegada):null);
+        if(alvo&&agora-lastMove>=300){
           send(OUT.WALK,w=>w.int(alvo.x).int(alvo.y));
           pedido=alvo;pedidoEm=lastMove=agora;AC.dv.status=emergency?'Mobi se aproximando — desviando':'Rota segura encontrada';
         }else if(!alvo){AC.dv.espera++;AC.dv.status=emergency?'Risco de colisão — sem refúgio seguro':'Sem rota segura — esperando passagem';}
