@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.1.3
+// @version      3.1.4
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.3
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.3
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.4
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.4
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.1.3';
+  const VERSION = '3.1.4';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -7466,6 +7466,34 @@
     @media (prefers-reduced-motion: reduce) {
       .panel *, .fab { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
     }
+
+    /* Cobra Clean 3.1.4 — menu compacto, espaçamento e conforto */
+    :host([data-cobra-clean="on"]) .fab { visibility: hidden !important; pointer-events: none !important; }
+    .cobra-launch, .cobra-dock { position: fixed; right: 12px; pointer-events: auto; font-family: system-ui, sans-serif; color: var(--fg); }
+    .cobra-launch { bottom: 53px; min-height: 36px; border: 1px solid #609e73; border-radius: 12px; padding: 8px 14px; background: #193322; font-size: 13px; font-weight: 750; box-shadow: 0 5px 18px #0006; }
+    .cobra-launch:hover, .cobra-launch[aria-expanded="true"] { background: #294d34; }
+    .cobra-dock { bottom: 98px; width: min(292px, calc(100vw - 24px)); max-height: calc(100vh - 116px); overflow: auto; overscroll-behavior: contain; background: #101e16; border: 1px solid #345340; border-radius: 16px; padding: 12px; box-shadow: 0 12px 32px #0008; font-size: 13px; }
+    .cobra-dock-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding: 2px 2px 11px; }
+    .cobra-dock-head strong { font-size: 15px; color: #8af5a5; }
+    .cobra-dock-head button { border-radius: 8px; padding: 4px 8px; color: #b0c9b8; font-size: 16px; }
+    .cobra-dock-label { color: #a7bdaa; font-size: 11px; padding: 10px 3px 4px; font-weight: 650; }
+    .cobra-dock-item { display: flex; align-items: center; gap: 9px; width:100%; min-height: 36px; border-radius: 9px; padding: 7px 9px; text-align:left; color: var(--fg); background: transparent; font-size: 13px; }
+    .cobra-dock-item:hover { background:#294d34; }
+    .cobra-dock-item .cd-icon { font-size: 15px; width: 22px; text-align:center; }
+    .cobra-dock-item .cd-title { flex: 1; }
+    .cobra-dock-item .cd-state { color: #a7dcb6; font-size: 11px; }
+    .cobra-dock-footer { border-top: 1px solid #345340; margin-top: 10px; padding-top: 10px; }
+    .cobra-dock-footer label { display: flex; align-items: center; gap: 8px; padding: 5px 3px; cursor:pointer; color: #d7e9da; }
+    .cobra-dock-footer a { display:block; font-size:11px; color: #a7dcb6; padding: 6px 3px 2px; text-decoration: underline; }
+    .cobra-launch:focus-visible, .cobra-dock button:focus-visible, .cobra-dock input:focus-visible, .cobra-dock a:focus-visible { outline: 2px solid #8af5a5; outline-offset: 2px; }
+    .panel .cncard { padding: 10px 12px; margin-bottom: 5px; background: #15251b; }
+    .panel .cncard .verdinho { line-height: 1.5; margin-bottom: 5px; }
+    .panel .cnrow { gap: 7px; }
+    .panel .cnrow button, .panel .cnquick button { min-height: 29px; }
+    .panel .cnquick { gap: 6px; }
+    .panel .cncard .chk { padding: 3px 0; line-height: 1.5; }
+    .panel .x { min-width: 28px; min-height: 27px; }
+    @media (max-height: 480px) { .cobra-dock { bottom: 53px; right: 65px; width: min(260px, calc(100vw - 80px)); max-height: calc(100vh - 65px); } }
 `;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -8376,6 +8404,101 @@
     $('[data-o="rrNovas"]').addEventListener('change', (e) => rrConfig({ abasNovas: e.target.checked }));
     $('[data-o="rrModoAuto"]').addEventListener('change', (e) => { if (e.target.checked) rrConfig({ soAvisar: false }); });
     $('[data-o="rrModoManual"]').addEventListener('change', (e) => { if (e.target.checked) rrConfig({ soAvisar: true }); });
+    // Menu Clean: usa os botões reais; não duplica ações nem altera a autorização.
+    (() => {
+      const key = 'copiadorDeQuarto.cleanDock.v1';
+      const launch = document.createElement('button');
+      launch.className = 'cobra-launch';
+      launch.type = 'button';
+      launch.textContent = '🐍 CobraTools';
+      launch.setAttribute('aria-expanded', 'false');
+      launch.setAttribute('aria-controls', 'cobra-clean-dock');
+      const dock = document.createElement('div');
+      dock.className = 'cobra-dock';
+      dock.id = 'cobra-clean-dock';
+      dock.hidden = true;
+      dock.setAttribute('role', 'region');
+      dock.setAttribute('aria-label', 'Ferramentas CobraTools');
+      dock.innerHTML = '<div class="cobra-dock-head"><strong>🐍 CobraTools</strong><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><div class="cd-items"></div><div class="cobra-dock-footer"><label><input type="checkbox" class="cd-clean"> Menu compacto</label><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
+      const items = dock.querySelector('.cd-items');
+      const check = dock.querySelector('.cd-clean');
+      const sources = [
+        ['Construção', ui.fabcn, '🧰', 'Ajudante de construção', ui.cnpanel],
+        ['Construção', ui.fabcnmode, '🧱', 'Modo construtor', ui.cnmodepanel],
+        ['Construção', ui.fabw, '⚡', 'Wired', ui.wpanel],
+        ['Ferramentas', ui.fab, '👑', 'Quartos / VIP', null],
+        ['Ferramentas', ui.fabrr, '💎', 'Comprar raros', ui.rrpanel],
+        ['Ferramentas', ui.fabrv, '💎', 'Valor do raro', null],
+        ['Ferramentas', ui.fabac, '🖱', 'Autoclick', ui.acpanel],
+        ['Comunidade', ui.fabchat, '💬', 'Chat', ui.chatpanel]
+      ];
+      const links = [];
+      let prev = '', heading;
+      for (const [section, source, icon, title, panel] of sources) {
+        if (!source) continue;
+        if (section !== prev) {
+          prev = section;
+          heading = document.createElement('div');
+          heading.className = 'cobra-dock-label';
+          heading.textContent = section;
+          items.appendChild(heading);
+        }
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'cobra-dock-item';
+        const glyph = document.createElement('span'); glyph.className = 'cd-icon'; glyph.textContent = icon; glyph.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('span'); label.className = 'cd-title'; label.textContent = title;
+        const state = document.createElement('span'); state.className = 'cd-state';
+        button.append(glyph, label, state); items.appendChild(button);
+        links.push({ source, button, state, panel, heading });
+        button.addEventListener('click', () => {
+          if (source.hidden || source.disabled || source.style.display === 'none') return;
+          close(false);
+          source.__arrastou = false;
+          source.click();
+        });
+      }
+      function sync() {
+        for (const {source, button, state, panel} of links) {
+          button.hidden = source.hidden || source.style.display === 'none';
+          button.disabled = source.disabled;
+          const on = source === ui.fabcnmode ? CN.modo : source === ui.fabrv ? raroValorLigado() : source === ui.fabac ? AC.on : false;
+          state.textContent = source === ui.fabcnmode || source === ui.fabrv || source === ui.fabac
+            ? (on ? 'Ligado' : 'Desligado') : panel && !panel.hidden ? 'Aberto' : '';
+        }
+        for (const {heading} of links) heading.hidden = !links.some(x => x.heading === heading && !x.button.hidden);
+      }
+      function mode(value) {
+        host.dataset.cobraClean = value ? 'on' : 'off';
+        check.checked = value;
+        store.set(key, value);
+      }
+      function close(focus) {
+        dock.hidden = true; launch.setAttribute('aria-expanded', 'false');
+        if (focus) launch.focus();
+      }
+      root.append(launch, dock);
+      // A opção é reversível; as posições guardadas dos atalhos clássicos são preservadas.
+      mode(store.get(key) !== false);
+      launch.addEventListener('click', () => {
+        if (!dock.hidden) return close(false);
+        sync(); root.appendChild(dock); dock.hidden = false; launch.setAttribute('aria-expanded', 'true');
+      });
+      dock.querySelector('.cd-close').addEventListener('click', () => close(true));
+      check.addEventListener('change', () => mode(check.checked));
+      dock.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { e.stopPropagation(); close(true); }
+      });
+      // Revalida a visibilidade e os estados sempre que os controles originais mudarem.
+      const observer = new MutationObserver(() => { launch.textContent = AC.on ? '🐍 CobraTools · Autoclick ligado' : '🐍 CobraTools'; if (!dock.hidden) sync(); });
+      for (const {source, panel} of links) {
+        observer.observe(source, {attributes:true, attributeFilter:['hidden','disabled','style','class'], childList:true, characterData:true, subtree:true});
+        if (panel) observer.observe(panel, {attributes:true, attributeFilter:['hidden']});
+      }
+      root.addEventListener('pointerdown', e => {
+        if (!dock.hidden && !dock.contains(e.target) && !launch.contains(e.target)) close(false);
+      });
+    })();
     setTimeout(showWelcome, 0); // se o nick já chegou antes do painel
     vigiaAmigos();
     if (S.log.length) root.querySelectorAll('.log').forEach((pre) => { pre.textContent = S.log.join('\n'); });
