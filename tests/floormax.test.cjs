@@ -9,7 +9,7 @@ assert.ok(start >= 0 && end > start);
 function setup(options = {}) {
   const calls = [], notices = [], saved = new Map();
   const original = '00\r00';
-  const S = { me:{id:5}, ws:{}, liberado:true, bloqueado:false, room:{
+  const S = { me:{id:5}, ws:{}, nivel:'total', liberado:true, bloqueado:false, room:{
     id:7,heightmap:original,door:{x:0,y:1,dir:2},thickness:{wall:0,floor:1},wallHeight:-1,planDerived:false
   }};
   const samePlan = (a,b) => a === b;
@@ -60,4 +60,11 @@ test('comandos locais e estilos das abas e tabela nativa estão registrados',()=
   assert.ok(src.includes('.wpanel :is(.wguia,.wmview,.aprview,.wperg)'));
   assert.ok(src.includes('--bs-table-striped-bg:#191b1d'));
   assert.ok(src.includes('.wpanel .wmf label'));
+});
+
+test('botões aparecem no topo da aba Floor e executam a mesma rotina',()=>{
+  assert.ok(src.includes('data-a="floorMaxApply"'));
+  assert.ok(src.includes('data-a="floorMaxUndo"'));
+  assert.ok(src.includes('return controls + `<div class="plans">'));
+  assert.ok(src.includes("await cobraFloorMax(a === 'floorMaxUndo')"));
 });
