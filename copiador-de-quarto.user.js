@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.32
+// @version      3.2.33
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.32';
+  const VERSION = '3.2.33';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1494,7 +1494,7 @@
     const st = { ws, buf: new Uint8Array(0), chain: Promise.resolve() };
     const nativeSend = ws.send;
     ws.send = function (data) {
-      if(!ownSend)bbCalObserve(data);
+      if(!ownSend){bbCalObserve(data);bbObserveTiming();}
       // 👁 :up negativo: o colocar vira uma prévia só na sua tela, até confirmar
       if (!ownSend && !npLivre && !S.bloqueado) { try { npSel(data); if (plwChao(data) || plPega(data, ws) || npPega(data, ws) || npClique(data) || npMexe(data, ws)) return undefined; } catch (e) { console.warn(TAG, e); } }
       if (S.rec) { try { recordOut(data); } catch (_) { /* ignorado */ } }
@@ -8783,7 +8783,8 @@
               <div class="act">🎯 Bang Bang · teclas de disparo</div>
               <div class="dim">Continua clicando no cursor. Dispara somente na direção em que seu avatar está mirando, com outro avatar alinhado (até 15 quadrados). Use apenas em quartos que permitem automação.</div>
               <div class="acrow"><label><input type="checkbox" name="bbKey" value="ctrl"> Ctrl</label><label><input type="checkbox" name="bbKey" value="alt"> Alt</label><label><input type="checkbox" name="bbKey" value="space"> Espaço</label><label><input type="checkbox" name="bbKey" value="shift"> Shift</label></div>
-              <div class="acrow">Repetir a cada <select data-o="bbRepeat"><option value="50">50 ms</option><option value="100">100 ms</option><option value="150">150 ms</option><option value="200">200 ms</option><option value="300">300 ms</option><option value="500">500 ms</option></select></div>
+              <div class="acrow">Repetir a cada <select data-o="bbRepeat"><option value="30">30 ms</option><option value="50">50 ms</option><option value="100">100 ms</option><option value="150">150 ms</option><option value="200">200 ms</option><option value="300">300 ms</option><option value="500">500 ms</option></select></div>
+              <div class="acrow">Duração da tecla <select data-o="bbHold"><option value="10">10 ms</option><option value="16">16 ms</option><option value="20">20 ms</option><option value="30">30 ms</option><option value="50">50 ms</option></select></div>
               <div class="acrow"><label><input type="checkbox" data-o="bbRandom"> Jogadores aleatórios (todos os outros avatares)</label></div>
               <div class="acrow">Oponentes <input type="text" data-o="bbNames" placeholder="Nicks separados por vírgula"></div>
               <div class="dim">Radar de 10 ms + eventos de posição. Disparo imediato ao adquirir uma nova mira; repetição configurável. Jogadores aleatórios inclui aliados. Desmarque para usar apenas os nicks escolhidos.</div>
@@ -9253,6 +9254,7 @@
       renderAc();
     });
     ui.acpanel.addEventListener('change', (e) => { if (e.target.matches('.ac-standard input, .ac-standard select')) acLeCampos(); });
+    ui.acpanel.addEventListener('pointerdown',e=>{if(e.button===0&&e.target.closest('[data-a="bbTestCtrl"]')&&!AC.on){BB_INPUT.pointerTest=performance.now();bbTestCtrl();}});
     // onde o mouse está (modo "onde o mouse estiver"); F8 começa e para; Esc para
     document.addEventListener('mousemove', (e) => { MOUSE.x = e.clientX; MOUSE.y = e.clientY; MOUSE.t = Date.now(); }, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden && (AC.on || AC.pick)) acPara('aba em segundo plano'); });
@@ -9825,7 +9827,7 @@
     if (a === 'colorStop') { if (AC.modo === 'colorindo') acPara('você mandou parar'); return; }
     if (a === 'autoFechar') { colorLearnStop('Janela fechada'); if (AC.modo === 'colorindo' && (AC.on || AC.pick)) acPara('janela fechada'); ui.acpanel.hidden = true; renderAc(); return; }
     if (a === 'bbCal') { bbCalStart(); return; }
-    if (a === 'bbTestCtrl') { bbTestCtrl(); return; }
+    if (a === 'bbTestCtrl') { if(performance.now()-BB_INPUT.pointerTest>700)bbTestCtrl(); return; }
     if (a === 'autoIniciar') { acLeCampos(); acIniciar(); return; }
     if (a === 'autoParar') { acPara('você mandou parar'); return; }
     if (a === 'autoMarcar') { acLeCampos(); acMarcar(); return; }
@@ -14300,9 +14302,10 @@
   const AC_TELA = (modo) => modo === 'mouse' || modo === 'ponto' || modo === 'seq' || modo === 'bang'; // cliques na tela (os outros vão como pacote)
   const acMin = (modo, duplo) => (AC_TELA(modo) ? (duplo ? 400 : 300) : 500);
   const AC_CFG_KEY = 'copiadorDeQuarto.autoclick.v1';
-  const AC_CFG = Object.assign({ modo: 'mouse', duplo: false, valor: 1, unidade: 's', vezes: 0, limite: 0, espera: 3, bbKeys: ['ctrl'], bbRepeat: 50, bbNames: '', bbNear: true, bbRange: 3, bbRandom: true, bbAim: true }, store.get(AC_CFG_KEY) || {});
+  const AC_CFG = Object.assign({ modo: 'mouse', duplo: false, valor: 1, unidade: 's', vezes: 0, limite: 0, espera: 3, bbKeys: ['ctrl'], bbRepeat: 30, bbHold: 16, bbNames: '', bbNear: true, bbRange: 3, bbRandom: true, bbAim: true }, store.get(AC_CFG_KEY) || {});
   if(!AC_CFG.bbTurboTest329){Object.assign(AC_CFG,{bbKeys:['ctrl'],bbRepeat:50,bbRandom:true,bbTurboTest329:true});store.set(AC_CFG_KEY,AC_CFG);}
   if(!AC_CFG.bbClose332){Object.assign(AC_CFG,{bbRange:3,bbAim:true,bbRandom:true,bbClose332:true});store.set(AC_CFG_KEY,AC_CFG);}
+  if(!AC_CFG.bbFast333){Object.assign(AC_CFG,{bbHold:16,bbRepeat:30,bbFast333:true});store.set(AC_CFG_KEY,AC_CFG);}
   const acMsDoCfg = (c) => Math.round(Number(c.valor) * (c.unidade === 'ms' ? 1 : c.unidade === 'min' ? 60000 : 1000));
   const acMarcando = () => AC.pick === 'ponto' || AC.pick === 'marcar1' || AC.pick === 'marcarN';
   const acSeg = (ms) => (ms >= 60000 && ms % 60000 === 0 ? `${ms / 60000} min` : ms < 1000 ? `${ms} ms` : `${cnFmt(ms / 1000)} s`);
@@ -14451,7 +14454,8 @@
     r.querySelector('[data-o="acLimite"]').value = c.limite;
     r.querySelector('[data-o="acEspera"]').value = c.espera;
     r.querySelectorAll('input[name="bbKey"]').forEach(i=>{i.checked=(Array.isArray(c.bbKeys)?c.bbKeys:['ctrl','alt']).includes(i.value);});
-    r.querySelector('[data-o="bbRepeat"]').value = String([50,100,150,200,300,500].includes(+c.bbRepeat)?+c.bbRepeat:50);
+    r.querySelector('[data-o="bbRepeat"]').value = String([30,50,100,150,200,300,500].includes(+c.bbRepeat)?+c.bbRepeat:30);
+    r.querySelector('[data-o="bbHold"]').value=String([10,16,20,30,50].includes(+c.bbHold)?+c.bbHold:16);
     r.querySelector('[data-o="bbNames"]').value = String(c.bbNames||'');
     r.querySelector('[data-o="bbRandom"]').checked = c.bbRandom!==false;
     r.querySelector('[data-o="bbNear"]').checked = c.bbNear!==false;
@@ -14472,7 +14476,8 @@
       limite: num('[data-o="acLimite"]', 0, 0, 600),
       espera: num('[data-o="acEspera"]', 0, 0, 30),
       bbKeys: Array.from(r.querySelectorAll('input[name="bbKey"]:checked'),i=>i.value),
-      bbRepeat: +r.querySelector('[data-o="bbRepeat"]').value || 50,
+      bbRepeat: +r.querySelector('[data-o="bbRepeat"]').value || 30,
+      bbHold: +r.querySelector('[data-o="bbHold"]').value || 16,
       bbNames: r.querySelector('[data-o="bbNames"]').value.trim(),
       bbRandom: r.querySelector('[data-o="bbRandom"]').checked,
       bbNear: r.querySelector('[data-o="bbNear"]').checked,
@@ -14592,7 +14597,8 @@
     AC.msg = '';
     AC.bb = { shots: 0, nearClicks:0, nearLast:-Infinity, nearTarget:null, near:AC_CFG.bbNear!==false, range:[1,2,3].includes(+AC_CFG.bbRange)?+AC_CFG.bbRange:2, target: null, last: -Infinity, status: 'Aguardando alinhamento',
       keys: (Array.isArray(AC_CFG.bbKeys)?AC_CFG.bbKeys:['ctrl']).filter(k=>Object.hasOwn(BB_KEYS,k)).sort((a,b)=>(a==='ctrl'?-1:0)-(b==='ctrl'?-1:0)),
-      repeat: [50,100,150,200,300,500].includes(+AC_CFG.bbRepeat)?+AC_CFG.bbRepeat:50,
+      repeat: [30,50,100,150,200,300,500].includes(+AC_CFG.bbRepeat)?+AC_CFG.bbRepeat:30,
+      hold:[10,16,20,30,50].includes(+AC_CFG.bbHold)?+AC_CFG.bbHold:16,
       random: AC_CFG.bbRandom!==false, aim:AC_CFG.bbAim!==false, aimLast:-Infinity, aimKey:null, aimUntil:0, prediction:'—', turns:0,
       names: new Set(String(AC_CFG.bbNames||'').split(',').map(n=>n.trim().toLowerCase()).filter(Boolean)) };
     const gen = ++AC.gen;
@@ -14739,7 +14745,7 @@
     if(!Number.isInteger(value))return;
     send(h,w=>w.int(value));bb.nearLast=now;bb.nearTarget=best.id;bb.nearClicks++;bb.nearStatus='Clique enviado (sem confirmação)';
   }
-  const BB_INPUT={canvas:null,held:new Map(),testStatus:''};
+  const BB_INPUT={canvas:null,held:new Map(),testStatus:'',pointerTest:-Infinity,timing:null};
   function bbCanvas(){
     const el=document.elementFromPoint(MOUSE.x??-1,MOUSE.y??-1);
     if(el?.tagName==='CANVAS'){BB_INPUT.canvas=el;return el;}
@@ -14759,10 +14765,14 @@
     for(const prop of ['keyCode','which'])if(e[prop]!==d.keyCode)try{Object.defineProperty(e,prop,{get:()=>d.keyCode});}catch(_){}
     el.dispatchEvent(e);
   }
-  function bbPulse(el,k){
+  function bbObserveTiming(){
+    const t=BB_INPUT.timing;
+    if(t&&t.first==null&&performance.now()-t.start<=500)t.first=performance.now()-t.start;
+  }
+  function bbPulse(el,k,hold=16){
     if(BB_INPUT.held.has(k))return false;
     const token={el,timer:null};BB_INPUT.held.set(k,token);
-    try{bbKeyEvent(el,k,true);token.timer=setTimeout(()=>{if(BB_INPUT.held.get(k)!==token)return;BB_INPUT.held.delete(k);bbKeyEvent(el,k,false);},30);return true;}
+    try{bbKeyEvent(el,k,true);token.timer=setTimeout(()=>{if(BB_INPUT.held.get(k)!==token)return;BB_INPUT.held.delete(k);bbKeyEvent(el,k,false);},hold);return true;}
     catch(e){BB_INPUT.held.delete(k);throw e;}
   }
   function bbReleaseAll(){
@@ -14773,9 +14783,13 @@
     if(AC.on||document.hidden||S.room.id==null)return;
     const el=bbCanvas();
     if(!el){BB_INPUT.testStatus='Canvas do quarto não encontrado.';renderAc();return;}
-    const ok=bbPulse(el,'ctrl');
-    BB_INPUT.testStatus=ok?'Ctrl simulado por 30 ms. Confira se a arma disparou no jogo.':'Ctrl ainda pressionado; tente novamente.';
+    const hold=[10,16,20,30,50].includes(+AC_CFG.bbHold)?+AC_CFG.bbHold:16;
+    const t={start:performance.now(),first:null};BB_INPUT.timing=t;
+    const ok=bbPulse(el,'ctrl',hold);
+    const local=performance.now()-t.start;
+    BB_INPUT.testStatus=ok?'Ctrl enviado em '+local.toFixed(1)+' ms · duração '+hold+' ms.':'Ctrl ainda pressionado; tente novamente.';
     renderAc();
+    if(ok)setTimeout(()=>{if(BB_INPUT.timing!==t)return;BB_INPUT.testStatus+=' '+(t.first==null?'Nenhum pacote observado em 500 ms.':'Primeiro pacote do jogo após '+t.first.toFixed(1)+' ms (não confirma tiro).');BB_INPUT.timing=null;renderAc();},510);
   }
   const BB_KEYS={
     ctrl:{key:'Control',code:'ControlLeft',keyCode:17,modifier:'ctrlKey',location:1,label:'Ctrl'},
@@ -14840,8 +14854,8 @@
     const el=bbCanvas();
     if(!el){bb.status='Canvas não encontrado';return;}
     const sent=[];
-    for(const k of bb.keys)if(bbPulse(el,k)){bb.shots++;sent.push(BB_KEYS[k].label);}
-    if(sent.length){bb.target=target;bb.last=Date.now();bb.status=sent.join(' + ')+' simulado por 30 ms';}
+    for(const k of bb.keys)if(bbPulse(el,k,bb.hold)){bb.shots++;sent.push(BB_KEYS[k].label);}
+    if(sent.length){bb.target=target;bb.last=Date.now();bb.status=sent.join(' + ')+' simulado por '+bb.hold+' ms';}
     bbNearClick(me,bb);
   }
   async function acLoop(gen) {
