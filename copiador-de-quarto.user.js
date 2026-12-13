@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.23
+// @version      3.2.24
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.23
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.23
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.24
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.24
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.23';
+  const VERSION = '3.2.24';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -753,7 +753,11 @@
         // O Habblet reenvia listas parciais no mesmo quarto (ex.: a cada 5 s no labirinto): só a primeira substitui o que havia.
         if (!S.seen[kind]) target.clear();
         d.owners.forEach((name, id) => S.owners.set(id, name));
-        d.items.forEach((it) => target.set(it.id, it));
+        d.items.forEach((it) => {
+          const old=target.get(it.id);
+          if(kind==='floorList'&&old&&(old.x!==it.x||old.y!==it.y))mexeu(it.id,it.x,it.y,old);
+          target.set(it.id,it);
+        });
         if (kind === 'floorList') d.items.forEach((it) => noteState(it));
         S.seen[kind] = true;
         if (kind === 'floorList') checkCopiesSoon();
@@ -7768,7 +7772,7 @@
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 
-    /* Cobra Control 3.2.23 — cores por ferramenta */
+    /* Cobra Control 3.2.24 — cores por ferramenta */
     .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
@@ -8738,7 +8742,7 @@
             <label class="acop"><input type="radio" name="acModo" value="mobi"> 🪑 Usar um mobi (liga e desliga)</label>
             <label class="acop"><input type="radio" name="acModo" value="andar"> 🚶 Andar entre 2 quadrados</label>
             <label class="acop"><input type="radio" name="acModo" value="desviar"> 🏃 Atravessar sem tocar nos obstáculos móveis</label>
-            <div class="dim">Radar 360°: verifica o alcance possível dos obstáculos nos próximos 300 ms, começa sem atraso e recalcula a cada passo. Use apenas em quartos que permitem automação.</div>
+            <div class="dim">Radar local de 15 quadrados: prevê linhas retas nos próximos 300 ms e reavalia o destino de cada passo. Use apenas em quartos que permitem automação.</div>
             <div class="actions acpts"><button data-a="autoMarcar">📍 marcar no jogo</button><button class="primary" data-a="autoPronto" hidden>✓ pronto</button><button data-a="autoLimpar">limpar pontos</button><span class="acptsinfo dim"></span></div>
           </div>
           <div class="cncard">
@@ -14588,147 +14592,173 @@
   // Guardo os últimos passos de cada mobi que se mexe (wired que move, rolo) para prever onde ele vai estar, e ando
   // um quadrado por vez até o destino, só por quadrados seguros; se não tiver, espero ou recuo.
   const MEXE = new Map(); // id do mobi → últimos passos [{x, y, t}]
-  const DV_TICK = 50;    // de quanto em quanto tempo decido o próximo passo
-  const DV_DIRS = [[0,-1],[1,0],[0,1],[-1,0]]; // sem diagonais: não corta os cantos dos obstáculos
-  const DV_VIZ = [[0, 0], [0, -1], [1, 0], [-1, 0], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]];
-  function mexeu(id, x, y, de) {
-    let h = MEXE.get(id);
-    if (!h) { h = de ? [{ x: de.x, y: de.y, t: null }] : []; MEXE.set(id, h); }
-    h.push({ x, y, t: Date.now() });
-    if (h.length > 6) h.shift();
+  const DV_TICK = 35, DV_RADIUS = 15, DV_RADAR_HORIZ = 300;
+  const DV_DIRS = [[0,-1],[1,0],[0,1],[-1,0]];
+  const DV_LINES = [...DV_DIRS,[1,-1],[-1,-1],[1,1],[-1,1]];
+  const dvKey=(x,y)=>x+','+y;
+  const dvDist=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));
+  function mexeu(id,x,y,de){
+    let h=MEXE.get(id);
+    if(!h){h=de?[{x:de.x,y:de.y,t:null}]:[];MEXE.set(id,h);}
+    const last=h[h.length-1];
+    if(last&&last.x===x&&last.y===y)return;
+    h.push({x,y,t:Date.now()});if(h.length>8)h.shift();
   }
-  // Radar omnidirecional: mobis podem mudar de rumo a qualquer momento.
-  const DV_RADAR_HORIZ = 300;
-  function dvForecast(history, origin, now, valid, horizon=DV_RADAR_HORIZ) {
-    const samples=history.slice(-6),last=samples[samples.length-1];
-    const speeds=[];
-    for(let i=1;i<samples.length;i++){
-      const a=samples[i-1],b=samples[i],dt=b.t-a.t;
-      const dist=Math.max(Math.abs(b.x-a.x),Math.abs(b.y-a.y));
-      if(a.t&&dt>0&&dt<=4000&&dist>0)speeds.push(dist/dt);
+  // Trajetórias retas. Sem direção observada, testa as oito linhas possíveis.
+  function dvForecast(history,origin,now,valid,horizon=DV_RADAR_HORIZ){
+    const h=history.slice(-6),last=h[h.length-1],prev=h[h.length-2],rates=[];
+    for(let i=1;i<h.length;i++){
+      const a=h[i-1],b=h[i],dt=b.t-a.t,d=dvDist(a,b);
+      if(a.t!=null&&dt>0&&dt<=2500&&d>0)rates.push(dt/d);
     }
-    // A maior velocidade recente, não a direção, determina o alcance possível.
-    // Reserva uma célula adicional para mudança de rumo ou fase desconhecida do movimento.
-    const speed=Math.max(1/300,...speeds);
-    const reach=Math.min(32,Math.max(1,Math.ceil(horizon*speed)+1));
+    const period=Math.max(40,Math.min(300,rates.length?Math.min(...rates.slice(-3)):150));
+    const dx=last&&prev?Math.sign(last.x-prev.x):0,dy=last&&prev?Math.sign(last.y-prev.y):0;
+    const age=last&&last.t!=null?Math.max(0,now-last.t):Infinity;
+    const known=!!((dx||dy)&&age<=Math.max(600,period*3));
+    const first=known?Math.max(0,period-age):0;
+    const dirs=known?[[dx,dy]]:DV_LINES;
     const cells=[];
-    for(let dy=-reach;dy<=reach;dy++)for(let dx=-reach;dx<=reach;dx++){
-      const dist=Math.max(Math.abs(dx),Math.abs(dy));
-      if(!dist||!valid(origin.x+dx,origin.y+dy))continue;
-      cells.push({x:origin.x+dx,y:origin.y+dy,eta:Math.min(horizon,Math.max(0,(dist-1)/speed))});
+    for(const [vx,vy] of dirs){
+      let x=origin.x,y=origin.y,sx=vx,sy=vy;
+      for(let i=0;i<DV_RADIUS;i++){
+        const eta=first+i*period;
+        if(eta>horizon+period)break;
+        if(!valid(x+sx,y+sy)){
+          if(!known)break;
+          sx=-sx;sy=-sy;if(!valid(x+sx,y+sy))break;
+        }
+        x+=sx;y+=sy;
+        cells.push({x,y,eta:Math.max(0,eta-period)});
+      }
     }
     return cells;
   }
-  function dvPerigo(agora) {
+  function dvPerigo(now,pos,valid){
     const perigo=new Set(),chegada=new Map();
     let mexendo=0;
-    for(const [id,h] of MEXE)if(!S.floor.has(id))MEXE.delete(id);
+    for(const [id] of MEXE)if(!S.floor.has(id))MEXE.delete(id);
     for(const o of S.floor.values()){
-      const h=MEXE.get(o.id)||[];
-      const f=S.furni.floor.get(o.spriteId)||{};
-      const sphere=/esfera|sphere|bola|\bball\b/i.test([f.name,f.classname,f.className,f.description].filter(Boolean).join(' '));
-      if(!h.length&&!sphere)continue;
+      const h=MEXE.get(o.id)||[],f=S.furni.floor.get(o.spriteId)||{};
+      if(!h.length&&!/esfera|sphere|bola|ball/i.test([f.name,f.classname,f.className].filter(Boolean).join(' ')))continue;
+      const shape=footprintOf(o.spriteId,o.x,o.y,o.rot);
+      if(!shape.some(([x,y])=>Math.max(Math.abs(x-pos.x),Math.abs(y-pos.y))<=DV_RADIUS))continue;
       mexendo++;
       const mark=(x,y,eta)=>{
-        for(const [a,b] of footprintOf(o.spriteId,x,y,o.rot)){
-          const k=a+','+b;perigo.add(k);chegada.set(k,Math.min(chegada.get(k)??Infinity,eta));
+        for(const [a,b] of shape){
+          const k=dvKey(a+x-o.x,b+y-o.y);
+          perigo.add(k);chegada.set(k,Math.min(chegada.get(k)??Infinity,eta));
         }
       };
       mark(o.x,o.y,0);
-      // Mesmo um obstáculo que parou pode voltar a se mover.
-      for(const p of dvForecast(h,o,agora,(x,y)=>!isVoid(x,y)))mark(p.x,p.y,p.eta);
+      for(const p of dvForecast(h,o,now,valid,DV_RADAR_HORIZ))mark(p.x,p.y,p.eta);
     }
     return {perigo,mexendo,chegada};
   }
-  // Se um obstáculo se aproxima da posição atual, encontre um refúgio lateral.
-  // Nunca escolhe tiles perigosos, mesmo quando não há caminho completo ao destino.
-  function dvEscape(pos,dest,passable,danger,avoids,now,arrival) {
-    const options=[];
-    for(const [dx,dy] of DV_DIRS){
-      const x=pos.x+dx,y=pos.y+dy,k=x+','+y;
-      if(!passable(x,y)||danger.has(k)||(avoids.get(k)||0)>now)continue;
-      let clearance=0;
-      for(const [a,b] of DV_DIRS)if(passable(x+a,y+b)&&!danger.has((x+a)+','+(y+b)))clearance++;
-      options.push({x,y,clearance,eta:arrival.get(k)??Infinity});
+  function dvBloqueado(){
+    const b=new Set();
+    for(const o of S.floor.values()){
+      const f=S.furni.floor.get(o.spriteId);
+      if(!f||f.pisa!==false)continue;
+      for(const [x,y] of footprintOf(o.spriteId,o.x,o.y,o.rot))b.add(dvKey(x,y));
     }
-    options.sort((a,b)=>b.clearance-a.clearance||dvDist(a,dest)-dvDist(b,dest));
-    return options[0]||null;
-  }
-  // Onde não dá para pisar: sem chão, mobi parado em que não se pisa, outros bonecos.
-  function dvBloqueado(agora) {
-    const b = new Set();
-    for (const o of S.floor.values()) {
-      const h = MEXE.get(o.id);
-      if (h && h[h.length - 1].t && agora - h[h.length - 1].t <= 8000) continue; // os que se mexem estão no perigo
-      const f = S.furni.floor.get(o.spriteId);
-      if (!f || f.pisa !== false) continue;
-      footprintOf(o.spriteId, o.x, o.y, o.rot).forEach(([x, y]) => b.add(x + ',' + y));
-    }
-    for (const [id, u] of S.floorObs.units) if (id !== S.floorObs.me) b.add(u.x + ',' + u.y);
+    for(const [id,u] of S.floorObs.units)if(id!==S.floorObs.me)b.add(dvKey(u.x,u.y));
     return b;
   }
-  const dvDist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-  // Busca de largura limitada: encontra desvios, inclusive os que se afastam do destino.
-  // Nunca escolhe um quadrado bloqueado; recalcula antes de cada passo.
-  function dvNext(pos, dest, passable, danger, avoids, now, maxNodes=4096) {
-    const key=(x,y)=>x+','+y;
-    const queue=[{x:pos.x,y:pos.y,first:null}], seen=new Set([key(pos.x,pos.y)]);
-    const dirs=DV_DIRS.slice().sort((a,b)=>Math.abs(pos.x+a[0]-dest.x)+Math.abs(pos.y+a[1]-dest.y)-Math.abs(pos.x+b[0]-dest.x)-Math.abs(pos.y+b[1]-dest.y));
-    for(let i=0;i<queue.length && i<maxNodes;i++){
-      const p=queue[i];
-      if(p.x===dest.x&&p.y===dest.y)return p.first;
-      for(const [dx,dy] of dirs){
-        const x=p.x+dx,y=p.y+dy,k=key(x,y);
-        if(seen.has(k)||!passable(x,y)||danger.has(k)||(avoids.get(k)||0)>now)continue;
-        seen.add(k);
-        if(queue.length>=maxNodes)continue;
-        queue.push({x,y,first:p.first||{x,y}});
+  // Distâncias estáticas calculadas separadamente do radar rápido.
+  function dvField(dest,passable,maxNodes=16384){
+    const d=new Map(),q=[];
+    if(!passable(dest.x,dest.y))return d;
+    q.push(dest);d.set(dvKey(dest.x,dest.y),0);
+    for(let i=0;i<q.length;i++){
+      const p=q[i],n=d.get(dvKey(p.x,p.y))+1;
+      for(const [dx,dy] of DV_DIRS){
+        const x=p.x+dx,y=p.y+dy,k=dvKey(x,y);
+        if(d.has(k)||!passable(x,y)||q.length>=maxNodes)continue;
+        d.set(k,n);q.push({x,y});
       }
     }
-    return null;
+    return d;
   }
-  async function dvLoop(gen) {
-    while (AC.on && AC.gen === gen && Date.now() < AC.comecaEm) { renderAc(); await sleep(Math.min(250, Math.max(1, AC.comecaEm - Date.now()))); }
-    let pedido=null, pedidoEm=0, antes=null, lastMove=0;
-    const evita=new Map();
+  // Avalia o próximo passo e a saída seguinte; não exige que toda a rota
+  // esteja livre simultaneamente. Se for preciso fugir, escolhe um refúgio.
+  function dvChoose(pos,dest,passable,danger,avoids,now,field,visits){
+    const safe=(x,y)=>passable(x,y)&&!danger.has(dvKey(x,y))&&(avoids.get(dvKey(x,y))||0)<=now;
+    const threatened=danger.has(dvKey(pos.x,pos.y));
+    const distance=(x,y)=>field.get(dvKey(x,y))??(Math.abs(x-dest.x)+Math.abs(y-dest.y)+30);
+    const current=distance(pos.x,pos.y),options=[];
+    for(const [dx,dy] of DV_DIRS){
+      const x=pos.x+dx,y=pos.y+dy,k=dvKey(x,y);
+      if(!safe(x,y))continue;
+      let exits=0,best=Infinity;
+      for(const [a,b] of DV_DIRS){
+        if(x+a===pos.x&&y+b===pos.y)continue;
+        if(safe(x+a,y+b)){exits++;best=Math.min(best,distance(x+a,y+b));}
+      }
+      const d=distance(x,y),repeat=Math.min(6,visits.get(k)||0);
+      const score=d+repeat*0.8+(exits?0:3)+(Number.isFinite(best)?best*0.15:0);
+      options.push({x,y,d,exits,score});
+    }
+    options.sort((a,b)=>a.score-b.score||b.exits-a.exits||a.d-b.d);
+    if(threatened)return options[0]||null;
+    const progress=options.find(p=>p.d<current);
+    return progress||options.find(p=>p.exits&&p.d<=current+1&&(visits.get(dvKey(p.x,p.y))||0)<3)||null;
+  }
+  async function dvLoop(gen){
+    let pending=null,lastSend=-Infinity,previous=null,fieldAt=-Infinity,map='',rows=[],field=new Map(),renderedAt=0,blocked=new Set();
+    const avoids=new Map(),visits=new Map();
     while(AC.on&&AC.gen===gen){
-      const agora=Date.now();
+      const now=Date.now();
       if(!connected()||S.room.id!==AC.room||S.bloqueado||!S.liberado||document.hidden){acPara('quarto ou sessão alterada');return;}
-      if(!S.room.heightmap){acPara('aguarde o mapa do quarto carregar');return;}
-      const teto=AC.limiteMin>0?Math.min(AC.limiteMin,30):30;
-      if(agora-AC.inicio>teto*60000){acPara('tempo limite atingido');return;}
+      if(!S.room.heightmap){acPara('aguarde o mapa carregar');return;}
+      const limit=AC.limiteMin>0?Math.min(30,AC.limiteMin):30;
+      if(now-AC.inicio>limit*60000){acPara('tempo limite atingido');return;}
       const eu=S.floorObs.me!=null&&S.floorObs.units.get(S.floorObs.me);
-      if(!eu){acPara('não achei mais o seu boneco');return;}
-      const pos={x:eu.x,y:eu.y}, mv=/mv (-?\d+),(-?\d+),/.test(eu.st||'');
-      const key=(p)=>p.x+','+p.y;
-      if(antes&&key(antes)!==key(pos)){
-        if(pedido&&key(pedido)===key(pos)){AC.dv.passos++;pedido=null;}
-        else if(dvDist(antes,pos)>1){AC.dv.voltas++;pedido=null;}
+      if(!eu){acPara('não achei o seu boneco');return;}
+      const pos={x:eu.x,y:eu.y},pk=dvKey(pos.x,pos.y),m=/mv (-?\d+),(-?\d+),/.exec(eu.st||'');
+      const moving=m?{x:+m[1],y:+m[2]}:null;
+      if(previous&&dvKey(previous.x,previous.y)!==pk){
+        if(dvDist(previous,pos)>1){AC.dv.voltas++;pending=null;visits.clear();}
+        else {AC.dv.passos++;visits.set(pk,(visits.get(pk)||0)+1);}
       }
-      antes=pos;
-      if(!mv&&key(pos)===key(AC.dest)){acPara('cheguei do outro lado! 🎉');return;}
-      const {perigo,mexendo,chegada}=dvPerigo(agora),bloq=dvBloqueado(agora);
-      const eta=chegada.get(key(pos));
+      previous=pos;
+      if(pending&&dvKey(pending.x,pending.y)===pk)pending=null;
+      if(!moving&&pos.x===AC.dest.x&&pos.y===AC.dest.y){acPara('cheguei do outro lado! 🎉');return;}
+      const changed=map!==S.room.heightmap;
+      if(changed){map=S.room.heightmap;rows=map.split(/\r\n?|\n/);}
+      const valid=(x,y)=>!!(rows[y]&&rows[y][x]&&rows[y][x].toLowerCase()!=='x');
+      if(changed||now-fieldAt>=400){
+        blocked=dvBloqueado();
+        field=dvField(AC.dest,(x,y)=>valid(x,y));fieldAt=now;
+        if(visits.size>256)visits.clear();
+      }
+      const passable=(x,y)=>valid(x,y)&&!blocked.has(dvKey(x,y));
+      const {perigo,mexendo,chegada}=dvPerigo(now,pos,valid);
+      for(const [k,t] of avoids)if(t<=now)avoids.delete(k);
+      const eta=chegada.get(pk);
       AC.dv.ameaca=eta==null?null:Math.ceil(eta/100)/10;
-      AC.dv.mexendo=mexendo;AC.dv.falta=dvDist(pos,AC.dest);
-      for(const [k,until] of evita)if(until<=agora)evita.delete(k);
-      const rows=S.room.heightmap.split(/\r\n?|\n/);
-      const passable=(x,y)=>!!(rows[y]&&rows[y][x]&&rows[y][x].toLowerCase()!=='x')&&!bloq.has(x+','+y);
-      if(mv){
-        AC.dv.status='Aguardando passo confirmado';
-      }else if(pedido&&key(pedido)!==key(pos)&&agora-pedidoEm<1500){
-        AC.dv.status='Aguardando servidor';
-      }else{
-        if(pedido&&key(pedido)!==key(pos)){evita.set(key(pedido),agora+5000);pedido=null;}
-        const emergency=eta!=null;
-        const route=dvNext(pos,AC.dest,passable,perigo,evita,agora);
-        const alvo=route||(emergency?dvEscape(pos,AC.dest,passable,perigo,evita,agora,chegada):null);
-        if(alvo&&agora-lastMove>=300){
-          send(OUT.WALK,w=>w.int(alvo.x).int(alvo.y));
-          pedido=alvo;pedidoEm=lastMove=agora;AC.dv.status=emergency?'Mobi se aproximando — desviando':'Rota segura encontrada';
-        }else if(!alvo){AC.dv.espera++;AC.dv.status=emergency?'Risco de colisão — sem refúgio seguro':'Sem rota segura — esperando passagem';}
+      AC.dv.mexendo=mexendo;AC.dv.falta=field.get(pk)??dvDist(pos,AC.dest);
+      const target=moving||pending;
+      const unsafe=target&&perigo.has(dvKey(target.x,target.y));
+      const issue=(q)=>{
+        send(OUT.WALK,w=>w.int(q.x).int(q.y));pending={x:q.x,y:q.y,at:now};lastSend=now;
+      };
+      if(unsafe){
+        // Reavalia ordem em trânsito. Se não há refúgio e o tile atual
+        // ainda está livre, tenta cancelar o destino, sem avançar no perigo.
+        const q=dvChoose(pos,AC.dest,passable,perigo,avoids,now,field,visits);
+        if(now-lastSend>=120){
+          if(q&&(!pending||dvKey(q.x,q.y)!==dvKey(pending.x,pending.y))){issue(q);AC.dv.status='Risco no próximo passo — redirecionando';}
+          else if(!q&&!perigo.has(pk)&&(!pending||dvKey(pending.x,pending.y)!==pk)){issue(pos);AC.dv.status='Cancelando passo ameaçado';}
+        }
+      }else if(moving){AC.dv.status='Passo em andamento';}
+      else if(pending&&now-pending.at<850){AC.dv.status='Aguardando servidor';}
+      else{
+        if(pending){avoids.set(dvKey(pending.x,pending.y),now+1200);pending=null;}
+        const q=dvChoose(pos,AC.dest,passable,perigo,avoids,now,field,visits);
+        if(q&&now-lastSend>=120){issue(q);AC.dv.status=perigo.has(pk)?'Desviando do mobi':'Avançando pela rota';}
+        else if(!q){AC.dv.espera++;AC.dv.status=perigo.has(pk)?'Sem refúgio detectado':'Aguardando abertura segura';}
       }
-      renderAc();
+      if(now-renderedAt>=150){renderAc();renderedAt=now;}
       await sleep(DV_TICK);
     }
   }
