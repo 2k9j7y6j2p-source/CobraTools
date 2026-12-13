@@ -43,3 +43,24 @@ A chave fica só no Tampermonkey do seu navegador: o ajudante roda separado da p
 3. No seu quarto: **Colar tudo**.
 
 Quartos com o selo de autoral (© ou #autoral no nome ou na descrição) não são copiados.
+
+## Portal oficial e sincronização com o Shard Cloud
+
+**Portal CobraTools:** https://cobratools.shardweb.app/
+
+O portal usa `index.js` como entrada Node.js, serve `index.html` e centraliza os links estáveis de instalação. O GitHub continua sendo a fonte dos arquivos e das versões aprovadas.
+
+### Conectar a aplicação existente (uma única vez)
+
+1. No painel do Shard Cloud, abra **Config → Integrations** e conecte sua conta GitHub, autorizando este repositório.
+2. Abra a aplicação que já possui o domínio `cobratools.shardweb.app` (não crie outra).
+3. Na seção **Deploys**, conecte o repositório `2k9j7y6j2p-source/copiador-de-quarto`, branch `main`, usando a raiz do projeto.
+4. Mantenha Node.js e o arquivo principal `index.js`; o servidor usa `PORT` ou 80.
+5. Habilite o deploy automático por push e a opção de reiniciar automaticamente após deploy, se exibidas.
+6. Faça um deploy inicial e confira a página pública e os logs.
+
+Após vincular o repositório, atualizações na branch `main` serão publicadas pela integração nativa do Shard Cloud. A conexão e o reinício automático precisam ser confirmados no painel; o GitHub sozinho não ativa essas opções.
+
+Documentação: [Aplicações no Shard Cloud](https://shardcloud.app/en/resources/applications).
+
+Não use o workflow de upload manual de userscripts para substituir o deploy do portal: ele tem outra finalidade.
