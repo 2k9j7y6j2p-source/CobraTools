@@ -45,7 +45,7 @@ function setup(saved={},hide=[]) {
   let refresh=()=>{};
   class Observer {constructor(fn){refresh=fn;} observe(){}}
   const store={get:k=>values[k]??null,set:(k,v)=>{values[k]=v;}};
-  mount({createElement:tag=>new El(tag)},root,host,ui,store,{modo:false},{on:false},()=>true,Observer,'3.2.7',()=>{},values.native!==false,on=>{values.native=on;},()=>({}),async()=>true,()=>{},()=>{},()=>{});
+  mount({createElement:tag=>new El(tag)},root,host,ui,store,{modo:false},{on:false},()=>true,Observer,'3.2.8',()=>{},values.native!==false,on=>{values.native=on;},()=>({}),async()=>true,()=>{},()=>{},()=>{});
   const dock=root.querySelector('.cobra-dock'), launcher=root.querySelector('.cobra-launch');
   function rows(){return dock.querySelector('.cd-items').children.flatMap(g=>g.children.filter(x=>x.className==='cd-row'));}
   function row(title){return rows().find(x=>x.children[0].querySelector('.cd-title').textContent===title);}
@@ -136,7 +136,7 @@ test('Colorindo aparece em Jogos e abre a ferramenta real',()=>{
 
 test('launcher mostra a versão instalada',()=>{
   const t=setup();
-  assert.ok(t.launcher.textContent.includes('v3.2.7'));
+  assert.ok(t.launcher.textContent.includes('v3.2.8'));
 });
 
 

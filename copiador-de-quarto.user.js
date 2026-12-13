@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.7
+// @version      3.2.8
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.7
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.7
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.8
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.8
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.7';
+  const VERSION = '3.2.8';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -6010,7 +6010,7 @@
 
   const BUILDS_KEY = 'copiadorDeQuarto.construcoes.v1';
   const BUILDS = { list: store.get(BUILDS_KEY) || [], rec: null, sel: null, pick: null, copies: 1,
-    place: { n: 1, dir: 'x', gap: 0, buy: false }, queue: [] };
+    place: { n: 1, dir: 'x', gap: 0, buy: false }, gen:{kind:'stairs',w:3,h:6,step:0.5,levels:4,material:0}, queue: [] };
   const saveBuilds = () => { store.set(BUILDS_KEY, BUILDS.list.slice(-50)); scheduleRender(); };
   const floorAt = (x, y) => { const o = tileObs(x, y); return o.void || o.level == null ? 0 : o.level; };
 
@@ -6133,6 +6133,64 @@
     const cells=buildCells(b);if(!cells.length)return {w:0,h:0};
     return {w:Math.max(...cells.map(c=>c[0]))+1,h:Math.max(...cells.map(c=>c[1]))+1};
   }
+  // Transformações locais dos projetos: preservam o original e todos os estados.
+  function buildTransform(b,mode){
+    if(!['r90','r180','r270','mx','my'].includes(mode)||!b.items.length)throw Error('Transformação inválida.');
+    const {w,h}=buildDimensions(b),turn={r90:2,r180:4,r270:6}[mode]||0;
+    const point=(x,y)=>mode==='r90'?[h-1-y,x]:mode==='r180'?[w-1-x,h-1-y]:mode==='r270'?[y,w-1-x]:mode==='mx'?[w-1-x,y]:[x,h-1-y];
+    const items=b.items.map(i=>{
+      if(!S.furni.floor.has(i.spriteId))throw Error('Aguarde a leitura das dimensões de todos os mobis.');
+      const cells=footprintOf(i.spriteId,i.dx,i.dy,i.rot).map(([x,y])=>point(x,y));
+      const dx=Math.min(...cells.map(c=>c[0])),dy=Math.min(...cells.map(c=>c[1])),rot=((i.rot+turn)%8+8)%8;
+      const expected=new Set(cells.map(c=>c.join(','))),actual=footprintOf(i.spriteId,dx,dy,rot);
+      if(actual.length!==expected.size||actual.some(c=>!expected.has(c.join(','))))throw Error('Giro incompatível com a dimensão deste mobi.');
+      return {...i,dx,dy,rot};
+    });
+    return {items,...buildDimensions({items})};
+  }
+  function buildGenerate(material,kind,w,h,step,levels){
+    if(!material||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>30||h>30||!Number.isFinite(step)||step<0.01||step>10||!Number.isInteger(levels)||levels<1||levels>30)throw Error('Dimensões inválidas (1–30, passo 0,01–10).');
+    if(!S.furni.floor.has(material.spriteId)||footprintOf(material.spriteId,0,0,material.rot).length!==1)throw Error('Escolha um mobi conhecido de 1×1.');
+    if(!['platform','stairs','wall','pillar','outline'].includes(kind))throw Error('Modelo desconhecido.');
+    const items=[];
+    const push=(dx,dy,rz)=>{
+      if(items.length>=400||rz>63)throw Error('Limite: 400 mobis e altura relativa de até 63.');
+      items.push({...material,dx,dy,rz:Math.round(rz*100)/100});
+    };
+    if(kind==='pillar'){for(let z=0;z<levels;z++)push(0,0,z*step);}
+    else if(kind==='wall'){for(let x=0;x<w;x++)for(let z=0;z<levels;z++)push(x,0,z*step);}
+    else for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      if(kind==='outline'&&x!==0&&y!==0&&x!==w-1&&y!==h-1)continue;
+      push(x,y,kind==='stairs'?y*step:0);
+    }
+    items.sort((a,b)=>a.rz-b.rz||a.dy-b.dy||a.dx-b.dx);
+    return {items,...buildDimensions({items})};
+  }
+  function buildSaveVariant(source,suffix,variant){
+    if(!variant.items.length)throw Error('Projeto vazio.');
+    if(BUILDS.list.length>=50)throw Error('Biblioteca cheia (50 projetos). Apague um projeto antes de salvar outro.');
+    const id=Math.max(Date.now(),...BUILDS.list.map(b=>Number(b.id)+1||0));
+    const b={id,name:(source.name.slice(0,24)+' · '+suffix).slice(0,40),at:new Date().toISOString(),...variant};
+    BUILDS.list.push(b);BUILDS.sel=id;BUILDS.pick=null;saveBuilds();renderBuild();
+    toast('Projeto salvo: '+b.name+' · '+b.items.length+' mobis. Nada foi colocado.');
+  }
+  function buildPlanHtml(b){
+    const {w,h}=buildDimensions(b);
+    if(w>30||h>30||w*h>600)return '<div class="dim">Projeto grande: planta resumida em '+w+'×'+h+'.</div>';
+    const map=new Map();
+    for(const i of b.items)for(const [x,y] of footprintOf(i.spriteId,i.dx,i.dy,i.rot)){
+      const k=x+','+y,old=map.get(k);map.set(k,{n:(old?old.n:0)+1,z:Math.max(old?old.z:-Infinity,i.rz)});
+    }
+    let html='<div class="bplan" role="img" aria-label="Planta da construção '+w+' por '+h+'" style="grid-template-columns:repeat('+w+',minmax(0,1fr))">';
+    const min=Math.min(...b.items.map(i=>i.rz)),max=Math.max(...b.items.map(i=>i.rz));
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const c=map.get(x+','+y);
+      const light=c?Math.round(28+26*(max===min?0.5:(c.z-min)/(max-min))):0;
+      html+=c?'<span class="bplan-cell" style="background:hsl(105,52%,'+light+'%)" title="X '+x+' Y '+y+' · Z '+esc(c.z)+' · '+c.n+' mobi(s)">'+(w<=12&&h<=12?c.n:'')+'</span>':'<span class="bplan-cell empty"></span>';
+    }
+    return html+'</div><div class="dim">Planta local · claro = altura relativa maior · número = mobis empilhados. Z '+esc(min)+' a '+esc(max)+'.</div>';
+  }
+
   function buildSupply(b,n,counts,known){
     const needs=new Map();for(const i of b.items)needs.set(i.spriteId,(needs.get(i.spriteId)||0)+n);
     return [...needs].map(([spriteId,need])=>({spriteId,need,have:known?(counts.get(spriteId)||0):null,missing:known?Math.max(0,need-(counts.get(spriteId)||0)):null}));
@@ -6812,6 +6870,11 @@
     .blist .bi.on b { color: var(--hi); }
     .blist .bi .sp { flex: 1; }
     .bsel table { margin-top: 4px; }
+    .bplan {display:grid;gap:2px;max-width:330px;margin:9px auto;padding:5px;border:1px solid var(--cb-line);border-radius:8px;background:var(--cb-bg);}
+    .bplan-cell {aspect-ratio:1;min-width:0;display:grid;place-items:center;font-size:10px;font-weight:800;color:#eaffdc;border-radius:2px;}
+    .bplan-cell.empty {background:transparent!important;border:1px solid #ffffff0f;}
+    .bsel [data-o^="bGen"] {max-width:145px;}
+    .bsel input[data-o^="bGen"] {width:64px;}
     .brec { margin-left: 8px; }
     .wg { padding: 6px 8px; }
     .wg h4 { margin: 10px 0 4px; color: var(--hi); }
@@ -7662,7 +7725,7 @@
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 
-    /* Cobra Control 3.2.7 — cores por ferramenta */
+    /* Cobra Control 3.2.8 — cores por ferramenta */
     .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
@@ -8798,6 +8861,11 @@
     $('[data-o="buyMode"]').addEventListener('change', () => render());
     root.addEventListener('change', (e) => {
       const o = e.target && e.target.dataset && e.target.dataset.o;
+      if(/^bGen(Kind|W|H|Step|Levels|Material)$/.test(o||'')){
+        const key={bGenKind:'kind',bGenW:'w',bGenH:'h',bGenStep:'step',bGenLevels:'levels',bGenMaterial:'material'}[o];
+        if(key==='kind')BUILDS.gen.kind=e.target.value;else if(Number.isFinite(Number(e.target.value)))BUILDS.gen[key]=Number(e.target.value);
+        return;
+      }
       if (!/^(bTimes|bN|bGap|bDir)$/.test(o || '')) return;
       const n = parseInt(e.target.value, 10);
       if (o === 'bTimes') BUILDS.copies = Number.isFinite(n) ? Math.max(1, Math.min(100, n)) : 1;
@@ -10005,7 +10073,7 @@
       renderBuild();
       return;
     }
-    if (a === 'bSel') { BUILDS.sel = +el.dataset.id; BUILDS.copies = 1; renderBuild(); return; }
+    if (a === 'bSel') { BUILDS.sel = +el.dataset.id; BUILDS.copies = 1; BUILDS.gen.material=0; renderBuild(); return; }
     if (a === 'bRen') {
       const b = BUILDS.list.find((k) => k.id === +el.dataset.id);
       const name = b && W.prompt('Nome da construção:', b.name);
@@ -10018,6 +10086,16 @@
       if (i >= 0 && W.confirm(`Apagar “${BUILDS.list[i].name}”?`)) { BUILDS.list.splice(i, 1); saveBuilds(); }
       renderBuild();
       return;
+    }
+    if(a==='bTransform'||a==='bGenerate'){
+      const b=BUILDS.list.find(k=>k.id===BUILDS.sel);if(!b)return;
+      if(a==='bTransform'){
+        const suffix={r90:'90°',r180:'180°',r270:'270°',mx:'Espelho X',my:'Espelho Y'}[el.dataset.mode];
+        buildSaveVariant(b,suffix,buildTransform(b,el.dataset.mode));return;
+      }
+      const g=BUILDS.gen,material=b.items[g.material]||b.items[0];
+      const labels={platform:'Plataforma',stairs:'Escada',wall:'Parede',pillar:'Pilar',outline:'Contorno'};
+      buildSaveVariant(b,labels[g.kind],buildGenerate(material,g.kind,g.w,g.h,g.step,g.levels));return;
     }
     if(a==='bAudit'||a==='bInventory'||a==='bBuyMissingToggle'){
       const b=BUILDS.list.find(k=>k.id===BUILDS.sel);if(!b)return;
@@ -10400,8 +10478,17 @@
     const n = BUILDS.copies, dims=buildDimensions(b),supply=buildSupply(b,BUILDS.place.n,CNC.conta,CNC.carregado);
     const missing=CNC.carregado?supply.reduce((sum,i)=>sum+i.missing,0):null;
     const act = ui.root.activeElement;
-    if (act && sel.contains(act) && /^(bTimes|bN|bGap|bDir)$/.test(act.dataset.o || '')) return; // não redesenha enquanto você digita
+    if (act && sel.contains(act) && /^(bTimes|bN|bGap|bDir|bGen\w+)$/.test(act.dataset.o || '')) return; // não redesenha enquanto você digita
+    const g=BUILDS.gen;
+    const materials=b.items.map((it,i)=>({it,i})).filter(({it,i})=>S.furni.floor.has(it.spriteId)&&footprintOf(it.spriteId,0,0,it.rot).length===1&&b.items.findIndex(m=>m.spriteId===it.spriteId&&m.state===it.state)===i);
+    if(materials.length&&!materials.some(m=>m.i===g.material))g.material=materials[0].i;
+    const genOptions=Object.entries({stairs:'Escada',platform:'Plataforma',wall:'Parede',pillar:'Pilar',outline:'Contorno'}).map(([k,v])=>'<option value="'+k+'"'+(g.kind===k?' selected':'')+'>'+v+'</option>').join('');
     sel.innerHTML = `<div><b>${esc(b.name)}</b> <span class="dim">${dims.w}×${dims.h} quadrados · ${pl(b.items.length, 'mobi', 'mobis')}</span></div>` +
+      buildPlanHtml(b)+
+      `<div class="cnr-point"><b>Transformar projeto</b><div class="opts">${[['r90','↻ 90°'],['r180','180°'],['r270','270°'],['mx','Espelho X'],['my','Espelho Y']].map(([mode,label])=>'<button data-a="bTransform" data-mode="'+mode+'">'+label+'</button>').join('')}</div><div class="dim">Salva uma cópia. Espelhos alteram as posições e preservam o giro dos mobis.</div></div>`+
+      `<div class="cnr-point"><b>Gerador de estruturas</b><div class="opts"><select data-o="bGenKind">${genOptions}</select><select data-o="bGenMaterial">${materials.map(({it,i})=>'<option value="'+i+'"'+(g.material===i?' selected':'')+'>'+esc(describe('floor',it).name)+'</option>').join('')}</select></div>`+
+      `<div class="opts"><label>Largura <input type="number" data-o="bGenW" min="1" max="30" value="${g.w}"></label><label>Comprimento <input type="number" data-o="bGenH" min="1" max="30" value="${g.h}"></label><label>Passo Z <input type="number" data-o="bGenStep" min=".01" max="10" step=".1" value="${g.step}"></label><label>Níveis <input type="number" data-o="bGenLevels" min="1" max="30" value="${g.levels}"></label></div>`+
+      `<button data-a="bGenerate"${materials.length?'':' disabled'}>Gerar projeto (sem colocar)</button><div class="dim">Escada sobe por linha; parede e pilar usam níveis; plataforma e contorno são planos. Apenas mobis 1×1 conhecidos, até 400 unidades.</div></div>`+
       `<table><thead><tr><th>item</th><th>altura</th><th>qtd.</th><th>× ${n}</th></tr></thead><tbody>` +
       counts.map((c) => `<tr><td class="name">${esc(c.name)}</td><td class="num">${esc(c.heights)}</td><td class="num">${c.qty}</td><td class="num"><b>${c.qty * n}</b></td></tr>`).join('') +
       `</tbody></table>` +
