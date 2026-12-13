@@ -28,6 +28,8 @@ jobs:
         run: node --test tests/clean-menu.test.cjs
       - name: Testar comandos e entrada do Cobra Live
         run: node --test tests/live-tools.test.cjs
+      - name: Testar controle de compras e autoclick
+        run: node --test tests/control-tools.test.cjs
       - name: Testar concessão, renovação e revogação
         run: python3 -m unittest discover -s tests -p 'test_vip_*.py' -v
       - name: Validar JSON VIP
