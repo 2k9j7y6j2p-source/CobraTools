@@ -10,17 +10,17 @@ const old = JSON.parse(legacy[1]);
 const exp = '2027-12-13T23:59:59Z';
 const oneYear = new Date(exp).getTime();
 
-test('todos os VIPs antigos recebem o mesmo ano de validade', () => {
-  const unique = [...new Set(old.nicks.map(x => x.toLowerCase()))];
-  assert.equal(unique.length, 18);
-  assert.equal(Object.keys(data.users).length, unique.length);
-  for (const nick of unique) {
-    assert.deepEqual(data.users[nick], { status: 'vip', expires: exp });
+test('lista VIP tem formato válido e admite concessões, renovações e revogações', () => {
+  assert.equal(data.version, 1);
+  assert.ok(data.users && typeof data.users === 'object' && !Array.isArray(data.users));
+  for (const [nick, entry] of Object.entries(data.users)) {
+    assert.match(nick, /^[a-z0-9._-]{2,40}$/);
+    assert.ok(entry && ['vip','revogado'].includes(entry.status), nick);
+    assert.ok(entry.expires === null || (typeof entry.expires === 'string' && Number.isFinite(Date.parse(entry.expires))), nick);
+    if (entry.status === 'revogado') assert.equal(entry.expires, null);
   }
-});
-test('acesso exclusivo Wired não recebe VIP por engano', () => {
-  for (const nick of old.wired) {
-    assert.equal(data.users[nick.replace(/^@/, '').toLowerCase()], undefined);
+  for (const nick of new Set(old.nicks.map(x => x.toLowerCase()))) {
+    assert.ok(Object.hasOwn(data.users, nick), 'Migração do nick legado: ' + nick);
   }
 });
 test('expiração tem 1 ano a partir da migração', () => {

@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.1.5
+// @version      3.1.6
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.5
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.5
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.6
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.6
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.1.5';
+  const VERSION = '3.1.6';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -7520,6 +7520,68 @@
     :host([data-cobra-density="compact"]) .panel .cnrow { gap:4px; }
     :host([data-cobra-density="compact"]) .panel .cncard .chk { padding:1px 0; }
     @media (max-height:480px) { .cobra-dock { width:min(290px,calc(100vw - 80px)); } }
+
+    /* Cobra Studio 3.1.6 — paletas consistentes e tamanho de leitura */
+    :host {
+      --cb-bg:#101e16; --cb-surface:#172a1e; --cb-raised:#213d2b;
+      --cb-hover:#294d34; --cb-line:#345340; --cb-border:#609e73;
+      --cb-ink:#eff8f1; --cb-muted:#b0c9b8; --cb-accent:#8af5a5; --cb-input:#0b1710;
+      --cb-font:13px; --cb-small:11px; --cb-control:36px;
+      --bg:var(--cb-bg); --bg2:var(--cb-surface); --card:var(--cb-surface);
+      --line:var(--cb-line); --fg:var(--cb-ink); --hi:var(--cb-accent); --dim:var(--cb-muted); --mute:var(--cb-muted);
+    }
+    :host([data-cobra-theme="graphite"]) {
+      --cb-bg:#17191e; --cb-surface:#20242c; --cb-raised:#2d333e; --cb-hover:#343e4c; --cb-line:#3c4656; --cb-border:#7890ad;
+      --cb-ink:#f3f5f9; --cb-muted:#bac6d8; --cb-accent:#b9d6ff; --cb-input:#101217;
+    }
+    :host([data-cobra-theme="ocean"]) {
+      --cb-bg:#101c2c; --cb-surface:#17283f; --cb-raised:#213b58; --cb-hover:#274a6b; --cb-line:#35536e; --cb-border:#6899c0;
+      --cb-ink:#f0f7ff; --cb-muted:#b5cbe4; --cb-accent:#92d9ff; --cb-input:#0b1420;
+    }
+    :host([data-cobra-theme="violet"]) {
+      --cb-bg:#21192c; --cb-surface:#2c223b; --cb-raised:#403054; --cb-hover:#4a365f; --cb-line:#534267; --cb-border:#ab8bcf;
+      --cb-ink:#f9f2ff; --cb-muted:#d1c0e0; --cb-accent:#ddbcff; --cb-input:#170f21;
+    }
+    :host([data-cobra-theme="contrast"]) {
+      --cb-bg:#090909; --cb-surface:#151515; --cb-raised:#222222; --cb-hover:#303030; --cb-line:#7b7b7b; --cb-border:#f4f4f4;
+      --cb-ink:#ffffff; --cb-muted:#e4e4e4; --cb-accent:#d9ff70; --cb-input:#000000;
+    }
+    :host([data-cobra-display="large"]) { --cb-font:15px; --cb-small:13px; --cb-control:42px; }
+    .cobra-launch, .cobra-dock, .panel { color:var(--cb-ink); background:var(--cb-bg); border-color:var(--cb-line); font-size:var(--cb-font); }
+    .cobra-launch { background:var(--cb-raised); color:var(--cb-accent); border-color:var(--cb-border); min-height:var(--cb-control); }
+    .cobra-launch:hover, .cobra-launch[aria-expanded="true"], .cobra-dock-item:hover, .cd-fav:hover { background:var(--cb-hover); }
+    .cobra-dock { width:min(340px,calc(100vw - 24px)); }
+    .cobra-dock-head strong, .cobra-dock-footer a, .cd-reset { color:var(--cb-accent); }
+    .cobra-dock-head button, .cobra-dock-label, .cd-empty, .cd-fav, .cd-search::placeholder, .cobra-dock-item .cd-state { color:var(--cb-muted); }
+    .cobra-dock-label, .cd-state, .cobra-dock-footer a, .cd-reset { font-size:var(--cb-small); }
+    .cd-search { background:var(--cb-input); color:var(--cb-ink); border-color:var(--cb-line); font-size:var(--cb-font); min-height:var(--cb-control); }
+    .cobra-dock-item { min-height:var(--cb-control); font-size:var(--cb-font); }
+    .cobra-dock-footer { border-color:var(--cb-line); }
+    .cobra-dock-footer label, .cd-settings summary { color:var(--cb-ink); }
+    .cd-settings select { color:var(--cb-ink); background:var(--cb-surface); border-color:var(--cb-line); font-size:var(--cb-font); }
+    .cd-pref-row { justify-content:space-between; }
+    .cd-palette { display:flex; gap:5px; padding:6px 3px 4px; }
+    .cd-palette i { display:block; height:12px; flex:1; border-radius:4px; border:1px solid var(--cb-line); }
+    .cd-palette i:nth-child(1) { background:var(--cb-bg); }
+    .cd-palette i:nth-child(2) { background:var(--cb-surface); }
+    .cd-palette i:nth-child(3) { background:var(--cb-raised); }
+    .cd-palette i:nth-child(4) { background:var(--cb-accent); }
+    .panel header { background:var(--cb-raised); }
+    .panel .hd { color:var(--cb-accent); }
+    .panel .tabs button[aria-selected="true"] { background:var(--cb-hover); border-color:var(--cb-border); color:var(--cb-ink); }
+    .panel .cncard { background:var(--cb-surface); }
+    .panel th { background:var(--cb-raised); color:var(--cb-muted); }
+    .panel td { border-bottom-color:var(--cb-line); }
+    .panel .body, .panel .cnview, .panel .wguia, .panel .vipview { scrollbar-color:var(--cb-border) var(--cb-bg); }
+    .panel button:focus-visible, .panel input:focus-visible, .panel select:focus-visible, .panel textarea:focus-visible, .panel a:focus-visible, .fab:focus-visible,
+    .cobra-launch:focus-visible, .cobra-dock button:focus-visible, .cobra-dock input:focus-visible, .cobra-dock a:focus-visible, .cobra-dock select:focus-visible { outline-color:var(--cb-accent); }
+    :host([data-cobra-display="large"]) .panel .hd { font-size:16px; }
+    :host([data-cobra-display="large"]) .panel .actions button, :host([data-cobra-display="large"]) .panel .cnrow button,
+    :host([data-cobra-display="large"]) .panel .tabs button, :host([data-cobra-display="large"]) .panel .cnquick button { font-size:14px; min-height:34px; }
+    :host([data-cobra-display="large"]) .panel input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+    :host([data-cobra-display="large"]) .panel select, :host([data-cobra-display="large"]) .panel textarea { font-size:14px; }
+    :host([data-cobra-density="compact"]) .cobra-dock-item { min-height:calc(var(--cb-control) - 6px); }
+    @media (max-height:480px) { .cobra-dock { width:min(300px,calc(100vw - 80px)); } }
 `;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -8435,6 +8497,9 @@
       const key = 'copiadorDeQuarto.cleanDock.v1';
       const favKey = 'copiadorDeQuarto.cleanFavorites.v1';
       const densityKey = 'copiadorDeQuarto.cleanDensity.v1';
+      const themeKey = 'copiadorDeQuarto.studioTheme.v1';
+      const displayKey = 'copiadorDeQuarto.studioDisplay.v1';
+      const themes = new Set(['cobra','graphite','ocean','violet','contrast']);
       // IDs estáveis: os favoritos não dependem de rótulos ou idioma.
       const sources = [
         ['build', 'Construção', ui.fabcn, '🧰', 'Ajudante de construção', ui.cnpanel],
@@ -8463,11 +8528,13 @@
       dock.hidden = true;
       dock.setAttribute('role', 'region');
       dock.setAttribute('aria-label', 'Ferramentas CobraTools');
-      dock.innerHTML = '<div class="cobra-dock-head"><strong>🐍 CobraTools</strong><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
+      dock.innerHTML = '<div class="cobra-dock-head"><strong>🐍 CobraTools</strong><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label><div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
       const items = dock.querySelector('.cd-items');
       const check = dock.querySelector('.cd-clean');
       const search = dock.querySelector('.cd-search');
       const density = dock.querySelector('.cd-density');
+      const theme = dock.querySelector('.cd-theme');
+      const display = dock.querySelector('.cd-display');
       const empty = dock.querySelector('.cd-empty');
       const groups = new Map();
       for (const section of ['Favoritos','Construção','Ferramentas','Comunidade']) {
@@ -8537,6 +8604,14 @@
         const next = value === 'compact' ? 'compact' : 'comfort';
         host.dataset.cobraDensity = next; density.value = next; store.set(densityKey, next);
       }
+      function setTheme(value) {
+        const next = themes.has(value) ? value : 'cobra';
+        host.dataset.cobraTheme = next; theme.value = next; store.set(themeKey, next);
+      }
+      function setDisplay(value) {
+        const next = value === 'large' ? 'large' : 'normal';
+        host.dataset.cobraDisplay = next; display.value = next; store.set(displayKey, next);
+      }
       function close(focus) {
         dock.hidden = true; launch.setAttribute('aria-expanded', 'false');
         if (focus) launch.focus();
@@ -8546,7 +8621,7 @@
         if (launch.textContent !== title) launch.textContent = title;
       }
       root.append(launch, dock);
-      arrange(); mode(store.get(key) !== false); setDensity(store.get(densityKey)); updateLaunch();
+      arrange(); mode(store.get(key) !== false); setDensity(store.get(densityKey)); setTheme(store.get(themeKey)); setDisplay(store.get(displayKey)); updateLaunch();
       launch.addEventListener('click', () => {
         if (!dock.hidden) return close(false);
         search.value = ''; sync(); root.appendChild(dock); dock.hidden = false; launch.setAttribute('aria-expanded', 'true');
@@ -8554,10 +8629,12 @@
       dock.querySelector('.cd-close').addEventListener('click', () => close(true));
       check.addEventListener('change', () => mode(check.checked));
       density.addEventListener('change', () => setDensity(density.value));
+      theme.addEventListener('change', () => setTheme(theme.value));
+      display.addEventListener('change', () => setDisplay(display.value));
       search.addEventListener('input', sync);
       dock.querySelector('.cd-reset').addEventListener('click', () => {
         favorites = new Set(['build','wired']); store.set(favKey, [...favorites]);
-        mode(true); setDensity('comfort'); search.value = ''; arrange(); sync();
+        mode(true); setDensity('comfort'); setTheme('cobra'); setDisplay('normal'); search.value = ''; arrange(); sync();
       });
       for (const type of ['keydown','keyup','keypress']) dock.addEventListener(type, e => {
         e.stopPropagation();
