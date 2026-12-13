@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Baixar código aprovado da main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           persist-credentials: false
 
@@ -46,7 +46,7 @@ jobs:
           echo "Criado $FILE"
 
       - name: Guardar versão como artefato do GitHub
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: cobra-tools-userscript
           path: ${{ steps.pacote.outputs.filename }}
