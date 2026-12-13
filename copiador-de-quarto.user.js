@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.76
+// @version      3.2.77
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.76';
+  const VERSION = '3.2.77';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -2037,6 +2037,14 @@
     return m ? decodeURIComponent(m[1]) : null;
   };
 
+  // Pixel Art: endereço dos desenhos que o próprio jogo já baixou. Nada é baixado aqui.
+  const PX_DRAWINGS = new Map();
+  const pxSawDrawing = (url) => {
+    if (!/\/furniture\//i.test(url)) return;
+    const cls = nitroClassOf(url);
+    if (cls) PX_DRAWINGS.set(cls.toLowerCase(), url);
+  };
+
   async function zlibStream(data, inflate) {
     const s = new Blob([data]).stream().pipeThrough(inflate ? new DecompressionStream('deflate') : new CompressionStream('deflate'));
     return new Uint8Array(await new Response(s).arrayBuffer());
@@ -2085,6 +2093,7 @@
     W.fetch = function (input) {
       try {
         const url = typeof input === 'string' ? input : (input && input.url) || String(input);
+        pxSawDrawing(url);
         const cls = INVIS.size ? nitroClassOf(url) : null;
         if (cls && INVIS.has(cls.toLowerCase())) {
           return nativeFetch.apply(W, arguments).then(async (res) => {
@@ -6800,6 +6809,7 @@
   // Transformações locais dos projetos: preservam o original e todos os estados.
   function buildTransform(b,mode){
     if(!['r90','r180','r270','mx','my'].includes(mode)||!b.items.length)throw Error('Transformação inválida.');
+    if(b.pruned)throw Error('Esta arte 3D foi salva sem os blocos escondidos e ficaria furada. Gere de novo no Pixel Art com outra posição ou com Economizar desligado.');
     const {w,h}=buildDimensions(b),turn={r90:2,r180:4,r270:6}[mode]||0;
     const point=(x,y)=>mode==='r90'?[h-1-y,x]:mode==='r180'?[w-1-x,h-1-y]:mode==='r270'?[y,w-1-x]:mode==='mx'?[w-1-x,y]:[x,h-1-y];
     const items=b.items.map(i=>{
@@ -6839,20 +6849,24 @@
     toast('Projeto criado: '+b.name+' · '+b.items.length+' mobis. Nada foi colocado.');
   }
   // Pixel Art. A imagem fica na memória da página e só os mobis entram no projeto.
-  const PIXEL = { image:null, grid:null, choices:[], materials:[], owner:null, busy:false, token:0 };
-  const pxBox = sel => ui.root.querySelector('.pxstudio '+sel);
+  const PX_MAX = 6000, PX_CELLS = 3600, PX_SIDE = 60; // mobis por projeto · quadrados da grade · lado maior
+  const PIXEL = { image:null, grid:null, choices:[], materials:[], owner:null, busy:false, token:0, off:new Set(), looks:new Map(), read:0, touched:false };
+  const pxBox = sel => ui.root.querySelector('.pxstudio '+(sel==='canvas'?'.pxflat':sel));
+  // O estoque lido só vale para a conta que está no jogo agora.
+  const pxHasStock = () => CNC.carregado&&CNC.dono===S.me?.id;
+  const pxAllowed = () => !!S.me&&S.liberado&&!S.bloqueado&&S.nivel==='total';
   const pxHex = rgb => '#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('');
   const pxDistance = (a,b) => 3*(a[0]-b[0])**2+6*(a[1]-b[1])**2+2*(a[2]-b[2])**2;
   function pxSize(w,h,side) {
-    if(!w||!h||!Number.isInteger(side)||side<2||side>40)throw Error('Use de 2 a 40 quadrados no lado maior.');
-    const k=Math.min(side/Math.max(w,h),Math.sqrt(1600/(w*h)));
+    if(!w||!h||!Number.isInteger(side)||side<2||side>PX_SIDE)throw Error('Use de 2 a '+PX_SIDE+' quadrados no lado maior.');
+    const k=Math.min(side/Math.max(w,h),Math.sqrt(PX_CELLS/(w*h)));
     const size=[Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k))];
-    while(size[0]*size[1]>1600)size[size[0]/w>size[1]/h?0:1]--;
+    while(size[0]*size[1]>PX_CELLS)size[size[0]/w>size[1]/h?0:1]--;
     return size;
   }
   // Divide primeiro a faixa de cor mais ampla, ponderando pelo número de pixels.
   function pxQuantize(data,w,h,limit) {
-    if(!Number.isInteger(limit)||limit<2||limit>24||w*h>1600||data.length!==w*h*4)throw Error('Grade ou paleta inválida.');
+    if(!Number.isInteger(limit)||limit<2||limit>24||w*h>PX_CELLS||data.length!==w*h*4)throw Error('Grade ou paleta inválida.');
     const points=[];
     for(let i=0;i<data.length;i+=4)if(data[i+3]>=96)points.push({pos:i/4,rgb:Array.from(data.slice(i,i+3))});
     if(!points.length)throw Error('A imagem ficou transparente. Escolha outra ou aumente o tamanho.');
@@ -6902,7 +6916,7 @@
       const rgb=rgbs.get(f.classname);
       if(!rgb)return;
       const offer=S.catalog.offers[itemKey('floor',id)];
-      const m={id,name:f.name,classname:f.classname,rgb,block:true,qty:CNC.carregado?(CNC.conta.get(id)||0):null,sale:!!offer};
+      const m={id,name:f.name,classname:f.classname,rgb,block:true,qty:pxHasStock()?(CNC.conta.get(id)||0):null,sale:!!offer};
       const old=list.findIndex(o=>o.classname===m.classname);
       if(old<0)list.push(m);
       else if((m.qty>0||m.sale)&&!(list[old].qty>0||list[old].sale))list[old]=m;
@@ -6911,7 +6925,7 @@
   }
   // Cada pixel vai para o Blocão mais parecido. Passou do limite, sai a cor que menos muda a imagem.
   function pxFitBlocks(data,w,h,limit,blocks) {
-    if(!Number.isInteger(limit)||limit<2||limit>24||w*h>1600||data.length!==w*h*4)throw Error('Grade ou paleta inválida.');
+    if(!Number.isInteger(limit)||limit<2||limit>24||w*h>PX_CELLS||data.length!==w*h*4)throw Error('Grade ou paleta inválida.');
     if(!blocks.length)throw Error('Não achei os Blocões. Aguarde a lista de mobis carregar ou use o seu inventário.');
     const tones=new Map(),cells=Array(w*h).fill(-1);
     for(let i=0;i<data.length;i+=4){
@@ -6951,6 +6965,118 @@
     });
     return {w,h,cells,colors};
   }
+  // Abre o pacote .nitro: devolve o .json do desenho e a folha de imagens (PNG).
+  async function pxOpenDrawing(buf) {
+    const u8=new Uint8Array(buf),dv=new DataView(buf),text=new TextDecoder();
+    let at=2,json=null,png=null;
+    for(let n=dv.getUint16(0);n>0;n--){
+      const ln=dv.getUint16(at),name=text.decode(u8.subarray(at+2,at+2+ln));at+=2+ln;
+      const size=dv.getUint32(at),data=u8.subarray(at+4,at+4+size);at+=4+size;
+      if(/\.json$/i.test(name))json=JSON.parse(text.decode(await zlibStream(data,true)));
+      else if(/\.png$/i.test(name))png=await zlibStream(data,true);
+    }
+    if(!json||!png)throw Error('Desenho incompleto.');
+    return {json,png};
+  }
+  // Camadas do estado 0 na ordem do jogo, com a tinta das versões coloridas (classname*cor).
+  function pxLayers(json,classname) {
+    const [base,tint]=classname.split('*'),vis=(json.visualizations||[]).find(v=>v.size===64);
+    if(!vis)return null;
+    const name=json.name||base,dirs=Object.keys(vis.directions||{}).map(Number).sort((a,b)=>a-b);
+    const rot=!dirs.length||dirs.includes(0)?0:dirs[0],turn=vis.directions?.[rot]?.layers||{};
+    const colors=tint?vis.colors?.[tint]?.layers||{}:{},anim=vis.animations?.[0]?.layers||{},list=[];
+    for(let i=0;i<(vis.layerCount||1);i++){
+      const props={...vis.layers?.[i],...turn[i]},id=anim[i]?.frameSequences?.[0]?.frames?.[0]?.id||0;
+      const key=name+'_64_'+String.fromCharCode(97+i)+'_'+rot+'_',asset=json.assets?.[key+id]?key+id:key+'0',a=json.assets?.[asset];
+      const f=a&&json.spritesheet?.frames?.[name+'_'+(a.source||asset)+'.png'];
+      if(!f)continue;
+      list.push({...f.frame,rotated:!!f.rotated,flip:!!a.flipH,ox:a.x,oy:a.y,z:+props.z||0,add:props.ink==='ADD',alpha:props.alpha==null?255:props.alpha,color:colors[i]?.color});
+    }
+    const d=json.logic?.model?.dimensions||{};
+    return {rot,list:list.map((l,i)=>[l,i]).sort((a,b)=>a[0].z-b[0].z||a[1]-b[1]).map(a=>a[0]),dim:[+d.x||1,+d.y||1,Number.isFinite(+d.z)?+d.z:0]};
+  }
+  // Lê os pixels do mobi desenhado (origem = centro do quadrado) e diz a cor e se ele é um cubo cheio de 1×1×1.
+  function pxMeasure(data,w,h,cx,cy,z,plain) {
+    const sum=[0,0,0],top=[0,0,0];let n=0,tn=0,inside=0,full=0,out=0;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const i=(y*w+x)*4,a=data[i+3],px=x+0.5-cx,py=y+0.5-cy,slope=Math.abs(px)/2;
+      const inCube=Math.abs(px)<=31&&py>=-15-32*z+slope&&py<=15-slope;
+      if(inCube)inside++;
+      if(a<200)continue;
+      n++;for(let c=0;c<3;c++)sum[c]+=data[i+c];
+      if(inCube){
+        full++;
+        if(Math.abs(py+32*z)<=13-slope){tn++;for(let c=0;c<3;c++)top[c]+=data[i+c];}
+      }else if(Math.abs(px)>36||py<-22-32*z+slope||py>20-slope)out++; // margem do contorno
+    }
+    if(!n)return null;
+    const cube=plain&&Math.abs(z-1)<=0.02&&full/inside>=0.97&&out/inside<=0.03;
+    return {rgb:(cube&&tn?top.map(v=>v/tn):sum.map(v=>v/n)).map(Math.round),cube};
+  }
+  async function pxLook(classname,url) {
+    const res=await (nativeFetch||W.fetch).call(W,url,{cache:'force-cache'});
+    if(!res.ok)return null;
+    const {json,png}=await pxOpenDrawing(await res.arrayBuffer()),art=pxLayers(json,classname);
+    if(!art||!art.list.length||art.dim[0]!==1||art.dim[1]!==1)return null;
+    const sheet=await createImageBitmap(new Blob([png],{type:'image/png'}));
+    try{
+      const z=art.dim[2],w=160,h=Math.min(700,Math.ceil(160+32*z)),cx=80,cy=h-64;
+      const c=new OffscreenCanvas(w,h),ctx=c.getContext('2d',{willReadFrequently:true});
+      for(const l of art.list){
+        const lw=l.rotated?l.h:l.w,lh=l.rotated?l.w:l.h;
+        if(!lw||!lh)continue;
+        const s=new OffscreenCanvas(l.w,l.h),sc=s.getContext('2d');
+        if(l.rotated){sc.translate(0,l.h);sc.rotate(-Math.PI/2);sc.drawImage(sheet,l.x,l.y,lw,lh,0,0,lw,lh);}
+        else sc.drawImage(sheet,l.x,l.y,l.w,l.h,0,0,l.w,l.h);
+        if(Number.isInteger(l.color)){
+          const px=sc.getImageData(0,0,l.w,l.h),q=[l.color>>16&255,l.color>>8&255,l.color&255];
+          for(let i=0;i<px.data.length;i+=4)for(let k=0;k<3;k++)px.data[i+k]=px.data[i+k]*q[k]/255;
+          sc.putImageData(px,0,0);
+        }
+        ctx.save();ctx.globalAlpha=l.alpha/255;ctx.globalCompositeOperation=l.add?'lighter':'source-over';
+        ctx.translate(cx+(l.flip?l.ox:-l.ox),cy-l.oy);if(l.flip)ctx.scale(-1,1);
+        ctx.drawImage(s,0,0);ctx.restore();
+      }
+      const look=pxMeasure(ctx.getImageData(0,0,w,h).data,w,h,cx,cy,z,art.list.every(l=>!l.add&&l.alpha===255));
+      if(!look)return null;
+      const tint=art.list.filter(l=>Number.isInteger(l.color)).sort((a,b)=>b.w*b.h-a.w*a.h)[0]?.color;
+      if(look.cube&&tint!=null)look.rgb=[tint>>16&255,tint>>8&255,tint&255]; // a mesma régua da tabela dos Blocões
+      if(/present|gift/i.test(classname))look.cube=false;
+      return {...look,z,rot:art.rot};
+    }finally{sheet.close();}
+  }
+  // Mobis 1×1 que interessam: inventário, quarto e projetos salvos.
+  function pxCandidates() {
+    const ids=new Set(pxHasStock()?CNC.conta.keys():[]);
+    S.floor.forEach(o=>ids.add(o.spriteId));
+    for(const b of BUILDS.list)for(const m of b.items)ids.add(m.spriteId);
+    return [...ids].filter(id=>{
+      const f=S.furni.floor.get(id);
+      return f&&f.xdim===1&&f.ydim===1&&!isWiredCls(f.classname)&&Number.isInteger(id)&&id>0;
+    });
+  }
+  // Mede só o que o jogo já baixou. Com fetchOwned (clique em Ler inventário), até 30 mobis seus que ainda não
+  // apareceram na tela têm o desenho pedido ao mesmo endereço que o jogo usa.
+  async function pxLearnLooks(fetchOwned=false) {
+    const sample=PX_DRAWINGS.entries().next().value,todo=[];let extra=30;
+    for(const id of pxCandidates()){
+      const cls=S.furni.floor.get(id).classname;
+      if(/^bc_block_(1\*|n$)/.test(cls)||PIXEL.looks.has(cls))continue;
+      const base=cls.split('*')[0];let url=PX_DRAWINGS.get(base.toLowerCase());
+      if(!url&&fetchOwned&&sample&&CNC.conta.get(id)>0&&extra-->0)
+        url=sample[1].replace(/[^/?#]+(?=\.nitro)/i,encodeURIComponent(base));
+      if(url)todo.push([cls,url]);
+    }
+    let found=0;
+    const work=async()=>{
+      for(let next;(next=todo.shift());){
+        try{const look=await pxLook(...next);PIXEL.looks.set(next[0],look);if(look)found++;}
+        catch(_){/* sem rede agora: tenta na próxima */}
+      }
+    };
+    await Promise.all([work(),work(),work(),work()]);
+    return found;
+  }
   function pxTint(f) {
     const named={preto:'15171c',black:'15171c',branco:'fafafa',white:'fafafa',cinza:'95989e',grey:'95989e',gray:'95989e',vermelho:'e33236',red:'e33236',verde:'35b451',green:'35b451',azul:'2872de',blue:'2872de',amarelo:'ffdc39',yellow:'ffdc39',rosa:'fa78ae',pink:'fa78ae',roxo:'8943bd',purple:'8943bd',laranja:'f78430',orange:'f78430',marrom:'855333',brown:'855333',ciano:'26cddc',cyan:'26cddc',turquesa:'26cdbc',lilas:'be92ef',dourado:'e6b83b'};
     const word=wmNorm(f.name+' '+f.classname).split(/[^a-z]+/).find(k=>Object.hasOwn(named,k));
@@ -6958,30 +7084,118 @@
     return hex?hex.match(/../g).map(s=>parseInt(s,16)):null;
   }
   function pxMaterials() {
-    const blocks=pxBlocks(),known=new Set(blocks.map(m=>m.id));
-    const ids=new Set(CNC.carregado?CNC.conta.keys():[]);
-    for(const b of BUILDS.list)for(const m of b.items)ids.add(m.spriteId);
-    const list=[];
-    for(const id of ids){
-      const f=S.furni.floor.get(id);
-      if(!f||known.has(id)||f.xdim!==1||f.ydim!==1||isWiredCls(f.classname)||!Number.isInteger(id)||id<1)continue;
-      list.push({id,name:f.name,classname:f.classname,rgb:pxTint(f),qty:CNC.carregado?(CNC.conta.get(id)||0):null});
+    const blocks=pxBlocks().map(m=>({...m,cube:true,rot:0})),known=new Set(blocks.map(m=>m.id)),list=[];
+    for(const id of pxCandidates()){
+      if(known.has(id))continue;
+      const f=S.furni.floor.get(id),look=PIXEL.looks.get(f.classname);
+      const seen=Number(STATES[id]?.h?.['0']); // altura que o hotel mandou para este mobi vale mais que a do desenho
+      const height=Number.isFinite(seen)?seen:look?look.z:null;
+      list.push({id,name:f.name,classname:f.classname,rgb:look?look.rgb:pxTint(f),exact:!!look,rot:look?look.rot:0,
+        height,cube:!!look?.cube&&Math.abs(height-1)<=0.02,qty:pxHasStock()?(CNC.conta.get(id)||0):null,
+        sale:!!S.catalog.offers[itemKey('floor',id)]});
     }
     return blocks.concat(list.sort((a,b)=>(b.qty||0)-(a.qty||0)||a.name.localeCompare(b.name)));
+  }
+  // Paleta de cada modo. Em 3D ou em pé só entram cubos: a altura conhecida faz as fileiras encostarem.
+  function pxPool(materials,source,solid) {
+    const list=materials.filter(m=>!PIXEL.off.has(m.id)&&m.rgb&&(m.cube||!solid&&source==='tenho'&&m.exact));
+    if(source==='blocos')return list.filter(m=>m.block);
+    if(source==='tenho')return list.filter(m=>m.qty>0);
+    return list.filter(m=>m.block||m.sale||m.qty>0);
+  }
+  // Distribui o estoque: primeiro os quadrados que ficam mais parecidos. O que não couber fica como falta.
+  function pxFitStock(data,w,h,pool,weights) {
+    if(!pool.length)throw Error('Nenhum mobi seu serve aqui. Clique em Ler inventário ou mude a opção Mobis.');
+    if(w*h>PX_CELLS||data.length!==w*h*4)throw Error('Grade ou paleta inválida.');
+    const labs=pool.map(m=>pxLab(m.rgb)),pos=[],n=pool.length;
+    for(let i=0;i<w*h;i++)if(data[i*4+3]>=96)pos.push(i);
+    if(!pos.length)throw Error('A imagem ficou transparente. Escolha outra ou aumente o tamanho.');
+    const dist=new Float64Array(pos.length*n);
+    pos.forEach((p,j)=>{
+      const c=pxLab([data[p*4],data[p*4+1],data[p*4+2]]);
+      labs.forEach((l,k)=>{dist[j*n+k]=(c[0]-l[0])**2+(c[1]-l[1])**2+(c[2]-l[2])**2;});
+    });
+    const left=pool.map(m=>m.qty),pick=Array(pos.length).fill(-1),order=Uint32Array.from(dist,(_,i)=>i).sort((a,b)=>dist[a]-dist[b]);
+    for(const e of order){
+      const j=Math.floor(e/n),k=e%n,need=weights[pos[j]]||0;
+      if(pick[j]>=0||left[k]<need)continue;
+      pick[j]=k;left[k]-=need;
+    }
+    pick.forEach((k,j)=>{if(k<0){let best=0;for(let q=1;q<n;q++)if(dist[j*n+q]<dist[j*n+best])best=q;pick[j]=best;}});
+    const cells=Array(w*h).fill(-1),groups=new Map();
+    pick.forEach((k,j)=>groups.set(k,(groups.get(k)||[]).concat(pos[j])));
+    const colors=[...groups].sort((a,b)=>b[1].length-a[1].length).map(([k,at],c)=>{
+      at.forEach(p=>{cells[p]=c;});return {rgb:pool[k].rgb,n:at.length,id:pool[k].id};
+    });
+    return {w,h,cells,colors};
+  }
+  // Tira o fundo: a cor que mais aparece na borda some, só onde está ligada à borda.
+  function pxCutBackground(data,w,h) {
+    const out=Uint8ClampedArray.from(data),lab=i=>pxLab([data[i*4],data[i*4+1],data[i*4+2]]),near=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2<0.004;
+    const edge=[];let clear=0;
+    for(let i=0;i<w*h;i++)if((i%w===0||i%w===w-1||i<w||i>=w*(h-1))){if(data[i*4+3]>=96)edge.push(i);else clear++;}
+    if(!edge.length||clear>edge.length*0.05)return out; // já veio recortada
+    const labs=edge.map(lab);let back=labs[0],most=0;
+    for(const a of labs){const n=labs.filter(b=>near(a,b)).length;if(n>most){most=n;back=a;}}
+    const seen=new Set(),todo=edge.filter((_,k)=>near(labs[k],back));
+    while(todo.length){
+      const i=todo.pop();
+      if(seen.has(i))continue;
+      seen.add(i);
+      if(data[i*4+3]>=96&&!near(lab(i),back))continue;
+      out[i*4+3]=0;
+      const x=i%w;
+      if(x)todo.push(i-1);if(x<w-1)todo.push(i+1);if(i>=w)todo.push(i-w);if(i<w*(h-1))todo.push(i+w);
+    }
+    return out;
   }
   function pxSuggest(colors,list){
     const used=new Set();
     return colors.map(({rgb,n})=>{
       const rank=m=>pxDistance(rgb,m.rgb)+(m.qty>=n?0:9000)+(/piso|tile|floor|bloco|pixel|lajota|tapete/i.test(m.name+' '+m.classname)?0:5000);
-      const best=list.filter(m=>m.rgb&&m.qty>0&&!used.has(m.id)&&pxDistance(rgb,m.rgb)<90000).sort((a,b)=>rank(a)-rank(b))[0];
+      const best=list.filter(m=>m.rgb&&m.qty>0&&!PIXEL.off.has(m.id)&&!used.has(m.id)&&pxDistance(rgb,m.rgb)<90000).sort((a,b)=>rank(a)-rank(b))[0];
       if(!best)return '';
       used.add(best.id);return String(best.id);
     });
   }
-  function pxSpot(col,row,{w,h},view) {
-    if(view==='esq')return {dx:col,dy:0,rz:h-1-row};
-    if(view==='dir')return {dx:0,dy:w-1-col,rz:h-1-row}; // nessa face, a esquerda de quem olha é o y maior
-    return {dx:col,dy:row,rz:0};
+  // Camadas de cada quadrado: [primeira, quantas]. Camada 0 = chão (deitada) ou costas (em pé).
+  function pxDepths({w,h,lum},solid,view,{shape='plano',depth=1}) {
+    if(shape==='plano'||depth<2)return solid.map(v=>v?[0,1]:null);
+    if(shape==='grosso')return solid.map(v=>v?[0,depth]:null);
+    if(shape==='claro'||shape==='escuro'){
+      const ls=lum.filter((_,i)=>solid[i]),lo=Math.min(...ls),hi=Math.max(...ls);
+      return solid.map((v,i)=>{
+        if(!v)return null;
+        const k=hi-lo<0.02?0:(lum[i]-lo)/(hi-lo);
+        return [0,1+Math.round((shape==='claro'?k:1-k)*(depth-1))];
+      });
+    }
+    // Arredondada: quanto mais longe da borda, mais grossa.
+    const W2=w+2,d=new Float64Array(W2*(h+2)).fill(1e9);
+    for(let y=0;y<h+2;y++)for(let x=0;x<W2;x++)if(!x||!y||x>w||y>h||!solid[(y-1)*w+x-1])d[y*W2+x]=0;
+    const D=Math.SQRT2,low=(i,j,c)=>{if(d[j]+c<d[i])d[i]=d[j]+c;};
+    for(let y=1;y<=h;y++)for(let x=1;x<=w;x++){const i=y*W2+x;low(i,i-1,1);low(i,i-W2,1);low(i,i-W2-1,D);low(i,i-W2+1,D);}
+    for(let y=h;y>=1;y--)for(let x=w;x>=1;x--){const i=y*W2+x;low(i,i+1,1);low(i,i+W2,1);low(i,i+W2+1,D);low(i,i+W2-1,D);}
+    const at=solid.map((v,i)=>v?d[(Math.floor(i/w)+1)*W2+i%w+1]:0),max=at.reduce((a,b)=>Math.max(a,b),0);
+    return at.map(e=>{
+      if(!e)return null;
+      const n=Math.max(1,Math.round(depth*Math.sqrt(1-(1-e/max)**2)));
+      return [view==='chao'?0:Math.floor((depth-n)/2),n];
+    });
+  }
+  // Monta os cubos. Como no gerador de quartos, some o bloco que o jogo nunca mostra: coberto em cima, à esquerda e à direita.
+  function pxVoxels(grid,solid,view,opts) {
+    const {w,h}=grid,out=[],key=(x,y,z)=>x+100*(y+100*z),full=new Set();
+    pxDepths(grid,solid,view,opts).forEach((run,i)=>{
+      if(!run)return;
+      const col=i%w,row=Math.floor(i/w);
+      for(let k=run[0];k<run[0]+run[1];k++){
+        // Em pé virada para a direita, a esquerda de quem olha é o y maior.
+        const v=view==='esq'?{i,dx:col,dy:k,rz:h-1-row}:view==='dir'?{i,dx:k,dy:w-1-col,rz:h-1-row}:{i,dx:col,dy:row,rz:k};
+        out.push(v);full.add(key(v.dx,v.dy,v.rz));
+      }
+    });
+    return opts.prune===false?out:out.filter(v=>!full.has(key(v.dx+1,v.dy,v.rz))||!full.has(key(v.dx,v.dy+1,v.rz))||!full.has(key(v.dx,v.dy,v.rz+1)));
   }
   // Moedas do que falta comprar. Sem oferta lida ou cobrado em outra moeda: só conta quantos tipos ficaram sem preço.
   function pxCost(counts) {
@@ -6995,69 +7209,134 @@
     return {credits,unknown};
   }
   // view: 'chao' deitada; 'esq' em pé virada para a esquerda (face +y); 'dir' em pé virada para a direita (face +x).
-  // Em pé só entram Blocões: a altura deles é conhecida, então as fileiras encostam uma na outra.
-  function pxPlan(grid,choices,materials,view='chao') {
+  function pxPlan(grid,choices,materials,view='chao',opts={}) {
     const items=[],counts=new Map(),index=new Map(materials.map(m=>[String(m.id),m]));
+    const solid=grid.cells.map(k=>k>=0&&choices[k]!=='skip'),need=view!=='chao'||opts.shape&&opts.shape!=='plano';
     let pending=0,missing=0;
-    grid.cells.forEach((k,i)=>{
-      if(k<0||choices[k]==='skip')return;
-      const m=index.get(choices[k]);
-      if(!m||view!=='chao'&&!m.block){pending++;return;}
+    for(const {i,dx,dy,rz} of pxVoxels(grid,solid,view,opts)){
+      const m=index.get(choices[grid.cells[i]]);
+      if(!m||need&&!m.cube){pending++;continue;}
       counts.set(m,(counts.get(m)||0)+1);
-      items.push({name:m.name,classname:m.classname,spriteId:m.id,...pxSpot(i%grid.w,Math.floor(i/grid.w),grid,view),rot:0,state:'0',height:m.block?1:null});
-    });
+      items.push({name:m.name,classname:m.classname,spriteId:m.id,dx,dy,rz,rot:m.rot||0,state:'0',height:m.cube?1:m.height??null});
+    }
     for(const [m,n] of counts)if(m.qty!=null)missing+=Math.max(0,n-m.qty);
     if(items.length){
-      const x=Math.min(...items.map(o=>o.dx)),y=Math.min(...items.map(o=>o.dy)),z=Math.min(...items.map(o=>o.rz));
+      const low=k=>items.reduce((n,o)=>Math.min(n,o[k]),1e9),x=low('dx'),y=low('dy'),z=low('rz');
       for(const o of items){o.dx-=x;o.dy-=y;o.rz-=z;}
       items.sort((a,b)=>a.rz-b.rz); // de baixo para cima: o 1º mobi é a âncora do clique
     }
-    return {items,counts,pending,missing};
+    return {items,counts,pending,missing,over:items.length>PX_MAX};
   }
   const pxView = () => pxBox('.pxview').value;
-  const pxExact = () => pxView()!=='chao'||pxBox('.pxsource').value==='blocos';
-  // Com a paleta de Blocões cada cor já nasce com o mobi certo; no modo inventário vale a sugestão de antes.
-  const pxPick = () => pxExact()&&PIXEL.grid.colors.every(c=>c.id)?PIXEL.grid.colors.map(c=>String(c.id)):pxSuggest(PIXEL.grid.colors,PIXEL.materials);
+  const pxOpts = () => ({shape:pxBox('.pxshape').value,depth:+pxBox('.pxdepth').value,prune:pxBox('.pxprune').checked});
+  const pxSolid = () => pxView()!=='chao'||pxBox('.pxshape').value!=='plano';
+  // Escolher à mão só vale no chão plano; em 3D ou em pé, usa a paleta de cubos.
+  const pxSource = () => pxSolid()&&pxBox('.pxsource').value==='meus'?'cubos':pxBox('.pxsource').value;
+  // Com a paleta exata cada cor já nasce com o mobi certo; no modo manual vale a sugestão de antes.
+  const pxPick = () => PIXEL.grid.colors.every(c=>c.id)?PIXEL.grid.colors.map(c=>String(c.id)):pxSuggest(PIXEL.grid.colors,PIXEL.materials);
+  // Prévia em 3D com a mesma luz do gerador: topo claro, lado direito médio, lado esquerdo escuro.
+  function pxIso(c,items,rgbOf) {
+    const span=k=>items.reduce((n,o)=>Math.max(n,o[k]),0)+1,w=span('dx'),h=span('dy'),z=span('rz');
+    const u=Math.max(2,Math.min(12,Math.floor(Math.min(460/(w+h),920/(w+h+2*z))))),v=u/2;
+    c.width=(w+h)*u+2;c.height=Math.ceil((w+h)*v+z*u+2);
+    const ctx=c.getContext('2d'),x0=h*u+1,y0=z*u+1;
+    const face=(rgb,k,pts)=>{ctx.fillStyle='rgb('+rgb.map(n=>Math.round(n*k)).join(',')+')';ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
+    for(const o of [...items].sort((a,b)=>a.dx+a.dy+a.rz-b.dx-b.dy-b.rz)){
+      const x=x0+(o.dx-o.dy)*u,y=y0+(o.dx+o.dy)*v-o.rz*u,rgb=rgbOf(o);
+      face(rgb,0.72,[[x-u,y+v-u],[x,y+2*v-u],[x,y+2*v],[x-u,y+v]]);
+      face(rgb,0.86,[[x+u,y+v-u],[x,y+2*v-u],[x,y+2*v],[x+u,y+v]]);
+      face(rgb,1,[[x,y-u],[x+u,y+v-u],[x,y+2*v-u],[x-u,y+v-u]]);
+    }
+  }
+  function pxStock() {
+    const p=PIXEL,solid=pxSolid(),own=p.materials.filter(m=>(m.qty>0||p.off.has(m.id))&&m.rgb&&(m.cube||!solid&&m.exact)),total=own.reduce((n,m)=>n+(m.qty||0),0),kinds=own.filter(m=>m.qty>0).length;
+    pxBox('.pxstockinfo').textContent=!pxHasStock()?'Inventário ainda não lido.'
+      :total+' mobis seus servem aqui, de '+kinds+(kinds===1?' tipo':' tipos')+(p.read?' · lido às '+new Date(p.read).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'')+'. Toque num mobi para tirar ou devolver à paleta.';
+    pxBox('.pxstock').innerHTML=own.sort((a,b)=>b.qty-a.qty).slice(0,80).map(m=>{
+      const label=m.name+' · '+(m.qty||0)+' no inventário'+(p.off.has(m.id)?' · fora da paleta':'');
+      return '<button type="button" data-a="bPxOff" data-id="'+m.id+'" aria-pressed="'+!p.off.has(m.id)+'" title="'+esc(label)+'" aria-label="'+esc(label)+'"><i style="background:'+pxHex(m.rgb)+'"></i>'+(m.qty||0)+'</button>';
+    }).join('');
+  }
   function pxPreview() {
     const p=PIXEL,g=p.grid;
     if(!g)return;
-    const plan=pxPlan(g,p.choices,p.materials,pxView());
-    const c=pxBox('canvas'),s=Math.floor(320/Math.max(g.w,g.h));
+    const plan=pxPlan(g,p.choices,p.materials,pxView(),pxOpts()),byId=new Map(p.materials.map(m=>[m.id,m]));
+    const c=pxBox('canvas'),s=Math.max(1,Math.floor(320/Math.max(g.w,g.h))),gap=s>5?1:0;
     c.width=g.w*s;c.height=g.h*s;
     const ctx=c.getContext('2d');
     g.cells.forEach((k,i)=>{
       if(k<0||p.choices[k]==='skip')return;
-      const m=p.materials.find(t=>String(t.id)===p.choices[k]);
+      const m=byId.get(+p.choices[k]);
       ctx.fillStyle=pxHex(pxBox('.pxreal').checked&&m?.rgb?m.rgb:g.colors[k].rgb);
-      ctx.fillRect(i%g.w*s,Math.floor(i/g.w)*s,s-1,s-1);
+      ctx.fillRect(i%g.w*s,Math.floor(i/g.w)*s,s-gap,s-gap);
     });
-    pxBox('.pxstat').textContent=g.w+' × '+g.h+'  ·  '+g.colors.length+' cores  ·  '+plan.items.length+' mobis'+(plan.pending?'  ·  '+plan.pending+' sem mobi':'')+(CNC.carregado?'  ·  faltam '+plan.missing:'  ·  estoque desconhecido');
+    const iso=pxBox('.pxiso');iso.hidden=!pxSolid()||!plan.items.length||plan.over;
+    if(!iso.hidden)pxIso(iso,plan.items,o=>byId.get(o.spriteId).rgb);
+    const size=plan.items.length?buildDimensions({items:plan.items}):{w:0,h:0},tall=plan.items.reduce((n,o)=>Math.max(n,o.rz),0)+1;
+    pxBox('.pxstat').textContent=(pxSolid()?'ocupa '+size.w+' × '+size.h+', altura '+tall:g.w+' × '+g.h)+'  ·  '+g.colors.length+' cores  ·  '+plan.items.length+' mobis'+(plan.pending?'  ·  '+plan.pending+' sem mobi':'')+(pxHasStock()?'  ·  faltam '+plan.missing:'  ·  estoque desconhecido');
     const cost=pxCost(plan.counts);
-    pxBox('.pxprice').textContent=(cost.credits?'Comprar o que falta: cerca de '+cost.credits.toLocaleString('pt-BR')+' moedas':'')+(cost.unknown?(cost.credits?', mais ':'')+cost.unknown+(cost.unknown>1?' cores':' cor')+' sem preço conhecido':'')+(cost.credits||cost.unknown?'.':'');
+    pxBox('.pxprice').textContent=plan.over?'Passou de '+PX_MAX.toLocaleString('pt-BR')+' mobis. Diminua o tamanho ou a profundidade.'
+      :(cost.credits?'Comprar o que falta: cerca de '+cost.credits.toLocaleString('pt-BR')+' moedas':'')+(cost.unknown?(cost.credits?', mais ':'')+cost.unknown+(cost.unknown>1?' cores':' cor')+' sem preço conhecido':'')+(cost.credits||cost.unknown?'.':'');
     pxBox('.pxneeds').textContent=[...plan.counts].map(([m,n])=>m.name+' × '+n+(m.qty!=null&&m.qty<n?' (faltam '+(n-m.qty)+')':'')).join('  ·  ');
-    pxBox('[data-a="bPxSave"]').disabled=p.busy||!!plan.pending||!plan.items.length;
+    pxBox('[data-a="bPxSave"]').disabled=p.busy||plan.over||!!plan.pending||!plan.items.length;
+    pxStock();
   }
   function pxRows(){
     const p=PIXEL;if(!p.grid)return;
-    const search=wmNorm(pxBox('.pxfilter').value.trim());
+    const search=wmNorm(pxBox('.pxfilter').value.trim()),stock=pxSource()==='tenho',solid=pxSolid();
+    const byId=new Map(p.materials.map(m=>[String(m.id),m])),usable=p.materials.filter(m=>!solid||m.cube);
+    pxBox('.pxfilter').hidden=stock;
     pxBox('.pxpalette').innerHTML=p.grid.colors.map(({rgb,n},k)=>{
-      const select=(v,label,m)=>'<option value="'+v+'"'+(p.choices[k]===String(v)?' selected':'')+(m?.block?' style="background:'+pxHex(m.rgb)+';color:'+(pxLab(m.rgb)[0]>0.6?'#000':'#fff')+'"':'')+'>'+esc(label)+'</option>';
-      const options=p.materials.filter(m=>pxView()==='chao'||m.block).filter(m=>String(m.id)===p.choices[k]||wmNorm(m.name+' '+m.classname+' '+m.id).includes(search));
-      return '<label><i style="background:'+pxHex(rgb)+'" title="'+pxHex(rgb)+'"></i>× '+n+'<select data-px="'+k+'" aria-label="Mobi para '+pxHex(rgb)+'">'+select('','Escolha um mobi')+select('skip','Ignorar esta cor')+options.map(m=>select(m.id,m.name+' #'+m.id+' · '+(m.qty??'?')+' no estoque',m)).join('')+'</select></label>';
+      const select=(v,label,m)=>'<option value="'+v+'"'+(p.choices[k]===String(v)?' selected':'')+(m?.rgb&&(m.block||m.exact)?' style="background:'+pxHex(m.rgb)+';color:'+(pxLab(m.rgb)[0]>0.6?'#000':'#fff')+'"':'')+'>'+esc(label)+'</option>';
+      const head='<label><i style="background:'+pxHex(rgb)+'" title="'+pxHex(rgb)+'"></i>× '+n;
+      // Só o que eu tenho: a paleta vem do estoque; quem tira ou devolve são os botões de Meu inventário.
+      if(stock){const m=byId.get(p.choices[k]);return head+'<span>'+esc(m?m.name+' · '+(m.qty||0)+' no estoque':'')+'</span></label>';}
+      const options=usable.filter(m=>String(m.id)===p.choices[k]||wmNorm(m.name+' '+m.classname+' '+m.id).includes(search)).slice(0,200);
+      const chosen=byId.get(p.choices[k]);if(chosen&&!options.includes(chosen))options.unshift(chosen);
+      return head+'<select data-px="'+k+'" aria-label="Mobi para '+pxHex(rgb)+'">'+select('','Escolha um mobi')+select('skip','Ignorar esta cor')+options.map(m=>select(m.id,m.name+' #'+m.id+' · '+(m.qty??'?')+' no estoque',m)).join('')+'</select></label>';
     }).join('');
     pxPreview();
   }
   function pxSample(){
-    const p=PIXEL;if(!p.image)return;
+    const p=PIXEL,solid=pxSolid();
+    pxBox('.pxdepth').disabled=pxBox('.pxshape').value==='plano';
+    pxBox('.pxsource option[value="meus"]').disabled=solid;
+    pxBox('.pxcolors').disabled=pxSource()==='tenho';
+    if(!p.image)return;
     const [w,h]=pxSize(p.image.width,p.image.height,+pxBox('.pxsize').value);
     const c=document.createElement('canvas');c.width=w;c.height=h;
     const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(p.image,0,0,w,h);
-    const data=ctx.getImageData(0,0,w,h).data,limit=+pxBox('.pxcolors').value;
-    pxBox('.pxsource').disabled=pxView()!=='chao';
+    let data=ctx.getImageData(0,0,w,h).data;const limit=+pxBox('.pxcolors').value,source=pxSource(),view=pxView();
+    if(pxBox('.pxbg').checked)data=pxCutBackground(data,w,h);
+    const lum=Array.from({length:w*h},(_,i)=>pxLab([data[i*4],data[i*4+1],data[i*4+2]])[0]);
     p.materials=pxMaterials();
-    p.grid=pxExact()?pxFitBlocks(data,w,h,limit,p.materials.filter(m=>m.block)):pxQuantize(data,w,h,limit);
-    p.choices=pxPick();
-    pxBox('.pxout').hidden=false;pxRows();
+    if(source==='meus')p.grid=pxQuantize(data,w,h,limit);
+    else if(source==='tenho'){
+      const weights=Array(w*h).fill(0),full=Array.from({length:w*h},(_,i)=>data[i*4+3]>=96);
+      for(const v of pxVoxels({w,h,lum},full,view,pxOpts()))weights[v.i]++;
+      p.grid=pxFitStock(data,w,h,pxPool(p.materials,source,solid),weights);
+    }else p.grid=pxFitBlocks(data,w,h,limit,pxPool(p.materials,source,solid));
+    p.grid.lum=lum;p.choices=pxPick();p.touched=false;
+    pxBox('.pxbad').textContent='';pxBox('.pxout').hidden=false;pxRows();
+  }
+  // Estoque ou desenhos novos: refaz a paleta, mas nunca apaga o que a pessoa escolheu à mão.
+  function pxUpdate(){
+    const p=PIXEL;
+    if(!p.image||p.busy)return;
+    if(!p.grid||!p.touched){pxSample();return;}
+    p.materials=pxMaterials();
+    p.choices=p.choices.map(v=>v==='skip'||p.materials.some(m=>String(m.id)===v)?v:'');
+    pxRows();
+  }
+  // Lê os desenhos que o jogo já tem e refaz a paleta se apareceu algum mobi novo.
+  async function pxRefreshLooks(fetchOwned){
+    const p=PIXEL,token=p.token,found=await pxLearnLooks(fetchOwned);
+    if(found&&token===p.token)pxUpdate();
+  }
+  async function pxReadStock(){
+    const id=S.me?.id,token=PIXEL.token,items=await readInventory(8000);
+    if(id!==S.me?.id||token!==PIXEL.token)return false;
+    cncGuarda(items);PIXEL.read=Date.now();return true;
   }
   async function pxLoad(file){
     if(!file)return;
@@ -7070,37 +7349,51 @@
     if(token!==p.token||owner!==S.me?.id){bitmap.close();return;}
     if(bitmap.width*bitmap.height>24000000){bitmap.close();throw Error('Reduza a imagem para até 24 megapixels.');}
     p.image=bitmap;p.owner=S.me?.id;pxBox('.pxname').value=file.name.replace(/\.[^.]+$/,'').slice(0,24);
-    pxSample();
+    pxBox('.pxbad').textContent='';
+    try{pxSample();}catch(e){pxBox('.pxbad').textContent=e.message;}
+    // Em segundo plano: conta o inventário (uma vez) e mede os mobis que o jogo já carregou.
+    (async()=>{
+      try{if(!pxHasStock()&&pxAllowed()&&connected()&&await pxReadStock())pxUpdate();}catch(_){/* o botão Ler inventário tenta de novo */}
+      await pxRefreshLooks(false);
+    })().catch(()=>{});
   }
-  async function pxAction(a) {
+  async function pxAction(a,el) {
     const p=PIXEL;
+    if(a==='bPxOff'){
+      if(!p.image||p.busy||!pxAllowed())return;
+      const id=+el.dataset.id;
+      if(p.off.has(id))p.off.delete(id);else p.off.add(id);
+      try{pxSample();}catch(e){p.off.delete(id);pxSample();throw e;}
+      return;
+    }
     if(a==='bPxClear'){
-      p.token++;p.image?.close();p.image=null;p.grid=null;p.choices=[];p.materials=[];
+      p.token++;p.image?.close();p.image=null;p.grid=null;p.choices=[];p.materials=[];p.off.clear();p.read=0;pxBox('.pxbad').textContent='';pxBox('.pxiso').width=1;pxBox('.pxstock').textContent='';
       pxBox('.pxout').hidden=true;pxBox('.pxfile').value='';pxBox('canvas').width=1;
       pxBox('.pxpalette').textContent='';pxBox('.pxfilter').value='';return;
     }
-    if(!p.grid||p.busy)return;
-    if(!S.me||p.owner!==S.me.id||!S.liberado||S.bloqueado||S.nivel!=='total')throw Error('Carregue a imagem de novo nesta conta.');
+    if(p.busy)return;
+    if(!p.image)throw Error('Escolha uma imagem primeiro.');
+    if(!p.grid&&a!=='bPxInv')throw Error('Confira o aviso acima: ainda não há uma prévia.');
+    if(!pxAllowed()||p.owner!==S.me.id)throw Error('Carregue a imagem de novo nesta conta.');
     if(a==='bPxInv'){
       if(!connected())throw Error('Entre no jogo para ler o inventário.');
-      const id=S.me?.id,token=p.token;
       p.busy=true;pxBox('.pxinv').disabled=true;pxBox('.pxinv').textContent='Lendo…';pxPreview();
+      let ok=false;
       try{
-        const items=await readInventory(8000);
-        if(id!==S.me?.id||token!==p.token)return;
-        cncGuarda(items);p.materials=pxMaterials();
-        p.choices=p.choices.map(v=>v==='skip'||p.materials.some(m=>String(m.id)===v)?v:'');
-        if(!p.choices.some(Boolean))p.choices=pxPick();
-        pxRows();renderBuild();
-        toast(p.materials.some(m=>m.qty)?'Inventário atualizado.':'Nenhum mobi 1×1 disponível no inventário.');
+        ok=await pxReadStock();
+        if(ok)await pxLearnLooks(true);
       }finally{p.busy=false;pxBox('.pxinv').disabled=false;pxBox('.pxinv').textContent='Ler inventário';pxPreview();}
+      if(!ok||!p.image)return;
+      pxUpdate();renderBuild();
+      toast(p.materials.some(m=>m.qty)?'Inventário atualizado.':'Nenhum mobi 1×1 disponível no inventário.');
     }else if(a==='bPxAuto'){
       p.choices=pxPick();pxRows();
       if(!p.choices.some(Boolean))toast('Sem cores reconhecidas no estoque. Escolha os mobis manualmente.');
     }else if(a==='bPxSave'){
-      const {items,pending}=pxPlan(p.grid,p.choices,p.materials,pxView());
+      const {items,pending}=pxPlan(p.grid,p.choices,p.materials,pxView(),pxOpts());
+      if(items.length>PX_MAX)throw Error('Passou do limite de '+PX_MAX+' mobis.');
       if(pending||!items.length||items.some(m=>S.furni.floor.get(m.spriteId)?.classname!==m.classname))throw Error('Confira os mobis da paleta.');
-      buildSaveVariant({name:pxBox('.pxname').value.trim()||'Mosaico'},pxView()==='chao'?'Pixel Art':'Pixel Art em pé',{items,...buildDimensions({items})});
+      buildSaveVariant({name:pxBox('.pxname').value.trim()||'Mosaico'},(pxBox('.pxshape').value==='plano'?'Pixel Art':'Pixel Art 3D')+(pxView()==='chao'?'':' em pé'),{items,...buildDimensions({items}),...(pxSolid()&&pxOpts().prune?{pruned:true}:{})});
       BUILDS.place.n=BUILDS.copies=1;BUILDS.place.buy=false;renderBuild();
       ui.root.querySelector('.pxstudio').open=false;
       ui.root.querySelector('.bsel').scrollIntoView({block:'nearest'});
@@ -9118,6 +9411,14 @@
     .pxstudio .ctline label {flex:1 1 100px;}
     .pxstage {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));align-items:start;gap:10px;margin:10px 0;}
     .pxstage canvas {max-width:100%;max-height:300px;image-rendering:pixelated;display:block;margin:auto;background:repeating-conic-gradient(#25342e 0 25%,#101d18 0 50%) 0 0/14px 14px;}
+    .pxiso {display:block;max-width:100%;max-height:460px;margin:10px auto;background:#101d18;border-radius:8px;}
+    .pxiso[hidden] {display:none;}
+    .pxchecks label {display:flex;align-items:center;gap:6px;}
+    .pxown {margin:8px 0;}
+    .pxstock {display:flex;flex-wrap:wrap;gap:5px;max-height:120px;overflow:auto;margin-top:6px;}
+    .panel .pxstock button {display:inline-flex;align-items:center;gap:5px;padding:2px 7px;min-height:28px;}
+    .pxstock button[aria-pressed="false"] {opacity:.4;text-decoration:line-through;}
+    .pxstock i {width:14px;height:14px;border:1px solid #98acaa;border-radius:3px;}
     .pxpalette {max-height:285px;overflow:auto;padding-right:4px;}
     .pxpalette label {display:grid;grid-template-columns:20px 46px minmax(0,1fr);align-items:center;gap:5px;margin:6px 0;}
     .pxpalette i {width:18px;height:18px;border:1px solid #98acaa;border-radius:4px;}
@@ -9720,18 +10021,24 @@
         <div class="buildview" hidden>
           <details class="pxstudio">
             <summary>Pixel Art · Construir por imagem</summary>
-            <div class="dim">Transforme uma imagem em mosaico no chão ou em painel em pé. O arquivo fica neste navegador. Até 1.600 mobis de 1×1, se o quarto tiver espaço suficiente.</div>
+            <div class="dim">Transforme uma imagem em mosaico, painel em pé ou escultura 3D. O arquivo fica neste navegador. Até 6.000 mobis de 1×1, se o quarto tiver espaço suficiente.</div>
             <div class="ctline"><input class="pxfile" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Imagem PNG, JPG ou WebP"><button data-a="bPxClear">Limpar</button></div>
-            <div class="ctline"><label>Lado maior (máx.)<select class="pxsize"><option>8</option><option>12</option><option selected>16</option><option>20</option><option>24</option><option>30</option><option>36</option><option>40</option></select></label>
+            <div class="ctline"><label>Lado maior (máx.)<select class="pxsize"><option>8</option><option>12</option><option selected>16</option><option>20</option><option>24</option><option>30</option><option>36</option><option>40</option><option>50</option><option>60</option></select></label>
               <label>Máximo de cores<select class="pxcolors"><option>2</option><option>4</option><option selected>6</option><option>8</option><option>10</option><option>12</option><option>16</option><option>24</option></select></label></div>
             <div class="ctline"><label>Posição<select class="pxview"><option value="chao" selected>Deitada no chão</option><option value="esq">Em pé, virada para a esquerda ↙</option><option value="dir">Em pé, virada para a direita ↘</option></select></label>
-              <label>Mobis<select class="pxsource"><option value="blocos" selected>Blocões (cores exatas)</option><option value="meus">Meu inventário e projetos</option></select></label></div>
+              <label>Mobis<select class="pxsource"><option value="blocos" selected>Blocões</option><option value="cubos">Blocões e outros cubos do quarto e do inventário</option><option value="tenho">Só o que eu tenho no inventário</option><option value="meus">Escolher à mão (só plana no chão)</option></select></label></div>
+            <div class="ctline"><label>Forma<select class="pxshape"><option value="plano" selected>Plana (1 camada)</option><option value="grosso">3D · Grossa, mesma espessura</option><option value="claro">3D · Relevo, o claro salta</option><option value="escuro">3D · Relevo, o escuro salta</option><option value="redondo">3D · Arredondada, como boneco</option></select></label>
+              <label>Profundidade<select class="pxdepth" disabled><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option><option>10</option><option>12</option><option>16</option></select></label></div>
+            <div class="ctline pxchecks"><label><input class="pxbg" type="checkbox"> Tirar o fundo da imagem</label><label><input class="pxprune" type="checkbox" checked> Economizar: não colocar blocos escondidos</label></div>
+            <div class="ctline"><button class="pxinv" data-a="bPxInv">Ler inventário</button><button data-a="bPxAuto">Sugerir mobis</button></div>
+            <div class="pxbad warn" role="alert"></div>
             <div class="pxout" hidden>
-              <div class="ctline"><button class="pxinv" data-a="bPxInv">Ler inventário</button><button data-a="bPxAuto">Sugerir mobis</button></div>
-              <div class="dim">Os Blocões têm a cor exata. A dos outros mobis é estimada pelo nome e pelos dados: confira antes de salvar. Em pé só funciona com Blocões. Mudar tamanho, cores, posição ou mobis refaz a paleta.</div>
+              <div class="dim">A cor e a altura vêm dos mobis que o jogo já carregou. Quando não há desenho, a cor é estimada pelo nome: confira antes de salvar. Em pé e em 3D entram só cubos. Mudar qualquer opção acima refaz a paleta.</div>
               <div class="pxstat" role="status"></div>
               <div class="pxprice dim"></div>
-              <div class="pxstage"><div><canvas aria-label="Prévia da arte"></canvas><label><input class="pxreal" type="checkbox"> Usar tons estimados quando disponíveis</label></div>
+              <details class="pxown" open><summary>Meu inventário</summary><div class="pxstockinfo dim" role="status"></div><div class="pxstock"></div></details>
+              <canvas class="pxiso" aria-label="Prévia em 3D" hidden></canvas>
+              <div class="pxstage"><div><canvas class="pxflat" aria-label="Prévia da arte"></canvas><label><input class="pxreal" type="checkbox"> Usar tons estimados quando disponíveis</label></div>
                 <div><input class="pxfilter" placeholder="Filtrar por nome ou ID" aria-label="Filtrar mobis"><div class="pxpalette"></div></div></div>
               <div class="pxneeds dim"></div>
               <div class="ctline"><input class="pxname" maxlength="24" aria-label="Nome do projeto"><button class="primary" data-a="bPxSave" disabled>Salvar projeto</button></div>
@@ -10279,11 +10586,11 @@
       try{
         const t=e.target;
         if(t.matches('.pxfile'))await pxLoad(t.files[0]);
-        else if(t.matches('.pxsize,.pxcolors,.pxview,.pxsource'))pxSample();
+        else if(t.matches('.pxsize,.pxcolors,.pxview,.pxsource,.pxshape,.pxdepth,.pxprune,.pxbg')){pxBox('.pxbad').textContent='';pxSample();}
         else if(t.matches('.pxreal'))pxPreview();
-        else if(t.matches('[data-px]')){PIXEL.choices[+t.dataset.px]=t.value;pxPreview();}
+        else if(t.matches('[data-px]')){PIXEL.choices[+t.dataset.px]=t.value;PIXEL.touched=true;pxPreview();}
       }catch(err){
-        if(!e.target.matches('[data-px],.pxreal')){PIXEL.grid=null;pxBox('.pxout').hidden=true;}
+        if(!e.target.matches('[data-px],.pxreal')){PIXEL.grid=null;pxBox('.pxout').hidden=true;pxBox('.pxbad').textContent=err.message;}
         toast(err.message,true);
       }
     });
@@ -11251,7 +11558,7 @@
     if (S.nivel === 'construcao' && !/^(cn|cnb|ia|vip|chat|auto)/.test(a) && !['close','stop','diag'].includes(a)) { toast(`Acesso negado: sua conta tem só o Ajudante de construção. ${CONTATO}`, true, 5000); return; }
     const $ = (sel) => ui.root.querySelector(sel);
     const fail = (e) => { S.authMsg = `<span class="bad">✗ ${esc(e.message)}</span>`; };
-    if(a.startsWith('bPx'))return pxAction(a);
+    if(a.startsWith('bPx'))return pxAction(a,el);
     if(WM.mode==='visual'&&/^(wm|apr)/.test(a)&&!['wmCancel','wmUndo','wmDone','wmFechar'].includes(a))throw Error('Conclua ou cancele a montagem do fluxo atual.');
     if(a.startsWith('wmVis'))return wvAction(a,el);
     if (a === 'cnbKickAll') { await runCommandCatalog(':kikartodos'); return; }
@@ -13637,6 +13944,7 @@
   }
   const CNC = { lote: 0, inv: new Map(), conta: new Map(), carregado: false, carregando: null, pendente: null, comprando: false, comprados: 0, gasto: 0, frags: new Map() };
   function cncGuarda(items) {
+    CNC.dono = S.me?.id;
     CNC.inv.clear(); CNC.conta.clear();
     for (const it of items) {
       if (it.type !== 'S' || it.expires > -1) continue;
