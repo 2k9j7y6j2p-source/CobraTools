@@ -14025,31 +14025,44 @@
   }
   // A demonstração registra somente mudanças observadas, sem pressupor uma
   // ordem das cores nem confundir proximidade com causalidade.
-  const CL={timer:null,room:null,started:0,states:new Map(),events:[],message:'Nenhuma demonstração registrada.'};
+  const CL={timer:null,unlisten:null,room:null,started:0,states:new Map(),events:[],message:'Nenhuma demonstração registrada.'};
   function colorLearnReport(){
     return {room:CL.room,events:CL.events.slice(),note:'Estados observados perto do avatar; não comprovam que o passo causou a mudança.'};
   }
   function colorLearnStop(message){
     if(!CL.timer)return;
-    clearInterval(CL.timer);CL.timer=null;
+    clearInterval(CL.timer);CL.timer=null;if(CL.unlisten){CL.unlisten();CL.unlisten=null;}
     CL.message=message+' · '+CL.events.length+' mudanças observadas. Copie o diagnóstico.';
     renderColorindo();
+  }
+  function colorLearnState(o){
+    if(!o)return null;
+    const stuff=o.stuff||{};
+    return JSON.stringify({state:String(o.state??''),type:stuff.type??null,values:Array.isArray(stuff.values)?stuff.values.slice(0,20):null}).slice(0,400);
+  }
+  function colorLearnCapture(o,eu){
+    const state=colorLearnState(o),prev=CL.states.get(o.id);CL.states.set(o.id,state);
+    if(state==null||prev==null||prev===state||Math.max(Math.abs(o.x-eu.x),Math.abs(o.y-eu.y))>1)return;
+    if(CL.events.length<100)CL.events.push({ms:Date.now()-CL.started,sprite:o.spriteId,x:o.x,y:o.y,from:prev,to:state,avatar:{x:eu.x,y:eu.y}});
   }
   function colorLearnStart(){
     if(!connected()||S.room.id==null||!myUnit()){CL.message='Entre no quarto e dê um passo manual.';renderColorindo();return;}
     if(CL.timer)colorLearnStop('Reiniciando');
     if(AC.modo==='colorindo'&&(AC.on||AC.pick))acPara('observação manual');
     CL.room=S.room.id;CL.started=Date.now();CL.events=[];CL.states=new Map();
-    for(const o of S.floor.values())CL.states.set(o.id,colorState(o));
+    for(const o of S.floor.values())CL.states.set(o.id,colorLearnState(o));
     CL.message='Observando por 30 segundos… ande nos blocos.';
+    CL.unlisten=listen((kind,d)=>{
+      if(S.room.id!==CL.room||document.hidden||S.bloqueado||!S.liberado)return;
+      const eu=myUnit();if(!eu)return;
+      if(kind==='itemData'||kind==='floorUpdate'||kind==='floorAdd'){
+        const o=S.floor.get(d.id);if(o)colorLearnCapture(o,eu);
+      }
+    });
     CL.timer=setInterval(()=>{
       if(!connected()||S.room.id!==CL.room||document.hidden||S.bloqueado||!S.liberado){colorLearnStop('Sessão alterada');return;}
       const eu=myUnit();if(!eu){colorLearnStop('Avatar não identificado');return;}
-      for(const o of S.floor.values()){
-        const state=colorState(o),prev=CL.states.get(o.id);CL.states.set(o.id,state);
-        if(state==null||prev==null||prev===state||Math.max(Math.abs(o.x-eu.x),Math.abs(o.y-eu.y))>1)continue;
-        if(CL.events.length<100)CL.events.push({ms:Date.now()-CL.started,sprite:o.spriteId,x:o.x,y:o.y,from:prev,to:state,avatar:{x:eu.x,y:eu.y}});
-      }
+      for(const o of S.floor.values())colorLearnCapture(o,eu);
       CL.message='Observando: '+CL.events.length+' mudanças · '+Math.max(0,Math.ceil((30000-(Date.now()-CL.started))/1000))+' s';
       if(Date.now()-CL.started>=30000||CL.events.length>=100){colorLearnStop('Demonstração concluída');return;}
       renderColorindo();

@@ -16,7 +16,14 @@ test('estúdio não coloca sem confirmação do comando de altura',()=>{
   assert.ok(src.includes("if(at.studio){npStudioCommit(at);return;}"));
 });
 test('demonstração observa sem enviar comandos',()=>{
-  const body=src.slice(src.indexOf('  function colorLearnStart('),src.indexOf('  function renderColorindo()'));
+  const body=src.slice(src.indexOf('  function colorLearnState('),src.indexOf('  function renderColorindo()'));
   assert.ok(body.includes('CL.events.push'));
   assert.ok(!body.includes('send('));
+});
+
+test('observador diferencia estados textuais e listas de valores',()=>{
+  const start=src.indexOf('  function colorLearnState('),end=src.indexOf('  function colorLearnCapture(',start);
+  const read=new Function(src.slice(start,end)+'\nreturn colorLearnState;')();
+  assert.ok(read({state:'red'})!==read({state:'blue'}));
+  assert.ok(read({state:'',stuff:{type:5,values:[0,1]}})!==read({state:'',stuff:{type:5,values:[1,0]}}));
 });
