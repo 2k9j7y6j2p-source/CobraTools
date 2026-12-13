@@ -14,23 +14,30 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Confirmar os destinos de portal e bot (sem publicar)
+      - name: Instalar cliente oficial ShardCloud v2.0.0 (versão fixa)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/shardcloud-bin"
+          curl --fail --show-error --silent --location --retry 3 --connect-timeout 15 --max-time 120 \
+            https://github.com/shard-cloud/cli/releases/download/v2.0.0/shardcloud_linux_amd64.tar.gz \
+            -o "$RUNNER_TEMP/shardcloud.tar.gz"
+          echo "f427d2c6042d95055e8be429df78c30b0d7826fb607c0b0c952fdc45df713e2e  $RUNNER_TEMP/shardcloud.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/shardcloud.tar.gz" -C "$RUNNER_TEMP/shardcloud-bin" shardcloud
+          test -x "$RUNNER_TEMP/shardcloud-bin/shardcloud"
+          echo "$RUNNER_TEMP/shardcloud-bin" >> "$GITHUB_PATH"
+
+      - name: Confirmar destinos usando CLI oficial (sem publicar)
         env:
           SHARDCLOUD_API_KEY: ${{ secrets.SHARDCLOUD_API_KEY }}
+        shell: bash
         run: |
-          python3 - <<'PY'
-          import json, os, sys
-          sys.path.insert(0, ".github/scripts")
-          from publicar_shardcloud import api
-          apps = json.loads(api(os.environ["SHARDCLOUD_API_KEY"], None, "GET", "apps?q=true"))
-          known = {"cobratools", "cobritabot"}
-          prior = "3df1b64f-91a0-401a-be77-60cfa71b3d8a"
-          for entry in apps:
-              if not isinstance(entry, dict) or not isinstance(entry.get("app"), dict):
-                  continue
-              app = entry["app"]
-              sub = str(app.get("subdomain", "")).lower()
-              app_id = str(app.get("id", ""))
-              if sub in known or app_id == prior:
-                  print(json.dumps({"subdomain":sub, "id":app_id, "destino_anterior":app_id==prior}, ensure_ascii=False))
-          PY
+          set -euo pipefail
+          shardcloud auth login --token "$SHARDCLOUD_API_KEY"
+          prior="3df1b64f-91a0-401a-be77-60cfa71b3d8a"
+          echo "Destino usado pelo workflow anterior:"
+          shardcloud app get "$prior" | grep -E '^(ID|Name|Subdomain|Status):'
+          echo "Busca dos dois subdomínios:"
+          if ! shardcloud app list --json | python3 -c 'import json,sys; data=json.load(sys.stdin); print(json.dumps([{"id":a.get("app",{}).get("id"),"subdomain":a.get("app",{}).get("subdomain")} for a in data if a.get("app",{}).get("subdomain") in ("cobratools","cobritabot")]))'; then
+            echo "Listagem indisponível; consulte os dois IDs no painel."
+          fi

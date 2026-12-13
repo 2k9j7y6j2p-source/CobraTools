@@ -113,19 +113,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import json, os, sys, uuid
-          sys.path.insert(0, "../.github/scripts")
-          from publicar_shardcloud import api
-          app_id = str(uuid.UUID(os.environ["SHARDCLOUD_APP_ID"]))
-          raw = json.loads(api(os.environ["SHARDCLOUD_API_KEY"], None, "GET", "apps?q=true"))
-          apps = [entry["app"] for entry in raw if isinstance(entry, dict) and isinstance(entry.get("app"), dict)]
-          app = next((entry for entry in apps if str(entry.get("id")) == app_id), None)
-          if app is None or str(app.get("subdomain", "")).lower() != "cobratools":
-              raise SystemExit("Destino recusado: o ID não pertence ao subdomínio cobratools.")
-          print("Destino do portal confirmado.")
-          PY
           shardcloud auth login --token "$SHARDCLOUD_API_KEY"
+          [[ "$SHARDCLOUD_APP_ID" =~ ^[0-9a-fA-F-]{36}$ ]]
+          subdomain="$(shardcloud app get "$SHARDCLOUD_APP_ID" | sed -n 's/^Subdomain: //p')"
+          [[ "$subdomain" == "cobratools" ]] || { echo "::error::Destino recusado: o ID não pertence ao subdomínio cobratools."; exit 1; }
+          echo "Destino do portal confirmado."
           shardcloud app status "$SHARDCLOUD_APP_ID"
           shardcloud app commit "$SHARDCLOUD_APP_ID"
           for attempt in $(seq 1 24); do
