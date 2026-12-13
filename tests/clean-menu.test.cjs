@@ -6,7 +6,7 @@ const src = fs.readFileSync('copiador-de-quarto.user.js','utf8');
 const start = src.indexOf('    // Menu Clean:');
 const end = src.indexOf('    setTimeout(showWelcome',start);
 assert.ok(start >= 0 && end > start);
-const mount = new Function('document','root','host','ui','store','CN','AC','raroValorLigado','MutationObserver',src.slice(start,end));
+const mount = new Function('document','root','host','ui','store','CN','AC','raroValorLigado','MutationObserver','VERSION',src.slice(start,end));
 
 class El {
   constructor(tag='div') { this.tagName=tag; this.children=[]; this.parentElement=null; this.dataset={}; this.style={}; this.attrs={}; this.listeners={}; this.hidden=false; this.disabled=false; this.value=''; this.textContent=''; this.checked=false; this.clicks=0; }
@@ -45,7 +45,7 @@ function setup(saved={},hide=[]) {
   let refresh=()=>{};
   class Observer {constructor(fn){refresh=fn;} observe(){}}
   const store={get:k=>values[k]??null,set:(k,v)=>{values[k]=v;}};
-  mount({createElement:tag=>new El(tag)},root,host,ui,store,{modo:false},{on:false},()=>true,Observer);
+  mount({createElement:tag=>new El(tag)},root,host,ui,store,{modo:false},{on:false},()=>true,Observer,'3.2.1');
   const dock=root.querySelector('.cobra-dock'), launcher=root.querySelector('.cobra-launch');
   function rows(){return dock.querySelector('.cd-items').children.flatMap(g=>g.children.filter(x=>x.className==='cd-row'));}
   function row(title){return rows().find(x=>x.children[0].querySelector('.cd-title').textContent===title);}
@@ -131,4 +131,10 @@ test('Colorindo aparece em Jogos e abre a ferramenta real',()=>{
   assert.equal(t.row('Autoclick').hidden,true);
   row.children[0].click();
   assert.equal(t.ui.fabgame.clicks,1);
+});
+
+
+test('launcher mostra a versão instalada',()=>{
+  const t=setup();
+  assert.ok(t.launcher.textContent.includes('v3.2.1'));
 });
