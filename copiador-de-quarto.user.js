@@ -857,7 +857,7 @@
     [':reload','Extras','Entrar novamente na sala atual'],
     [':versao','Extras','Mostrar a versão atual'],
     [':changelog','Extras','Abrir o histórico de novidades'],
-    [':bug','Extras','Abrir o formulário de relatório de bug'],
+    [':bug','Extras','Copiar diagnóstico para enviar ao suporte'],
     [':css','Extras','Abrir o editor de CSS personalizado'],
     [':bfloor','Construção','Copiar o código floor da sala atual'],
     [':print','Construção','Capturar toda a sala e abrir o editor'],
@@ -871,7 +871,7 @@
     [':ping','Configurações','Mostrar ou ocultar o ping'],
     [':pickarea','Mobis do quarto','Recolher mobis de uma área selecionada'],
     [':recolherarea','Mobis do quarto','Alias para recolher uma área'],
-    [':enviarlogs','Configurações','Enviar registros de diagnóstico'],
+    [':enviarlogs','Configurações','Copiar registros de diagnóstico'],
     [':tele','Construção','Teletransportar o avatar em qualquer ponto'],
     [':kis username','Interação','Se apaixonar por alguém com efeito especial'],
     [':soco username','Interação','Dar um soco em outro usuário'],
@@ -953,7 +953,7 @@
   function commandKind(cmd) {
     const base = String(cmd).trim().split(/\s+/)[0].toLowerCase();
     if ([':pickarea',':recolherarea',':moverarea',':formas',':substituir',':print',':screenshot'].includes(base)) return 'manual';
-    if ([':comandos',':floor',':bfloor',':wiredtool',':clonarwired',':mover',':bmover',':enviarlogs',':up',':state',':spin'].includes(base)) return 'local';
+    if ([':comandos',':floor',':bfloor',':wiredtool',':clonarwired',':mover',':bmover',':enviarlogs',':up',':state',':spin',':versao',':changelog',':bug'].includes(base)) return 'local';
     return 'hotel';
   }
   function renderCommandCatalog() {
@@ -1002,7 +1002,9 @@
       if (!W.confirm(`Executar ação ampla “${finalText}”? Esta operação pode apagar ou recolher muitos itens.`)) return;
     }
     if (base === ':comandos') { openCommandTab(); return; }
-    if (base === ':enviarlogs') { await action('diag'); return; }
+    if (base === ':enviarlogs' || base === ':bug') { await action('diag'); return; }
+    if (base === ':versao') { toast('CobraTools v' + VERSION); return; }
+    if (base === ':changelog') { W.open('https://cobratools.shardweb.app/#novidades', '_blank', 'noopener,noreferrer'); return; }
     if (commandKind(base) === 'manual') { toast('Este comando não está integrado ao CobraTools. Consulte o recurso correspondente no hotel.', true, 5000); return; }
     if (!connected()) { toast('Sem conexão com o jogo', true); return; }
     try {
@@ -1530,7 +1532,7 @@
     ws.addEventListener('open', () => { if (S.ws === ws) { showWelcome(); scheduleRender(); } });
     ws.addEventListener('close', () => {
       st.buf = new Uint8Array(0);
-      if (S.ws === ws) { if (job) pasteLog('✗ A conexão com o hotel caiu.'); showWelcome(); scheduleRender(); }
+      if (S.ws === ws) { if (job) pasteLog('✗ A conexão com o hotel caiu.'); showWelcome(); sessionIdentitySeen = false; scheduleRender(); }
     });
     mountUI();
     showWelcome();
