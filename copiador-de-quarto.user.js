@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.28
+// @version      3.2.29
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.28';
+  const VERSION = '3.2.29';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -8780,7 +8780,7 @@
               <div class="act">🎯 Bang Bang · teclas de disparo</div>
               <div class="dim">Continua clicando no cursor. Dispara somente na direção em que seu avatar está mirando, com outro avatar alinhado (até 15 quadrados). Use apenas em quartos que permitem automação.</div>
               <div class="acrow"><label><input type="checkbox" name="bbKey" value="ctrl"> Ctrl</label><label><input type="checkbox" name="bbKey" value="alt"> Alt</label><label><input type="checkbox" name="bbKey" value="space"> Espaço</label><label><input type="checkbox" name="bbKey" value="shift"> Shift</label></div>
-              <div class="acrow">Repetir a cada <select data-o="bbRepeat"><option value="150">150 ms</option><option value="200">200 ms</option><option value="300">300 ms</option><option value="500">500 ms</option></select></div>
+              <div class="acrow">Repetir a cada <select data-o="bbRepeat"><option value="50">50 ms</option><option value="100">100 ms</option><option value="150">150 ms</option><option value="200">200 ms</option><option value="300">300 ms</option><option value="500">500 ms</option></select></div>
               <div class="acrow"><label><input type="checkbox" data-o="bbRandom"> Jogadores aleatórios (todos os outros avatares)</label></div>
               <div class="acrow">Oponentes <input type="text" data-o="bbNames" placeholder="Nicks separados por vírgula"></div>
               <div class="dim">Radar de 10 ms + eventos de posição. Disparo imediato ao adquirir uma nova mira; repetição configurável. Jogadores aleatórios inclui aliados. Desmarque para usar apenas os nicks escolhidos.</div>
@@ -14294,7 +14294,8 @@
   const AC_TELA = (modo) => modo === 'mouse' || modo === 'ponto' || modo === 'seq' || modo === 'bang'; // cliques na tela (os outros vão como pacote)
   const acMin = (modo, duplo) => (AC_TELA(modo) ? (duplo ? 400 : 300) : 500);
   const AC_CFG_KEY = 'copiadorDeQuarto.autoclick.v1';
-  const AC_CFG = Object.assign({ modo: 'mouse', duplo: false, valor: 1, unidade: 's', vezes: 0, limite: 0, espera: 3, bbKeys: ['ctrl','alt'], bbRepeat: 200, bbNames: '', bbNear: true, bbRange: 2, bbRandom: true }, store.get(AC_CFG_KEY) || {});
+  const AC_CFG = Object.assign({ modo: 'mouse', duplo: false, valor: 1, unidade: 's', vezes: 0, limite: 0, espera: 3, bbKeys: ['ctrl'], bbRepeat: 50, bbNames: '', bbNear: true, bbRange: 2, bbRandom: true }, store.get(AC_CFG_KEY) || {});
+  if(!AC_CFG.bbTurboTest329){Object.assign(AC_CFG,{bbKeys:['ctrl'],bbRepeat:50,bbRandom:true,bbTurboTest329:true});store.set(AC_CFG_KEY,AC_CFG);}
   const acMsDoCfg = (c) => Math.round(Number(c.valor) * (c.unidade === 'ms' ? 1 : c.unidade === 'min' ? 60000 : 1000));
   const acMarcando = () => AC.pick === 'ponto' || AC.pick === 'marcar1' || AC.pick === 'marcarN';
   const acSeg = (ms) => (ms >= 60000 && ms % 60000 === 0 ? `${ms / 60000} min` : ms < 1000 ? `${ms} ms` : `${cnFmt(ms / 1000)} s`);
@@ -14443,7 +14444,7 @@
     r.querySelector('[data-o="acLimite"]').value = c.limite;
     r.querySelector('[data-o="acEspera"]').value = c.espera;
     r.querySelectorAll('input[name="bbKey"]').forEach(i=>{i.checked=(Array.isArray(c.bbKeys)?c.bbKeys:['ctrl','alt']).includes(i.value);});
-    r.querySelector('[data-o="bbRepeat"]').value = String([150,200,300,500].includes(+c.bbRepeat)?+c.bbRepeat:200);
+    r.querySelector('[data-o="bbRepeat"]').value = String([50,100,150,200,300,500].includes(+c.bbRepeat)?+c.bbRepeat:50);
     r.querySelector('[data-o="bbNames"]').value = String(c.bbNames||'');
     r.querySelector('[data-o="bbRandom"]').checked = c.bbRandom!==false;
     r.querySelector('[data-o="bbNear"]').checked = c.bbNear!==false;
@@ -14463,7 +14464,7 @@
       limite: num('[data-o="acLimite"]', 0, 0, 600),
       espera: num('[data-o="acEspera"]', 0, 0, 30),
       bbKeys: Array.from(r.querySelectorAll('input[name="bbKey"]:checked'),i=>i.value),
-      bbRepeat: +r.querySelector('[data-o="bbRepeat"]').value || 200,
+      bbRepeat: +r.querySelector('[data-o="bbRepeat"]').value || 50,
       bbNames: r.querySelector('[data-o="bbNames"]').value.trim(),
       bbRandom: r.querySelector('[data-o="bbRandom"]').checked,
       bbNear: r.querySelector('[data-o="bbNear"]').checked,
@@ -14578,8 +14579,8 @@
     AC.inicio = AC.comecaEm;
     AC.msg = '';
     AC.bb = { shots: 0, nearClicks:0, nearLast:-Infinity, nearTarget:null, near:AC_CFG.bbNear!==false, range:[1,2,3].includes(+AC_CFG.bbRange)?+AC_CFG.bbRange:2, target: null, last: -Infinity, status: 'Aguardando alinhamento',
-      keys: (Array.isArray(AC_CFG.bbKeys)?AC_CFG.bbKeys:['ctrl','alt']).filter(k=>Object.hasOwn(BB_KEYS,k)),
-      repeat: [150,200,300,500].includes(+AC_CFG.bbRepeat)?+AC_CFG.bbRepeat:200,
+      keys: (Array.isArray(AC_CFG.bbKeys)?AC_CFG.bbKeys:['ctrl']).filter(k=>Object.hasOwn(BB_KEYS,k)).sort((a,b)=>(a==='ctrl'?-1:0)-(b==='ctrl'?-1:0)),
+      repeat: [50,100,150,200,300,500].includes(+AC_CFG.bbRepeat)?+AC_CFG.bbRepeat:50,
       random: AC_CFG.bbRandom!==false,
       names: new Set(String(AC_CFG.bbNames||'').split(',').map(n=>n.trim().toLowerCase()).filter(Boolean)) };
     const gen = ++AC.gen;
@@ -14716,8 +14717,7 @@
     if(!me)return;
     const active=document.activeElement;
     if(active&&(active.matches('input,textarea,select')||active.isContentEditable||active.shadowRoot?.activeElement))return;
-    bbNearClick(me,bb);
-    if(!Number.isInteger(me.dir)||!BB_DIRS[me.dir])return;
+    if(!Number.isInteger(me.dir)||!BB_DIRS[me.dir]){bbNearClick(me,bb);return;}
     const [dx,dy]=BB_DIRS[me.dir];
     const rows=(S.room.heightmap||'').split(/\r\n?|\n/);
     let target=null,dist=Infinity;
@@ -14730,11 +14730,11 @@
       for(let j=1;j<=d;j++){const row=rows[me.y+dy*j],v=row&&row[me.x+dx*j];if(!v||v.toLowerCase()==='x'){clear=false;break;}}
       if(clear){target=id;dist=d;}
     }
-    if(target==null){bb.target=null;bb.status='Aguardando alinhamento';return;}
+    if(target==null){bb.target=null;bb.status='Aguardando alinhamento';bbNearClick(me,bb);return;}
     bb.status='Avatar alinhado';
     // New alignment is independent of the repeat interval; keep a 10 ms global floor.
     const elapsed=Date.now()-bb.last;
-    if(elapsed<10||(bb.target===target&&elapsed<bb.repeat))return;
+    if(elapsed<10||(bb.target===target&&elapsed<bb.repeat)){bbNearClick(me,bb);return;}
     const el=document.elementFromPoint(MOUSE.x??-1,MOUSE.y??-1);
     if(!el||el.tagName!=='CANVAS')return;
     bb.target=target;bb.last=Date.now();
@@ -14745,6 +14745,7 @@
       bb.shots++;
     }
     bb.status=bb.keys.map(k=>BB_KEYS[k].label).join(' + ')+' enviados';
+    bbNearClick(me,bb);
   }
   async function acLoop(gen) {
     while (AC.on && AC.gen === gen && Date.now() < AC.comecaEm) { // "começar depois de X s"
