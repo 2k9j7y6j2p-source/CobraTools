@@ -9244,7 +9244,7 @@
       <div class="panel cmdpanel" hidden>
         <header class="cmdhead"><span class="hd">⌘ Comandos</span><span class="sp"></span><button class="x" data-a="cnCloseCommands" title="Fechar">[x]</button></header>
         <div class="cmd-moderation"><button type="button" class="danger cmd-kick-all" data-a="cnbKickAll">🚪 Kikar todos</button><small class="cmd-kick-info">Expulsar jogadores do seu próprio quarto, com confirmação.</small></div>
-        <div class="cmd-effects"><button type="button" class="primary cmd-enable-pair" data-a="cnbEnablePair">✨ Ativar efeitos 24 + 25</button><small>:enable 24 → 200 ms → :enable 25</small></div>
+        <div class="cmd-effects"><button type="button" class="primary cmd-enable-pair" data-a="cnbEnablePair">✨ Iniciar efeitos 24 + 25</button><small>:enable 24 → 200 ms → :enable 25 · repete até parar, com pausa de 900 ms entre pares</small></div>
             <div class="cncard cncommands">
               <div class="verdinho"><b>⌘ Comandos</b> <span class="cnbcount dim"></span></div>
               <input class="cnbsearch" data-o="cnbSearch" placeholder="Buscar comando…" spellcheck="false">
@@ -10208,12 +10208,13 @@
     toast('Backup carregado na aba Colar — confira antes de colocar');
   }
   // Atalho visual: apenas dois comandos por clique, com intervalo de 200 ms.
-  let cobraEnablePairBusy = false;
+  let cobraEnablePairBusy = false, cobraEnablePairStop = false;
   function cobraEnablePairRender() {
     const button = ui && ui.root.querySelector('.cmdpanel .cmd-enable-pair');
     if (!button) return;
-    button.disabled = cobraEnablePairBusy;
-    button.textContent = cobraEnablePairBusy ? 'Enviando efeitos…' : '✨ Ativar efeitos 24 + 25';
+    button.disabled = cobraEnablePairBusy && cobraEnablePairStop;
+    button.textContent = cobraEnablePairBusy ? (cobraEnablePairStop ? 'Parando…' : '■ Parar efeitos 24 + 25') : '✨ Iniciar efeitos 24 + 25';
+    button.setAttribute('aria-pressed',String(cobraEnablePairBusy && !cobraEnablePairStop));
   }
   // Usa o input real do Nitro: cada efeito é digitado e confirmado com seu próprio Enter.
   function cobraEnableChatInput() {
@@ -10256,7 +10257,7 @@
     }
   }
   async function cobraEnablePair() {
-    if (cobraEnablePairBusy) return;
+    if (cobraEnablePairBusy) { cobraEnablePairStop = true; cobraEnablePairRender(); return; }
     if (!connected() || !sessionIdentitySeen || !S.me || S.room.id == null || !S.liberado || S.bloqueado)
       throw new Error('Entre no quarto com a conta conectada.');
     if (cobraOpsState().length || floorMaxBusy) throw new Error('Encerre as outras atividades antes de ativar os efeitos.');
@@ -10266,7 +10267,8 @@
       S.ws === socket && S.me && S.me.id === account && S.room.id === room && generation === cobraStopGen &&
       (S.mutedUntil || 0) <= Date.now() && !floorMaxBusy &&
       !cobraOpsState().some(name => name !== 'Efeitos 24 + 25');
-    const check = () => { if (!valid()) throw new Error('Sequência interrompida: sessão alterada, chat bloqueado ou outra atividade iniciada.'); };
+    const check = () => { if (cobraEnablePairStop || generation !== cobraStopGen) throw new Error('Efeitos interrompidos.'); if (!valid()) throw new Error('Sequência interrompida: sessão alterada, chat bloqueado ou outra atividade iniciada.'); };
+    cobraEnablePairStop = false;
     cobraEnablePairBusy = true;
     cobraEnablePairRender(); cobraOpsRender();
     try {
@@ -10277,18 +10279,28 @@
         check();
       }
       check();
-      const first = await cobraEnableChatEnter(':enable 24', check);
-      const secondCheck = () => {
+      // Cada par tem 200 ms entre seus dois Enters; entre pares, mantém a pausa normal do hotel.
+      while (!cobraEnablePairStop) {
         check();
-        if (lastCommandAt !== first) throw new Error('Outro comando foi enviado; segundo efeito cancelado.');
-      };
-      secondCheck();
-      // O primeiro Enter já limpou o input; o segundo comando só agora é digitado.
-      await cobraEnableChatEnter(':enable 25', secondCheck, first + 200, check);
-      toast('Dois comandos submetidos separadamente pelo chat. Confira os efeitos no jogo.', false, 3000);
+        const first = await cobraEnableChatEnter(':enable 24', check);
+        const guard = previous => () => {
+          check();
+          if (lastCommandAt !== previous) throw new Error('Outro comando foi enviado; efeitos interrompidos.');
+        };
+        const second = await cobraEnableChatEnter(':enable 25', guard(first), first + 200, check);
+        const nextCheck = guard(second);
+        while (Date.now() < second + 900) {
+          await sleep(Math.min(100, second + 900 - Date.now()));
+          nextCheck();
+        }
+      }
+    } catch (e) {
+      if (!cobraEnablePairStop && generation === cobraStopGen) throw e;
     } finally {
       cobraEnablePairBusy = false;
+      cobraEnablePairStop = false;
       cobraEnablePairRender(); cobraOpsRender();
+      toast('Sequência de efeitos encerrada.', false, 2500);
     }
   }
   async function cnCreativeSend(text, confirmText) {
