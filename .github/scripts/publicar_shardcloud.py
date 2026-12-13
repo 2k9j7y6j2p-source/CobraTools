@@ -2,6 +2,7 @@
 """Deploy the actual portal using the same API as the official ShardCloud CLI."""
 import io
 import hashlib
+import difflib
 from html.parser import HTMLParser
 import json
 import os
@@ -66,7 +67,6 @@ class PortalHTML(HTMLParser):
     """Compare visible content and navigation, not proxy-injected scripts."""
     def __init__(self, source):
         super().__init__(convert_charrefs=True)
-        self.marker = None
         self.text = []
         self.links = []
         self.ids = set()
@@ -81,8 +81,6 @@ class PortalHTML(HTMLParser):
             self.ignored = tag
             return
         values = dict(attrs)
-        if tag == "meta" and values.get("name") == "cobratools-html-sha256":
-            self.marker = values.get("content")
         if tag == "a" and "href" in values:
             self.links.append(values["href"])
         if values.get("id"):
@@ -100,16 +98,32 @@ class PortalHTML(HTMLParser):
         return " ".join(" ".join(self.text).split())
 
 
+def stamp_portal(source):
+    placeholder = b"Vers\xc3\xa3o do portal: desenvolvimento"
+    if source.count(placeholder) != 1:
+        raise RuntimeError("Marcador de rodap\u00e9 ausente ou duplicado")
+    digest = hashlib.sha256(source).hexdigest()[:16].encode()
+    return source.replace(placeholder, b"Vers\xc3\xa3o do portal: " + digest)
+
+
 def verify_portal_html(expected, actual):
-    digest = hashlib.sha256(expected).hexdigest()
     reference = PortalHTML(expected)
     published = PortalHTML(actual)
-    if published.marker != digest:
-        raise RuntimeError(f"HTML: marcador de versão incorreto (esperado {digest[:12]}, recebido {str(published.marker)[:12]}, bytes {len(actual)})")
+    missing_ids = sorted(reference.ids - published.ids)
+    missing_links = sorted(set(reference.links) - set(published.links))
+    if missing_ids or missing_links:
+        raise RuntimeError(f"HTML: se\u00e7\u00f5es ausentes={missing_ids}; links ausentes={missing_links}")
     if reference.visible_text() != published.visible_text():
-        raise RuntimeError("HTML: texto publicado diverge do commit")
-    if reference.links != published.links or not reference.ids.issubset(published.ids):
-        raise RuntimeError("HTML: links ou seções publicados divergem do commit")
+        a = reference.visible_text().split()
+        b = published.visible_text().split()
+        op = next((item for item in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if item[0] != "equal"), None)
+        if op:
+            _, i, j, k, l = op
+            raise RuntimeError(f"HTML: texto divergente; esperado={' '.join(a[i:min(j,i+12)])!r}; recebido={' '.join(b[k:min(l,k+12)])!r}; bytes={len(actual)}")
+        raise RuntimeError("HTML: texto publicado diverge")
+    if reference.links != published.links:
+        raise RuntimeError("HTML: ordem ou quantidade de links divergente")
+
 
 
 def health(expected, expected_html=None):
@@ -131,7 +145,7 @@ def health(expected, expected_html=None):
             if read_route("/copiador-de-quarto.user.js") != expected:
                 raise RuntimeError("Userscript publicado não corresponde ao commit")
             verify_portal_html(expected_html, read_route("/"))
-            print("Portal respondeu; marcador, texto, links, seções e userscript conferidos.", flush=True)
+            print("Portal respondeu; versão do rodapé, texto, links, seções e userscript conferidos.", flush=True)
             return
         except (error.URLError, TimeoutError, RuntimeError) as ex:
             print(f"Verificação {attempt + 1}/18: {ex}", flush=True)

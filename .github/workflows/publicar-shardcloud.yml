@@ -43,19 +43,17 @@ jobs:
           npm run build
           python3 -m py_compile .github/scripts/publicar_shardcloud.py
           python3 - <<'PY'
-          import hashlib, sys
+          import sys
           from pathlib import Path
           sys.path.insert(0, ".github/scripts")
-          from publicar_shardcloud import verify_portal_html
+          from publicar_shardcloud import stamp_portal, verify_portal_html
           source = Path("index.html").read_bytes()
-          digest = hashlib.sha256(source).hexdigest().encode()
-          marker = b'<meta name="cobratools-html-sha256" content="' + digest + b'">'
-          marked = source.replace(b"</head>", marker + b"</head>")
-          verify_portal_html(source, marked)
-          verify_portal_html(source, marked.replace(b"</body>", b'<script src="https://static.cloudflareinsights.com/beacon.min.js"></script></body>'))
+          marked = stamp_portal(source)
+          verify_portal_html(marked, marked)
+          verify_portal_html(marked, marked.replace(b"</body>", b'<script src="https://static.cloudflareinsights.com/beacon.min.js"></script></body>'))
           for invalid in (source, marked.replace(b'Baixar para Mac', b'Download antigo'), marked.replace(b'CobraTools-macOS-universal.zip', b'old.zip')):
               try:
-                  verify_portal_html(source, invalid)
+                  verify_portal_html(marked, invalid)
               except RuntimeError:
                   pass
               else:
@@ -90,6 +88,14 @@ jobs:
           mkdir -p .portal-deploy
           cp index.js index.html package.json package-lock.json .shardcloud copiador-de-quarto.user.js copiador-claude.user.js .portal-deploy/
           cp -R assets .portal-deploy/assets
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, ".github/scripts")
+          from publicar_shardcloud import stamp_portal
+          target = Path(".portal-deploy/index.html")
+          target.write_bytes(stamp_portal(target.read_bytes()))
+          PY
 
       - name: Conferir presença do secret (sem exibir o valor)
         env:
@@ -152,7 +158,7 @@ jobs:
           from pathlib import Path
           sys.path.insert(0, ".github/scripts")
           from publicar_shardcloud import health
-          health(Path("copiador-de-quarto.user.js").read_bytes(), Path("index.html").read_bytes())
+          health(Path("copiador-de-quarto.user.js").read_bytes(), Path(".portal-deploy/index.html").read_bytes())
           PY
 
       - name: Diagnóstico do servidor em caso de falha
