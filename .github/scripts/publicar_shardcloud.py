@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Deploy the actual portal using the same API as the official ShardCloud CLI."""
 import io
+import hashlib
+from html.parser import HTMLParser
 import json
 import os
 import time
@@ -60,6 +62,56 @@ def multipart(payload):
              "Content-Type: application/zip\r\n\r\n").encode()
     return start + payload + f"\r\n--{boundary}--\r\n".encode(), "multipart/form-data; boundary=" + boundary
 
+class PortalHTML(HTMLParser):
+    """Compare visible content and navigation, not proxy-injected scripts."""
+    def __init__(self, source):
+        super().__init__(convert_charrefs=True)
+        self.marker = None
+        self.text = []
+        self.links = []
+        self.ids = set()
+        self.ignored = None
+        self.feed(source.decode("utf-8"))
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        if self.ignored:
+            return
+        if tag in ("script", "style"):
+            self.ignored = tag
+            return
+        values = dict(attrs)
+        if tag == "meta" and values.get("name") == "cobratools-html-sha256":
+            self.marker = values.get("content")
+        if tag == "a" and "href" in values:
+            self.links.append(values["href"])
+        if values.get("id"):
+            self.ids.add(values["id"])
+
+    def handle_endtag(self, tag):
+        if tag == self.ignored:
+            self.ignored = None
+
+    def handle_data(self, data):
+        if not self.ignored:
+            self.text.append(data)
+
+    def visible_text(self):
+        return " ".join(" ".join(self.text).split())
+
+
+def verify_portal_html(expected, actual):
+    digest = hashlib.sha256(expected).hexdigest()
+    reference = PortalHTML(expected)
+    published = PortalHTML(actual)
+    if published.marker != digest:
+        raise RuntimeError(f"HTML: marcador de versão incorreto (esperado {digest[:12]}, recebido {str(published.marker)[:12]}, bytes {len(actual)})")
+    if reference.visible_text() != published.visible_text():
+        raise RuntimeError("HTML: texto publicado diverge do commit")
+    if reference.links != published.links or not reference.ids.issubset(published.ids):
+        raise RuntimeError("HTML: links ou seções publicados divergem do commit")
+
+
 def health(expected, expected_html=None):
     if expected_html is None:
         expected_html = Path("index.html").read_bytes()
@@ -78,9 +130,8 @@ def health(expected, expected_html=None):
                 raise RuntimeError("/health: resposta inesperada")
             if read_route("/copiador-de-quarto.user.js") != expected:
                 raise RuntimeError("Userscript publicado não corresponde ao commit")
-            if read_route("/") != expected_html:
-                raise RuntimeError("HTML publicado não corresponde ao commit")
-            print("Portal respondeu; HTML e userscript correspondem ao GitHub.", flush=True)
+            verify_portal_html(expected_html, read_route("/"))
+            print("Portal respondeu; marcador, texto, links, seções e userscript conferidos.", flush=True)
             return
         except (error.URLError, TimeoutError, RuntimeError) as ex:
             print(f"Verificação {attempt + 1}/18: {ex}", flush=True)

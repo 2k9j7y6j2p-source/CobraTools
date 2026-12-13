@@ -2,6 +2,7 @@
 const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const routes = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
@@ -25,7 +26,12 @@ const server = http.createServer(async (req, res) => {
   const route = routes.get(pathname);
   if (!route) { res.writeHead(404, {'Content-Type': 'text/plain; charset=utf-8'}); return res.end('Página não encontrada'); }
   try {
-    const body = await fs.readFile(path.join(__dirname, route[0]));
+    let body = await fs.readFile(path.join(__dirname, route[0]));
+    if (route[0] === 'index.html') {
+      const digest = createHash('sha256').update(body).digest('hex');
+      const marker = '<meta name="cobratools-html-sha256" content="' + digest + '">';
+      body = Buffer.from(body.toString('utf8').replace('</head>', marker + '\n</head>'), 'utf8');
+    }
     res.writeHead(200, {'Content-Type': route[1], 'Content-Length': body.length});
     res.end(req.method === 'HEAD' ? undefined : body);
   } catch (err) {

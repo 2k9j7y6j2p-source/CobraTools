@@ -42,6 +42,26 @@ jobs:
           node --check copiador-de-quarto.user.js
           npm run build
           python3 -m py_compile .github/scripts/publicar_shardcloud.py
+          python3 - <<'PY'
+          import hashlib, sys
+          from pathlib import Path
+          sys.path.insert(0, ".github/scripts")
+          from publicar_shardcloud import verify_portal_html
+          source = Path("index.html").read_bytes()
+          digest = hashlib.sha256(source).hexdigest().encode()
+          marker = b'<meta name="cobratools-html-sha256" content="' + digest + b'">'
+          marked = source.replace(b"</head>", marker + b"</head>")
+          verify_portal_html(source, marked)
+          verify_portal_html(source, marked.replace(b"</body>", b'<script src="https://static.cloudflareinsights.com/beacon.min.js"></script></body>'))
+          for invalid in (source, marked.replace(b'Baixar para Mac', b'Download antigo'), marked.replace(b'CobraTools-macOS-universal.zip', b'old.zip')):
+              try:
+                  verify_portal_html(source, invalid)
+              except RuntimeError:
+                  pass
+              else:
+                  raise AssertionError("HTML incorreto aceito")
+          print("Teste do marcador de publicação: OK")
+          PY
 
       - name: Gerar artefato versionado
         id: pacote
