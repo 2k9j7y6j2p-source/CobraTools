@@ -12,16 +12,16 @@ function setup(options={}){
   const calls=[], waits=[], notices=[], inputs=[];
   const button={disabled:false,textContent:'',setAttribute(k,v){this[k]=v;}};
   const ui={root:{querySelector:()=>button}};
-  const chat={value:options.draft?'mensagem minha':'',focus(){},dispatchEvent(e){
+  const chat={value:options.draft?'mensagem minha':'',parentElement:{dataset:{value:options.draft?'mensagem minha':''}},focus(){},dispatchEvent(e){
     assert.equal(e.key,'Enter');calls.push({command:this.value,at:now});
-    if(!options.noClear)this.value='';
+    if(!options.noClear){this.value='';if(!options.staleClear)this.parentElement.dataset.value='';}
   }};
   const sleep=async ms=>{waits.push(ms);now+=ms;
     if(options.limit && calls.length>=options.limit)api.run();
     if(calls.length===1){if(options.changeRoom)S.room.id=8;if(options.muteAfterFirst)S.mutedUntil=3000;if(options.stop)api.stop();if(options.otherCommand)api.other();}
   };
   const names=['S','ui','connected','sessionIdentitySeen','floorMaxBusy','document','Date','sleep','toast','cobraOpsRender','initialLast','externalBusy','floorMaxFind','floorMaxVisible','floorMaxSetInput','W'];
-  const api=new Function(...names,'let lastCommandAt=initialLast;let cobraStopGen=0;'+src.slice(lo,hi)+'\nfunction cobraOpsState(){return externalBusy?["Wired"]:cobraEnablePairBusy?["Efeitos 24 + 25"]:[];} return {run:cobraEnablePair,stop:()=>cobraStopGen++,other:()=>{lastCommandAt=Date.now();}};')(S,ui,()=>true,true,false,{hidden:false},{now:()=>now},sleep,m=>notices.push(m),()=>{},options.recent?900:0,!!options.busy,()=>options.noInput?null:chat,()=>true,(el,value)=>{el.value=value;inputs.push(value);},{KeyboardEvent:class{constructor(type,props){Object.assign(this,props);}}});
+  const api=new Function(...names,'let lastCommandAt=initialLast;let cobraStopGen=0;'+src.slice(lo,hi)+'\nfunction cobraOpsState(){return externalBusy?["Wired"]:cobraEnablePairBusy?["Efeitos 24 + 25"]:[];} return {run:cobraEnablePair,stop:()=>cobraStopGen++,other:()=>{lastCommandAt=Date.now();}};')(S,ui,()=>true,true,false,{hidden:false},{now:()=>now},sleep,m=>notices.push(m),()=>{},options.recent?900:0,!!options.busy,()=>options.noInput?null:chat,()=>true,(el,value)=>{el.value=value;if(!options.staleInput)el.parentElement.dataset.value=value;inputs.push(value);},{KeyboardEvent:class{constructor(type,props){Object.assign(this,props);}}});
   return {api,calls,waits,button,notices,inputs,chat};
 }
 test('cada efeito tem seu próprio texto e Enter nativo, separados por 200 ms, e repete até parar',async()=>{
@@ -55,4 +55,11 @@ test('sem confirmação de limpeza do chat não envia o segundo efeito',async()=
 });
 test('botão na aba Comandos está vinculado ao atalho',()=>{
   assert.ok(src.includes('data-a="cnbEnablePair"'));assert.ok(src.includes("if (a === 'cnbEnablePair') { await cobraEnablePair(); return; }"));
+});
+
+test('cliente real: não envia Enter sem confirmar data-value do React',async()=>{
+  const t=setup({staleInput:true});await assert.rejects(t.api.run());assert.equal(t.calls.length,0);
+});
+test('cliente real: não avança enquanto data-value continuar com o comando anterior',async()=>{
+  const t=setup({staleClear:true});await assert.rejects(t.api.run());assert.equal(t.calls.length,1);
 });
