@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.52
+// @version      3.2.53
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -1139,6 +1139,7 @@
           Array.isArray(data.users) || Object.keys(data.users).length > 10000) throw new Error('formato de lista VIP inválido');
       vipRemote = data.users;
       if (S.me && S.me.name) checkTrava();
+      if (typeof pintaAmigos === 'function') pintaAmigos();
       if (typeof scheduleRender === 'function') scheduleRender();
     } catch (e) {
       // Sem rede: mantém os privilégios anteriores da lista embutida, nunca concede VIP novo.
@@ -6312,12 +6313,9 @@
   }
   function lajPreviewClear() { for (const k of [...S.lajPrev.keys()]) lajPreview(k, false); }
 
-  // ---- Amigos do app em verde: na barra de amigos de baixo e na lista do console, o nome dos nicks marcados (por
-  // padrão os liberados do app) aparece na fonte verde das mensagens. Só na sua tela; nada vai para o hotel.
+  // CobraTools: indicação visual local de membros conhecidos, sem modificar nicks ou permissões no hotel.
   const MARCA_KEY = 'copiadorDeQuarto.marcados.v1';
   const MARCA_PADRAO = ["cobra","maffi.","martinha","sugarfriend","andre","criminoso","@construtora","halloween.","melanoma","sp1nt","felipeonobre","juliiasz","monstro","myvawny","mywvauny","jon.ata","novonick","souleo","caua","lenda"]; // "Halloween." com ponto; "@Construtora" com @
-  // versão básica (wired + ajudante): verde simples, sem o brilho da versão completa
-  const MARCA_BASICO = ['@construtora', 'halloween.']; // Criminoso virou VIP (3.0.44): verde forte
   const MARCA = { on: true, ...(store.get(MARCA_KEY) || {}) };
   MARCA.nicks = [...new Set([...MARCA_PADRAO, ...(Array.isArray(MARCA.nicks) ? MARCA.nicks : [])])]; // os novos do padrão sempre entram
   const nickDe = (s) => String(s || '').replace(/^@/, '').trim().toLowerCase();
@@ -6331,25 +6329,72 @@
     }
     return out;
   }
-  const AMIGO_CSS = { color: '#b9ffd6', fontFamily: '"JetBrains Mono","SF Mono",ui-monospace,Menlo,Consolas,monospace', fontWeight: '600',
-    letterSpacing: '.3px', textShadow: '0 0 2px #000, 0 0 3px #000, 0 0 6px rgba(75,224,143,.75)' };
-  const AMIGO_BASICO_CSS = { color: '#5ccf86', fontFamily: '', fontWeight: '600', letterSpacing: '', textShadow: '0 0 2px #000' };
-  function pintaAmigos() {
-    if (typeof document === 'undefined' || S.bloqueado) return;
-    for (const el of nomesDeAmigos()) {
-      const n = el.textContent;
-      const tipo = !MARCA.on || !naLista(MARCA.nicks, n) ? '' : naLista(MARCA_BASICO, n) ? 'basico' : '1';
-      if ((el.dataset.cobraVerde || '') === tipo) continue;
-      for (const k of Object.keys(AMIGO_CSS)) el.style[k] = '';
-      if (tipo) { Object.assign(el.style, tipo === 'basico' ? AMIGO_BASICO_CSS : AMIGO_CSS); el.dataset.cobraVerde = tipo; }
-      else delete el.dataset.cobraVerde;
-    }
+  const cobraUsersCache = new Map();
+  let cobraUsersBusy = false, cobraUsersNext = 0, cobraUsersTimer = null;
+  function cobraVipNick(n) {
+    const remote = vipRemoteEntry(n);
+    return remote != null ? vipRemoteActive(remote)
+      : !!(TRAVA && Date.now() <= Date.parse('2027-12-13T23:59:59Z') && naLista(TRAVA.nicks, n));
   }
-  let amigosT = null;
+  function cobraKnownNick(n) {
+    const key = nickDe(n);
+    if (!key) return false;
+    const cached = cobraUsersCache.get(key);
+    return !!(naLista(MARCA.nicks, n) || (TRAVA && naLista(TRAVA.wired, n)) ||
+      (S.me && S.liberado && nickDe(S.me.name) === key) ||
+      (cached && cached.until > Date.now() && cached.found));
+  }
+  // Usa somente a busca de pessoas já disponível aos membros do chat. Sem enviar presença nova.
+  function cobraLookupNick(n) {
+    const key = nickDe(n);
+    if (!key || key.length > 32 || /\\s/.test(key) || cobraUsersBusy || !pvPode() || !PV.conta) return;
+    const now = Date.now(), old = cobraUsersCache.get(key);
+    if (now < cobraUsersNext || (old && old.until > now)) return;
+    cobraUsersBusy = true; cobraUsersNext = now + 1500;
+    const account = PV.conta.nick;
+    pvPedir('GET', '/app-chat/pessoas?q=' + encodeURIComponent(n.trim()), null, 5000).then(r => {
+      if (!PV.conta || PV.conta.nick !== account) return;
+      const valid = r.status === 200 && r.json && Array.isArray(r.json.pessoas);
+      const found = !!(valid && r.json.pessoas.some(name => typeof name === 'string' && nickDe(name) === key));
+      if (cobraUsersCache.size >= 300) cobraUsersCache.delete(cobraUsersCache.keys().next().value);
+      cobraUsersCache.set(key, { found, until: Date.now() + (valid ? 300000 : 60000) });
+    }).catch(() => {
+      cobraUsersCache.set(key, { found: false, until: Date.now() + 60000 });
+    }).finally(() => {
+      cobraUsersBusy = false;
+      cobraUsersTimer = setTimeout(() => { cobraUsersTimer = null; pintaAmigos(); }, 1500);
+    });
+  }
+  function pintaAmigos() {
+    if (typeof document === 'undefined') return;
+    let lookup = '';
+    for (const el of nomesDeAmigos()) {
+      const n = el.textContent.trim();
+      const vip = cobraVipNick(n);
+      const known = vip || cobraKnownNick(n);
+      const tipo = !MARCA.on || S.bloqueado ? '' : vip ? 'vip' : known ? 'basico' : '';
+      if ((el.dataset.cobraVerde || '') !== tipo) {
+        if (tipo) el.dataset.cobraVerde = tipo; else delete el.dataset.cobraVerde;
+      }
+      if (!tipo && MARCA.on && !S.bloqueado && !lookup && n && n.length <= 32 && !/\\s/.test(n)) {
+        const cached = cobraUsersCache.get(nickDe(n));
+        if (!cached || cached.until <= Date.now()) lookup = n;
+      }
+    }
+    if (lookup) cobraLookupNick(lookup);
+  }
+  let amigosT = null, amigosObserver = null;
   function vigiaAmigos() {
-    if (typeof MutationObserver === 'undefined' || typeof document === 'undefined' || !document.body) return;
-    new MutationObserver(() => { if (!amigosT) amigosT = setTimeout(() => { amigosT = null; pintaAmigos(); }, 250); })
-      .observe(document.body, { childList: true, subtree: true, characterData: true });
+    if (typeof MutationObserver === 'undefined' || typeof document === 'undefined' || !document.body || amigosObserver) return;
+    const style = document.createElement('style');
+    style.id = 'cobra-user-markers';
+    style.textContent = '[data-cobra-verde="basico"],[data-cobra-verde="vip"]{color:#5ce68b!important;font-weight:600!important;text-shadow:0 0 2px #000!important}' +
+      '[data-cobra-verde="vip"]{color:#b9ffd6!important;text-shadow:0 0 2px #000,0 0 5px #4be08f!important}' +
+      '[data-cobra-verde="vip"]::after{content:"VIP";display:inline-block;margin-left:4px;padding:0 3px;border-radius:4px;background:#195b31;color:#edffb0;font-size:9px;line-height:1.2;font-weight:800;vertical-align:middle;text-shadow:none}';
+    document.head.append(style);
+    amigosObserver = new MutationObserver(() => { if (!amigosT) amigosT = setTimeout(() => { amigosT = null; pintaAmigos(); }, 250); });
+    amigosObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+    setInterval(pintaAmigos, 30000); // atualiza expiração e novos membros mesmo sem mudança de DOM
     pintaAmigos();
   }
   // Um clique no chão do jogo com o modo ligado: marca ou desmarca o quadrado.
