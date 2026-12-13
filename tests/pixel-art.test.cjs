@@ -1,17 +1,17 @@
 'use strict';
 const fs=require('node:fs');const assert=require('node:assert/strict');const {test}=require('node:test');
 const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
-const a=src.indexOf('  // Pixel Art. A imagem fica'),b=src.indexOf('  function pxPreview()',a);
+const a=src.indexOf('  // Pixel Art. A imagem fica'),b=src.indexOf('  const pxView = () =>',a);
 assert.ok(a>0&&b>a);
 const floor=new Map();
 for(let n=1;n<=69;n++)floor.set(1000+n,{classname:'bc_block_1*'+n,name:'Blocão '+n,xdim:1,ydim:1});
 floor.set(2000,{classname:'bc_block_n',name:'Blocão Preto',xdim:1,ydim:1});
 floor.set(3000,{classname:'piso_azul',name:'Piso Azul',xdim:1,ydim:1});
-function make(offers={},conta=new Map(),carregado=false){
-  const S={furni:{floor},catalog:{offers}},CNC={conta,carregado},BUILDS={list:[]};
-  return new Function('ui','S','CNC','BUILDS','wmNorm','isWiredCls','itemKey',
-    src.slice(a,b)+'\nreturn {pxSize,pxQuantize,pxBlocks,pxFitBlocks,pxMaterials,pxPlan,pxCost};')
-    ({},S,CNC,BUILDS,s=>String(s).toLowerCase(),c=>/^wf_/.test(c),(k,id)=>k+':'+id);
+function make(offers={},conta=new Map(),carregado=false,STATES={},room=[]){
+  const S={furni:{floor},catalog:{offers},floor:new Map(room.map((spriteId,i)=>[i,{spriteId}]))},CNC={conta,carregado},BUILDS={list:[]};
+  return new Function('ui','S','CNC','BUILDS','wmNorm','isWiredCls','itemKey','STATES','PX_DRAWINGS','nativeFetch','W','zlibStream',
+    src.slice(a,b)+'\nreturn {PIXEL,PX_MAX,pxSize,pxQuantize,pxBlocks,pxFitBlocks,pxMaterials,pxPlan,pxCost,pxPool,pxFitStock,pxCutBackground,pxVoxels,pxMeasure,pxLayers,pxLab};')
+    ({},S,CNC,BUILDS,s=>String(s).toLowerCase(),c=>/^wf_/.test(c),(k,id)=>k+':'+id,STATES,new Map(),null,{},null);
 }
 const img=(...rows)=>({w:rows[0].length,h:rows.length,data:Uint8ClampedArray.from(rows.flat().flat())});
 const R=[225,66,24,255],W=[255,255,254,255],K=[4,4,4,255],V=[0,0,0,0];
@@ -38,16 +38,16 @@ test('o limite de cores junta a cor que menos estraga a imagem',()=>{
   assert.throws(()=>p.pxFitBlocks(new Uint8ClampedArray(4),1,1,2,p.pxBlocks()),/transparente/);
 });
 test('em pé: sem espelhar, de baixo para cima e só com Blocões',()=>{
-  const p=make(),i=img([R,W],[K,W]),list=p.pxBlocks(),g=p.pxFitBlocks(i.data,2,2,6,list),ch=g.colors.map(c=>String(c.id));
+  const p=make(),i=img([R,W],[K,W]),list=p.pxBlocks(),cubos=p.pxMaterials(),g=p.pxFitBlocks(i.data,2,2,6,list),ch=g.colors.map(c=>String(c.id));
   const at=(pl,dx,dy,rz)=>pl.items.find(o=>o.dx===dx&&o.dy===dy&&o.rz===rz)?.spriteId;
-  const e=p.pxPlan(g,ch,list,'esq'); // face +y: da esquerda para a direita com x aumentando
+  const e=p.pxPlan(g,ch,cubos,'esq'); // face +y: da esquerda para a direita com x aumentando
   assert.deepEqual([at(e,0,0,1),at(e,1,0,1),at(e,0,0,0),at(e,1,0,0)],[1005,1014,2000,1014]);
-  const d=p.pxPlan(g,ch,list,'dir'); // face +x: da esquerda para a direita com y diminuindo
+  const d=p.pxPlan(g,ch,cubos,'dir'); // face +x: da esquerda para a direita com y diminuindo
   assert.deepEqual([at(d,0,1,1),at(d,0,0,1),at(d,0,1,0),at(d,0,0,0)],[1005,1014,2000,1014]);
   for(const pl of [e,d])assert.equal(pl.items[0].rz,0,'o primeiro mobi (âncora do clique) é o de baixo');
   const piso={id:3000,name:'Piso Azul',classname:'piso_azul',rgb:null,qty:9};
-  assert.equal(p.pxPlan(g,ch.map(()=>'3000'),[...list,piso],'esq').pending,4,'altura desconhecida não empilha');
-  assert.equal(p.pxPlan(g,ch.map(()=>'3000'),[...list,piso]).pending,0);
+  assert.equal(p.pxPlan(g,ch.map(()=>'3000'),[...cubos,piso],'esq').pending,4,'altura desconhecida não empilha');
+  assert.equal(p.pxPlan(g,ch.map(()=>'3000'),[...cubos,piso]).pending,0);
 });
 test('deitada no chão continua igual e recorta a borda vazia',()=>{
   const p=make(),i=img([V,V],[V,R]),l=p.pxBlocks(),g=p.pxFitBlocks(i.data,2,2,6,l);
@@ -58,6 +58,73 @@ test('preço: só o que falta, por pacote, e avisa o que não tem preço em moed
   const p=make({'floor:1005':{credits:3,points:0,count:1},'floor:1014':{credits:5,points:0,count:2},'floor:1007':{credits:0,points:9,count:1}});
   const m=(id,qty)=>({id,qty});
   assert.deepEqual(p.pxCost(new Map([[m(1005,1),4],[m(1014,null),3],[m(1007,0),2],[m(1005,9),4]])),{credits:19,unknown:1});
+});
+const solido=(w,h)=>({w,h,lum:Array(w*h).fill(0.5)});
+const tudo=n=>Array(n).fill(true);
+const perfil=(vs,w)=>{const c=Array(w).fill(0);for(const v of vs)c[v.dx]++;return c;};
+test('3D grossa: enche a profundidade e a poda só tira o que o jogo não mostra',()=>{
+  const p=make(),g=solido(5,5),o={shape:'grosso',depth:5};
+  const cheio=p.pxVoxels(g,tudo(25),'chao',{...o,prune:false}),casca=p.pxVoxels(g,tudo(25),'chao',o);
+  assert.equal(cheio.length,125);assert.equal(casca.length,125-64);
+  const tem=new Set(cheio.map(v=>[v.dx,v.dy,v.rz].join())),fica=new Set(casca.map(v=>[v.dx,v.dy,v.rz].join()));
+  for(const v of cheio){
+    const coberto=tem.has([v.dx+1,v.dy,v.rz].join())&&tem.has([v.dx,v.dy+1,v.rz].join())&&tem.has([v.dx,v.dy,v.rz+1].join());
+    assert.equal(fica.has([v.dx,v.dy,v.rz].join()),!coberto);
+  }
+});
+test('3D relevo: a cor escolhida salta para a frente de quem olha',()=>{
+  const p=make(),g={w:2,h:1,lum:[0.1,0.9]};
+  const alt=(view,shape,k)=>{const r=[0,0];for(const v of p.pxVoxels(g,[true,true],view,{shape,depth:4,prune:false}))r[v.i]=Math.max(r[v.i],v[k]);return r;};
+  assert.deepEqual(alt('chao','claro','rz'),[0,3]);assert.deepEqual(alt('chao','escuro','rz'),[3,0]);
+  assert.deepEqual(alt('esq','claro','dy'),[0,3],'a face da esquerda é o y maior');
+  assert.deepEqual(alt('dir','claro','dx'),[0,3],'a face da direita é o x maior');
+});
+test('3D arredondada: fina na borda, grossa no meio e simétrica',()=>{
+  const p=make(),c=perfil(p.pxVoxels(solido(9,9),tudo(81),'esq',{shape:'redondo',depth:8,prune:false}),9);
+  assert.deepEqual(c,[...c].reverse());assert.ok(c[0]<c[2]&&c[2]<c[4]);
+  const furo=tudo(81);furo[40]=false;
+  assert.equal(p.pxVoxels(solido(9,9),furo,'chao',{shape:'redondo',depth:8,prune:false}).filter(v=>v.i===40).length,0);
+});
+test('3D não aceita mobi que não é cubo e respeita o teto de mobis',()=>{
+  const p=make(),i=img([R,R],[R,R]),l=p.pxMaterials(),g={...p.pxFitBlocks(i.data,2,2,6,l),lum:[0,0,0,0]};
+  const piso={id:3000,name:'Piso',classname:'piso_azul',rgb:[0,0,255],cube:false,qty:99};
+  assert.equal(p.pxPlan(g,['3000'],[piso],'chao',{shape:'grosso',depth:2,prune:false}).pending,8);
+  const G={w:60,h:60,cells:Array(3600).fill(0),colors:[{n:3600}],lum:Array(3600).fill(0)};
+  assert.equal(p.pxPlan(G,['1005'],l,'chao',{shape:'grosso',depth:2,prune:false}).over,true);
+  assert.equal(p.pxPlan(G,['1005'],l,'chao',{shape:'grosso',depth:2}).over,false);
+});
+test('só o que eu tenho: não gasta além do estoque e mostra a falta',()=>{
+  const p=make({},new Map([[1005,2],[1014,2]]),true),i=img([R,R],[R,W]);
+  const pool=p.pxPool(p.pxMaterials(),'tenho',false);assert.deepEqual(pool.map(m=>m.id).sort(),[1005,1014]);
+  const g=p.pxFitStock(i.data,2,2,pool,[1,1,1,1]),pl=p.pxPlan(g,g.colors.map(c=>String(c.id)),p.pxMaterials());
+  assert.equal(pl.missing,0);assert.deepEqual(g.colors.map(c=>c.n),[2,2]);
+  assert.equal(g.colors[g.cells[3]].id,1014,'o branco fica com o branco');
+  const falta=p.pxFitStock(i.data,2,2,pool,[2,2,2,2]);
+  assert.ok(p.pxPlan({...falta,lum:[0,0,0,0]},falta.colors.map(c=>String(c.id)),p.pxMaterials(),'chao',{shape:'grosso',depth:2,prune:false}).missing>0);
+  assert.throws(()=>p.pxFitStock(i.data,2,2,[],[1,1,1,1]),/inventário/);
+});
+test('mobi tirado da paleta não é usado',()=>{
+  const p=make();p.PIXEL.off.add(1005);assert.ok(!p.pxPool(p.pxMaterials(),'blocos',true).some(m=>m.id===1005));
+});
+test('mobi do quarto entra com a cor do desenho e a altura que o hotel mandou',()=>{
+  const look={rgb:[10,20,200],cube:true,z:1,rot:0},vende={'floor:3000':{credits:1},'floor:1005':{credits:3}};
+  const p=make(vende,new Map(),false,{3000:{h:{0:1}}},[3000]);p.PIXEL.looks.set('piso_azul',look);
+  assert.deepEqual(p.pxPool(p.pxMaterials(),'cubos',true).map(m=>m.id).sort(),[1005,3000]);
+  const q=make(vende,new Map(),false,{3000:{h:{0:0.5}}},[3000]);q.PIXEL.looks.set('piso_azul',look);
+  assert.equal(q.pxMaterials().find(m=>m.id===3000).cube,false,'meio bloco não serve de cubo');
+});
+test('tirar o fundo apaga a borda e preserva a mesma cor no meio',()=>{
+  const p=make(),i=img([W,W,W,W,W],[W,R,R,R,W],[W,R,W,R,W],[W,R,R,R,W],[W,W,W,W,W]);
+  const o=p.pxCutBackground(i.data,5,5),a=k=>o[k*4+3];
+  assert.equal(a(0),0);assert.equal(a(6),255);assert.equal(a(12),255);assert.equal(i.data[3],255);
+});
+test('medir: cubo cheio passa, tapete e meio bloco não',()=>{
+  const p=make(),w=160,h=192,cx=80,cy=128,pinta=f=>{const d=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const c=f(x+.5-cx,y+.5-cy);if(c)d.set([...c,255],(y*w+x)*4);}return d;};
+  const bloco=z=>(x,y)=>{const s=Math.abs(x)/2;if(Math.abs(x)>32||y<-16-32*z+s||y>16-s)return null;return y<=16-32*z-s?[200,100,50]:[90,40,20];};
+  assert.deepEqual(p.pxMeasure(pinta(bloco(1)),w,h,cx,cy,1,true),{rgb:[200,100,50],cube:true});
+  assert.equal(p.pxMeasure(pinta(bloco(0.02)),w,h,cx,cy,1,true).cube,false);
+  assert.equal(p.pxMeasure(pinta(bloco(0.5)),w,h,cx,cy,0.5,true).cube,false);
+  assert.equal(p.pxMeasure(pinta(bloco(1)),w,h,cx,cy,1,false).cube,false,'transparente ou com brilho não serve');
 });
 test('1.600 pixels com 24 cores cabem no limite e não travam',()=>{
   const p=make(),d=new Uint8ClampedArray(6400);for(let k=0;k<1600;k++)d.set([k%256,(k*7)%256,(k*13)%256,255],k*4);

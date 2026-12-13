@@ -83,7 +83,7 @@ test('todos os identificadores estáticos de ação têm referência no dispatch
   const ids=[...new Set([...src.matchAll(/data-a="([a-zA-Z0-9_]+)"/g)].map(m=>m[1]))];
   assert.ok(ids.length>=170);
   // Pixel Art e Wired Visual têm dispatcher próprio, escolhido pelo prefixo.
-  const proprios={bPx:range('  async function pxAction(a) {','  function buildPlanHtml('),wmVis:range('  function wvAction(a,el){','\n  }\n')};
+  const proprios={bPx:range('  async function pxAction(a,el) {','  function buildPlanHtml('),wmVis:range('  function wvAction(a,el){','\n  }\n')};
   for(const [prefixo,corpo] of Object.entries(proprios)){
     assert.ok(actionSource.includes("a.startsWith('"+prefixo+"')"),prefixo);
     for(const id of ids.filter(i=>i.startsWith(prefixo))) assert.ok(corpo.includes("'"+id+"'"),id);
