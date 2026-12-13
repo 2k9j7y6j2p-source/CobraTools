@@ -72,6 +72,10 @@
     "sugarfriend": {
       "status": "vip",
       "expires": "2027-12-13T23:59:59Z"
+    },
+    "duque": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
     }
   }
 }
