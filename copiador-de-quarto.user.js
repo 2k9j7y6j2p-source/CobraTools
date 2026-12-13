@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.64
+// @version      3.2.65
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.64';
+  const VERSION = '3.2.65';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -10215,6 +10215,46 @@
     button.disabled = cobraEnablePairBusy;
     button.textContent = cobraEnablePairBusy ? 'Enviando efeitos…' : '✨ Ativar efeitos 24 + 25';
   }
+  // Usa o input real do Nitro: cada efeito é digitado e confirmado com seu próprio Enter.
+  function cobraEnableChatInput() {
+    return floorMaxFind(document,
+      '.nitro-chat-input-container input.chat-input,#toolbar-chat-input-container input.chat-input,.chatinput-container input.chat-input',
+      el => !el.disabled && !el.readOnly);
+  }
+  async function cobraEnableChatEnter(command, check, notBefore = 0, afterCheck = check) {
+    check();
+    const chat = cobraEnableChatInput();
+    if (!chat || chat.value.trim()) throw new Error('O chat precisa estar aberto e vazio. Não vou substituir uma mensagem sua.');
+    chat.focus();
+    floorMaxSetInput(chat, command);
+    try {
+      // Deixa o React atualizar o campo antes do Enter; o segundo Enter tem horário próprio.
+      await sleep(50);
+      if (notBefore > Date.now()) await sleep(notBefore - Date.now());
+      check();
+      if (!floorMaxVisible(chat) || cobraEnableChatInput() !== chat || chat.value !== command)
+        throw new Error('O campo do chat mudou; comando cancelado.');
+      const submittedAt = Date.now();
+      chat.dispatchEvent(new W.KeyboardEvent('keydown', {
+        key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true
+      }));
+      lastCommandAt = submittedAt;
+      // Confirma que o cliente consumiu o texto antes de preparar outra mensagem.
+      const until = submittedAt + 1500;
+      while (Date.now() < until) {
+        afterCheck();
+        const current = cobraEnableChatInput();
+        if (current && !current.value.trim()) return submittedAt;
+        if (current && current.value !== command) throw new Error('Outro texto apareceu no chat; sequência interrompida.');
+        await sleep(25);
+      }
+      throw new Error('O chat não confirmou o Enter; não vou repetir o comando.');
+    } catch (e) {
+      // Remove apenas o texto inserido por esta operação, nunca um rascunho do usuário.
+      if (floorMaxVisible(chat) && chat.value === command) floorMaxSetInput(chat, '');
+      throw e;
+    }
+  }
   async function cobraEnablePair() {
     if (cobraEnablePairBusy) return;
     if (!connected() || !sessionIdentitySeen || !S.me || S.room.id == null || !S.liberado || S.bloqueado)
@@ -10237,15 +10277,15 @@
         check();
       }
       check();
-      send(OUT.CHAT, w => w.str(':enable 24').int(0));
-      lastCommandAt = Date.now();
-      const first = lastCommandAt;
-      await sleep(200);
-      check();
-      if (lastCommandAt !== first) throw new Error('Outro comando foi enviado; segundo efeito cancelado.');
-      send(OUT.CHAT, w => w.str(':enable 25').int(0));
-      lastCommandAt = Date.now();
-      toast('Comandos :enable 24 e :enable 25 enviados (200 ms entre eles).', false, 3000);
+      const first = await cobraEnableChatEnter(':enable 24', check);
+      const secondCheck = () => {
+        check();
+        if (lastCommandAt !== first) throw new Error('Outro comando foi enviado; segundo efeito cancelado.');
+      };
+      secondCheck();
+      // O primeiro Enter já limpou o input; o segundo comando só agora é digitado.
+      await cobraEnableChatEnter(':enable 25', secondCheck, first + 200, check);
+      toast('Dois comandos submetidos separadamente pelo chat. Confira os efeitos no jogo.', false, 3000);
     } finally {
       cobraEnablePairBusy = false;
       cobraEnablePairRender(); cobraOpsRender();
