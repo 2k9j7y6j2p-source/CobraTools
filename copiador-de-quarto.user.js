@@ -6147,7 +6147,7 @@
   // ---- Amigos do app em verde: na barra de amigos de baixo e na lista do console, o nome dos nicks marcados (por
   // padrão os liberados do app) aparece na fonte verde das mensagens. Só na sua tela; nada vai para o hotel.
   const MARCA_KEY = 'copiadorDeQuarto.marcados.v1';
-  const MARCA_PADRAO = ["cobra","maffi.","martinha","sugarfriend","andre","criminoso","@construtora","halloween.","melanoma","sp1nt","felipeonobre","juliiasz""monstro","myvawny","mywvauny","jon.ata","novonick","souleo","caua","lenda"]; // "Halloween." com ponto; "@Construtora" com @
+  const MARCA_PADRAO = ["cobra","maffi.","martinha","sugarfriend","andre","criminoso","@construtora","halloween.","melanoma","sp1nt","felipeonobre","juliiasz","monstro","myvawny","mywvauny","jon.ata","novonick","souleo","caua","lenda"]; // "Halloween." com ponto; "@Construtora" com @
   // versão básica (wired + ajudante): verde simples, sem o brilho da versão completa
   const MARCA_BASICO = ['@construtora', 'halloween.']; // Criminoso virou VIP (3.0.44): verde forte
   const MARCA = { on: true, ...(store.get(MARCA_KEY) || {}) };
