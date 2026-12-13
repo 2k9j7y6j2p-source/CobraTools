@@ -27,7 +27,10 @@ jobs:
           persist-credentials: false
 
       - name: Verificar sintaxe do userscript
-        run: node --check copiador-de-quarto.user.js
+        run: |
+          node --check copiador-de-quarto.user.js
+          node --check index.js
+          python3 -m py_compile .github/scripts/publicar_shardcloud.py
 
       - name: Gerar artefato versionado
         id: pacote
@@ -49,11 +52,10 @@ jobs:
           path: ${{ steps.pacote.outputs.filename }}
           retention-days: 90
 
-      - name: Enviar arquivo para o Shard Cloud
+      - name: Publicar portal, reiniciar e verificar Shard Cloud
         env:
           SHARDCLOUD_API_KEY: ${{ secrets.SHARDCLOUD_API_KEY }}
           SHARDCLOUD_APP_ID: 3df1b64f-91a0-401a-be77-60cfa71b3d8a
-          FILE_NAME: ${{ steps.pacote.outputs.filename }}
         shell: bash
         run: |
           set -euo pipefail
@@ -67,5 +69,6 @@ jobs:
         if: success()
         run: |
           echo "### CobraTools publicado no Shard Cloud" >> "$GITHUB_STEP_SUMMARY"
-          echo "Arquivo: \`${{ steps.pacote.outputs.filename }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Artefato: \`${{ steps.pacote.outputs.filename }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo 'Portal e userscript verificados por HTTP.' >> "$GITHUB_STEP_SUMMARY"
           echo "Aplicação: \`3df1b64f-91a0-401a-be77-60cfa71b3d8a\`" >> "$GITHUB_STEP_SUMMARY"
