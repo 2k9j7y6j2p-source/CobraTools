@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.71
+// @version      3.2.72
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.71';
+  const VERSION = '3.2.72';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1138,17 +1138,23 @@
     const kickButton=ui.root.querySelector('.cmdpanel .cmd-kick-all');
     if(kickButton)kickButton.textContent=cobraKickAllState?'■ Parar expulsões':'🚪 Kikar todos';
     cobraEnablePairRender();
-    const needle = (ui.cnbSearch || '').toLowerCase();
+    const normalizeCommand = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const needle = normalizeCommand(ui.cnbSearch || '');
     const cat = ui.cnbCat || '';
+    // Não reconstruir a lista durante atualizações do quarto: preserva rolagem e foco.
+    const key = JSON.stringify([needle,cat,!!cobraKickAllState]);
+    if (box.dataset.renderKey === key) return;
     const found = COMMAND_CATALOG.filter(([cmd, category, desc]) =>
       (!cat || category === cat) &&
-      (!needle || `${cmd} ${category} ${desc}`.toLowerCase().includes(needle)));
+      (!needle || normalizeCommand(`${cmd} ${category} ${desc}`).includes(needle)));
     box.querySelector('.cnbcount').textContent = `${found.length}/${COMMAND_CATALOG.length}`;
     box.querySelector('.cnblist').innerHTML = found.map(([cmd, category, desc]) =>
-      `<div class="cnbcmd" data-cmd="${esc(cmd)}">
+      `<div class="cnbcmd" role="listitem" data-cmd="${esc(cmd)}">
         <code>${esc(cmd)}</code><span title="${esc(category)}">${esc(desc)} <small class="cb-command-kind" data-kind="${commandKind(cmd)}">${commandKind(cmd) === 'local' ? 'CobraTools' : commandKind(cmd) === 'native' ? 'Nitro nativo' : 'Depende do hotel'}</small></span>
-        <div class="cnbacts">${cmd === ':kikartodos' ? '<button class="danger" data-a="cnbRun">'+(cobraKickAllState ? '■ Parar expulsões' : 'Kikar todos')+'</button>' : '<button data-a="cnbCopy" title="Copiar comando">⧉</button><button data-a="cnbRun" title="Executar comando">▶</button>'}</div>
-      </div>`).join('');
+        <div class="cnbacts">${cmd === ':kikartodos' ? '<button class="danger" data-a="cnbRun">'+(cobraKickAllState ? '■ Parar expulsões' : 'Kikar todos')+'</button>' : `<button data-a="cnbCopy" aria-label="Copiar ${esc(cmd)}" title="Copiar comando">⧉</button><button data-a="cnbRun" aria-label="Executar ${esc(cmd)}" title="Executar comando">▶</button>`}</div>
+      </div>`).join('') || '<div class="cd-empty">Nenhum comando encontrado.</div>';
+    box.dataset.renderKey = key;
+    box.querySelector('.cnblist').scrollTop = 0;
   }
   async function runCommandCatalog(cmd) {
     const text = String(cmd || '').trim();
@@ -8305,8 +8311,6 @@
     .cd-group .cobra-dock-label { color:var(--category-accent,var(--cb-accent)); font-weight:800; border-bottom:1px solid var(--cb-line); padding:7px 3px; margin-bottom:4px; }
     .cd-group[data-category="VIP"] {--category-accent:#eac76c;}
     .cd-group[data-category="Autoclick"] {--category-accent:#92deff;}
-    .cd-group[data-category="Ferramentas"] {--category-accent:#c7a6ff;}
-    .cd-group[data-category="Comunidade"] {--category-accent:#ffb48e;}
     .cobra-launch.cd-running { box-shadow:0 0 0 2px var(--cb-accent); }
     .ac-subtabs {display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--cb-line);flex-shrink:0;}
     .ac-subtabs button {flex:1;padding:7px;border-radius:7px;}
@@ -8518,72 +8522,137 @@
     :host([data-cobra-theme="cobra"]) :is(.fab:not(.fabvip),.cobra-launch) { background:linear-gradient(#315c3e,#193322); color:#c4ffd2; border-color:#609e73; }
 
 
-    /* Cobra Slime: última camada do tema, cobre botões de todas as ferramentas. */
+    /* Tema padrão. Cada superfície tem seu próprio par de cores. */
     :host([data-cobra-theme="slime"]) {
-      --cb-bg:#0d2112; --cb-surface:#173b1f; --cb-raised:#23532a; --cb-hover:#346e34;
-      --cb-line:#42763c; --cb-border:#7bce49; --cb-ink:#edffe5; --cb-muted:#b4dca8; --cb-accent:#abff62; --cb-input:#0a1c0c;
-      --hb-edge:#315f28; --hb-ok:#b1ff77;
+      --cb-bg:#0d1311; --cb-surface:#151f1b; --cb-raised:#203029; --cb-hover:#294438;
+      --cb-line:#365044; --cb-border:#629d6b; --cb-ink:#f2faf4; --cb-muted:#b8cdbf;
+      --cb-accent:#a5f673; --cb-input:#0a100e; --warn:#ffd183; --bad:#ff9e9e; --hb-ok:#95ed99;
+      --cb-gel:linear-gradient(180deg,#c7ff94,#a9f378 43%,#8fe163 46%,#79cd53);
+      --cb-button:linear-gradient(180deg,#284937,#193026);
+      --cb-small:12px;
+      color-scheme:dark;
     }
+    :host([data-cobra-theme="slime"][data-cobra-display="large"]) { --cb-small:14px; }
     :host([data-cobra-theme="slime"]) :is(.panel,.cobra-dock,.negprev,.iapanel,.iabar,.toast) {
-      background:#102a16; color:var(--cb-ink); border-color:#589642; border-radius:15px;
-      box-shadow:inset 0 1px 0 #b5ff7444,0 8px 26px #0008,0 0 12px #61d82c22;
+      background:var(--cb-bg);color:var(--cb-ink);border:1px solid var(--cb-border);border-radius:14px;
+      box-shadow:inset 0 1px #b1ff9630,0 8px 26px #0008;
     }
-    :host([data-cobra-theme="slime"]) .panel { --tool-accent:#a8ff63; --tool-tint:#27552a; }
     :host([data-cobra-theme="slime"]) .panel header {
-      background:radial-gradient(ellipse at 20% 0%,#baff6c55,transparent 58%),linear-gradient(180deg,#477a28,#204b20 53%,#15381c);
-      color:#efffe6;border-color:#76b940;box-shadow:inset 0 2px 0 #c6ff8c44;
+      border-radius:13px 13px 0 0;border-top:3px solid var(--tool-accent);
+      background:linear-gradient(105deg,var(--tool-tint),var(--cb-bg) 92%);color:var(--cb-ink);
+      border-bottom:1px solid var(--cb-line);box-shadow:none;
     }
-    :host([data-cobra-theme="slime"]) .panel header :is(.hd,.role,.ver,.chatping) { color:#e2ffc5;text-shadow:0 1px 2px #09200a; }
-    :host([data-cobra-theme="slime"]) :is(.cncard,.cb-metrics>div,.rr-budget,.rrit,.vipcurrent,.lvbox,.height,.floorbox,.acst,.lgbox,.cnquick,.rrlog,.log,.empty) {
-      background:#173b1f;color:#e5ffdb;border-color:#4d813e;--card-accent:#8cda4c;
+    :host([data-cobra-theme="slime"]) .panel header .hd {color:var(--tool-accent);text-shadow:none;font-weight:800;}
+    :host([data-cobra-theme="slime"]) .panel header .role {color:var(--cb-ink);}
+    :host([data-cobra-theme="slime"]) :is(.panel,.iapanel) :is(.cncard,.cb-metrics>div,.rr-budget,.rrit,.lvbox,.height,.floorbox,.acst,.lgbox,.cnquick,.rrlog,.log,.empty,.row2,.plan,.wmprompt,.viplist li,.iam.ia,footer) {
+      background:var(--cb-surface);color:var(--cb-ink);border-color:var(--cb-line);box-shadow:none;
     }
-    :host([data-cobra-theme="slime"]) .panel .cb-metrics>div { border-top-color:#8cda4c; }
-    :host([data-cobra-theme="slime"]) :is(.panel,.cobra-dock,.negprev) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea) {
-      background:#0a1c0c;color:#edffe5;border-color:#589642;caret-color:#abff62;
+    :host([data-cobra-theme="slime"]) .panel .cncard {border-left:3px solid var(--card-accent,var(--tool-accent));}
+    :host([data-cobra-theme="slime"]) .panel :is(.cb-metrics>div,.rrit) {border-inline-start:3px solid var(--tool-accent);}
+    :host([data-cobra-theme="slime"]) .panel .vipmsg {background:#302815;color:#ffe399;animation:none;border:1px solid #816331;}
+    :host([data-cobra-theme="slime"]) .panel .vipmsg::before,
+    :host([data-cobra-theme="slime"]) .panel .vipmsg::after {animation:none;}
+    :host([data-cobra-theme="slime"]) :is(.panel,.cobra-dock,.negprev,.iabar,.iapanel) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea,option) {
+      background:var(--cb-input);color:var(--cb-ink);border-color:#507261;caret-color:var(--cb-accent);max-width:100%;
     }
-    :host([data-cobra-theme="slime"]) :is(.panel,.cobra-dock) :is(.verdinho,.act,.dim,.muted,.cd-label,.cd-state) { color:#b9e8a4; }
+    :host([data-cobra-theme="slime"]) :is(input,textarea)::placeholder {color:#b4c6bc!important;opacity:1;}
+    :host([data-cobra-theme="slime"]) :is(.panel,.cobra-dock) :is(.verdinho,.act,.lgt) {color:var(--cb-accent);text-shadow:none;}
+    :host([data-cobra-theme="slime"]) :is(.panel,.cobra-dock) :is(.dim,.muted,.cd-label,.cls,.more) {color:var(--cb-muted);}
+    :host([data-cobra-theme="slime"]) .panel :is(.dim,.muted,.cls,footer,.cb-metrics small,.cmd-kick-info,.chatinfo) {font-size:var(--cb-small);line-height:1.45;}
+    :host([data-cobra-theme="slime"]) .panel footer {color:var(--cb-muted);padding:6px 12px;border-radius:0 0 13px 13px;}
+    :host([data-cobra-theme="slime"]) .panel :is(.iam.eu,.acst.on) {background:#1c3e2a;color:var(--cb-ink);}
+    :host([data-cobra-theme="slime"]) .panel :is(th,td) {font-size:var(--cb-small);padding:7px 8px;text-shadow:none;}
+    :host([data-cobra-theme="slime"]) .panel th {background:#20352b;color:#ccf6bd;}
+    :host([data-cobra-theme="slime"]) .panel tbody tr:nth-child(even) td {background:#16211c;}
+    :host([data-cobra-theme="slime"]) .panel tbody tr:hover td {background:var(--cb-hover);}
     :host([data-cobra-theme="slime"]) .panel.chatpanel {
-      --dc-bg:#173b1f;--dc-side:#102a16;--dc-dark:#0d2112;--dc-tx:#edffe5;--dc-mute:#b4dca8;--dc-hov:#28512b;--dc-sel:#386832;--dc-blu:#a8ff63;--dc-blu-tx:#14280c;--dc-line:#42763c;--dc-gold:#abff62;
+      --dc-bg:var(--cb-bg);--dc-side:var(--cb-surface);--dc-dark:var(--cb-input);--dc-tx:var(--cb-ink);--dc-mute:var(--cb-muted);
+      --dc-hov:var(--cb-hover);--dc-sel:#31583d;--dc-blu:var(--cb-accent);--dc-blu-tx:#0d250d;--dc-line:var(--cb-line);--dc-gold:#ffda8b;
     }
-    :host([data-cobra-theme="slime"]) .panel.chatpanel :is(.chatin,.chatvoz,.pvbox,.pvpick.on,.pvcod) { background:#173b1f;border-color:#42763c;color:#edffe5; }
-    :host([data-cobra-theme="slime"]) :is(button,input[type="button"],input[type="submit"],.dcjoin,.cd-reset,details.exp>summary) {
-      background:radial-gradient(ellipse 42% 42% at 22% 12%,#efffc088 0%,transparent 100%),radial-gradient(ellipse 18% 28% at 83% 95%,#7de02988,transparent 100%),linear-gradient(180deg,#b3f478 0%,#91dc51 39%,#76bd3b 43%,#56a329 90%,#438b20 100%)!important;
-      color:#102b09!important;border:1px solid #8bd347!important;border-radius:12px 9px 13px 10px!important;
-      box-shadow:inset 0 1px 1px #efffbaaa,inset 0 -3px 1px #18490c88,0 2px 0 #153b0d,0 3px 8px #0004!important;
-      text-shadow:0 1px 0 #d9ff9b55!important;font-weight:750;filter:none!important;letter-spacing:0;
-      transition:filter .12s,box-shadow .12s,translate .12s;
+    :host([data-cobra-theme="slime"]) .panel.chatpanel :is(.chatin,.chatvoz,.pvbox,.pvpick.on,.pvcod) {background:var(--cb-surface);color:var(--cb-ink);border-color:var(--cb-line);}
+    :host([data-cobra-theme="slime"]) .panel.chatpanel .chatin input {background:transparent;}
+    :host([data-cobra-theme="slime"]) .panel.chatpanel :is(.dcm,.dct,.dcb) {font-size:var(--cb-font);line-height:1.5;}
+    :host([data-cobra-theme="slime"]) .panel.chatpanel .dcm:hover {background:var(--cb-raised);}
+    :host([data-cobra-theme="slime"]) .panel.chatpanel .dch .cht {font-size:var(--cb-small);}
+    :host([data-cobra-theme="slime"]) .panel.chatpanel .dcjoin {color:#112809!important;}
+    :host([data-cobra-theme="slime"]) :is(button,:where(input[type="button"],input[type="submit"],.dcjoin,details.exp>summary)) {
+      background:var(--cb-button)!important;color:#efffea!important;border:1px solid #507b59!important;border-radius:8px!important;
+      box-shadow:inset 0 1px #ccffbb24,inset 0 -2px #081b0f66!important;text-shadow:none!important;
+      font-weight:650;letter-spacing:0;filter:none!important;transition:border-color .12s,box-shadow .12s;
     }
-    :host([data-cobra-theme="slime"]) :is(button,input[type="button"],input[type="submit"],.dcjoin,.cd-reset,details.exp>summary):not(:disabled):hover {
-      filter:brightness(1.16) saturate(1.15)!important;box-shadow:inset 0 1px 2px #efffc4aa,0 2px 0 #153b0d,0 0 11px #a0ff5777!important;
+    :host([data-cobra-theme="slime"]) :is(button,.dcjoin,details.exp>summary):not(:disabled):hover {
+      border-color:var(--cb-accent)!important;box-shadow:inset 0 0 0 1px #c5ff9766,0 0 6px #9cff4d30!important;
     }
-    :host([data-cobra-theme="slime"]) :is(button,input[type="button"],input[type="submit"]):not(:disabled):active { translate:0 2px;box-shadow:inset 0 2px 5px #1b540e99!important; }
-    :host([data-cobra-theme="slime"]) button:is([aria-selected="true"],[aria-pressed="true"],.on,.primary) { border-color:#c3ff7c!important;box-shadow:inset 0 0 0 2px #d4ff9d66,0 0 10px #9dfc5566!important; }
-    :host([data-cobra-theme="slime"]) button.danger { border:2px solid #e8ad69!important; }
-    :host([data-cobra-theme="slime"]) button:disabled { opacity:.48;filter:saturate(.5)!important;cursor:not-allowed!important; }
-    :host([data-cobra-theme="slime"]) :is(button,.dcjoin):focus-visible { outline:2px solid #e0ffab!important;outline-offset:2px; }
-    :host([data-cobra-theme="slime"]) :is(.fab,.fab.fabvip) { animation:none; }
-    :host([data-cobra-theme="slime"]) .cd-row :is(.cd-icon,.cd-title,.cd-state) { color:#102b09!important; }
-    :host([data-cobra-theme="slime"]) .cobra-dock-head strong { color:#c8ff90; }
-    :host([data-cobra-theme="slime"]) :is(progress,input[type="checkbox"],input[type="radio"],input[type="range"]) { accent-color:#87d63c; }
-    :host([data-cobra-theme="slime"]) .gamepanel .game-progress { accent-color:#87d63c; }
-    :host([data-cobra-theme="slime"]) .cd-replay { width:100%;margin:5px 0;padding:7px; }
-    @media(prefers-reduced-motion:reduce) { :host([data-cobra-theme="slime"]) button { transition:none; } }
-    :host([data-cobra-theme="slime"]) {
-      --cb-bg:#111214;--cb-surface:#191b1d;--cb-raised:#232629;--cb-hover:#303336;--cb-ink:#f5f5f5;--cb-muted:#c5c7c9;--cb-input:#101113;
+    :host([data-cobra-theme="slime"]) :is(.cobra-launch,.fab,button.primary,button.on,button[aria-pressed="true"],button[aria-selected="true"],.dcjoin) {
+      background:var(--cb-gel)!important;color:#112809!important;border-color:#a6ef76!important;
+      box-shadow:inset 0 1px #e6ffc7,inset 0 -2px #40792899,0 2px #091a0a!important;font-weight:750;
     }
-    :host([data-cobra-theme="slime"]) :is(.panel,.cobra-dock,.negprev,.iapanel,.iabar,.toast) {background:#111214;color:#f5f5f5;}
-    :host([data-cobra-theme="slime"]) .panel {--tool-tint:#232629;}
-    :host([data-cobra-theme="slime"]) .panel header {background:linear-gradient(#292c2e,#121416);color:#fff;}
-    :host([data-cobra-theme="slime"]) .panel header :is(.hd,.role,.ver,.chatping) {color:#fff;text-shadow:none;}
-    :host([data-cobra-theme="slime"]) :is(.cncard,.cb-metrics>div,.rr-budget,.rrit,.vipcurrent,.lvbox,.height,.floorbox,.acst,.lgbox,.cnquick,.rrlog,.log,.empty) {background:#191b1d;color:#f5f5f5;}
-    :host([data-cobra-theme="slime"]) :is(.panel,.cobra-dock) :is(.verdinho,.act,.dim,.muted,.cd-label,.cd-state) {color:#d4d6d8;}
-    :host([data-cobra-theme="slime"]) :is(.panel,.cobra-dock,.negprev) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea) {background:#101113;color:#fff;}
-    :host([data-cobra-theme="slime"]) .panel.chatpanel {--dc-bg:#191b1d;--dc-side:#111214;--dc-dark:#101113;--dc-tx:#f5f5f5;--dc-mute:#c5c7c9;--dc-hov:#303336;--dc-sel:#34383a;}
-    :host([data-cobra-theme="slime"]) .panel.chatpanel :is(.chatin,.chatvoz,.pvbox,.pvpick.on,.pvcod) {background:#191b1d;color:#f5f5f5;}
-    :host([data-cobra-theme="slime"]) .panel button:not(.primary):not(.on):not([aria-pressed="true"]):not([aria-selected="true"]):not(.x) {background:#232629!important;color:#fff!important;text-shadow:none!important;box-shadow:none!important;}
-    :host([data-cobra-theme="slime"]) .panel button:disabled {opacity:.68;}
-
-
+    :host([data-cobra-theme="slime"]) :is(button.danger,.cmdpanel button.cmd-kick-all,button.cd-stop-ops:not(:disabled),button.cmd-enable-pair[aria-pressed="true"],button[data-a="cnPrevNao"]) {
+      color:#ffdfdc!important;background:#632a2a!important;border-color:#c66764!important;
+    }
+    :host([data-cobra-theme="slime"]) .panel button.rrquickitem:not(:disabled):hover {background:var(--cb-hover)!important;}
+    :host([data-cobra-theme="slime"]) .iain {color:var(--cb-ink)!important;}
+    :host([data-cobra-theme="slime"]) .panel button.rrquickitem :is(b,span,small) {color:inherit;}
+    :host([data-cobra-theme="slime"]) .panel button.rrquickitem small {color:#b2ff97;}
+    :host([data-cobra-theme="slime"]) button:not(:disabled):active {box-shadow:inset 0 2px 6px #08150588!important;}
+    :host([data-cobra-theme="slime"]) button:disabled {background:#1b2520!important;border-color:#37473d!important;color:#9eb0a4!important;opacity:1;cursor:not-allowed!important;box-shadow:none!important;}
+    :host([data-cobra-theme="slime"]) :is(button,summary,.dcjoin,input,select,textarea):focus-visible {outline:2px solid #ceff99!important;outline-offset:2px;}
+    :host([data-cobra-theme="slime"]) .fab {animation:none;}
+    :host([data-cobra-theme="slime"]) :is(progress,input[type="checkbox"],input[type="radio"],input[type="range"]) {accent-color:#98e664;}
+    :host([data-cobra-theme="slime"]) .toast.err {color:#ffdcda;border-color:#de7979;}
+    :host([data-cobra-theme="slime"]) .cd-mini-tabs button[aria-pressed="true"],
+    :host([data-cobra-theme="slime"]) .ac-subtabs button[aria-pressed="true"] {outline:none;}
+    :host([data-cobra-theme="slime"]) .cd-row .cobra-dock-item {
+      background:var(--cb-surface)!important;border-color:transparent!important;box-shadow:none!important;
+    }
+    :host([data-cobra-theme="slime"]) .cd-row .cobra-dock-item:is(:hover,:focus-visible) {background:var(--cb-hover)!important;border-color:var(--cb-border)!important;}
+    :host([data-cobra-theme="slime"]) .cd-row .cd-state {color:var(--cb-muted);}
+    :host([data-cobra-theme="slime"]) .cd-row[data-active] .cd-state {color:#b8ff9a;}
+    :host([data-cobra-theme="slime"]) .cobra-dock :is(.cd-fav,.cd-close,.cd-restart) {background:transparent!important;box-shadow:none!important;border-color:transparent!important;color:var(--cb-muted)!important;}
+    :host([data-cobra-theme="slime"]) .cobra-dock .cd-fav[aria-pressed="true"] {color:#ffdb78!important;}
+    :host([data-cobra-theme="slime"]) .cobra-dock :is(.cd-fav,.cd-close,.cd-restart):hover {background:var(--cb-hover)!important;border-color:var(--cb-border)!important;}
+    :host([data-cobra-theme="slime"]) .cobra-launch {padding:8px 14px;display:inline-flex;align-items:center;gap:8px;border-radius:11px!important;}
+    :host([data-cobra-theme="slime"]) .cobra-launch.cd-running {outline:2px solid #e6ffbd;outline-offset:2px;}
+    :host([data-cobra-theme="slime"]) .cobra-dock-head strong {display:flex;align-items:center;gap:8px;color:var(--cb-accent);font-size:17px;}
+    :host([data-cobra-theme="slime"]) .cobra-launch::before,
+    :host([data-cobra-theme="slime"]) .cobra-dock-head strong::before {
+      content:"";width:20px;height:20px;flex:none;background:currentColor;
+      clip-path:polygon(25% 0,75% 0,75% 10%,90% 10%,90% 20%,100% 20%,100% 50%,90% 50%,90% 60%,75% 60%,75% 75%,65% 75%,65% 90%,85% 90%,85% 100%,15% 100%,15% 90%,35% 90%,35% 75%,25% 75%,25% 60%,10% 60%,10% 50%,0 50%,0 20%,10% 20%,10% 10%,25% 10%);
+      mask:linear-gradient(#000 0 0),linear-gradient(#000 0 0) 24% 40% / 20% 14% no-repeat,linear-gradient(#000 0 0) 76% 40% / 20% 14% no-repeat,linear-gradient(#000 0 0) center 80% / 10% 20% no-repeat;
+      mask-composite:exclude;
+    }
+    .cobra-dock {width:min(360px,calc(100vw - 24px));padding:0;scrollbar-color:var(--cb-border) var(--cb-bg);scrollbar-width:thin;}
+    .cobra-dock .cd-top {padding:12px 12px 9px;border-bottom:1px solid var(--cb-line);background:var(--cb-bg);border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;}
+    @media(min-height:620px) {.cobra-dock .cd-top {position:sticky;top:0;z-index:2;}}
+    .cobra-dock .cobra-dock-head {gap:4px;padding:0 0 9px;}
+    .cobra-dock-head .cd-restart {margin-left:auto;font-size:12px;}
+    .cd-mini-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0 0;}
+    .cd-mini-tabs button {font-size:var(--cb-small);padding:6px 3px;min-height:31px;overflow-wrap:anywhere;line-height:1.3;}
+    .cd-items,.cd-empty,.cobra-dock-footer {margin:0 12px;}
+    .cd-group {padding:0;margin:9px 0 12px;border:0;background:transparent;}
+    .cd-group .cobra-dock-label {display:flex;align-items:center;gap:7px;line-height:1.3;border:0;font-size:var(--cb-small);padding:2px 3px;font-weight:750;}
+    .cd-group .cobra-dock-label::before {content:"";width:6px;height:6px;border-radius:2px;background:currentColor;}
+    .cd-group[data-category="Comandos"] {--category-accent:#c7a6ff;}
+    .cd-group[data-category="Chat"] {--category-accent:#ffb48e;}
+    .cd-group[data-category="Favoritos"] {--category-accent:#ffdb78;}
+    .cd-row {gap:4px;margin:4px 0;}
+    .cd-title {overflow-wrap:anywhere;line-height:1.35;}
+    .cd-row .cd-state {white-space:normal;max-width:34%;text-align:right;font-size:var(--cb-small);line-height:1.3;}
+    .cd-empty {color:var(--cb-muted);}
+    .cobra-dock .cd-ops {margin:10px 12px;}
+    .cobra-dock .cd-ops:has(.cd-stop-ops:disabled) {display:none;}
+    .cobra-dock .cd-performance {border-top:1px solid var(--cb-line);padding:8px 0;margin:0 12px;}
+    .cd-performance summary,.cobra-dock .cd-settings summary {padding:6px 2px;cursor:pointer;font-size:var(--cb-font);font-weight:700;color:var(--cb-ink);}
+    .cd-performance label {display:flex;gap:6px;justify-content:space-between;align-items:center;padding:6px 0;}
+    .cd-performance select {min-width:0;max-width:62%;min-height:32px;}
+    .cobra-dock-footer {padding:7px 0 12px;}
+    .cobra-dock-footer .cd-settings button {min-height:32px;padding:5px 8px;margin:3px 0;font-size:var(--cb-small);}
+    .cobra-dock .cd-settings label {line-height:1.45;}
+    .cobra-dock .cd-settings select {min-width:0;max-width:60%;}
+    .cd-group-status,.ct-fps-status {font-size:var(--cb-small);line-height:1.45;overflow-wrap:anywhere;}
+    :host([data-cobra-theme="classic"]) .cd-group .cobra-dock-label {color:#25422b;}
+    @media(max-width:355px) {.cd-mini-tabs {grid-template-columns:repeat(2,minmax(0,1fr));}.cobra-dock .cobra-dock-head {flex-wrap:wrap;}}
+    @media(max-height:480px) {.cobra-dock {right:10px;bottom:64px;max-height:calc(100vh - 76px);width:min(340px,calc(100vw - 20px));}.cobra-launch {bottom:18px;}}
 
     .cd-ops {border:1px solid var(--cb-line);border-radius:8px;background:var(--cb-surface);padding:8px;margin:6px 0 10px;}
     .cd-ops-title {font-size:10px;font-weight:800;letter-spacing:1px;color:var(--cb-accent);}
@@ -8631,6 +8700,80 @@
     .wpanel .wbody table { width:100%; table-layout:auto; }
     .wpanel .wbody :is(td,th,td .cls) { font-size:13px; white-space:normal; overflow-wrap:anywhere; }
     .wpanel .wlog { flex:0 1 auto; min-height:48px; max-height:min(160px,24vh); overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; line-height:1.45; }
+    /* Navegação, leitura e controles nas janelas menores. */
+    .cmdpanel {--tool-accent:#a4ecf7;--tool-tint:#174047;}
+    .panel.cmdpanel {width:min(532px,calc(100vw - 24px));min-height:0;overflow:auto;overscroll-behavior:contain;}
+    .panel .cmd-shortcuts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 12px 0;flex:none;}
+    .cmdpanel .cmd-shortcuts > div {padding:0;border:none;align-content:start;}
+    .cmdpanel .cmd-shortcuts button {padding:6px;line-height:1.35;font-size:var(--cb-font);white-space:normal;}
+    .cmdpanel .cmd-shortcuts small {color:var(--cb-muted);font-size:var(--cb-small);line-height:1.4;}
+    .panel.cmdpanel .cncommands {margin:10px 12px 12px;padding:10px;overflow:visible;min-height:0;flex:0 0 auto;gap:8px;}
+    .cmdpanel .cnbfilters {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;}
+    .cmdpanel .cnbfilters :is(input,select) {min-width:0;min-height:33px;padding:6px 8px;font-size:var(--cb-font);}
+    .cmdpanel .cnblist {max-height:clamp(170px,calc(100vh - 365px),470px);gap:6px;scrollbar-color:var(--cb-border) var(--cb-bg);scrollbar-width:thin;}
+    .cmdpanel .cnbcmd {grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name actions" "desc actions";gap:3px 8px;flex-shrink:0;padding:9px 10px;background:var(--cb-bg);}
+    .cmdpanel .cnbcmd:hover,.cmdpanel .cnbcmd:focus-within {border-color:var(--cb-border);}
+    .cmdpanel .cnbcmd code {grid-area:name;color:var(--cb-accent);font-size:var(--cb-font);line-height:1.35;}
+    .cmdpanel .cnbcmd > span {grid-area:desc;color:var(--cb-muted);font-size:var(--cb-small);line-height:1.5;overflow-wrap:anywhere;}
+    .cmdpanel .cnbacts {grid-area:actions;gap:5px;}
+    .cmdpanel .cnbacts button {min-width:32px;min-height:32px;}
+    .cmdpanel .cb-command-kind {margin:3px 0 0;font-size:max(11px,calc(var(--cb-small) - 1px));}
+    :host([data-cobra-theme="slime"]) .cb-command-kind[data-kind="native"] {color:#99eafa;}
+    :host([data-cobra-theme="slime"]) .cb-command-kind[data-kind="hotel"] {color:#ffd992;}
+    .panel .cnquick button,.panel .cnrow button,.panel .tabs button,.panel .ac-subtabs button {font-size:var(--cb-font);line-height:1.35;white-space:normal;overflow-wrap:anywhere;}
+    .panel .cnrow {flex-wrap:wrap;}
+    .panel .cnrow label {min-width:0;}
+    .panel .cnrow select {max-width:100%;}
+    .panel .cnquick {grid-template-columns:repeat(2,minmax(0,1fr));}
+    .panel header {flex-shrink:0;}
+    .panel header .hd {min-width:0;overflow-wrap:anywhere;}
+    .panel header .x {flex:none;}
+    .panel.cnmodepanel {bottom:100px;right:clamp(12px,calc(100vw - 314px),484px);width:min(300px,calc(100vw - 24px));max-height:calc(100vh - 116px);}
+    .cnmodepanel .cnmodeview {overflow:auto;min-height:0;}
+    .cnmodepanel .cnmodeview button {padding:7px;width:100%;}
+    .cnmodepanel input[type="number"] {width:64px;}
+    .cnmodepanel .cn-switch {display:flex;justify-content:space-between;margin-bottom:10px;}
+    .cnmodepanel .cn-switch input {margin-left:auto;}
+    .cn-switch input {flex-shrink:0;}
+    .panel.cnpanel:not([data-movido]) {bottom:98px;max-height:min(760px,calc(100vh - 114px));}
+    .panel.cnpanel[data-movido] {max-height:min(760px,calc(100vh - 24px));}
+    .panel .cnview,.panel .vipview,.panel .acview,.panel .rrview {min-height:0;overscroll-behavior:contain;}
+    .negprev.np-spatial {max-height:calc(100vh - 148px);overflow:auto;border-radius:12px!important;}
+    .np-spatial .np-title {letter-spacing:.6px;padding-bottom:8px;border-bottom:1px solid #47724a;}
+    .np-spatial .np-coords span {font-size:12px;}
+    .np-spatial .npbts button {font-size:13px;line-height:1.3;}
+    .np-spatial .npbts [data-a="cnPrevMove"] {font:700 18px/1 system-ui,sans-serif;min-width:36px;}
+    .np-spatial .npbts :is([data-a="cnPrevNao"],[data-a="cnPrevOk"]) {flex:1;min-width:104px;}
+    @media(max-width:520px) {
+      .panel .tabs,.panel .wtabs {max-height:22vh;overflow-y:auto;flex-shrink:0;}
+      .panel .row2 .filter {min-width:0;width:100%;}
+      .panel .cnquick {grid-template-columns:1fr;}
+      .panel.chatpanel .chatin {flex-wrap:wrap;gap:4px;padding:4px;margin:0 5px;}
+      .panel.chatpanel .chatin input {order:-1;flex:1 0 100%;min-width:0;}
+      .panel.chatpanel .chatin .chclip {margin:4px;}
+      .dcside {width:clamp(100px,30vw,132px);}
+      .panel .cnhead {padding:8px;gap:4px;}
+      .panel .cnhead .hd {font-size:13px;}
+      .cmdpanel .cmd-shortcuts,.cmdpanel .cnbfilters {grid-template-columns:1fr;}
+      .cmdpanel .cnbcmd {grid-template-areas:"name actions" "desc desc";}
+      .cmdpanel .cnbcmd .cnbacts .danger {max-width:88px;white-space:normal;}
+    }
+    @media(max-height:540px) {
+      .panel:not([data-movido]) {top:8px;bottom:auto;max-height:calc(100vh - 24px);overflow:auto;}
+      .panel .row2,.panel .actions {flex-shrink:0;}
+      .panel .cnview,.panel .body,.panel .wguia {min-height:120px;}
+      .panel.chatpanel:not([data-movido]) {height:calc(100vh - 32px);}
+      .negprev.np-spatial {bottom:60px;max-height:calc(100vh - 80px);}
+      .cmdpanel .cnblist {max-height:none;}
+    }
+    :host([data-cobra-lite="on"]) :is(.panel,.cobra-launch,.cobra-dock,.fab,.negprev,.toast,button,.vipmsg) {
+      animation:none!important;transition:none!important;filter:none!important;box-shadow:none!important;
+    }
+    :host([data-cobra-lite="on"][data-cobra-theme="slime"]) {--cb-gel:#a6f173;--cb-button:#1b3529;}
+    @media(prefers-reduced-motion:reduce) {
+      :host .cobra-dock button,:host .cobra-launch,:host .negprev button {transition:none!important;animation:none!important;}
+    }
+
     .cobra-intro { position:fixed; left:50%; bottom:10vh; width:150px; height:132px; transform:translateX(-50%); pointer-events:none; z-index:2147483647; }
     .cobra-intro * { pointer-events:none!important; }
     .cobra-intro[hidden] { display:none!important; }
@@ -8711,107 +8854,88 @@
   const COBRA_NATIVE_STYLE='cobra-tools-native-skin';
   const COBRA_NATIVE_CSS = `
     :root[data-cobra-native="on"] {
-      --ct-deep:#0b2111;--ct-panel:#17391e;--ct-raised:#254c28;--ct-edge:#83d449;
-      --ct-light:#e4ffcf;--ct-muted:#b8dba9;--ct-lime:#b2ff69;
-      --ct-gel:radial-gradient(ellipse at 22% 12%,#f1ffc899,transparent 58%),linear-gradient(180deg,#b8f57a 0%,#8cda4c 39%,#67b736 42%,#448b24 100%);
-      --ct-head:linear-gradient(180deg,#628e32 0%,#365f28 45%,#23451e 48%,#16351b 100%);
+      --ct-deep:#0b120f;--ct-panel:#121d18;--ct-raised:#1b2b23;--ct-edge:#629d6b;
+      --ct-light:#f2faf4;--ct-muted:#c1d5c7;--ct-lime:#a5f673;
+      --ct-head:linear-gradient(110deg,#214933,#12231b);
+      --ct-button:linear-gradient(#2c513d,#1b3529);
+      --ct-gel:linear-gradient(#c7ff94,#a9f378 43%,#8fe163 46%,#79cd53);
     }
-    :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,.nitro-room-info,.nitro-friend-bar,.nitro-friends-bar,#toolbar-friend-bar-container,.nitro-chat-input-container,.chatinput-container,#toolbar-chat-input-container) {
-      background-color:var(--ct-deep)!important;color:var(--ct-light)!important;border-color:var(--ct-edge)!important;
+    :root[data-cobra-native="on"][data-cobra-lite="on"] {--ct-gel:#a6f173;--ct-button:#1b3529;--ct-head:#173325;}
+    :root[data-cobra-native="on"] :is(.nitro-toolbar,.toolbar-navigation,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,.nitro-room-info,.nitro-room-tools-info,.nitro-friend-bar,.nitro-friends-bar,#toolbar-friend-bar-container) {
+      color:var(--ct-light)!important;background-color:var(--ct-deep)!important;border-color:var(--ct-edge)!important;
     }
-    :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,.nitro-friend-bar,.nitro-friends-bar) {
-      box-shadow:inset 0 1px 0 #c4ff7d55,0 0 10px #87db3533!important;
+    :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container) :is(.navigation-item,.toolbar-item) {
+      background-color:var(--ct-raised)!important;color:var(--ct-light)!important;border-radius:7px;
     }
-    :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,#toolbar-friend-bar-container) :is(.navigation-item,.toolbar-item,.friend-bar-item,.friend-item) {
-      border-radius:8px;filter:drop-shadow(0 1px 2px #a0ff5166);
-      background-color:#254c28!important;
+    :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container) :is(.navigation-item,.toolbar-item):hover {
+      background-color:#284c34!important;outline:1px solid var(--ct-lime);
     }
-    :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,#toolbar-friend-bar-container) :is(.navigation-item,.toolbar-item,.friend-bar-item,.friend-item):hover {
-      background-color:#5ba332!important;outline:1px solid #afff6a;box-shadow:0 0 8px #afff6a88!important;
+    :root[data-cobra-native="on"] :is(.nitro-room-info,.nitro-room-tools-info) .room-name {
+      color:var(--ct-lime)!important;background-color:var(--ct-deep)!important;text-shadow:none!important;-webkit-text-stroke:0!important;
     }
+    :root[data-cobra-native="on"] :is(.nitro-toolbar,#toolbar-friend-bar-container) .friend-bar-item {
+      background:var(--ct-button)!important;color:var(--ct-light)!important;border-color:var(--ct-edge)!important;text-shadow:none!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-toolbar,#toolbar-friend-bar-container) .friend-bar-item:is(.friend-bar-item-active,:hover) {border-color:var(--ct-lime)!important;background:#275437!important;}
+    :root[data-cobra-native="on"] .friend-bar-item .friend-name:not([data-cobra-verde]) {color:var(--ct-light)!important;text-shadow:none!important;}
+    /* O contêiner externo só posiciona o chat. Preservar a medida de data-value e os ícones. */
+    :root[data-cobra-native="on"] #toolbar-chat-input-container {background:transparent!important;box-shadow:none!important;}
     :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container) {
-      border:1px solid #83d449!important;border-radius:12px!important;box-shadow:inset 0 1px 2px #c5ff8855,0 0 9px #8ce94444!important;
+      background:var(--ct-deep)!important;color:var(--ct-light)!important;
+      border:1px solid var(--ct-edge)!important;border-radius:10px!important;box-shadow:none!important;outline:none!important;
     }
-    :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container) :is(.input-sizer,input,textarea,.chat-input) {
-      background-color:var(--ct-deep)!important;color:var(--ct-light)!important;border-color:#579c37!important;caret-color:#b2ff69!important;
-    }
-    :root[data-cobra-native="on"] :is(.chat-input,.nitro-chat-input-container input,.chatinput-container input)::placeholder {color:#b8dba9!important;opacity:1;}
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-chat-style-selector-container,.nitro-context-menu,.nitro-room-widget-context-menu,.nitro-toolbar-me) {
-      --bs-body-color:var(--ct-light);--bs-body-bg:var(--ct-panel);--bs-border-color:#619943;
-      --bs-primary:#77c544;--bs-secondary:#315a2d;--bs-light:#24462a;--bs-dark:#0b2111;
-      color:var(--ct-light)!important;background-color:var(--ct-panel)!important;border-color:var(--ct-edge)!important;
-      box-shadow:0 4px 14px #0006,0 0 9px #76e32b44!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.content-area,.nitro-card-content,.nitro-card-body,.nitro-card-tabs,.nitro-card-tab,.nitro-card-tabs-item,.nitro-card-tab-item,.card-body,.modal-body,.bg-white,.bg-light,.bg-secondary,.list-group-item,.dropdown-menu,.dropdown-item,.table,.table-striped,.nav-tabs,.nav-link) {
-      background-color:var(--ct-raised)!important;color:var(--ct-light)!important;border-color:#629a45!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.nitro-card-header,.card-header,.modal-header) {
-      background:var(--ct-head)!important;color:#efffe5!important;border-color:#83d449!important;box-shadow:inset 0 1px 1px #e4ffbf66!important;
-    }
-    :root[data-cobra-native="on"] .nitro-card-header-text {color:#efffe5!important;text-shadow:0 1px 2px #09200a!important;}
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-toolbar,.nitro-toolbar-me,.nitro-chat-input-container,.chatinput-container,.nitro-context-menu,.nitro-room-widget-context-menu,.nitro-room-tools,#toolbar-friend-bar-container) :is(button,.btn,input[type="button"],input[type="submit"],.nitro-card-header-close,.nitro-card-header-report-camera) {
-      background-color:#78c63b!important;background-image:var(--ct-gel)!important;color:#112b0b!important;border-color:#96dc53!important;
-      border-radius:9px!important;box-shadow:inset 0 1px 1px #f4ffc999,0 2px 0 #244d18!important;text-shadow:none!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-toolbar,.nitro-toolbar-me,.nitro-chat-input-container,.chatinput-container,.nitro-context-menu,.nitro-room-widget-context-menu,.nitro-room-tools,#toolbar-friend-bar-container) :is(button,.btn,input[type="button"],input[type="submit"],.nitro-card-header-close):not(:disabled):hover {
-      filter:brightness(1.13) saturate(1.12);box-shadow:inset 0 1px 2px #f4ffc9aa,0 0 9px #afff6a99!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.nav-link.active,.nitro-card-tab.active,.nitro-card-tabs-item.active,.nitro-card-tab-item.active,[role="tab"][aria-selected="true"]) {
-      background:var(--ct-gel)!important;color:#112b0b!important;border-color:#c3ff8b!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-context-menu,.nitro-room-widget-context-menu) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea,.form-control,.form-select) {
-      background-color:#0b2111!important;color:#e4ffcf!important;border-color:#78bd4a!important;caret-color:#b2ff69;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.text-dark,.text-black,.text-black-50,.text-muted,.text-secondary) {color:var(--ct-muted)!important;}
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(input[type="checkbox"],input[type="radio"],progress) {accent-color:#91de51;}
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-toolbar,.nitro-chat-input-container,.chatinput-container) :is(button,.btn,input,select,textarea):focus-visible {
-      outline:2px solid #dcffa6!important;outline-offset:1px;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.btn-danger,button.danger) {border-color:#edb579!important;}
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-toolbar) :is(button,.btn):disabled {opacity:.55!important;}
-    /* Cobra legível: cores de texto e superfície definidas em conjunto. */
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) {
-      --bs-body-color:#164c21;--bs-body-bg:#e9f1e4;--bs-black-rgb:22,76,33;--bs-dark-rgb:22,76,33;
-      color:#164c21!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.content-area,.nitro-card-content,.nitro-card-body,.card-body,.modal-body,.bg-white,.bg-light,.list-group-item,.dropdown-menu,.dropdown-item,.table,.table-striped) {
-      background-color:#e9f1e4!important;color:#164c21!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.text-dark,.text-black,.text-black-50,.text-muted,.text-secondary) {
-      color:#164c21!important;--bs-text-opacity:1;text-shadow:none!important;-webkit-text-stroke:0!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.bg-secondary,.bg-dark,.nitro-card-header,.card-header,.modal-header) :is(.text-dark,.text-black,.text-black-50,.text-muted,.text-secondary) {
-      color:#d5ffc0!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.nitro-card-tabs,.nitro-card-tab,.nitro-card-tabs-item,.nitro-card-tab-item,.nav-tabs,.nav-link) {
-      background-color:#c5e0b3!important;color:#164c21!important;text-shadow:none!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-group-information-standalone,.nitro-group-information,[class*="nitro-group-info"]) :is(.fw-bold,.group-description,.text-black,.text-dark,.text-truncate) {
-      color:#164c21!important;background-color:#e9f1e4!important;text-shadow:none!important;-webkit-text-stroke:0!important;--bs-text-opacity:1;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-group-information-standalone,.nitro-group-information,[class*="nitro-group-info"]) .fw-bold {font-weight:750!important;}
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),textarea)::placeholder {
-      color:#b6d6a5!important;opacity:1!important;
-    }
-    /* A descrição do mobi pode manter o fundo cinza nativo do inventário. */
-    :root[data-cobra-native="on"] .nitro-inventory :is(.text-truncate,[class*="furniture-name"],[class*="furni-name"]) {
-      color:#164c21!important;background:#e2efd8!important;text-shadow:none!important;-webkit-text-stroke:0!important;filter:none!important;opacity:1!important;font-weight:600;border-radius:3px;
-    }
-    /* Neutral interiors, green outlines: native cards, console and navigator. */
-    :root[data-cobra-native="on"] {--ct-deep:#101113;--ct-panel:#16181a;--ct-raised:#232629;--ct-light:#f5f5f5;--ct-muted:#c5c7c9;--ct-head:linear-gradient(#292c2e,#121416);}
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-context-menu,.nitro-room-widget-context-menu,.nitro-console) {--bs-body-color:#f5f5f5;--bs-body-bg:#16181a;--bs-black-rgb:245,245,245;--bs-dark-rgb:245,245,245;color:#f5f5f5!important;background:#16181a!important;border-color:#83d449!important;}
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console) :is(.content-area,.nitro-card-content,.nitro-card-body,.card-body,.modal-body,.bg-white,.bg-light,.bg-secondary,.list-group-item,.dropdown-menu,.dropdown-item,.table,.table-striped,.nitro-card-tabs,.nitro-card-tab,.nitro-card-tabs-item,.nitro-card-tab-item,.nav-tabs,.nav-link) {background-color:#232629!important;color:#f5f5f5!important;}
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console) :is(.text-dark,.text-black,.text-black-50,.text-muted,.text-secondary,.text-light,.text-white,.text-truncate,.fw-bold):not(button):not(.btn):not(.badge):not(.btn *) {color:#f5f5f5!important;text-shadow:none!important;-webkit-text-stroke:0!important;--bs-text-opacity:1;}
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console,.nitro-context-menu) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),textarea,select,.form-control,.form-select) {background:#101113!important;color:#fff!important;}
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console,.nitro-chat-input-container,.chatinput-container) :is(input,textarea)::placeholder {color:#bfc2c5!important;opacity:1!important;}
-    :root[data-cobra-native="on"] :is(.nitro-group-information-standalone,.nitro-group-information,[class*="nitro-group-info"],.nitro-inventory) :is(.fw-bold,.group-description,.text-black,.text-dark,.text-truncate,[class*="furniture-name"],[class*="furni-name"]) {color:#fff!important;background:#232629!important;}
-    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-console,.nitro-context-menu) :is(button,.btn):not(.btn-primary):not(.nitro-card-header-close):not([aria-pressed="true"]):not([aria-selected="true"]) {background:#232629!important;color:#fff!important;box-shadow:none!important;}
-    :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,#toolbar-friend-bar-container) :is(.navigation-item,.toolbar-item,.friend-bar-item,.friend-item) {background-color:#232629!important;}
-    /* Chat público: remove apenas o friso branco decorativo nativo sobre a caixa de digitação. */
     :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container)::before {content:none!important;display:none!important;}
-    :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container) :is(.input-sizer,.chat-input) {background:transparent!important;border:0!important;box-shadow:none!important;}
-    :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container) :is(.chat-input,input,textarea):focus-visible {outline:none!important;box-shadow:none!important;}
-    :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container):focus-within {border-color:#b6ed79!important;}
+    :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container)::after {background:transparent!important;border:0!important;box-shadow:none!important;}
+    :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container) :is(.input-sizer,.chat-input,input,textarea) {
+      background:transparent!important;color:var(--ct-light)!important;caret-color:var(--ct-lime)!important;
+      outline:none!important;border:0!important;box-shadow:none!important;text-shadow:none!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container):focus-within {border-color:var(--ct-lime)!important;}
+    :root[data-cobra-native="on"] .nitro-room-chatinput-component :is(.chatstyles-selector,.chatstyles) {
+      background-color:var(--ct-raised)!important;color:var(--ct-light)!important;border-color:var(--ct-edge)!important;box-shadow:none!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container,.nitro-card,.nitro-alert) :is(input,textarea)::placeholder {color:var(--ct-muted)!important;opacity:1!important;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-chat-style-selector-container,.nitro-context-menu,.nitro-room-widget-context-menu) {
+      --bs-body-color:var(--ct-light);--bs-body-bg:var(--ct-panel);--bs-border-color:var(--ct-edge);
+      color:var(--ct-light)!important;background-color:var(--ct-panel)!important;border-color:var(--ct-edge)!important;
+    }
+    :root[data-cobra-native="on"] .nitro-card .menu {background:var(--ct-deep)!important;box-shadow:none!important;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.nitro-card-header,.card-header,.modal-header) {
+      background:var(--ct-head)!important;color:var(--ct-light)!important;border-color:var(--ct-edge)!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) .nitro-card-header-text {color:var(--ct-light)!important;text-shadow:none!important;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.content-area,.nitro-card-content,.nitro-card-body,.card-body,.modal-body,.bg-white,.bg-light,.bg-muted,.bg-secondary,.list-group-item,.dropdown-menu,.dropdown-item,.table,.table-striped,.menu,.nitro-card-tabs,.nav-tabs,.nitro-card-accordion-set-content):where(:not(.btn,.badge,.layout-grid-item,.navigator-item)) {
+      background-color:var(--ct-raised)!important;color:var(--ct-light)!important;border-color:#41624e!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.text-dark,.text-black,.text-black-50,.text-secondary,.text-light,.text-white,.fw-bold,.text-truncate,.text-muted):where(:not(.badge,.badge *,.btn,.btn *,button,button *,.layout-grid-item,.layout-grid-item *,[data-cobra-verde])) {
+      color:var(--ct-light)!important;text-shadow:none!important;-webkit-text-stroke:0!important;--bs-text-opacity:1;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.text-secondary,.text-muted):where(:not(.btn,.btn *,button,button *,.badge,.badge *,.layout-grid-item *)) {color:var(--ct-muted)!important;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-context-menu,.nitro-room-widget-context-menu) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea,.form-control,.form-select) {
+      background-color:var(--ct-deep)!important;color:var(--ct-light)!important;border-color:var(--ct-edge)!important;caret-color:var(--ct-lime);
+    }
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(input[type="checkbox"],input[type="radio"],progress) {accent-color:var(--ct-lime);}
+    /* O Nitro usa .menu > .btn-secondary.active para as abas de inventário e configurações. */
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-toolbar-me,.nitro-context-menu,.nitro-room-widget-context-menu,.nitro-room-tools) :is(button,.btn,input[type="button"],input[type="submit"],.nitro-card-tab,.nitro-card-tabs-item,.nitro-card-tab-item,.nav-link,[role="tab"]):where(:not(.icon,.navigation-icon,.nitro-card-header-close,.nitro-card-header-minimize,.nitro-card-header-report,.layout-grid-item)) {
+      background:var(--ct-button)!important;color:var(--ct-light)!important;border-color:#598866!important;
+      border-radius:7px!important;text-shadow:none!important;box-shadow:none!important;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.menu > .btn.active,.btn-primary,.btn-success,.nav-link.active,.nitro-card-tab.active,.nitro-card-tabs-item.active,.nitro-card-tab-item.active,[role="tab"][aria-selected="true"],button[aria-pressed="true"],.btn[aria-pressed="true"]) {
+      background:var(--ct-gel)!important;color:#112809!important;border-color:#a6ef76!important;text-shadow:none!important;font-weight:700;
+    }
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.btn-danger,button.danger) {background:#632a2a!important;color:#ffdfdc!important;border-color:#c66764!important;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(button,.btn,.nav-link,[role="tab"]) :is(span,b,small,.fw-bold,.text-dark,.text-light,.text-white,.text-black,.text-muted,.text-truncate):not(.badge):not(.badge *) {color:inherit!important;text-shadow:none!important;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(button,.btn,.nav-link,[role="tab"]):not(:disabled):hover {border-color:var(--ct-lime)!important;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(button,.btn):disabled {opacity:.72!important;}
+    :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-toolbar) :is(button,.btn,input,select,textarea):not(.chat-input):focus-visible {
+      outline:2px solid #ceff99!important;outline-offset:1px;
+    }
+    /* Somente molduras. O cliente continua desenhando mobis, preços e emblemas. */
+    :root[data-cobra-native="on"] :is(.nitro-inventory,.nitro-catalog,.nitro-catalog-item-grid-container) .layout-grid-item {border-color:#52765e!important;}
+    :root[data-cobra-native="on"] :is(.nitro-inventory,.nitro-catalog,.nitro-catalog-item-grid-container) .layout-grid-item:is(.active,:focus-visible,:hover) {border-color:var(--ct-lime)!important;outline:1px solid #152f18;}
+    :root[data-cobra-native="on"] :is(.nitro-group-information-standalone,.nitro-group-information,[class*="nitro-group-info"],.nitro-inventory) :is(.fw-bold,.group-description,.text-dark,.text-black,.text-truncate,[class*="furniture-name"],[class*="furni-name"]):where(:not(.btn,.btn *,button,button *,.badge,.badge *,.layout-grid-item *)) {
+      color:#a5f673!important;background-color:#15251b!important;text-shadow:none!important;-webkit-text-stroke:0!important;opacity:1!important;
+    }
     /* Tabelas/listas nativas: fundo e texto sempre juntos, inclusive células Bootstrap. */
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(table,.table,.table-responsive,[role="table"],[role="grid"],.list-group) {
       --bs-table-color:#f5f5f5;--bs-table-bg:#232629;--bs-table-striped-color:#f5f5f5;--bs-table-striped-bg:#191b1d;
@@ -8888,15 +9012,18 @@
   function cobraNativeSync() {
     if(typeof document==='undefined'||!document.documentElement)return;
     const enabled=cobraNativeOn&&entryIntroReady&&S.liberado&&!S.bloqueado;
-    if(!enabled){document.documentElement.removeAttribute('data-cobra-native');return;}
+    const page=document.documentElement;
+    if(!enabled){page.removeAttribute('data-cobra-native');page.removeAttribute('data-cobra-lite');return;}
+    if(ui?.host?.dataset.cobraLite==='on') page.setAttribute('data-cobra-lite','on');
+    else page.removeAttribute('data-cobra-lite');
     let style=document.getElementById(COBRA_NATIVE_STYLE);
     if(!style){
-      style=document.createElement('style');style.id=COBRA_NATIVE_STYLE;style.textContent=COBRA_NATIVE_SCOPED_CSS;
+      style=document.createElement('style');style.id=COBRA_NATIVE_STYLE;
       (document.head||document.documentElement).appendChild(style);
     }
     if(style.dataset.cobraVersion!==VERSION){style.textContent=COBRA_NATIVE_SCOPED_CSS;style.dataset.cobraVersion=VERSION;}
     cobraConsoleNative();
-    document.documentElement.setAttribute('data-cobra-native','on');
+    if(page.dataset.cobraNative!=='on')page.setAttribute('data-cobra-native','on');
   }
   function cobraNativeSet(on) {
     cobraNativeOn=!!on;store.set(COBRA_NATIVE_KEY,cobraNativeOn);cobraNativeSync();
@@ -8979,7 +9106,7 @@
       host.dataset.cobraIntro='landed';entryIntroReady=true;cobraNativeSync();
       if(S.liberado&&!S.bloqueado){
         const launch=root.querySelector('.cobra-launch'),dock=root.querySelector('.cobra-dock');
-        if(!document.hidden&&launch&&dock&&dock.hidden&&host.dataset.cobraClean==='on')launch.click();
+        if((replay||!CN.modo)&&!document.hidden&&launch&&dock&&dock.hidden&&host.dataset.cobraClean==='on')launch.click();
         if(!replay&&CN.modo&&!document.hidden){ui.cnpanel.hidden=false;root.appendChild(ui.cnpanel);renderCn();}
         cobraGroupSync();
         showWelcome();
@@ -8991,6 +9118,7 @@
       if(!S.liberado||S.bloqueado||!host.isConnected){land();return;}
       if(document.hidden){land();cobraIntroPlayed=false;return;}
       try{
+        if(!replay && host.dataset.cobraLite==='on'){land();return;}
         const reduced=typeof W.matchMedia==='function'&&W.matchMedia('(prefers-reduced-motion: reduce)').matches;
         overlay=document.createElement('div');
         overlay.setAttribute('aria-hidden','true');
@@ -9140,12 +9268,12 @@
       <button class="fab fabcn" title="Ajudante de construção (arraste para mudar de lugar)">🧰 Ajudante de construção</button>
       <button class="fab fabcmd" title="Comandos (arraste para mudar de lugar)">⌘ Comandos</button>
       <button class="fab fabrr" title="Comprar Raros: vigia o catálogo e compra o que lançar (arraste para mudar de lugar)">💎 Comprar Raros</button>
-      <button class="fab fabchat" title="Chat čøbřǎ ťööłs: só quem tem o čøbřǎ ťööłs (arraste para mudar de lugar)">💬 Chat <span class="chn" hidden>0</span></button>
+      <button class="fab fabchat" title="Chat CobraTools: só quem tem o CobraTools (arraste para mudar de lugar)">💬 Chat <span class="chn" hidden>0</span></button>
       <button class="fab fabac" title="Autoclick (arraste para mudar de lugar)">🖱 Autoclick <span class="acon" hidden>● ligado</span></button>
       <button class="fab fabgame" hidden aria-hidden="true" tabindex="-1">Colorindo <span class="gameon" hidden>● ligado</span></button>
       <button class="fab fabrv" title="Valor do raro ao clicar num mobi (arraste para mudar de lugar)">💎 Valor do raro: ON</button>
       <div class="panel" hidden>
-        <header title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">čøbřǎ ťööłs <span class="ver">v${VERSION}</span></span><span class="sp"></span><span class="role"></span><button class="x lo" data-a="logout" hidden>sair</button><button class="x" data-a="close" title="Fechar">[x]</button></header>
+        <header title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">CobraTools</span><span class="sp"></span><span class="role"></span><button class="x lo" data-a="logout" hidden>sair</button><button class="x" data-a="close" title="Fechar">[x]</button></header>
         <div class="login" hidden>
           <div class="lgbox">
             <div class="lgt">Login</div>
@@ -9555,18 +9683,23 @@
       </div>
       <div class="panel cmdpanel" hidden>
         <header class="cmdhead"><span class="hd">⌘ Comandos</span><span class="sp"></span><button class="x" data-a="cnCloseCommands" title="Fechar">[x]</button></header>
+        <div class="cmd-shortcuts">
         <div class="cmd-moderation"><button type="button" class="danger cmd-kick-all" data-a="cnbKickAll">🚪 Kikar todos</button><small class="cmd-kick-info">Expulsar jogadores do seu próprio quarto, com confirmação.</small></div>
         <div class="cmd-effects"><button type="button" class="primary cmd-enable-pair" data-a="cnbEnablePair">✨ Iniciar efeitos 24 + 25</button><small>:enable 24 → 200 ms → :enable 25 · repete até parar, com pausa de 900 ms entre pares</small></div>
+        </div>
             <div class="cncard cncommands">
-              <div class="verdinho"><b>⌘ Comandos</b> <span class="cnbcount dim"></span></div>
-              <input class="cnbsearch" data-o="cnbSearch" placeholder="Buscar comando…" spellcheck="false">
-              <select class="cnbcat" data-o="cnbCat"><option value="">Todas as categorias</option></select>
-              <div class="cnblist"></div>
+              <div class="verdinho"><b>Catálogo</b> <span class="cnbcount dim" role="status"></span></div>
+              <div class="cnbfilters">
+              <input type="search" aria-label="Buscar comando" class="cnbsearch" data-o="cnbSearch" placeholder="Buscar comando…" spellcheck="false">
+              <select class="cnbcat" aria-label="Categoria do comando" data-o="cnbCat"><option value="">Todas as categorias</option></select>
+              </div>
+              <div class="cnblist" aria-label="Comandos disponíveis" role="list"></div>
             </div>
       </div>
       <div class="panel cnmodepanel" hidden>
         <header class="cnmodehead"><span class="hd">🧱 Modo construtor</span><span class="sp"></span><button class="x" data-a="cnModeFechar" title="Fechar">[x]</button></header>
         <div class="cnmodeview">
+          <label class="cn-switch">Modo construtor<input type="checkbox" class="cn-mode-toggle" role="switch" aria-label="Modo construtor"><b class="cn-switch-state">OFF</b></label>
           <button data-a="cnOpenAssistant">Abrir Ajudante de construção</button>
           <div class="dim" style="margin-top:6px">Controla altura, estado, giro e compra automática sem misturar este modo com os outros menus.</div>
           <label style="display:block;margin-top:8px">Comprar ao acabar
@@ -9668,10 +9801,10 @@
         </div>
       </div>
       <div class="panel chatpanel" hidden>
-        <header class="chathead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">👑 Chat čøbřǎ ťööłs</span><span class="sp"></span><span class="chatping" title="Ping da conexão">⌁ -- ms</span><button class="x som" data-a="chatSom" title="Som das mensagens novas">🔔</button><button class="x" data-a="chatFechar" title="Fechar">[x]</button></header>
+        <header class="chathead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">👑 Chat CobraTools</span><span class="sp"></span><span class="chatping" title="Ping da conexão">⌁ -- ms</span><button class="x som" data-a="chatSom" title="Som das mensagens novas">🔔</button><button class="x" data-a="chatFechar" title="Fechar">[x]</button></header>
         <div class="dcwrap">
           <nav class="dcside">
-            <div class="dcsrv" title="čøbřǎ ťööłs">čøbřǎ ťööłs</div>
+            <div class="dcsrv" title="CobraTools">CobraTools</div>
             <div class="dcscroll">
               <div class="chattabs" hidden></div>
               <div class="dccat">Ajuda</div>
@@ -9679,22 +9812,22 @@
               <div class="dccat">Avisos</div>
               <button class="chtab dcsomb" data-a="chatSom" title="Liga ou desliga o som quando chega mensagem nova"></button>
             </div>
-            <a class="dcjoin" href="${CHAT_CONVITE}" target="_blank" rel="noopener noreferrer" title="Abre o nosso servidor do Discord">Entrar no Chat čøbřǎ ťööłs</a>
+            <a class="dcjoin" href="${CHAT_CONVITE}" target="_blank" rel="noopener noreferrer" title="Abre o nosso servidor do Discord">Entrar no Chat CobraTools</a>
             <div class="dcme"></div>
           </nav>
           <main class="dcmain">
             <div class="dctop"></div>
             <div class="dcguia" hidden>
-              <div class="dcgt">👋 Bem-vindo(a) ao Chat čøbřǎ ťööłs</div>
-              <p>Converse com todo mundo que usa o <b>čøbřǎ ťööłs</b>, sem sair do jogo. Para quem ainda está de fora, é assim:</p>
+              <div class="dcgt">👋 Bem-vindo(a) ao Chat CobraTools</div>
+              <p>Converse com todo mundo que usa o <b>CobraTools</b>, sem sair do jogo. Para quem ainda está de fora, é assim:</p>
               <ol>
                 <li><b>Instale o ajudante do chat</b> no Tampermonkey e recarregue o hotel (F5): <a href="${CHAT_AJUDANTE}" target="_blank" rel="noopener">instalar o ajudante</a>.</li>
-                <li>Clique em <b>Entrar no Chat čøbřǎ ťööłs</b> (aqui embaixo, à esquerda). Abre o nosso Discord: entre no servidor.</li>
+                <li>Clique em <b>Entrar no Chat CobraTools</b> (aqui embaixo, à esquerda). Abre o nosso Discord: entre no servidor.</li>
                 <li>No Discord, mande <code>/meunick SeuNick</code> com o seu nick do Habblet. O bot coloca o seu nick e libera o cargo de membro.</li>
-                <li>Pronto! Fale no <b># chat-geral</b> aqui no jogo (todo mundo que usa o čøbřǎ ťööłs lê), crie <b>🔒 chats privados</b> só com quem você convidar e entre na <b>🔊 voz</b>: abre uma janelinha que só pede o microfone, sem Discord.</li>
+                <li>Pronto! Fale no <b># chat-geral</b> aqui no jogo (todo mundo que usa o CobraTools lê), crie <b>🔒 chats privados</b> só com quem você convidar e entre na <b>🔊 voz</b>: abre uma janelinha que só pede o microfone, sem Discord.</li>
               </ol>
               <p class="dcgn">🔒 O que se escreve aqui fica no app: os membros do Discord não leem. Os chats privados só os convidados veem.</p>
-              <a class="dcjoin big" href="${CHAT_CONVITE}" target="_blank" rel="noopener noreferrer">Entrar no Chat čøbřǎ ťööłs</a>
+              <a class="dcjoin big" href="${CHAT_CONVITE}" target="_blank" rel="noopener noreferrer">Entrar no Chat CobraTools</a>
             </div>
             <div class="chatsem" hidden>Para usar o chat, instale o <b>ajudante do chat</b> no Tampermonkey e recarregue o hotel:<br>
               <a href="${CHAT_AJUDANTE}" target="_blank" rel="noopener">Instalar o ajudante do chat</a></div>
@@ -9704,7 +9837,7 @@
             <div class="chatmsgs"></div>
             <div class="chatin"><button class="chclip" data-a="chatImagem" title="Enviar foto (ou cole com Ctrl/Cmd+V)">📷 Foto</button><button class="chclip" data-a="chatLink" title="Inserir link HTTPS ou HTTP">🔗</button><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-o="chatArquivo" hidden><input data-o="chatTexto" maxlength="250" placeholder="Conversar no #chat-geral (todos leem)" autocomplete="off"><button class="primary" data-a="chatEnviar">Enviar</button></div>
             <div class="chzoom" data-a="chatZoomFechar" hidden><canvas></canvas><span>clique para fechar</span></div>
-            <div class="chatinfo">👀 Todo mundo que usa o čøbřǎ ťööłs lê o que você escrever aqui.</div>
+            <div class="chatinfo">👀 Todo mundo que usa o CobraTools lê o que você escrever aqui.</div>
           </main>
         </div>
       </div>
@@ -9823,7 +9956,9 @@
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); cnDigitou(tipo, inp.value, true); } });
     }
     $('[data-o="cnUpPasso"]').addEventListener('change', (e) => { CN.upPasso = Number(e.target.value) || 0.5; $('[data-o="cnUp"]').step = String(CN.upPasso); });
-    $('[data-o="cnModo"]').addEventListener('change', (e) => cnModo(e.target.checked));
+    for (const control of root.querySelectorAll('.cn-switch input')) {
+      control.addEventListener('change', e => cnModo(e.target.checked));
+    }
     $('[data-o="cnWallFree"]').addEventListener('change', (e) => { if (e.target.checked !== PLW.on) plwTroca(); });
     // O controle de FPS é ligado junto com o menu principal.
     const cnbCat = $('[data-o="cnbCat"]');
@@ -10112,19 +10247,21 @@
       const densityKey = 'copiadorDeQuarto.cleanDensity.v1';
       const themeKey = 'copiadorDeQuarto.studioTheme.v4'; // Slime é o novo padrão; demais preferências preservadas
       const displayKey = 'copiadorDeQuarto.studioDisplay.v1';
+      const liteKey = 'copiadorDeQuarto.reduceEffects.v1';
       const themes = new Set(['slime','classic','cobra','graphite','ocean','violet','contrast']);
       // IDs estáveis: os favoritos não dependem de rótulos ou idioma.
       const sources = [
         ['build', 'Construção', ui.fabcn, '🧰', 'Ajudante de construção', ui.cnpanel],
-        ['commands', 'Ferramentas', fabcmd, '⌘', 'Comandos', cmdpanel],
+        ['commands', 'Comandos', fabcmd, '⌘', 'Comandos', cmdpanel],
         ['mode', 'Construção', ui.fabcnmode, '🧱', 'Modo construtor', ui.cnmodepanel],
         ['wired', 'Construção', ui.fabw, '⚡', 'Wired', ui.wpanel],
-        ['vip', 'VIP', ui.fab, '👑', 'Quartos / VIP', null],
+        ['vip', 'VIP', ui.fab, '👑', 'Copiar quartos / VIP', null],
         ['rare', 'VIP', ui.fabrr, '💎', 'Comprar raros', ui.rrpanel],
-        ['value', 'Ferramentas', ui.fabrv, '💎', 'Valor do raro', null],
+        ['value', 'VIP', ui.fabrv, '💎', 'Valor do raro', null],
         ['click', 'Autoclick', ui.fabac, '🖱', 'Autoclick / Colorindo', ui.acpanel],
-        ['chat', 'Comunidade', ui.fabchat, '💬', 'Chat', ui.chatpanel]
+        ['chat', 'Chat', ui.fabchat, '💬', 'Chat', ui.chatpanel]
       ];
+      const categories = ['Construção','VIP','Autoclick','Comandos','Chat'];
       const saved = store.get(favKey);
       const known = new Set(sources.map(x => x[0]));
       let favorites = new Set((Array.isArray(saved) ? saved : ['mode','wired']).map(id => id === 'colorindo' ? 'click' : id).filter(id => known.has(id)));
@@ -10142,7 +10279,43 @@
       dock.hidden = true;
       dock.setAttribute('role', 'region');
       dock.setAttribute('aria-label', 'Ferramentas CobraTools');
-      dock.innerHTML = '<div class="cobra-dock-head"><strong>CobraTools</strong><button type="button" class="cd-restart" title="Parar atividades e recarregar o jogo">↻ Reiniciar</button><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><div class="cd-mini-tabs" role="group" aria-label="Categorias"></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-ops"><div class="cd-ops-title">CENTRAL DE ATIVIDADES</div><div class="cd-ops-state" role="status">Nenhuma atividade em execução</div><button type="button" class="cd-stop-ops" disabled>■ Interromper atividades</button></div><div class="cncard" style="margin:6px 0"><div class="verdinho"><b>⚡ Desempenho / Mobis</b></div><label>Limite de FPS <select data-ct-fps aria-label="Limite de FPS"></select></label><div class="dim ct-fps-status" role="status">Modo normal.</div><div class="dim">Reduz a frequência de renderização do jogo; não altera mobis nem comandos.</div></div><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">🐍 Cobra Tools (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label><div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label><label><input type="checkbox" class="cd-native"> Skin Cobra no jogo (chat, barra e janelas)</label><label><input type="checkbox" class="cd-group-auto"> Entrar automaticamente no grupo CobraTools (585560)</label><label><input type="checkbox" class="cd-group-favorite"> Favoritar CobraTools automaticamente (substitui o favorito atual)</label><div class="cd-group-status" role="status">Adesão automática desligada</div><button type="button" class="cd-group-copy">Copiar ID do grupo</button><button type="button" class="cd-group-retry">Tentar adesão novamente</button><button type="button" class="cd-native-report">Copiar diagnóstico visual</button><button type="button" class="cd-replay">🐍 Repetir entrada da cobra</button><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
+      dock.innerHTML = `
+        <div class="cd-top">
+          <div class="cobra-dock-head">
+            <strong>CobraTools</strong>
+            <button type="button" class="cd-restart" title="Parar atividades e recarregar o jogo">↻ Reiniciar</button>
+            <button type="button" class="cd-close" aria-label="Fechar menu">×</button>
+          </div>
+          <input class="cd-search" type="search" placeholder="Buscar em todas as ferramentas…" aria-label="Buscar em todas as ferramentas" autocomplete="off" spellcheck="false">
+          <div class="cd-mini-tabs" role="group" aria-label="Categorias"></div>
+        </div>
+        <div class="cd-ops">
+          <div class="cd-ops-title">ATIVIDADES</div>
+          <div class="cd-ops-state" role="status">Nenhuma atividade em execução</div>
+          <button type="button" class="cd-stop-ops" disabled>■ Interromper atividades</button>
+        </div>
+        <div class="cd-items"></div>
+        <div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div>
+        <details class="cd-performance">
+          <summary>Desempenho e FPS</summary>
+          <label>Limite de FPS <select data-ct-fps aria-label="Limite de FPS"></select></label>
+          <div class="dim ct-fps-status" role="status">Modo normal.</div>
+        </details>
+        <div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Agrupar atalhos no menu</label>
+            <label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label>
+            <label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">CobraTools (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label>
+            <div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label>
+            <label><input type="checkbox" class="cd-lite"> Reduzir efeitos e pular a entrada</label>
+            <label><input type="checkbox" class="cd-native"> Tema CobraTools no chat, barra e janelas do jogo</label>
+            <label><input type="checkbox" class="cd-group-auto"> Entrar automaticamente no grupo CobraTools (585560)</label>
+            <label><input type="checkbox" class="cd-group-favorite"> Favoritar CobraTools automaticamente (substitui o favorito atual)</label>
+            <div class="cd-group-status" role="status">Adesão automática desligada</div><button type="button" class="cd-group-copy">Copiar ID do grupo</button>
+            <button type="button" class="cd-group-retry">Tentar adesão novamente</button>
+            <button type="button" class="cd-native-report">Copiar diagnóstico visual</button>
+            <button type="button" class="cd-replay">🐍 Repetir entrada da cobra</button>
+            <button type="button" class="cd-reset">Restaurar visual padrão</button>
+            </details>
+          <a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>`;
       dock.querySelector('[data-ct-fps]').innerHTML=CT_FPS_OPTIONS;
       const items = dock.querySelector('.cd-items');
       const check = dock.querySelector('.cd-clean');
@@ -10150,16 +10323,25 @@
       const density = dock.querySelector('.cd-density');
       const theme = dock.querySelector('.cd-theme');
       const display = dock.querySelector('.cd-display');
+      const lite = dock.querySelector('.cd-lite');
+      function setLite(value) {
+        lite.checked = value === true;
+        host.dataset.cobraLite = lite.checked ? 'on' : 'off';
+        store.set(liteKey, lite.checked);
+        cobraNativeSync();
+      }
+      setLite(store.get(liteKey));
+      lite.addEventListener('change', () => setLite(lite.checked));
       const empty = dock.querySelector('.cd-empty');
       let activeCategory = 'Todas';
       const miniTabs = dock.querySelector('.cd-mini-tabs');
-      for (const category of ['Todas','Construção','VIP','Autoclick','Ferramentas','Comunidade']) {
+      for (const category of ['Todas', ...categories]) {
         const tab = document.createElement('button'); tab.type = 'button'; tab.textContent = category; tab.dataset.category = category;
         tab.setAttribute('aria-pressed', String(category === activeCategory));
-        tab.addEventListener('click', () => { activeCategory = category; arrange(); sync(); }); miniTabs.appendChild(tab);
+        tab.addEventListener('click', () => { activeCategory = category; search.value = ''; arrange(); sync(); dock.scrollTop = 0; }); miniTabs.appendChild(tab);
       }
       const groups = new Map();
-      for (const section of ['Favoritos','Construção','VIP','Autoclick','Ferramentas','Comunidade']) {
+      for (const section of ['Favoritos', ...categories]) {
         const group = document.createElement('section');
         group.className = 'cd-group'; group.dataset.category = section;
         const heading = document.createElement('div');
@@ -10206,14 +10388,22 @@
       function sync() {
         cobraOpsRender(dock);
         const terms = normalize(search.value).split(/\s+/).filter(Boolean);
-        for (const tab of miniTabs.children) tab.setAttribute('aria-pressed', String(tab.dataset.category === activeCategory));
+        const availableCategories = new Set(links.filter(link => available(link.source)).map(link => link.section));
+        if (activeCategory !== 'Todas' && !availableCategories.has(activeCategory)) {
+          activeCategory = 'Todas'; arrange();
+        }
+        for (const tab of miniTabs.children) {
+          tab.hidden = tab.dataset.category !== 'Todas' && !availableCategories.has(tab.dataset.category);
+          tab.setAttribute('aria-pressed', String(tab.dataset.category === activeCategory));
+        }
         for (const {source, title, section, row, button, star, state, panel} of links) {
-          const haystack = normalize(title + ' ' + section);
+          const haystack = normalize(title + ' ' + section + (source===fabcmd ? ' ferramentas atalhos' : source===ui.fabchat ? ' comunidade' : ''));
           row.hidden = !available(source) || (activeCategory !== 'Todas' && section !== activeCategory) || !terms.every(term => haystack.includes(term));
           button.disabled = source.disabled; star.disabled = source.disabled;
           const on = source === ui.fabcnmode ? CN.modo : source === ui.fabrv ? raroValorLigado() : source === ui.fabac ? AC.on : false;
           const current = source === ui.fabcnmode || source === ui.fabrv || source === ui.fabac
             ? (on ? (source === ui.fabac && AC.modo === 'colorindo' ? 'Colorindo ativo' : 'Ligado') : 'Desligado') : panel && !panel.hidden ? 'Aberto' : '';
+          row.toggleAttribute('data-active', !!on || !!panel && !panel.hidden);
           if (state.textContent !== current) state.textContent = current;
         }
         for (const group of groups.values()) group.hidden = !links.some(x => x.row.parentElement === group && !x.row.hidden);
@@ -10251,7 +10441,7 @@
       arrange(); mode(store.get(key) !== false); setDensity(store.get(densityKey)); setTheme(store.get(themeKey)); setDisplay(store.get(displayKey)); updateLaunch();
       launch.addEventListener('click', () => {
         if (!dock.hidden) return close(false);
-        search.value = ''; sync(); root.appendChild(dock); dock.hidden = false; launch.setAttribute('aria-expanded', 'true');
+        search.value = ''; sync(); root.appendChild(dock); dock.hidden = false; dock.scrollTop = 0; launch.setAttribute('aria-expanded', 'true');
       });
       dock.querySelector('.cd-close').addEventListener('click', () => close(true));
       dock.querySelector('.cd-stop-ops').addEventListener('click',()=>cobraStopTasks());
@@ -10263,7 +10453,10 @@
       density.addEventListener('change', () => setDensity(density.value));
       theme.addEventListener('change', () => setTheme(theme.value));
       display.addEventListener('change', () => setDisplay(display.value));
-      search.addEventListener('input', sync);
+      search.addEventListener('input', () => {
+        if (search.value && activeCategory !== 'Todas') { activeCategory = 'Todas'; arrange(); }
+        sync(); dock.scrollTop = 0;
+      });
       const nativeCheck=dock.querySelector('.cd-native');
       nativeCheck.checked=cobraNativeOn;
       nativeCheck.addEventListener('change',()=>cobraNativeSet(nativeCheck.checked));
@@ -10290,6 +10483,7 @@
       dock.querySelector('.cd-replay').addEventListener('click', () => { cobraIntro(true); });
       dock.querySelector('.cd-reset').addEventListener('click', () => {
         favorites = new Set(['mode','wired']); store.set(favKey, [...favorites]);
+        activeCategory = 'Todas'; dock.scrollTop = 0; setLite(false);
         mode(true); setDensity('comfort'); setTheme('slime'); setDisplay('normal'); ctFpsSet('default'); nativeCheck.checked=true; cobraNativeSet(true); search.value = ''; arrange(); sync();
       });
       for (const type of ['keydown','keyup','keypress']) dock.addEventListener(type, e => {
@@ -10325,7 +10519,7 @@
   const arrastaveis = [];
   function poeEm(el, l, t, botao) {
     const r = el.getBoundingClientRect();
-    const w = botao ? (r.width || 40) : 60, h = botao ? (r.height || 30) : 40;
+    const w = r.width || (botao ? 40 : 60), h = r.height || (botao ? 30 : 40);
     el.style.left = Math.round(Math.max(0, Math.min(window.innerWidth - w, l))) + 'px';
     el.style.top = Math.round(Math.max(0, Math.min(window.innerHeight - h, t))) + 'px';
     el.style.right = 'auto';
@@ -10335,6 +10529,13 @@
   function makeDraggable(panel, handle, key, botao) {
     arrastaveis.push([panel, botao]);
     if (key && POS[key]) poeEm(panel, POS[key].l, POS[key].t, botao);
+    // A janela ainda está oculta ao restaurar a posição salva. Medir novamente ao exibir.
+    if (!botao && typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => {
+        if (!panel.hidden && panel.dataset.movido && panel.offsetWidth)
+          poeEm(panel, parseFloat(panel.style.left)||0, parseFloat(panel.style.top)||0, false);
+      }).observe(panel);
+    }
     handle.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       if (!botao && e.target.closest('button, input, textarea, select, label')) return;
@@ -13762,21 +13963,30 @@
   }
   function renderCn() {
     if (!ui || !ui.cnpanel) return;
-    cobraOpsRender();if(ui.cnpanel.hidden)return;
+    cobraOpsRender();
+    for (const toggle of ui.root.querySelectorAll('.cn-switch input')) toggle.checked = !!CN.modo;
+    for (const state of ui.root.querySelectorAll('.cn-switch-state')) {
+      const current = CN.modo ? 'ON' : 'OFF';
+      if (state.textContent !== current) state.textContent = current;
+    }
+    if (ui.fabcnmode) {
+      const title = CN.modo ? '🧱 Modo construtor: ON' : '🧱 Modo construtor: OFF';
+      if (ui.fabcnmode.textContent !== title) ui.fabcnmode.textContent = title;
+    }
+    const lot = ui.root.querySelector('[data-o="cnLote"]');
+    if (lot && ui.root.activeElement !== lot) lot.value = CNC_LOTE;
+    if (!ui.cnmodepanel.hidden) {
+      ui.root.querySelector('.cncompra').innerHTML = !CN.modo ? '' : (CNC.pendente != null ? `<span class="warn">Acabou ${esc(cncNome(CNC.pendente))}: clique no jogo que eu compro mais ${CNC_LOTE}.</span> ` : '') +
+      (CNC.comprados ? `🛒 comprei ${CNC.comprados} mobi(s) neste modo (${CNC.gasto} moedas).` : '🛒 compra automática pronta.');
+    }
+    if(ui.cnpanel.hidden)return;
     renderPerg();
     renderCommandCatalog();cnRulerRender();
     const $ = (q) => ui.root.querySelector(q);
     const view = $('.cnview');
     if (view) view.dataset.cntab = ui.cntab || 'ajudante';
-    if (ui.fabcnmode) {
-      ui.fabcnmode.textContent = CN.modo ? '🧱 Modo construtor: ON' : '🧱 Modo construtor: OFF';
-      ui.fabcnmode.style.opacity = CN.modo ? '' : '.55';
-    }
     ui.root.querySelectorAll('.cntabs [data-a="cnTab"]').forEach((b) =>
       b.setAttribute('aria-selected', String(b.dataset.cntab === (ui.cntab || 'ajudante'))));
-    $('[data-o="cnModo"]').checked = CN.modo;
-    $('.cn-switch-state').textContent = CN.modo ? 'ON' : 'OFF';
-    { const l = $('[data-o="cnLote"]'); if (l && ui.root.activeElement !== l) l.value = CNC_LOTE; }
     $('[data-o="cnEmCima"]').checked = CN.emCima;
     $('[data-o="cnMesma"]').checked = CN.mesma;
     $('[data-o="cnClique"]').checked = CN.clique;
@@ -13794,8 +14004,6 @@
       const pa = $('[data-a="cnAreaPara"]');
       if (pa) pa.hidden = CNA.modo !== 'colocando';
     }
-    $('.cncompra').innerHTML = !CN.modo ? '' : (CNC.pendente != null ? `<span class="warn">Acabou ${esc(cncNome(CNC.pendente))}: clique no jogo que eu compro mais ${CNC_LOTE}.</span> ` : '') +
-      (CNC.comprados ? `🛒 comprei ${CNC.comprados} mobi(s) neste modo (${CNC.gasto} moedas).` : '🛒 compra automática pronta.');
     const u = S.up;
     $('.cnupst').innerHTML = (upKnown() ? 'No jogo agora: ' + (u.mode === 'on' ? `<span class="ok">:up ${esc(u.z)} ligado</span>`
       : u.mode === 'test' ? '<span class="warn">modo de teste do :up</span>' : ':up desligado') : 'O hotel ainda não disse se o :up está ligado') +
@@ -17329,7 +17537,7 @@
 
     const learned = Object.entries(S.learned).map(([k, v]) => `${k}=${v}`).join(', ');
     ui.root.querySelector('footer').textContent =
-      `v${VERSION} · sockets ${S.stats.sockets} · pacotes ${S.stats.packets} · lidos ${S.stats.handled}` +
+      `Conexões ${S.stats.sockets} · pacotes ${S.stats.packets} · lidos ${S.stats.handled}` +
       (S.stats.badFrames ? ` · frames não reconhecidos ${S.stats.badFrames}` : '') +
       (learned ? ` · headers detectados: ${learned}` : '') +
       ` · ofertas do catálogo conhecidas: ${Object.keys(S.catalog.offers).length}` +
