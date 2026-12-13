@@ -37,6 +37,8 @@ jobs:
         run: |
           node --check copiador-de-quarto.user.js
           node --check chat-vinipetter.user.js
+          npm run check
+          npm run check:release
           npm run build
           python3 -m py_compile .github/scripts/publicar_shardcloud.py
           python3 - <<'PY'
@@ -45,10 +47,13 @@ jobs:
           sys.path.insert(0, ".github/scripts")
           from publicar_shardcloud import verify_portal_html
           source = Path("index.html").read_bytes()
-          assert b'ChatMidia-2026.12.13-r11' in source
+          import re
+          marker = re.search(rb'<span id="portal-build">Vers[^<]+</span>', source)
+          assert marker, 'Identificador de revisão do portal ausente'
+          revision = marker.group(0)
           verify_portal_html(source, source)
           verify_portal_html(source, source.replace(b"</body>", b'<script src="https://static.cloudflareinsights.com/beacon.min.js"></script></body>'))
-          for invalid in (source.replace(b'ChatMidia-2026.12.13-r11', b'desenvolvimento'), source.replace(b'Baixar para Mac', b'Download antigo'), source.replace(b'CobraTools-macOS-universal.zip', b'old.zip')):
+          for invalid in (source.replace(revision, b'<span id="portal-build">desenvolvimento</span>', 1), source.replace(b'Baixar para Mac', b'Download antigo'), source.replace(b'CobraTools-macOS-universal.zip', b'old.zip')):
               assert invalid != source
               try:
                   verify_portal_html(source, invalid)
