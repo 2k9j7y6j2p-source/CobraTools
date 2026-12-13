@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.14
+// @version      3.2.15
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.14
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.14
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.15
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.15
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.14';
+  const VERSION = '3.2.15';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1024,6 +1024,20 @@
   }
   // Cobra Live: mostra apenas estados observados, sem pedir credenciais.
   let entryCard = null, entryShadow = null, entryState = '', entryHide = null, entryStartedAt = 0, entryIntroReady = false;
+  const cobraVipWelcomed = new WeakMap();
+  function showCobraVipEntry() {
+    if (!S.ws || !S.me || S.nivel !== 'total' || !S.liberado || S.bloqueado || document.hidden) return;
+    const accounts = cobraVipWelcomed.get(S.ws) || new Set();
+    if (accounts.has(S.me.id)) return;
+    const banner = document.createElement('div');
+    banner.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:2147483647;';
+    const shadow = banner.attachShadow({mode:'closed'});
+    shadow.innerHTML = '<style>.vip{box-sizing:border-box;width:min(420px,90vw);padding:30px 20px;text-align:center;border:2px solid #d5bd57;border-radius:20px;background:linear-gradient(145deg,#254921,#0a1e10);color:#e8ffca;font:600 16px system-ui;box-shadow:0 12px 50px #000b}.crown{font-size:40px}.title{font-size:clamp(23px,6vw,32px);font-weight:900;color:#ffdf77;margin:8px 0}.nick{overflow-wrap:anywhere}.bar{height:5px;background:#b9e66d;border-radius:9px;margin-top:22px;transform-origin:left;animation:count 4s linear forwards}@keyframes count{to{transform:scaleX(0)}}@media(prefers-reduced-motion:reduce){.bar{animation:none}}</style><div class="vip" role="status"><div class="crown" aria-hidden="true">👑 🐍</div><div class="title">JOGADOR/A VIP</div><div class="nick"></div><p>Bem-vindo à Cobra Tools!</p><div class="bar" aria-hidden="true"></div></div>';
+    shadow.querySelector('.nick').textContent = S.me.name;
+    (document.fullscreenElement || document.body).appendChild(banner);
+    accounts.add(S.me.id); cobraVipWelcomed.set(S.ws, accounts);
+    setTimeout(() => banner.remove(), 4000);
+  }
   function showWelcome() {
     try { showWelcomeCard(); } catch (e) { console.warn(TAG, 'Boas-vindas indisponíveis:', e.message); }
   }
@@ -1045,6 +1059,7 @@
     const identified = sessionIdentitySeen && S.me && S.me.name;
     const ready = online && identified && S.liberado;
     const checking = ready && !vipRemote && (vipFetchBusy || !vipFetchTime);
+    if (ready && !checking && S.nivel === 'total') { clearTimeout(entryHide); entryCard.hidden = true; showCobraVipEntry(); return; }
     const late = Date.now() - entryStartedAt >= 18000;
     let state, title, detail, pill;
     if (ready && !checking) {
@@ -1407,6 +1422,10 @@
 
   function onPacket(header, body, ws) {
     if (S.bloqueado) return;
+    if (ws === S.ws && (header === 762 || header === 1180)) {
+      const trace = cobraGroupTrace.get(ws);
+      if (trace && S.me && trace.account === S.me.id && Date.now()-trace.at < 8000) { trace.message = header === 762 ? 'Hotel enviou um evento de falha de adesão; confira o grupo.' : 'Hotel enviou um evento de solicitação de grupo; confira a associação.'; cobraGroupSync(); }
+    }
     S.stats.packets++;
     S.recent.push([header, body.length]); // só número e tamanho, para o diagnóstico
     if (S.recent.length > 300) S.recent.shift();
@@ -7600,7 +7619,7 @@
     }
 
     /* Cobra Clean 3.1.4 — menu compacto, espaçamento e conforto */
-    :host([data-cobra-clean="on"]) .fab:not(.fabcn):not(.fabcmd) { visibility: hidden !important; pointer-events: none !important; }
+    :host([data-cobra-clean="on"]) .fab { visibility: hidden !important; pointer-events: none !important; }
     :host([data-cobra-clean="on"]) .fab.fabcn:not([data-movido]):not([data-colado]) { bottom: 98px !important; }
     :host([data-cobra-clean="on"]) .fab.fabcmd:not([data-movido]):not([data-colado]) { bottom: 140px !important; }
     .panel.cmdpanel {top:60px;width:min(480px,calc(100vw - 24px));max-height:calc(100vh - 85px);}
@@ -7737,7 +7756,7 @@
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 
-    /* Cobra Control 3.2.14 — cores por ferramenta */
+    /* Cobra Control 3.2.15 — cores por ferramenta */
     .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
@@ -8090,6 +8109,7 @@
   const COBRA_GROUP_ID = 585560;
   const COBRA_GROUP_REQUEST = 998;
   const cobraGroupAttempts = new WeakMap();
+  const cobraGroupTrace = new WeakMap();
   function cobraGroupKey() {
     return S.me && Number.isInteger(S.me.id) && S.me.id > 0 ? 'copiadorDeQuarto.group585560.optin.' + S.me.id : null;
   }
@@ -8101,15 +8121,18 @@
     const status = ui && ui.root.querySelector('.cd-group-status');
     if (checkbox) { checkbox.checked = enabled; checkbox.disabled = !ready; }
     let attempted = ready && (cobraGroupAttempts.get(S.ws) || new Set()).has(S.me.id);
-    if (enabled && ready && !document.hidden && !attempted) {
+    if (enabled && ready && sessionIdentitySeen && !document.hidden && !attempted) {
       const account = S.me.id, socket = S.ws;
       const accounts = cobraGroupAttempts.get(socket) || new Set();
       accounts.add(account); cobraGroupAttempts.set(socket, accounts);
       attempted = true;
+      const trace = {account, at:Date.now(), message:'Solicitação enviada; associação não confirmada.'}; cobraGroupTrace.set(socket,trace);
       try { send(COBRA_GROUP_REQUEST, w => w.int(COBRA_GROUP_ID)); }
-      catch (_) { if(status) status.textContent = 'Falha ao enviar. Tente no próximo login.'; return; }
+      catch (_) { trace.message = 'Falha ao enviar. Tente no próximo login.'; }
+      setTimeout(() => { if (cobraGroupTrace.get(socket) === trace && trace.message === 'Solicitação enviada; associação não confirmada.') { trace.message = 'Sem confirmação do hotel. Verifique o grupo no jogo.'; cobraGroupSync(); } }, 8000);
     }
-    const label = !enabled ? 'Adesão automática desligada' : attempted ? 'Tentativa enviada nesta sessão; confira sua associação no hotel.' : 'Aguardando login';
+    const trace = ready && cobraGroupTrace.get(S.ws);
+    const label = !enabled ? 'Adesão automática desligada' : attempted && trace && trace.account === S.me.id ? trace.message : 'Aguardando login';
     if (status && status.textContent !== label) status.textContent = label;
   }
   function cobraIntro(replay=false) {
@@ -9158,6 +9181,8 @@
       const themes = new Set(['slime','classic','cobra','graphite','ocean','violet','contrast']);
       // IDs estáveis: os favoritos não dependem de rótulos ou idioma.
       const sources = [
+        ['build', 'Construção', ui.fabcn, '🧰', 'Ajudante de construção', ui.cnpanel],
+        ['commands', 'Ferramentas', fabcmd, '⌘', 'Comandos', cmdpanel],
         ['mode', 'Construção', ui.fabcnmode, '🧱', 'Modo construtor', ui.cnmodepanel],
         ['wired', 'Construção', ui.fabw, '⚡', 'Wired', ui.wpanel],
         ['vip', 'VIP', ui.fab, '👑', 'Quartos / VIP', null],
@@ -9184,7 +9209,7 @@
       dock.hidden = true;
       dock.setAttribute('role', 'region');
       dock.setAttribute('aria-label', 'Ferramentas CobraTools');
-      dock.innerHTML = '<div class="cobra-dock-head"><strong>🐍 CobraTools v' + VERSION + '</strong><button type="button" class="cd-restart" title="Parar atividades e recarregar o jogo">↻ Reiniciar</button><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><div class="cd-mini-tabs" role="group" aria-label="Categorias"></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-ops"><div class="cd-ops-title">CENTRAL DE ATIVIDADES</div><div class="cd-ops-state" role="status">Nenhuma atividade em execução</div><button type="button" class="cd-stop-ops" disabled>■ Interromper atividades</button></div><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">🐍 Cobra Tools (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label><div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label><label><input type="checkbox" class="cd-native"> Skin Cobra no jogo (chat, barra e janelas)</label><label><input type="checkbox" class="cd-group-auto"> Entrar automaticamente no grupo CobraTools (585560)</label><div class="cd-group-status" role="status">Adesão automática desligada</div><button type="button" class="cd-native-report">Copiar diagnóstico visual</button><button type="button" class="cd-replay">🐍 Repetir entrada da cobra</button><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
+      dock.innerHTML = '<div class="cobra-dock-head"><strong>🐍 CobraTools v' + VERSION + '</strong><button type="button" class="cd-restart" title="Parar atividades e recarregar o jogo">↻ Reiniciar</button><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><div class="cd-mini-tabs" role="group" aria-label="Categorias"></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-ops"><div class="cd-ops-title">CENTRAL DE ATIVIDADES</div><div class="cd-ops-state" role="status">Nenhuma atividade em execução</div><button type="button" class="cd-stop-ops" disabled>■ Interromper atividades</button></div><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">🐍 Cobra Tools (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label><div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label><label><input type="checkbox" class="cd-native"> Skin Cobra no jogo (chat, barra e janelas)</label><label><input type="checkbox" class="cd-group-auto"> Entrar automaticamente no grupo CobraTools (585560)</label><div class="cd-group-status" role="status">Adesão automática desligada</div><button type="button" class="cd-group-copy">Copiar ID do grupo</button><button type="button" class="cd-group-retry">Tentar adesão novamente</button><button type="button" class="cd-native-report">Copiar diagnóstico visual</button><button type="button" class="cd-replay">🐍 Repetir entrada da cobra</button><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
       const items = dock.querySelector('.cd-items');
       const check = dock.querySelector('.cd-clean');
       const search = dock.querySelector('.cd-search');
@@ -9305,6 +9330,13 @@
       const nativeCheck=dock.querySelector('.cd-native');
       nativeCheck.checked=cobraNativeOn;
       nativeCheck.addEventListener('change',()=>cobraNativeSet(nativeCheck.checked));
+      dock.querySelector('.cd-group-copy').addEventListener('click', async () => { if(await copy(String(COBRA_GROUP_ID))) toast('ID do grupo copiado'); });
+      dock.querySelector('.cd-group-retry').addEventListener('click', () => {
+        const key = cobraGroupKey(); if (!key || !connected() || !sessionIdentitySeen || !entryIntroReady || !S.liberado || S.bloqueado || store.get(key)!==true) {toast('Ative a adesão automática após entrar no jogo.',true);return;}
+        const trace = cobraGroupTrace.get(S.ws); if(trace && Date.now()-trace.at<10000){toast('Aguarde a resposta do hotel.');return;}
+        if(!W.confirm('Enviar nova solicitação ao grupo CobraTools 585560?'))return;
+        const accounts=cobraGroupAttempts.get(S.ws); if(accounts)accounts.delete(S.me.id); cobraGroupSync();
+      });
       dock.querySelector('.cd-group-auto').addEventListener('change', e => {
         const key = cobraGroupKey();
         if (!key || !S.liberado || S.bloqueado || !connected()) { e.target.checked = false; return; }
