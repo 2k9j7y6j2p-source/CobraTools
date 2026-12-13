@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.16
+// @version      3.2.17
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.16
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.16
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.17
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.17
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.16';
+  const VERSION = '3.2.17';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -7756,7 +7756,7 @@
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 
-    /* Cobra Control 3.2.16 — cores por ferramenta */
+    /* Cobra Control 3.2.17 — cores por ferramenta */
     .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
@@ -8070,15 +8070,24 @@
     }
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(.btn-danger,button.danger) {border-color:#edb579!important;}
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert,.nitro-toolbar) :is(button,.btn):disabled {opacity:.55!important;}
-    /* Navegador: nomes legíveis, sem brilho branco nem efeito gel nas linhas. */
-    :root[data-cobra-native="on"] :is(.nitro-navigator,.nitro-navigator-component,[class*="nitro-navigator"]) :is(.room-name,.room-title,.navigator-room-name,.nitro-navigator-room-name,[class*="room-name"],[class*="room-title"],.text-truncate) {
-      color:#e4ffcf!important;text-shadow:none!important;-webkit-text-stroke:0!important;filter:none!important;background-image:none!important;
+    /* Contraste do Nitro: navigator-item é a linha real, inclusive as linhas alternadas. */
+    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item) {
+      background:#c5e0b3!important;color:#142c13!important;text-shadow:none!important;box-shadow:none!important;filter:none!important;opacity:1!important;
     }
-    :root[data-cobra-native="on"] :is(.nitro-navigator,.nitro-navigator-component,[class*="nitro-navigator"]) :is(.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item) {
-      background:#24462a!important;color:#e4ffcf!important;text-shadow:none!important;box-shadow:none!important;filter:none!important;
+    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item):nth-child(odd) {
+      background:#e2efd8!important;color:#142c13!important;
     }
-    :root[data-cobra-native="on"] :is(.nitro-navigator,.nitro-navigator-component,[class*="nitro-navigator"]) :is(.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item) :is(.text-truncate,.room-name,.room-title,span,a) {
-      color:#e4ffcf!important;text-shadow:none!important;-webkit-text-stroke:0!important;filter:none!important;
+    :root[data-cobra-native="on"] .nitro-navigator .navigator-grid .navigator-item:hover {
+      background:#a8d88d!important;
+    }
+    :root[data-cobra-native="on"] .nitro-navigator :is(.navigator-item,.navigator-room-item,.nitro-navigator-room-item,[class*="room-item"],[class*="room-result"],.list-group-item) :is(.text-truncate,.room-name,.room-title,[class*="room-name"],[class*="room-title"],.text-dark,.text-black,.text-muted,.text-secondary,span,a):not(.badge):not(.badge *) {
+      color:#142c13!important;text-shadow:none!important;-webkit-text-stroke:0!important;filter:none!important;opacity:1!important;font-weight:600;
+    }
+    :root[data-cobra-native="on"] .nitro-navigator .navigator-item .badge {color:#172b12!important;text-shadow:none!important;}
+    :root[data-cobra-native="on"] .nitro-navigator .navigator-item .badge :is(span,svg) {color:inherit!important;text-shadow:none!important;}
+    /* A descrição do mobi pode manter o fundo cinza nativo do inventário. */
+    :root[data-cobra-native="on"] .nitro-inventory :is(.text-truncate,[class*="furniture-name"],[class*="furni-name"]) {
+      color:#142c13!important;background:#e2efd8!important;text-shadow:none!important;-webkit-text-stroke:0!important;filter:none!important;opacity:1!important;font-weight:600;border-radius:3px;
     }
 `;
   let cobraNativeOn=store.get(COBRA_NATIVE_KEY)!==false;
