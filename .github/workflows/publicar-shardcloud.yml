@@ -1,0 +1,71 @@
+name: Publicar CobraTools no Shard Cloud
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmacao:
+        description: 'Digite PUBLICAR para confirmar o envio da versão atual da main'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cobra-publicacao
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    if: ${{ github.event.inputs.confirmacao == 'PUBLICAR' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Baixar código aprovado da main
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verificar sintaxe do userscript
+        run: node --check copiador-de-quarto.user.js
+
+      - name: Gerar artefato versionado
+        id: pacote
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -nE 's#^[[:space:]]*//[[:space:]]*@version[[:space:]]+([^[:space:]]+).*#\1#p' copiador-de-quarto.user.js | head -n1)"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "Versão inválida: $VERSION"; exit 1; }
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          FILE="CobraTools-v${VERSION}-${SHORT_SHA}.user.js"
+          cp copiador-de-quarto.user.js "$FILE"
+          echo "filename=$FILE" >> "$GITHUB_OUTPUT"
+          echo "Criado $FILE"
+
+      - name: Guardar versão como artefato do GitHub
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobra-tools-userscript
+          path: ${{ steps.pacote.outputs.filename }}
+          retention-days: 90
+
+      - name: Enviar arquivo para o Shard Cloud
+        env:
+          SHARDCLOUD_API_KEY: ${{ secrets.SHARDCLOUD_API_KEY }}
+          SHARDCLOUD_APP_ID: 3df1b64f-91a0-401a-be77-60cfa71b3d8a
+          FILE_NAME: ${{ steps.pacote.outputs.filename }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${SHARDCLOUD_API_KEY}" ]]; then
+            echo "::error::Cadastre o secret SHARDCLOUD_API_KEY em Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          python3 .github/scripts/publicar_shardcloud.py
+
+      - name: Resumo
+        if: success()
+        run: |
+          echo "### CobraTools publicado no Shard Cloud" >> "$GITHUB_STEP_SUMMARY"
+          echo "Arquivo: \`${{ steps.pacote.outputs.filename }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Aplicação: \`3df1b64f-91a0-401a-be77-60cfa71b3d8a\`" >> "$GITHUB_STEP_SUMMARY"
