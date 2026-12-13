@@ -1,11 +1,13 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.65
+// @version      3.2.66
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
-// @grant        none
+// @grant        GM_xmlhttpRequest
+// @grant        unsafeWindow
+// @connect      raw.githubusercontent.com
 // @sandbox      raw
 // @inject-into  page
 // @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js
@@ -30,11 +32,11 @@
 (function () {
   'use strict';
 
-  const W = window;
+  const W = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.65';
+  const VERSION = '3.2.66';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1200,19 +1202,55 @@
     const t = Date.parse(entry.expires);
     return Number.isFinite(t) && t > Date.now();
   }
+  // A lista pública pertence ao CobraTools, não ao hotel. A consulta é feita pela API
+  // autorizada do gerenciador de userscripts, sem modificar a CSP nem enviar cookies.
+  function vipRequest() {
+    return new Promise((resolve, reject) => {
+      if (typeof GM_xmlhttpRequest !== 'function') {
+        reject(new Error('Transporte VIP do Tampermonkey indisponível'));
+        return;
+      }
+      const url = VIP_LIST_URL + '?t=' + Math.floor(Date.now() / 60000);
+      let request, timer;
+      let done = false;
+      const finish = (error, value) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (error) reject(error); else resolve(value);
+      };
+      timer = setTimeout(() => {
+        finish(new Error('Tempo limite da consulta VIP'));
+        try { request?.abort(); } catch (_) {}
+      }, 12000);
+      try {
+        request = GM_xmlhttpRequest({
+          method: 'GET', url, anonymous: true, timeout: 12000,
+          headers: { Accept: 'application/json' },
+          onload: response => {
+            try {
+              if (response.status !== 200) throw new Error('HTTP ' + response.status);
+              if (response.finalUrl && new URL(response.finalUrl).origin !== new URL(VIP_LIST_URL).origin)
+                throw new Error('Destino inesperado da lista VIP');
+              if (typeof response.responseText !== 'string' || response.responseText.length > 2000000)
+                throw new Error('Tamanho da lista VIP inválido');
+              finish(null, JSON.parse(response.responseText));
+            } catch (e) { finish(e); }
+          },
+          onerror: () => finish(new Error('Falha de rede da lista VIP')),
+          ontimeout: () => finish(new Error('Tempo limite da consulta VIP')),
+          onabort: () => finish(new Error('Consulta VIP cancelada'))
+        });
+      } catch (e) { finish(e); }
+    });
+  }
   async function vipFetch() {
     if (vipFetchBusy || Date.now() - vipFetchTime < 60000) return;
     vipFetchBusy = true;
     vipFetchTime = Date.now();
-    const controller = typeof AbortController === 'function' ? new AbortController() : null;
-    const deadline = controller ? setTimeout(() => controller.abort(), 12000) : null;
     showWelcome();
     try {
-      const response = await W.fetch(VIP_LIST_URL + '?t=' + Math.floor(Date.now() / 60000), {
-        cache: 'no-store', credentials: 'omit', mode: 'cors', ...(controller ? {signal: controller.signal} : {}),
-      });
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      const data = await response.json();
+      const data = await vipRequest();
       if (data.version !== 1 || !data.users || typeof data.users !== 'object' ||
           Array.isArray(data.users) || Object.keys(data.users).length > 10000) throw new Error('formato de lista VIP inválido');
       vipRemote = data.users;
@@ -1222,7 +1260,7 @@
     } catch (e) {
       // Sem rede: mantém os privilégios anteriores da lista embutida, nunca concede VIP novo.
       console.warn(TAG, 'não consegui atualizar a lista VIP:', e.message);
-    } finally { clearTimeout(deadline); vipFetchBusy = false; showWelcome(); }
+    } finally { vipFetchBusy = false; showWelcome(); }
   }
   setTimeout(vipFetch, 1500);
   setInterval(vipFetch, 5 * 60 * 1000);
