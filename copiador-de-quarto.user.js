@@ -8606,6 +8606,15 @@
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(tr,[role="row"]):is(.active,.selected,.table-active,[aria-selected="true"]) :is(td,[role="cell"],[role="gridcell"]) {background:#355329!important;color:#fff!important;}
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) :is(table,.table,[role="table"],[role="grid"],.list-group) :is(span,label,a,small):not(.badge):not(.badge *):not(.btn):not(.btn *) {color:inherit!important;text-shadow:none!important;-webkit-text-stroke:0!important;}
     :root[data-cobra-native="on"] :is(.nitro-card,.nitro-alert) select option {background:#101113!important;color:#fff!important;}
+    /* Navegador Nitro: nome real (.ubuntu-custom) na lista e nas miniaturas. */
+    :root[data-cobra-native="on"] .nitro-navigator .navigator-item {background:#15251b!important;color:#a8f5b0!important;}
+    :root[data-cobra-native="on"] .nitro-navigator .navigator-item:nth-child(odd) {background:#102017!important;color:#a8f5b0!important;}
+    :root[data-cobra-native="on"] .nitro-navigator .navigator-item:hover {background:#26452e!important;}
+    :root[data-cobra-native="on"] .nitro-navigator .navigator-item :is(.ubuntu-custom,.text-truncate):not(.badge):not(.badge *) {
+      color:#a8f5b0!important;background:transparent!important;text-shadow:none!important;-webkit-text-stroke:0!important;opacity:1!important;font-weight:650;
+    }
+    :root[data-cobra-native="on"] .nitro-navigator .navigator-item .badge :is(.count,span) {color:inherit!important;}
+
 
 
 `;
@@ -8665,7 +8674,7 @@
     cobraNativeOn=!!on;store.set(COBRA_NATIVE_KEY,cobraNativeOn);cobraNativeSync();
   }
   function cobraNativeReport() {
-    const selectors=['.nitro-toolbar','#toolbar-chat-input-container','.nitro-chat-input-container','.chatinput-container','.chat-input','.nitro-room-tools','#toolbar-friend-bar-container','.nitro-card','.nitro-card-header','.nitro-alert','.nitro-context-menu'];
+    const selectors=['.nitro-navigator','.nitro-navigator .navigator-item','.nitro-navigator .navigator-item .ubuntu-custom','.nitro-floorplan-editor','.nitro-toolbar','#toolbar-chat-input-container','.nitro-chat-input-container','.chatinput-container','.chat-input','.nitro-room-tools','#toolbar-friend-bar-container','.nitro-card','.nitro-card-header','.nitro-alert','.nitro-context-menu'];
     return {version:VERSION,skin:cobraNativeOn,applied:document.documentElement.getAttribute('data-cobra-native')==='on',
       style:!!document.getElementById(COBRA_NATIVE_STYLE),intro:ui&&ui.host.dataset.cobraIntro||'pending',
       matches:Object.fromEntries(selectors.map(x=>[x,document.querySelectorAll(x).length]))};
