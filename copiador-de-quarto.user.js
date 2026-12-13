@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.61
+// @version      3.2.62
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.61';
+  const VERSION = '3.2.62';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -5980,21 +5980,89 @@
     return false;
   }
 
-  // Piso máximo: usa a mesma rotina de salvamento do editor, apenas no próprio quarto.
+  // Piso máximo: abre o :floor nativo e salva pelo Importar/Exportar do cliente.
   const FLOOR_MAX_SIZE = 64;
   const floorMaxMap = () => Array(FLOOR_MAX_SIZE).fill('0'.repeat(FLOOR_MAX_SIZE)).join('\r');
   let floorMaxBusy = false;
-  function floorMaxDoor(door) {
-    const n = FLOOR_MAX_SIZE - 1;
-    const clamp = v => Math.max(0, Math.min(n, Number.isInteger(v) ? v : 0));
-    const { x, y, dir } = door || {};
-    const valid = Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x <= n && y >= 0 && y <= n;
-    if (valid && ((x === 0 && dir === 2) || (x === n && dir === 6) ||
-      (y === 0 && dir === 4) || (y === n && dir === 0))) return { x, y, dir };
-    if (dir === 6) return { x:n, y:clamp(y), dir:6 };
-    if (dir === 4) return { x:clamp(x), y:0, dir:4 };
-    if (dir === 0) return { x:clamp(x), y:n, dir:0 };
-    return { x:0, y:clamp(y), dir:2 };
+  const FLOOR_NATIVE_EDITOR = '.nitro-floorplan-editor';
+  const FLOOR_NATIVE_IMPORT = '.floorplan-import-export,.nitro-floorplan-import-export';
+  const floorMaxLabel = text => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+  function floorMaxVisible(el) {
+    return !!(el && el.isConnected && el.getClientRects().length &&
+      W.getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden],[aria-hidden="true"]'));
+  }
+  function floorMaxFind(root, selector, predicate = () => true) {
+    const matches = [...root.querySelectorAll(selector)].filter(el => floorMaxVisible(el) && predicate(el));
+    if (matches.length > 1) throw new Error('Mais de um controle do editor encontrado; feche os editores duplicados.');
+    return matches[0] || null;
+  }
+  function floorMaxButton(root, labels) {
+    return floorMaxFind(root, 'button,[role="button"],.btn', el =>
+      !el.disabled && !el.classList.contains('disabled') && el.getAttribute('aria-disabled') !== 'true' &&
+      labels.includes(floorMaxLabel(el.textContent)));
+  }
+  async function floorMaxWait(get, valid, message, timeout = 5000) {
+    const until = Date.now() + timeout;
+    while (Date.now() < until) {
+      if (!valid()) throw new Error('A conta ou o quarto mudou durante o Floor Max.');
+      const result = get();
+      if (result) return result;
+      await sleep(60);
+    }
+    throw new Error(message);
+  }
+  function floorMaxSetInput(el, value) {
+    const proto = el.tagName === 'TEXTAREA' ? W.HTMLTextAreaElement.prototype : W.HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto,'value')?.set;
+    if (!setter) throw new Error('Campo nativo incompatível.');
+    // O setter nativo + input dispara o onChange do React, sem editar o estado interno do cliente.
+    setter.call(el, value);
+    el.dispatchEvent(new W.Event('input', { bubbles:true }));
+  }
+  async function floorMaxNative(map, valid, timeout) {
+    const editor = () => floorMaxFind(document, FLOOR_NATIVE_EDITOR);
+    const importer = () => floorMaxFind(document, FLOOR_NATIVE_IMPORT);
+    const importLabels = ['importar/exportar','importar / exportar','importar e exportar','importar floor','importar planta','importar','import/export','import / export','import floor','import'];
+    const saveLabels = ['salvar','salvar floor','salvar planta','salvar alteracoes','guardar','guardar alteracoes','save','save floor','save changes'];
+    if (!importer() && !editor()) {
+      // No Nitro, :floor é um comando local do chat; não basta enviar um pacote de fala.
+      const chat = await floorMaxWait(() => floorMaxFind(document,
+        '.nitro-chat-input-container input.chat-input,#toolbar-chat-input-container input.chat-input,.chatinput-container input.chat-input',
+        el => !el.disabled && !el.readOnly && !el.value.trim()), valid,
+        'Não encontrei o chat livre. Abra :floor manualmente e tente novamente.');
+      if (!valid()) throw new Error('O quarto mudou antes de abrir o editor.');
+      chat.focus();
+      floorMaxSetInput(chat, ':floor');
+      await sleep(80);
+      if (!valid() || !floorMaxVisible(chat) || chat.value !== ':floor') throw new Error('Não consegui preparar o comando :floor.');
+      chat.dispatchEvent(new W.KeyboardEvent('keydown', { key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true }));
+      await floorMaxWait(() => importer() || editor(), valid, 'O editor :floor nativo não abriu. Abra-o manualmente e tente novamente.');
+    }
+    if (!importer()) {
+      const open = await floorMaxWait(() => {
+        const card = editor();
+        return card && floorMaxButton(card, importLabels);
+      }, valid, 'Não encontrei Importar/Exportar no editor :floor.');
+      if (!valid()) throw new Error('O quarto mudou antes da importação.');
+      open.click();
+    }
+    const card = await floorMaxWait(importer, valid, 'A janela Importar/Exportar não abriu.');
+    const area = await floorMaxWait(() => floorMaxFind(card,'textarea',el => !el.readOnly && !el.disabled),
+      valid, 'Não encontrei o campo de importar floor.');
+    const value = planRows(map).join('\n');
+    if (!valid()) throw new Error('O quarto mudou antes de preencher a planta.');
+    floorMaxSetInput(area, value);
+    await sleep(100);
+    const save = await floorMaxWait(() => card === importer() && floorMaxButton(card,saveLabels),
+      valid, 'Não encontrei o botão Salvar da janela Importar/Exportar.');
+    if (!valid() || !floorMaxVisible(area) || area.value !== value) throw new Error('O editor não manteve o código completo; nada foi salvo.');
+    const received = waitFor(['heightmap','notification'], (k,d) =>
+      k === 'heightmap' ? samePlan(d.map,map) : /floor|plan|model/i.test(d.type), timeout);
+    save.click();
+    const result = await received;
+    if (result && result.kind === 'heightmap') return {ok:true};
+    return {ok:false,why:result ? Object.values(result.data.params || {}).join(' ') || result.data.type :
+      'O hotel não confirmou o salvamento pelo editor nativo.'};
   }
   async function cobraFloorMax(undo = false) {
     requireFloor();
@@ -6013,10 +6081,10 @@
       target = store.get(key);
       if (!target || !target.map || !target.door) throw new Error('Não há planta anterior guardada neste quarto.');
       if (!samePlan(heightmap, max)) throw new Error('A planta mudou desde o :floormax. Restaure manualmente para não perder as alterações.');
-      if (!W.confirm('Restaurar a planta anterior? Mobis fora da planta restaurada podem voltar ao inventário.')) return;
+      if (!W.confirm('Restaurar o desenho da planta anterior pelo editor nativo? A porta e as paredes atuais serão mantidas. Mobis fora da planta restaurada podem voltar ao inventário.')) return;
     } else {
       if (samePlan(heightmap, max)) { toast('O quarto já tem o floor máximo de 64 × 64.'); return; }
-      target = { map:max, door:floorMaxDoor(door), th:current.th, wallHeight };
+      target = { map:max, door:current.door, th:current.th, wallHeight };
       if (!store.set(key, current)) throw new Error('Não consegui guardar a planta anterior; nada foi alterado.');
     }
     const valid = () => connected() && S.ws === socket && S.me && S.me.id === account &&
@@ -6024,7 +6092,8 @@
     if (!valid()) throw new Error('O quarto ou a sessão mudou; nada foi enviado.');
     floorMaxBusy = true;
     try {
-      const result = await saveFloorMap(makeCtx(), target.map, target.door, target.th || {}, target.wallHeight);
+      // A importação nativa mantém porta e paredes atuais; nunca envia o pacote diretamente.
+      const result = await floorMaxNative(target.map, valid, makeCtx().planTimeout);
       if (!valid()) throw new Error('A sessão mudou durante o salvamento; confira a planta no quarto.');
       if (!result.ok || !samePlan(S.room.heightmap, target.map)) throw new Error(result.why || 'O hotel não confirmou a planta.');
       if (undo) store.set(key, null);
@@ -16570,7 +16639,7 @@
     const atMax = samePlan(cur.heightmap, floorMaxMap());
     const backup = mine && cur.id != null && store.get('copiadorDeQuarto.floorMaxBackup.v1.' + S.me.id + '.' + cur.id);
     const controls = `<div class="planbar floorbox floormaxbox"><b>🗺 Floor Max — 64 × 64</b>
-      <div class="dim">4.096 quadrados, altura 0. Aplica o piso completo neste quarto e guarda a planta anterior.</div>
+      <div class="dim">4.096 quadrados, altura 0. Abre :floor, importa o código e salva pelo editor do jogo.</div>
       <div class="floormax-actions"><button class="primary" data-a="floorMaxApply"${ready && !atMax ? '' : ' disabled'}>Aplicar Floor Max</button>
       <button data-a="floorMaxUndo"${ready && atMax && backup && backup.map ? '' : ' disabled'}>Restaurar floor anterior</button></div>
       <div class="dim">${!mine ? 'Entre no seu próprio quarto com acesso completo.' : !ready ? 'Aguarde o carregamento da planta.' : atMax ? 'O floor máximo já está aplicado.' : 'Também disponível pelo comando :floormax.'}</div></div>`;
