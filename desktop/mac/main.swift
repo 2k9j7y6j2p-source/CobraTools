@@ -6,6 +6,9 @@ final class GameWindow: NSObject, NSApplicationDelegate, WKNavigationDelegate, W
     private var window: NSWindow!
     private var web: WKWebView!
     private let status = NSTextField(labelWithString: "Inicializando...")
+    private lazy var updates = NSButton(title: "Atualizações", target: self, action: #selector(checkUpdates))
+    private let releasePage = URL(string: "https://github.com/2k9j7y6j2p-source/copiador-de-quarto/releases/tag/desktop-preview")!
+    private let buildURL = URL(string: "https://github.com/2k9j7y6j2p-source/copiador-de-quarto/releases/download/desktop-preview/desktop-build.txt")!
     private let homeURL = URL(string: "https://www.habblet.city/")!
 
     private func allowed(_ url: URL?) -> Bool {
@@ -35,6 +38,7 @@ final class GameWindow: NSObject, NSApplicationDelegate, WKNavigationDelegate, W
                 NSButton(title: "Voltar", target: self, action: #selector(goBack)),
                 NSButton(title: "Início", target: self, action: #selector(goHome)),
                 NSButton(title: "Recarregar", target: self, action: #selector(reload)),
+                updates,
                 status
             ])
             bar.orientation = .horizontal
@@ -64,10 +68,60 @@ final class GameWindow: NSObject, NSApplicationDelegate, WKNavigationDelegate, W
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             goHome()
+            Task { await self.checkForUpdates(interactive: false) }
         } catch {
             let alert = NSAlert(error: error)
             alert.runModal()
             NSApp.terminate(nil)
+        }
+    }
+
+    @objc private func checkUpdates() {
+        Task { await self.checkForUpdates(interactive: true) }
+    }
+
+    private func checkForUpdates(interactive: Bool) async {
+        guard updates.isEnabled else { return }
+        updates.isEnabled = false
+        updates.title = "Verificando..."
+        defer { updates.isEnabled = true }
+        do {
+            guard let localURL = Bundle.main.url(forResource: "build-number", withExtension: "txt"),
+                  let local = UInt64(try String(contentsOf: localURL, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines))
+            else { throw URLError(.cannotParseResponse) }
+            var request = URLRequest(url: buildURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+            request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+                  data.count <= 1024,
+                  let remoteText = String(data: data, encoding: .utf8),
+                  let remote = UInt64(remoteText.trimmingCharacters(in: .whitespacesAndNewlines)), remote > 0
+            else { throw URLError(.cannotParseResponse) }
+            let available = local == 0 || remote > local
+            updates.title = available ? "Atualização disponível" : "Atualizações"
+            updates.toolTip = "Compilação instalada: \(local); publicada: \(remote)"
+            guard interactive else { return }
+            let alert = NSAlert()
+            alert.messageText = "CobraTools AutoUpdate"
+            if available {
+                alert.informativeText = "Compilação publicada: \(remote). Abrir a página oficial para baixar o ZIP do Mac?\n\nConfira o SHA-256 e a origem do arquivo antes de instalar. Prévia sem notarização da Apple. Nenhum código será executado automaticamente."
+                alert.addButton(withTitle: "Abrir downloads")
+                alert.addButton(withTitle: "Agora não")
+                if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(releasePage) }
+            } else {
+                alert.informativeText = "Você já possui a compilação publicada ou uma mais recente."
+                alert.addButton(withTitle: "OK")
+                alert.runModal()
+            }
+        } catch {
+            updates.title = "Atualizações"
+            if interactive {
+                let alert = NSAlert()
+                alert.messageText = "Não foi possível verificar atualizações"
+                alert.informativeText = "Tente novamente mais tarde."
+                alert.addButton(withTitle: "OK")
+                alert.runModal()
+            }
         }
     }
 

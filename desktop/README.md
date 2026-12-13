@@ -17,7 +17,15 @@ Não é uma extensão nem um instalador. No Windows, requer Microsoft Edge WebVi
 A versão Windows não tem assinatura de distribuição; a Mac possui assinatura ad hoc, sem notarização da Apple. O sistema pode bloquear a abertura. Não desative as proteções do sistema. Confira a origem do download e o código antes de usar.
 Faça login na página oficial, abra o hotel e confira se o menu CobraTools aparece.
 Caso o jogo use uma rota diferente, será necessário atualizar bootstrap.js.
-As atualizações do script chegam com novas compilações do ZIP; não há atualização silenciosa.
+## CobraTools AutoUpdate
+O aplicativo consulta o número da compilação publicada ao iniciar e pelo botão Atualizações.
+Cada execução do workflow recebe um identificador crescente (GITHUB_RUN_NUMBER), embutido nos dois aplicativos.
+Após publicar ambos os ZIPs e os checksums, o workflow publica desktop-build.txt na release desktop-preview.
+Se houver uma compilação mais recente, o botão avisa e permite abrir a página da release no navegador padrão.
+O usuário baixa, verifica a origem e o SHA-256, fecha o aplicativo e substitui a instalação anterior.
+Não há instalação automática, execução remota de scripts nem substituição silenciosa de arquivos. A prévia ainda não tem assinatura de distribuição.
+Compilações locais podem usar desktop/build-number.txt (0, indicando compilação local); no Mac copie esse arquivo para Contents/Resources.
+Quem usa uma compilação anterior ao AutoUpdate precisa baixar a primeira versão com o recurso manualmente.
 
 ## Compilar
 No Windows, com SDK .NET 10:
