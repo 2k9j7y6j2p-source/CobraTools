@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.35
+// @version      3.2.36
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.35';
+  const VERSION = '3.2.36';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -8793,7 +8793,7 @@
               <div class="acrow"><label><input type="checkbox" data-o="bbNear"> Clicar automaticamente no oponente próximo</label></div>
               <div class="acrow">Distância <select data-o="bbRange"><option value="1">1 quadrado</option><option value="2">2 quadrados</option><option value="3">3 quadrados</option></select></div>
               <div class="acrow"><input data-o="bbCalNick" placeholder="Nick do jogador para calibrar"><button data-a="bbCal">Aprender clique</button></div>
-              <div class="dim bbcalstatus">Calibre com dois jogadores diferentes, clicando manualmente em cada um.</div>
+              <div class="dim bbcalstatus">O clique tenta usar o renderizador. Se indisponível, calibre com dois jogadores diferentes.</div>
               <div class="cncard"><div class="act">Diagnóstico ao vivo</div><div class="dim bbdiag" style="white-space:pre-line">Inicie o Bang Bang para verificar.</div><button data-a="bbTestCtrl">Testar Ctrl (uma vez)</button><div class="dim bbteststatus"></div></div>
             </div>
             <div class="actions acpts"><button data-a="autoMarcar">📍 marcar no jogo</button><button class="primary" data-a="autoPronto" hidden>✓ pronto</button><button data-a="autoLimpar">limpar pontos</button><span class="acptsinfo dim"></span></div>
@@ -14727,12 +14727,25 @@
     BB_CAL.status='Formato de clique aprendido neste quarto; teste se o jogo reconhece.';
     renderAc();
   }
+  // Nitro's ordinary avatar-click handler calls selectRoomObject with UNIT=100.
+  // Only use a renderer exposed by the current page; never invent packet headers.
+  function bbNativeSelect(id){
+    const candidates=[W.Nitro?.instance?.roomEngine,W.Nitro?.roomEngine,W.nitro?.roomEngine,W.nitro?.instance?.roomEngine,W.roomEngine];
+    for(const engine of candidates){
+      if(!engine||typeof engine.getRoomObject!=='function'||typeof engine.selectRoomObject!=='function')continue;
+      try{
+        const obj=engine.getRoomObject(S.room.id,id,100);
+        if(!obj)continue;
+        engine.selectRoomObject(S.room.id,id,100);
+        return true;
+      }catch(_){}
+    }
+    return false;
+  }
   function bbNearClick(me,bb,confirmedId){
     if(!bb.near){bb.nearStatus='Desativado';return;}
     if(confirmedId==null){bb.nearStatus='Aguardando giro completo e linha reta';return;}
-    if(!BB_CAL.model||BB_CAL.room!==S.room.id){bb.nearStatus='Clique não calibrado';return;}
     if(!bb.random&&!bb.names.size){bb.nearStatus='Sem nicks';return;}
-    if(!bbCanvas()){bb.nearStatus='Canvas não encontrado';return;}
     let best=null,dist=Infinity;
     for(const [id,u] of S.floorObs.units){
       if(id===S.floorObs.me||u.type!==1||(!bb.random&&!bb.names.has(String(u.name||'').toLowerCase()))||Math.abs((u.z||0)-(me.z||0))>0.6)continue;
@@ -14744,9 +14757,15 @@
     bb.nearStatus='Próximo: '+(best.u.name||'avatar');
     const now=Date.now();
     if(now-bb.nearLast<10||(bb.nearTarget===best.id&&now-bb.nearLast<Math.max(300,bb.repeat)))return;
+    if(bbNativeSelect(best.id)){
+      bb.nearLast=now;bb.nearTarget=best.id;bb.nearClicks++;bb.nearStatus='Avatar selecionado pelo renderizador';return;
+    }
+    if(!BB_CAL.model||BB_CAL.room!==S.room.id){
+      bb.nearStatus='Renderizador inacessível; calibre o clique em 2 jogadores';return;
+    }
     const {h,field}=BB_CAL.model,value=field==='id'?best.id:best.u.userId;
-    if(!Number.isInteger(value))return;
-    send(h,w=>w.int(value));bb.nearLast=now;bb.nearTarget=best.id;bb.nearClicks++;bb.nearStatus='Clique enviado (sem confirmação)';
+    if(!Number.isInteger(value)){bb.nearStatus='Identificador do alvo indisponível';return;}
+    send(h,w=>w.int(value));bb.nearLast=now;bb.nearTarget=best.id;bb.nearClicks++;bb.nearStatus='Clique aprendido enviado (sem confirmação)';
   }
   const BB_INPUT={canvas:null,held:new Map(),testStatus:'',pointerTest:-Infinity,timing:null};
   function bbCanvas(){
@@ -14856,13 +14875,13 @@
     bb.targetName=S.floorObs.units.get(target)?.name||String(target);
     bb.status='Corpo alinhado'+(dist<=3?' · perto':'');
     const elapsed=now-bb.last;
-    if(elapsed<10||(bb.target===target&&elapsed<bb.repeat)){bbNearClick(me,bb,target);return;}
+    bbNearClick(me,bb,target);
+    if(elapsed<10||(bb.target===target&&elapsed<bb.repeat))return;
     const el=bbCanvas();
     if(!el){bb.status='Canvas não encontrado';return;}
     const sent=[];
     for(const k of bb.keys)if(bbPulse(el,k,bb.hold)){bb.shots++;sent.push(BB_KEYS[k].label);}
     if(sent.length){bb.target=target;bb.last=Date.now();bb.status=sent.join(' + ')+' simulado por '+bb.hold+' ms';}
-    bbNearClick(me,bb,target);
   }
   async function acLoop(gen) {
     while (AC.on && AC.gen === gen && Date.now() < AC.comecaEm) { // "começar depois de X s"
