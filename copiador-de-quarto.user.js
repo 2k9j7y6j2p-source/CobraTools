@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.70
+// @version      3.2.71
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.70';
+  const VERSION = '3.2.71';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -865,7 +865,11 @@
     [':copiar username','Social e conta','Copiar o visual de outra pessoa'],
     [':comandos','Extras','Mostrar este menu de comandos'],
     [':visuais','Extras','Abrir o menu de visuais'],
-    [':reload','Extras','Entrar novamente na sala atual'],
+    [':reload','Extras','Entrar novamente na sala atual pelo Nitro'],
+    [':roomid número','Extras','Entrar em um quarto pelo ID'],
+    [':regua','Construção','Abrir a régua para marcar A e B'],
+    [':marcara','Construção','Marcar o ponto A na sua posição'],
+    [':marcarb','Construção','Marcar o ponto B na sua posição'],
     [':versao','Extras','Mostrar a versão atual'],
     [':changelog','Extras','Abrir o histórico de novidades'],
     [':bug','Extras','Copiar diagnóstico para enviar ao suporte'],
@@ -881,14 +885,14 @@
     [':zoom número','Configurações','Ajustar zoom pelo cliente Nitro'],
     [':sign número','Avatar e visual','Mostrar uma placa pelo cliente Nitro'],
     [':idle','Avatar e visual','Ativar expressão de inatividade'],
-    [':hidemouse','Configurações','Ocultar cursor e destaque do piso'],
+    [':hidemouse','Configurações','Alternar o cursor sobre o jogo'],
     [':escondermouse','Configurações','Alias para ocultar mouse'],
-    [':bfps','Configurações','Mostrar ou ocultar o contador de FPS'],
-    [':bfps valor','Configurações','Definir os FPS do jogo'],
+    [':bfps','Configurações','Alternar FPS do jogo ou da tela'],
+    [':bfps valor','Configurações','Limitar FPS do renderizador (15, 20, 24, 30, 45 ou 60)'],
     [':bfps 0','Configurações','Ativar FPS ilimitados'],
-    [':bfps default','Configurações','Usar FPS ilimitados e animações a 60 FPS'],
+    [':bfps default','Configurações','Restaurar o limite original do jogo'],
     [':ping','Configurações','Mostrar ou ocultar o ping'],
-    [':pickarea','Mobis do quarto','Recolher mobis de uma área selecionada'],
+    [':pickarea','Mobis do quarto','Recolher seus mobis entre A e B da régua'],
     [':recolherarea','Mobis do quarto','Alias para recolher uma área'],
     [':enviarlogs','Configurações','Copiar registros de diagnóstico'],
     [':tele','Construção','Teletransportar o avatar em qualquer ponto'],
@@ -896,7 +900,7 @@
     [':soco username','Interação','Dar um soco em outro usuário'],
     [':setmax número','Gerenciamento do quarto','Alterar a capacidade da sala'],
     [':habbletname nome','Social e conta','Trocar o nome por outro disponível'],
-    [':random n1 n2','Comandos especiais','Sortear um número entre dois valores'],
+    [':random n1 n2','Comandos especiais','Sortear um inteiro localmente, sem enviar ao chat'],
     [':quickpoll pergunta','Comandos especiais','Criar uma enquete rápida'],
     [':ativar','Comandos especiais','Ativar todos os comandos na sala'],
     [':desativar','Comandos especiais','Desativar todos os comandos na sala'],
@@ -928,16 +932,16 @@
     [':up número','Construção','Definir a altura dos próximos mobis'],
     [':state número','Construção','Definir o estado dos próximos mobis'],
     [':spin número','Construção','Definir a rotação dos próximos mobis'],
-    [':mover','Construção','Abrir o menu de mover mobis'],
+    [':mover','Construção','Mover um mobi seu da régua A para B'],
     [':bmover','Construção','Alias para mover mobis'],
-    [':moverarea','Construção','Mover mobis de uma área'],
-    [':tile','Construção','Aplicar ação a todos os mobis de uma lajota'],
-    [':duplicar','Construção','Duplicar uma área usando o inventário'],
+    [':moverarea','Construção','Deslocar seus mobis entre A e B para uma área livre'],
+    [':tile','Construção','Recolher seus mobis de 1×1 da posição atual'],
+    [':duplicar','Construção','Salvar seus mobis entre A e B como projeto'],
     [':virar','Construção','Virar mobis da área para baixo ou restaurar'],
-    [':formas','Construção','Construir parede, caixa, pirâmide, cilindro, esfera ou domo'],
-    [':substituir','Construção','Abrir o substituidor de mobis'],
+    [':formas','Construção','Abrir gerador de estruturas do projeto'],
+    [':substituir','Construção','Trocar material 1×1 em uma cópia do projeto'],
     [':autofloor','Construção','Remover pisos vazios ou ocupados só por blocos'],
-    [':floor','Construção','Abrir o editor de piso'],
+    [':floor','Construção','Abrir o painel de planta do CobraTools'],
     [':floormax','Construção','Aplicar piso plano máximo (64 × 64) no seu quarto'],
     [':floormaxundo','Construção','Restaurar a planta guardada antes do :floormax'],
     [':pickall','Mobis do quarto','Recolher todos os mobis da sala'],
@@ -970,13 +974,160 @@
     ui.root.appendChild(panel);
     renderCommandCatalog();
   }
+  let catalogCursor=null;
+  function catalogMouse() {
+    if (catalogCursor) {
+      catalogCursor.canvas.removeAttribute('data-cobra-no-cursor');
+      catalogCursor.style.remove();
+      catalogCursor=null;
+      toast('Cursor restaurado.');
+      return;
+    }
+    const canvas=plwCanvas();
+    if (!canvas) throw Error('A tela do quarto ainda não está disponível.');
+    const style=document.createElement('style');
+    style.textContent='canvas[data-cobra-no-cursor]{cursor:none!important}';
+    document.head.appendChild(style);
+    canvas.setAttribute('data-cobra-no-cursor','');
+    catalogCursor={canvas,style};
+    toast('Cursor oculto no jogo. Repita :hidemouse para restaurar.');
+  }
+  let catalogAreaBusy = false;
+  function catalogAssistant(selector) {
+    ui.cntab = 'ajudante';
+    const view = ui.root.querySelector('.cnview');
+    if (view) view.dataset.cntab = ui.cntab;
+    ui.cnpanel.hidden = false;
+    ui.root.appendChild(ui.cnpanel);
+    renderCn();
+    ui.root.querySelector(selector)?.scrollIntoView({block:'center'});
+  }
+  function catalogAreaAllowed() {
+    return connected() && sessionIdentitySeen && S.liberado && !S.bloqueado && ['total','construcao'].includes(S.nivel) &&
+      S.room.id != null && S.me?.id > 0 && S.seen.floorList && S.room.heightmap && ownsRoom(roomInfoNow());
+  }
+  function catalogSelection(a,b) {
+    const inside = (x,y) => x >= Math.min(a.x,b.x) && x <= Math.max(a.x,b.x) &&
+      y >= Math.min(a.y,b.y) && y <= Math.max(a.y,b.y);
+    const list = [];
+    for (const o of S.floor.values()) {
+      if (!isMine(o) || !inside(o.x,o.y)) continue;
+      if (!S.furni.floor.has(o.spriteId)) throw Error('Aguarde os dados dos mobis.');
+      if (footprintOf(o.spriteId,o.x,o.y,o.rot).every(([x,y])=>inside(x,y))) list.push({...o});
+    }
+    if (!list.length) throw Error('Nenhum mobi seu inteiramente dentro da seleção.');
+    if (list.length > 100) throw Error('Selecione até 100 mobis por vez.');
+    return list.sort((x,y)=>y.z-x.z);
+  }
+  async function catalogArea(base) {
+    if (!catalogAreaAllowed()) throw Error('Use no seu quarto com a planta carregada.');
+    if (base === ':duplicar' && S.nivel !== 'total') throw Error('Projetos exigem VIP completo.');
+    const single = base === ':mover' || base === ':bmover';
+    const tile = base === ':tile';
+    const unit = tile && myUnit();
+    const {a,b} = tile ? {a:unit,b:unit} : cnRulerRead();
+    if (!a || !b) {
+      catalogAssistant('.cnr-card');
+      toast(tile ? 'Ande até a lajota desejada.' : 'Marque A e B com a régua e repita o comando.',true,6000);
+      return;
+    }
+    let list;
+    if (single) {
+      const source=furniUnder(a.x,a.y);
+      if (source.length!==1 || !isMine(source[0]) || !S.furni.floor.has(source[0].spriteId))
+        throw Error('Marque A em um único mobi seu sem pilha e B no destino livre.');
+      list=[{...source[0]}];
+    } else list=catalogSelection(a,b);
+    if (base === ':duplicar') {
+      const items = list.slice().reverse().map(o=>{
+        const {name,classname} = names('floor',o,o.spriteId);
+        return {name,classname,spriteId:o.spriteId,dx:o.x-Math.min(a.x,b.x),dy:o.y-Math.min(a.y,b.y),
+          rz:round(o.z-floorAt(o.x,o.y)),rot:o.rot,state:o.state||'',height:o.height};
+      });
+      buildSaveVariant({name:'Área'},a.x+','+a.y+' a '+b.x+','+b.y,{items,...buildDimensions({items})});
+      await action('cnAbrirConstrucoes');
+      return;
+    }
+    if (cobraOpsState().length || floorMaxBusy || BUILDS.rec) throw Error('Encerre as outras atividades antes de alterar a área.');
+    const moving = single || base === ':moverarea';
+    let dx=0,dy=0;
+    if (single) {
+      dx=b.x-a.x; dy=b.y-a.y;
+      if (!dx && !dy) throw Error('Marque dois pontos diferentes.');
+    } else if (moving) {
+      const input = W.prompt('Deslocamento X Y em blocos (exemplo: 3 -2)');
+      if (input == null) return;
+      if (!/^-?\d{1,3}\s+-?\d{1,3}$/.test(input.trim())) throw Error('Digite dois números inteiros separados por espaço.');
+      [dx,dy]=input.trim().split(/\s+/).map(Number);
+      if (!dx && !dy) throw Error('O deslocamento não pode ser zero.');
+    }
+    const validate = o=>{
+      const cur=S.floor.get(o.id);
+      if (!cur || !isMine(cur) || ['x','y','z','rot','spriteId'].some(k=>o[k]!==cur[k])) throw Error('A seleção mudou.');
+      for (const [x,y] of footprintOf(o.spriteId,o.x,o.y,o.rot)) {
+        const stack=furniUnder(x,y);
+        if (stack.some(it=>!isMine(it) || !list.some(item=>item.id===it.id))) throw Error('Há mobis fora da seleção na pilha.');
+        if (moving && (stack.length!==1 || isVoid(x+dx,y+dy) || furniUnder(x+dx,y+dy).length ||
+            floorAt(x,y)!==floorAt(x+dx,y+dy) || Math.abs(o.z-floorAt(o.x,o.y))>0.01))
+          throw Error('Use mobis no piso sem pilhas e um destino livre no mesmo nível, sem sobreposição.');
+      }
+    };
+    list.forEach(validate);
+    const verb=moving?'Mover '+dx+' em X e '+dy+' em Y':'Recolher para o inventário';
+    if (!W.confirm(verb+'? '+list.length+' mobi(s) seus entre ('+a.x+','+a.y+') e ('+b.x+','+b.y+'). Ações concluídas não serão desfeitas ao parar.')) return;
+    const ws=S.ws, room=S.room.id, user=S.me.id, gen=cobraStopGen;
+    let done=0;
+    catalogAreaBusy=true;
+    try {
+      cobraOpsRender();
+      for (const o of list) {
+        if (!catalogAreaAllowed() || S.ws!==ws || S.room.id!==room || S.me.id!==user || gen!==cobraStopGen ||
+            document.hidden || floorMaxBusy || cobraOpsState().some(n=>n!=='Área')) throw Error('Operação interrompida.');
+        validate(o);
+        if (moving) {
+          const result=await moveItem({kind:'floor',x:o.x+dx,y:o.y+dy,rot:o.rot},o.id,{placeTimeout:3500});
+          if (!result.data) throw Error('Movimento sem confirmação.');
+        } else {
+          const removed=waitFor(['floorRemove'],(_,id)=>id===o.id,3500);
+          send(OUT.PICKUP,w=>w.int(10).int(o.id));
+          if (!await removed) throw Error('Recolhimento sem confirmação.');
+        }
+        done++;
+        if (done<list.length) await sleep(350);
+      }
+      toast(done+' mobi(s) '+(moving?'movidos':'recolhidos')+'.');
+    } catch (e) { throw Error(done+'/'+list.length+' confirmados. '+e.message); }
+    finally { catalogAreaBusy=false; cobraOpsRender(); }
+  }
+  async function catalogProject(base) {
+    if (S.nivel!=='total') throw Error('Projetos exigem VIP completo.');
+    await action('cnAbrirConstrucoes');
+    const project=BUILDS.list.find(p=>p.id===BUILDS.sel);
+    if (!project) throw Error('Abra um projeto ou use :duplicar com os pontos A e B da régua.');
+    if (base===':formas') {
+      ui.root.querySelector('[data-o="bGenKind"]')?.scrollIntoView({block:'center'});
+      toast('Escolha o modelo e um material de 1×1. Gerar salva uma cópia.');
+      return;
+    }
+    const materials=[...new Map(project.items.filter(i=>S.furni.floor.has(i.spriteId)&&
+      footprintOf(i.spriteId,0,0,i.rot).length===1).map(i=>[i.spriteId,i])).values()];
+    if (materials.length<2) throw Error('Abra um projeto com dois tipos de mobi de 1×1.');
+    const answer=W.prompt('Substituir no projeto '+project.name+'. Digite origem e destino (exemplo: 1 2)\n'+
+      materials.map((m,i)=>(i+1)+' · '+m.name).join('\n'));
+    if (answer==null) return;
+    if (!/^\d+\s+\d+$/.test(answer.trim())) throw Error('Digite dois índices separados por espaço.');
+    const [from,to]=answer.trim().split(/\s+/).map(i=>materials[Number(i)-1]);
+    if (!from || !to || from===to) throw Error('Escolha dois materiais diferentes da lista.');
+    const items=project.items.map(i=>i.spriteId===from.spriteId?{...to,dx:i.dx,dy:i.dy,rz:i.rz,rot:i.rot}:i);
+    buildSaveVariant(project,'substituição',{items,...buildDimensions({items})});
+  }
   // Comandos confirmados no switch sendChat do cliente Nitro fornecido pelo proprietário.
-  const CATALOG_NATIVE = new Set([':print',':screenshot',':bcfloor',':furni',':chooser',':settings',':performance',':zoom',':sign',':idle',':pickall',':ejectall']);
+  const CATALOG_NATIVE = new Set([':reload',':roomid',':print',':screenshot',':bcfloor',':furni',':chooser',':settings',':performance',':zoom',':sign',':idle',':pickall',':ejectall']);
   let cobraCatalogBusy = false;
   function commandKind(cmd) {
     const base = String(cmd).trim().split(/\s+/)[0].toLowerCase();
     if (CATALOG_NATIVE.has(base)) return 'native';
-    if ([':pickarea',':recolherarea',':moverarea',':formas',':substituir'].includes(base)) return 'manual';
+    if ([':hidemouse',':escondermouse',':regua',':marcara',':marcarb',':pickarea',':recolherarea',':moverarea',':formas',':substituir',':duplicar',':tile',':random',':bfps'].includes(base)) return 'local';
     if ([':kikartodos',':comandos',':floor',':floormax',':floormaxundo',':bfloor',':wiredtool',':clonarwired',':mover',':bmover',':enviarlogs',':up',':state',':spin',':versao',':changelog',':bug'].includes(base)) return 'local';
     return 'hotel';
   }
@@ -995,7 +1146,7 @@
     box.querySelector('.cnbcount').textContent = `${found.length}/${COMMAND_CATALOG.length}`;
     box.querySelector('.cnblist').innerHTML = found.map(([cmd, category, desc]) =>
       `<div class="cnbcmd" data-cmd="${esc(cmd)}">
-        <code>${esc(cmd)}</code><span title="${esc(category)}">${esc(desc)} <small class="cb-command-kind" data-kind="${commandKind(cmd)}">${commandKind(cmd) === 'local' ? 'CobraTools' : commandKind(cmd) === 'native' ? 'Nitro nativo' : commandKind(cmd) === 'manual' ? 'Não integrado' : 'Hotel · não verificado'}</small></span>
+        <code>${esc(cmd)}</code><span title="${esc(category)}">${esc(desc)} <small class="cb-command-kind" data-kind="${commandKind(cmd)}">${commandKind(cmd) === 'local' ? 'CobraTools' : commandKind(cmd) === 'native' ? 'Nitro nativo' : 'Depende do hotel'}</small></span>
         <div class="cnbacts">${cmd === ':kikartodos' ? '<button class="danger" data-a="cnbRun">'+(cobraKickAllState ? '■ Parar expulsões' : 'Kikar todos')+'</button>' : '<button data-a="cnbCopy" title="Copiar comando">⧉</button><button data-a="cnbRun" title="Executar comando">▶</button>'}</div>
       </div>`).join('');
   }
@@ -1003,7 +1154,7 @@
     const text = String(cmd || '').trim();
     if (!text) return;
     if (!S.liberado || S.bloqueado || S.nivel === 'wired') { toast('Acesso ao catálogo de comandos indisponível.', true); return; }
-    if (!COMMAND_CATALOG.some(([cmd]) => cmd === text)) { toast('Comando não encontrado no catálogo', true); return; }
+    if (!/^:(?:bfps \d+|random -?\d+ -?\d+)$/.test(text) && !COMMAND_CATALOG.some(([cmd]) => cmd === text)) { toast('Comando não encontrado no catálogo', true); return; }
     let executable = text;
     const placeholders = [...new Set(executable.split(/\s+/).slice(1).filter((part) =>
       /^(username|número|nome|n1|n2|pergunta|valor)$/i.test(part)))];
@@ -1029,46 +1180,67 @@
     if (DESTRUCTIVE_COMMANDS.has(base) || [...DESTRUCTIVE_COMMANDS].some((x) => base === x.split(' ')[0])) {
       if (!W.confirm(`Executar ação ampla “${finalText}”? Esta operação pode apagar ou recolher muitos itens.`)) return;
     }
-    if (base === ':bcfloor' && S.nivel !== 'total') { toast('Esta ferramenta exige VIP completo', true); return; }
+    if ([':bcfloor',':floor',':bfloor',':floormax',':floormaxundo'].includes(base) && S.nivel !== 'total') { toast('Esta ferramenta exige VIP completo', true); return; }
     if (base === ':kikartodos') { try { await cobraKickAll(); } catch (e) { toast(e.message, true, 6000); } return; }
     if (base === ':comandos') { openCommandTab(); return; }
     if (base === ':enviarlogs' || base === ':bug') { await action('diag'); return; }
     if (base === ':versao') { toast('CobraTools v' + VERSION); return; }
     if (base === ':changelog') { W.open('https://cobratools.shardweb.app/#novidades', '_blank', 'noopener,noreferrer'); return; }
-    if (commandKind(base) === 'manual') { toast('Este comando não está integrado ao CobraTools. Consulte o recurso correspondente no hotel.', true, 5000); return; }
+    if (base === ':random') {
+      const [,lo,hi]=finalText.split(/\s+/).map(Number);
+      if (!Number.isSafeInteger(lo)||!Number.isSafeInteger(hi)||lo>hi||!Number.isSafeInteger(hi-lo+1)) {
+        toast('Informe dois inteiros em ordem crescente.',true);return;
+      }
+      toast('Sorteio local: '+(lo+Math.floor(Math.random()*(hi-lo+1))),false,6000);
+      return;
+    }
+    if (base === ':bfps') { catalogFps(finalText); return; }
     if (!connected()) { toast('Sem conexão com o jogo', true); return; }
     try {
       if (/^:(up|state|spin)(?:\s+(-?\d+(?:[.,]\d+)?))?$/.test(finalText)) {
         const m = /^:(up|state|spin)(?:\s+(-?\d+(?:[.,]\d+)?))?$/.exec(finalText);
         const tipo = m[1] === 'up' ? 'up' : m[1] === 'state' ? 'st' : 'sp';
         if (m[2] == null) cnDesliga(tipo, true);
-        else cnDigitou(tipo, m[2], true, true);
+        else {
+          const value=Number(m[2].replace(',','.'));
+          if (!Number.isFinite(value)||cnLimite(tipo,value)!==value)
+            throw Error(tipo==='sp'?'Use giro 0, 2, 4 ou 6.':tipo==='st'?'Use um estado inteiro de 0 a 99.':'Altura fora dos limites do construtor.');
+          cnDigitou(tipo, m[2], true, true);
+        }
         return;
       }
       if (base === ':floor') { await action('cnAbrirFloor'); return; }
       if (base === ':floormax' || base === ':floormaxundo') { await cobraFloorMax(base === ':floormaxundo'); return; }
       if (base === ':bfloor') { await action('map'); return; }
       if (base === ':wiredtool' || base === ':clonarwired') { await action('cnAbrirWired'); return; }
-      if (base === ':mover' || base === ':bmover') { plwTroca(); return; }
+      if (base === ':hidemouse' || base === ':escondermouse') { catalogMouse();return; }
+      if (base === ':regua') { catalogAssistant('.cnr-card'); return; }
+      if (base === ':marcara' || base === ':marcarb') { cnRulerSet(base.slice(-1)); catalogAssistant('.cnr-card'); return; }
+      if ([':mover',':bmover',':pickarea',':recolherarea',':tile',':moverarea',':duplicar'].includes(base)) { await catalogArea(base); return; }
+      if (base === ':formas' || base === ':substituir') { await catalogProject(base); return; }
       if (commandKind(base) === 'native') {
-        const nativeText = base === ':print' ? ':screenshot' : finalText;
+        const nativeText = base === ':print' ? ':screenshot' : base === ':reload' ? ':roomid '+S.room.id : finalText;
         await cobraCatalogNative(nativeText);
         toast('Comando entregue ao chat nativo: ' + nativeText + '. Confira a resposta do cliente.', false, 3500);
         return;
       }
-      if (await cnCreativeSend(finalText)) toast(`Enviado ao hotel: ${finalText} (aguarde a resposta)`, false, 2500);
+      if (commandKind(base) !== 'hotel') throw Error('Ação local indisponível.');
+      if (!W.confirm('O hotel pode não reconhecer este comando e exibi-lo no chat público. Enviar '+finalText+'?')) return;
+      await cobraCatalogNative(finalText, true);
+      toast('Entregue ao chat. Verifique a resposta do hotel.',false,3500);
     } catch (e) {
       toast(`Erro no comando: ${e.message}`, true);
     }
   }
   // Uma única submissão pelo input real; nunca envia pacote direto como fallback.
-  async function cobraCatalogNative(text) {
+  async function cobraCatalogNative(text, hotel = false) {
     if (cobraCatalogBusy || cobraOpsState().length || floorMaxBusy) throw new Error('Encerre as outras atividades antes de executar o comando.');
     if (!connected() || !sessionIdentitySeen || !S.me || S.room.id == null || !S.liberado || S.bloqueado || S.nivel === 'wired')
       throw new Error('Entre no quarto com a conta conectada.');
     const base = text.split(/\s+/)[0];
-    if (!CATALOG_NATIVE.has(base) || base === ':print') throw new Error('Comando nativo não reconhecido.');
+    if (hotel ? commandKind(base)!=='hotel' || !COMMAND_CATALOG.some(([cmd])=>cmd.split(' ')[0]===base) : !CATALOG_NATIVE.has(base) || base === ':print') throw new Error('Comando nativo não reconhecido.');
     if (base === ':bcfloor' && S.nivel !== 'total') throw new Error('Esta ferramenta exige VIP completo.');
+    if (base === ':roomid' && (!/^:roomid [1-9]\d*$/.test(text) || Number(text.slice(8))>2147483647)) throw Error('ID de quarto inválido.');
     if (base === ':zoom' || base === ':sign') {
       const match = /^:(?:zoom|sign) (\d+)$/.exec(text);
       if (!match || !Number.isSafeInteger(Number(match[1])) || (base === ':zoom' && Number(match[1]) < 1))
@@ -1701,7 +1873,7 @@
           Promise.resolve().then(()=>runCommandCatalog(':kikartodos')).catch(e=>toast(e.message,true));
           return undefined;
         }
-        if (chat && /^\s*:floormax(?:undo)?\s*$/i.test(chat)) {
+        if (chat && /^\s*:(?:floormax(?:undo)?|hidemouse|escondermouse|random -?\d+ -?\d+|regua|marcar[ab]|pickarea|recolherarea|tile|moverarea|duplicar|formas|substituir|[b]?mover|versao|bfloor|wiredtool|clonarwired|reload|print|bfps(?: \d+| default)?)\s*$/i.test(chat)) {
           Promise.resolve().then(() => runCommandCatalog(chat.trim().toLowerCase())).catch(e => toast(e.message, true));
           return undefined;
         }
@@ -8500,6 +8672,7 @@
     if(RR.on||RR.ligando||RR.comprando||RR.fila.length)items.push('Raros');
     if(cobraKickAllState)items.push('Expulsões do quarto');
     if(cobraEnablePairBusy)items.push('Efeitos 24 + 25');
+    if(catalogAreaBusy)items.push('Área');
     if(cobraCatalogBusy)items.push('Comando nativo');
     if(CNC.comprando||CNC.pendente!=null)items.push('Reposição de mobis');
     if(CNA.modo)items.push('Preencher área');
@@ -8890,7 +9063,7 @@
   function ctFpsApply(){
     if(CT_FPS.value==='default'){ctFpsRestore();ctFpsStatus('Modo normal: sem limite adicional do CobraTools.');return;}
     const ticker=ctFpsTicker();
-    if(!ticker){ctFpsRestore();ctFpsStatus('Renderizador não exposto. Se continuar assim, use :bfps '+CT_FPS.value+' no chat do jogo.');return;}
+    if(!ticker){ctFpsRestore();ctFpsStatus('Renderizador indisponível. Use :performance para consultar o limite.');return;}
     if(ticker!==CT_FPS.ticker){ctFpsRestore();CT_FPS.ticker=ticker;CT_FPS.original=ticker.maxFPS;}
     const fps=Number(CT_FPS.value);
     try{
@@ -8906,6 +9079,37 @@
     if(CT_FPS.timer!=null){clearInterval(CT_FPS.timer);CT_FPS.timer=null;}
     ctFpsApply();
     if(CT_FPS.value!=='default')CT_FPS.timer=setInterval(ctFpsApply,2000);
+  }
+  let catalogMeter=null;
+  function catalogFps(text) {
+    const value=text.split(/\s+/)[1];
+    if (!value && catalogMeter) { catalogMeter.remove();catalogMeter=null;return; }
+    if (value && !CT_FPS_VALUES.includes(value)) { toast('Escolha 0, 15, 20, 24, 30, 45, 60 ou default.',true);return; }
+    const ticker=ctFpsTicker();
+    if (value==='default') { ctFpsSet(value);toast('Limite padrão restaurado.');return; }
+    if (value && !ticker) { toast('O cliente não disponibilizou o renderizador. Use :performance para consultar o limite.',true);return; }
+    if (value) {
+      ctFpsSet(value);
+      toast(ctFpsEqual(ticker.maxFPS,Number(value))?(value==='0'?'Limite removido.':'Limite de '+value+' FPS.'):'O renderizador não aceitou esse limite.');
+      return;
+    }
+
+    const meter=document.createElement('div');
+    meter.style.cssText='position:fixed;top:8px;left:8px;z-index:2147483646;background:#102017;color:#a8f5b0;padding:4px 8px;border-radius:6px;pointer-events:none';
+    document.body.appendChild(meter);catalogMeter=meter;
+    let start=null, frames=0;
+    const update=now=>{
+      if (meter!==catalogMeter || !meter.isConnected) return;
+      if (start==null || now-start>2000) { start=now;frames=0; }
+      else frames++;
+      if (now-start>=500) {
+        const fps=ctFpsTicker()?.FPS;
+        meter.textContent=Number.isFinite(fps)?Math.round(fps)+' FPS · jogo':Math.round(frames*1000/(now-start))+' FPS · tela';
+        start=now;frames=0;
+      }
+      W.requestAnimationFrame(update);
+    };
+    W.requestAnimationFrame(update);
   }
   function ctFpsMount(root){
     CT_FPS.root=root;
@@ -9287,9 +9491,12 @@
             </div>
             <div class="cncard cnr-card">
               <div class="verdinho"><b>📏 Régua de construção</b></div>
-              <div class="dim">Meça dois pontos, diferenças de altura e pilhas. Só leitura, sem comandos.</div>
-              <div class="cnrow"><button data-a="cnRulerA">Marcar A onde estou</button><button data-a="cnRulerB">Marcar B onde estou</button><button data-a="cnRulerClear">Limpar</button><button data-a="cnRulerCopy">Copiar medidas</button></div>
+              <div class="dim">Marcar pontos não altera os mobis. Mover e recolher exigem confirmação.</div>
+              <div class="cnrow"><button data-a="cnRulerA">Marcar A onde estou</button><button data-a="cnRulerB">Marcar B onde estou</button><button data-a="cnRulerCoords">Digitar A e B</button><button data-a="cnRulerClear">Limpar</button><button data-a="cnRulerCopy">Copiar medidas</button></div>
               <div class="cnr-result"></div>
+              <div class="dim">Para mover um mobi, marque A na origem e B no destino. Para selecionar uma área, marque cantos opostos.</div>
+              <div class="cnrow"><button data-a="cnbRun" data-cmd=":mover">Mover A → B</button><button data-a="cnbRun" data-cmd=":moverarea">Mover área</button>
+                <button data-a="cnbRun" data-cmd=":duplicar">Salvar projeto</button><button data-a="cnbRun" data-cmd=":pickarea">Recolher área</button></div>
             </div>
             <div class="cncard cnwallfree">
               <label class="chk verdinho"><input type="checkbox" data-o="cnWallFree"> <b>🖼 Parede livre</b></label>
@@ -10331,6 +10538,7 @@
     check();
     const chat = cobraEnableChatInput();
     if (!chat || chat.value.trim()) throw new Error('O chat precisa estar aberto e vazio. Não vou substituir uma mensagem sua.');
+    if ((chat.maxLength>0 && command.length>chat.maxLength) || /[\r\n]/.test(command)) throw Error('Texto inválido ou longo demais para o chat.');
     chat.focus();
     floorMaxSetInput(chat, command);
     try {
@@ -10523,6 +10731,17 @@
     if (a === 'cnPrevZ') { npStudioZ(Number(el.dataset.d)*CN.upPasso); return; }
     if (a === 'cnPrevAlign') { npStudioAlign(el.dataset.d); return; }
     if(a==='cnRulerA'||a==='cnRulerB'){cnRulerSet(a==='cnRulerA'?'a':'b');return;}
+    if(a==='cnRulerCoords'){
+      if (S.room.id==null || roomProtected()) throw Error('Régua indisponível neste quarto.');
+      const input=W.prompt('Digite X Y de A e X Y de B, por exemplo 3 4 8 9');
+      if (input==null) return;
+      if (!/^\d{1,3}(?:\s+\d{1,3}){3}$/.test(input.trim())) throw Error('Informe quatro coordenadas inteiras.');
+      const [x,y,u,v]=input.trim().split(/\s+/).map(Number);
+      if (!cnRulerPoint(x,y)||!cnRulerPoint(u,v)) throw Error('Escolha dois pontos dentro do piso do quarto.');
+      Object.assign(CNR,{room:S.room.id,a:{x,y},b:{x:u,y:v}});
+      cnRulerRender();
+      return;
+    }
     if(a==='cnRulerClear'){CNR.a=CNR.b=null;cnRulerRender();return;}
     if(a==='cnRulerCopy'){if(await copy(JSON.stringify(cnRulerRead(),null,2)))toast('Medidas copiadas');return;}
     if (a === 'cnPrevReset') { npStudioReset(); return; }
@@ -10786,7 +11005,7 @@
       return;
     }
     if (a === 'cnHideMouse') {
-      if (await cnCreativeSend(':hidemouse')) toast('Comando de ocultar mouse enviado');
+      await runCommandCatalog(':hidemouse');
       return;
     }
     if (a === 'cnReload') { W.location.reload(); return; }
