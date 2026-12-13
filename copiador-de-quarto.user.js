@@ -6014,7 +6014,7 @@
       (node.matches(selector) || node.closest(selector) || node.querySelector(selector));
     floorTutorialObserver = new W.MutationObserver(records => {
       if (floorTutorialTimer !== null) return;
-      if (!records.some(r => relevant(r.target) || [...r.addedNodes].some(relevant))) return;
+      if (!records.some(r => r.target.nodeType === 1 && (r.target.matches(selector) || r.target.closest(selector)) || [...r.addedNodes].some(relevant))) return;
       floorTutorialTimer = setTimeout(() => { floorTutorialTimer = null; floorTutorialSync(); }, 40);
     });
     floorTutorialObserver.observe(document.body, {childList:true,subtree:true});
