@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.68
+// @version      3.2.69
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.68';
+  const VERSION = '3.2.69';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -871,8 +871,16 @@
     [':bug','Extras','Copiar diagnóstico para enviar ao suporte'],
     [':css','Extras','Abrir o editor de CSS personalizado'],
     [':bfloor','Construção','Copiar o código floor da sala atual'],
-    [':print','Construção','Capturar toda a sala e abrir o editor'],
-    [':screenshot','Construção','Alias para capturar toda a sala'],
+    [':print','Construção','Capturar imagem da sala (alias de :screenshot)'],
+    [':screenshot','Construção','Capturar imagem da sala pelo cliente Nitro'],
+    [':bcfloor','Construção','Abrir o editor de piso nativo do hotel'],
+    [':furni','Mobis do quarto','Abrir o seletor nativo de mobis'],
+    [':chooser','Gerenciamento do quarto','Abrir o seletor nativo de usuários'],
+    [':settings','Gerenciamento do quarto','Abrir configurações nativas do quarto'],
+    [':performance','Configurações','Mostrar informações do renderizador e FPS'],
+    [':zoom número','Configurações','Ajustar zoom pelo cliente Nitro'],
+    [':sign número','Avatar e visual','Mostrar uma placa pelo cliente Nitro'],
+    [':idle','Avatar e visual','Ativar expressão de inatividade'],
     [':hidemouse','Configurações','Ocultar cursor e destaque do piso'],
     [':escondermouse','Configurações','Alias para ocultar mouse'],
     [':bfps','Configurações','Mostrar ou ocultar o contador de FPS'],
@@ -962,9 +970,13 @@
     ui.root.appendChild(panel);
     renderCommandCatalog();
   }
+  // Comandos confirmados no switch sendChat do cliente Nitro fornecido pelo proprietário.
+  const CATALOG_NATIVE = new Set([':print',':screenshot',':bcfloor',':furni',':chooser',':settings',':performance',':zoom',':sign',':idle',':pickall',':ejectall']);
+  let cobraCatalogBusy = false;
   function commandKind(cmd) {
     const base = String(cmd).trim().split(/\s+/)[0].toLowerCase();
-    if ([':pickarea',':recolherarea',':moverarea',':formas',':substituir',':print',':screenshot'].includes(base)) return 'manual';
+    if (CATALOG_NATIVE.has(base)) return 'native';
+    if ([':pickarea',':recolherarea',':moverarea',':formas',':substituir'].includes(base)) return 'manual';
     if ([':kikartodos',':comandos',':floor',':floormax',':floormaxundo',':bfloor',':wiredtool',':clonarwired',':mover',':bmover',':enviarlogs',':up',':state',':spin',':versao',':changelog',':bug'].includes(base)) return 'local';
     return 'hotel';
   }
@@ -983,13 +995,14 @@
     box.querySelector('.cnbcount').textContent = `${found.length}/${COMMAND_CATALOG.length}`;
     box.querySelector('.cnblist').innerHTML = found.map(([cmd, category, desc]) =>
       `<div class="cnbcmd" data-cmd="${esc(cmd)}">
-        <code>${esc(cmd)}</code><span title="${esc(category)}">${esc(desc)} <small class="cb-command-kind" data-kind="${commandKind(cmd)}">${commandKind(cmd) === 'local' ? 'CobraTools' : commandKind(cmd) === 'manual' ? 'Não integrado' : 'Hotel'}</small></span>
+        <code>${esc(cmd)}</code><span title="${esc(category)}">${esc(desc)} <small class="cb-command-kind" data-kind="${commandKind(cmd)}">${commandKind(cmd) === 'local' ? 'CobraTools' : commandKind(cmd) === 'native' ? 'Nitro nativo' : commandKind(cmd) === 'manual' ? 'Não integrado' : 'Hotel · não verificado'}</small></span>
         <div class="cnbacts">${cmd === ':kikartodos' ? '<button class="danger" data-a="cnbRun">'+(cobraKickAllState ? '■ Parar expulsões' : 'Kikar todos')+'</button>' : '<button data-a="cnbCopy" title="Copiar comando">⧉</button><button data-a="cnbRun" title="Executar comando">▶</button>'}</div>
       </div>`).join('');
   }
   async function runCommandCatalog(cmd) {
     const text = String(cmd || '').trim();
     if (!text) return;
+    if (!S.liberado || S.bloqueado || S.nivel === 'wired') { toast('Acesso ao catálogo de comandos indisponível.', true); return; }
     if (!COMMAND_CATALOG.some(([cmd]) => cmd === text)) { toast('Comando não encontrado no catálogo', true); return; }
     let executable = text;
     const placeholders = [...new Set(executable.split(/\s+/).slice(1).filter((part) =>
@@ -1016,6 +1029,7 @@
     if (DESTRUCTIVE_COMMANDS.has(base) || [...DESTRUCTIVE_COMMANDS].some((x) => base === x.split(' ')[0])) {
       if (!W.confirm(`Executar ação ampla “${finalText}”? Esta operação pode apagar ou recolher muitos itens.`)) return;
     }
+    if (base === ':bcfloor' && S.nivel !== 'total') { toast('Esta ferramenta exige VIP completo', true); return; }
     if (base === ':kikartodos') { try { await cobraKickAll(); } catch (e) { toast(e.message, true, 6000); } return; }
     if (base === ':comandos') { openCommandTab(); return; }
     if (base === ':enviarlogs' || base === ':bug') { await action('diag'); return; }
@@ -1036,9 +1050,53 @@
       if (base === ':bfloor') { await action('map'); return; }
       if (base === ':wiredtool' || base === ':clonarwired') { await action('cnAbrirWired'); return; }
       if (base === ':mover' || base === ':bmover') { plwTroca(); return; }
+      if (commandKind(base) === 'native') {
+        const nativeText = base === ':print' ? ':screenshot' : finalText;
+        await cobraCatalogNative(nativeText);
+        toast('Comando entregue ao chat nativo: ' + nativeText + '. Confira a resposta do cliente.', false, 3500);
+        return;
+      }
       if (await cnCreativeSend(finalText)) toast(`Enviado ao hotel: ${finalText} (aguarde a resposta)`, false, 2500);
     } catch (e) {
       toast(`Erro no comando: ${e.message}`, true);
+    }
+  }
+  // Uma única submissão pelo input real; nunca envia pacote direto como fallback.
+  async function cobraCatalogNative(text) {
+    if (cobraCatalogBusy || cobraOpsState().length || floorMaxBusy) throw new Error('Encerre as outras atividades antes de executar o comando.');
+    if (!connected() || !sessionIdentitySeen || !S.me || S.room.id == null || !S.liberado || S.bloqueado || S.nivel === 'wired')
+      throw new Error('Entre no quarto com a conta conectada.');
+    const base = text.split(/\s+/)[0];
+    if (!CATALOG_NATIVE.has(base) || base === ':print') throw new Error('Comando nativo não reconhecido.');
+    if (base === ':bcfloor' && S.nivel !== 'total') throw new Error('Esta ferramenta exige VIP completo.');
+    if (base === ':zoom' || base === ':sign') {
+      const match = /^:(?:zoom|sign) (\d+)$/.exec(text);
+      if (!match || !Number.isSafeInteger(Number(match[1])) || (base === ':zoom' && Number(match[1]) < 1))
+        throw new Error('Informe um número inteiro válido.');
+    }
+    const socket = S.ws, account = S.me.id, room = S.room.id, generation = cobraStopGen;
+    const check = () => {
+      if (!connected() || !sessionIdentitySeen || !S.liberado || S.bloqueado || S.nivel === 'wired' ||
+          document.hidden || S.ws !== socket || !S.me || S.me.id !== account || S.room.id !== room ||
+          generation !== cobraStopGen || (S.mutedUntil || 0) > Date.now() || floorMaxBusy ||
+          cobraOpsState().some(name => name !== 'Comando nativo'))
+        throw new Error('Comando cancelado: sessão, chat ou atividade mudou.');
+      if (base === ':bcfloor' && S.nivel !== 'total') throw new Error('Acesso ao Floor alterado.');
+    };
+    cobraCatalogBusy = true;
+    cobraOpsRender();
+    try {
+      check();
+      let delay;
+      while ((delay = lastCommandAt + 900 - Date.now()) > 0) {
+        await sleep(Math.min(delay, 100));
+        check();
+      }
+      check();
+      await cobraEnableChatEnter(text, check);
+    } finally {
+      cobraCatalogBusy = false;
+      cobraOpsRender();
     }
   }
   // Moderação em lote pelo menu original, somente no próprio quarto.
@@ -8166,6 +8224,7 @@
     .cb-command-kind { display:inline-block; font-size:10px; font-weight:650; color:var(--cb-muted); border:1px solid var(--cb-line); border-radius:5px; padding:1px 5px; margin-left:3px; }
     .cb-command-kind[data-kind="local"] { color:var(--cb-accent); }
     .cb-command-kind[data-kind="manual"] { color:#f3cd83; }
+    .cb-command-kind[data-kind="native"] { color:var(--cb-accent); }
     .panel .cnbcmd { padding:8px 7px; border-bottom:1px solid var(--cb-line); }
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
@@ -8432,6 +8491,7 @@
     if(RR.on||RR.ligando||RR.comprando||RR.fila.length)items.push('Raros');
     if(cobraKickAllState)items.push('Expulsões do quarto');
     if(cobraEnablePairBusy)items.push('Efeitos 24 + 25');
+    if(cobraCatalogBusy)items.push('Comando nativo');
     if(CNC.comprando||CNC.pendente!=null)items.push('Reposição de mobis');
     if(CNA.modo)items.push('Preencher área');
     if(job&&!job.aborted||BUILDS.queue.length||BUILDS.pick)items.push('Construção / Wired');
