@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.2
+// @version      3.2.3
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.2
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.2
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.3
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.3
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.2';
+  const VERSION = '3.2.3';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1025,12 +1025,12 @@
     }
   }
   // Cobra Live: mostra apenas estados observados, sem pedir credenciais.
-  let entryCard = null, entryShadow = null, entryState = '', entryHide = null, entryStartedAt = 0;
+  let entryCard = null, entryShadow = null, entryState = '', entryHide = null, entryStartedAt = 0, entryIntroReady = false;
   function showWelcome() {
     try { showWelcomeCard(); } catch (e) { console.warn(TAG, 'Boas-vindas indisponíveis:', e.message); }
   }
   function showWelcomeCard() {
-    if (typeof document === 'undefined' || !document.body) return;
+    if (typeof document === 'undefined' || !document.body || !entryIntroReady) return;
     if (S.bloqueado) { if (entryCard) entryCard.hidden = true; return; }
     if (!entryCard) {
       entryStartedAt = Date.now();
@@ -1040,9 +1040,6 @@
       entryShadow = entryCard.attachShadow({mode:'closed'});
       entryShadow.innerHTML = '<style>:host{font-family:system-ui,sans-serif}.live{width:min(310px,calc(100vw - 36px));box-sizing:border-box;color:#edf9ef;background:linear-gradient(135deg,#203f2b,#101e16 72%);border:1px solid #4d8761;border-radius:17px;padding:14px;box-shadow:0 12px 36px #0007;animation:arrive .25s ease-out}.head{display:flex;align-items:center;gap:12px}.logo{font-size:25px;display:grid;place-items:center;width:45px;height:45px;border-radius:13px;background:#315b3c}.brand{font-size:16px;font-weight:800;letter-spacing:.1px}.version{font-size:11px;color:#b8d3c0}.title{font-size:14px;font-weight:750;margin:12px 0 3px}.message{font-size:12px;line-height:1.55;color:#c1d9c8;overflow-wrap:anywhere}.track{height:4px;background:#31543c;border-radius:8px;overflow:hidden;margin-top:12px}.track:after{content:"";display:block;width:40%;height:100%;background:#8af5a5;border-radius:8px;animation:travel 1.4s ease-in-out infinite}.live[data-state="ready"] .track:after{width:100%;animation:none}.live[data-state="wait"] .track:after,.live[data-state="offline"] .track:after{width:100%;background:#e2bf79;animation:none}.pill{display:inline-block;font-size:10px;font-weight:700;color:#e3fbe8;background:#2c5237;border-radius:6px;padding:3px 7px;margin-top:9px}.live[data-state="ready"] .pill{color:#ffe2a0}.live[data-state="offline"] .pill,.live[data-state="wait"] .pill{color:#f5d28f}@keyframes travel{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}@keyframes arrive{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.live,.track:after{animation:none}}</style><div class="live" role="status" aria-live="polite"><div class="head"><div class="logo" aria-hidden="true">🐍</div><div><div class="brand">CobraTools</div><div class="version"></div></div></div><div class="title"></div><div class="message"></div><div class="pill"></div><div class="track" aria-hidden="true"></div></div>';
       entryShadow.querySelector('.version').textContent = 'v' + VERSION + ' · Cobra Live';
-      const classicStyle=document.createElement('style');
-      classicStyle.textContent='.live{background:#e2e2e2;color:#222;border:2px solid #747474;border-radius:6px}.logo{background:#c9c9c9;border-radius:5px}.version,.message{color:#444}.pill,.live[data-state="ready"] .pill,.live[data-state="offline"] .pill,.live[data-state="wait"] .pill{background:#ccc;color:#333}.track{background:#bbb}.track:after,.live[data-state="wait"] .track:after,.live[data-state="offline"] .track:after{background:#666}';
-      entryShadow.appendChild(classicStyle);
       document.body.appendChild(entryCard);
       setTimeout(showWelcome, 18000);
     }
@@ -7641,7 +7638,7 @@
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 
-    /* Cobra Control 3.2.2 — cores por ferramenta */
+    /* Cobra Control 3.2.3 — cores por ferramenta */
     .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
@@ -7734,30 +7731,46 @@
     :host([data-cobra-theme="classic"]) progress { accent-color:#686868; }
     :host([data-cobra-theme="classic"]) .gamepanel .game-progress { accent-color:#686868; }
 
-    /* A cobra aparece, salta, cai com uma pequena compressão e revela o menu. */
-    .cobra-intro { position:fixed; left:50%; bottom:13vh; width:150px; height:132px; transform:translateX(-50%); pointer-events:none; z-index:2147483647; }
-    .cobra-intro[hidden] { display:none!important; }
-    .cobra-intro .snake { position:absolute; inset:0; width:150px; height:132px; transform-origin:50% 91%; animation:cobraJump 1.65s both; filter:drop-shadow(0 3px 0 #0004); }
-    .cobra-intro .shadow { position:absolute; bottom:4px; left:36px; width:78px; height:12px; border-radius:50%; background:#0005; animation:cobraShadow 1.65s both; }
-    .cobra-intro .impact { position:absolute; left:75px; bottom:6px; width:10px; height:10px; border:3px solid #eee; border-radius:50%; transform:translate(-50%,50%); opacity:0; animation:cobraImpact 1.65s both; }
-    @keyframes cobraJump {
-      0% { opacity:0; transform:translateY(25px) scale(.05,.05); }
-      16% { opacity:1; transform:translateY(0) scale(1.08,.88); }
-      26% { transform:translateY(4px) scale(1.15,.74); animation-timing-function:cubic-bezier(.15,.55,.3,1); }
-      55% { transform:translateY(-125px) rotate(-8deg) scale(.92,1.08); animation-timing-function:cubic-bezier(.55,.05,.9,.6); }
-      76% { transform:translateY(0) scale(1.22,.72); }
-      86% { transform:translateY(-14px) scale(.98,1.04); }
-      94% { opacity:1; transform:translateY(0) scale(1,1); }
-      100% { opacity:0; transform:translateY(0) scale(.96,.96); }
+    /* Cobra Awakening: identidade verde uniforme no tema padrão, sem alterar o hotel. */
+    :host([data-cobra-theme="cobra"]) .panel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
+    :host([data-cobra-theme="cobra"]) .panel .cncard { --card-accent:#8af5a5; }
+    :host([data-cobra-theme="cobra"]) .panel .cb-metrics>div { border-top-color:#8af5a5; }
+    :host([data-cobra-theme="cobra"]) .cd-row .cd-icon { color:#8af5a5; }
+    :host([data-cobra-theme="cobra"]) .panel.chatpanel {
+      --dc-bg:#172a1e; --dc-side:#132319; --dc-dark:#101e16; --dc-tx:#eff8f1; --dc-mute:#b0c9b8;
+      --dc-hov:#294d34; --dc-sel:#31583d; --dc-blu:#8af5a5; --dc-blu-tx:#102318; --dc-line:#345340; --dc-gold:#8af5a5;
     }
-    @keyframes cobraShadow { 0%{opacity:0;transform:scale(.3)} 24%{opacity:.7;transform:scale(1)} 55%{opacity:.25;transform:scale(.55)} 76%{opacity:.8;transform:scale(1.2)} 100%{opacity:0;transform:scale(1)} }
-    @keyframes cobraImpact { 0%,75%{opacity:0;transform:translate(-50%,50%) scale(.3)} 77%{opacity:.8} 94%,100%{opacity:0;transform:translate(-50%,50%) scale(15,3)} }
-    :host([data-cobra-intro="playing"]) :is(.cobra-launch,.cobra-dock,.fab,.panel) { opacity:0; pointer-events:none!important; }
-    :host([data-cobra-intro="landed"]) :is(.cobra-launch,.fab) { animation:cobraMenuReveal .24s ease-out; }
-    @keyframes cobraMenuReveal { from{opacity:0;translate:0 6px} to{opacity:1;translate:0 0} }
+    :host([data-cobra-theme="cobra"]) .panel.chatpanel :is(.chatin,.chatvoz,.pvbox,.pvpick.on,.pvcod) { background:#172a1e; border-color:#345340; color:#eff8f1; }
+    :host([data-cobra-theme="cobra"]) .panel.chatpanel .dcjoin { background:linear-gradient(#a7f5ba,#66b77d); color:#102318!important; }
+    :host([data-cobra-theme="cobra"]) :is(.negprev,.iapanel,.iabar) { background:#172a1e; border-color:#609e73; color:#eff8f1; }
+    :host([data-cobra-theme="cobra"]) :is(.fab:not(.fabvip),.cobra-launch) { background:linear-gradient(#315c3e,#193322); color:#c4ffd2; border-color:#609e73; }
+
+    /* Normal até a entrada: nem menus focáveis nem cliques invisíveis. Só o mascote fica acima do jogo. */
+    :host([data-cobra-intro="pending"]) :is(.cobra-launch,.cobra-dock,.fab,.panel,.negprev,.iapanel,.iabar,.toast),
+    :host([data-cobra-intro="playing"]) :is(.cobra-launch,.cobra-dock,.fab,.panel,.negprev,.iapanel,.iabar,.toast) { display:none!important; }
+    .cobra-intro { position:fixed; left:50%; bottom:10vh; width:150px; height:132px; transform:translateX(-50%); pointer-events:none; z-index:2147483647; }
+    .cobra-intro * { pointer-events:none!important; }
+    .cobra-intro[hidden] { display:none!important; }
+    .cobra-intro .snake { position:absolute; inset:0; width:150px; height:132px; transform-origin:50% 91%; animation:cobraJump 2.35s both; filter:drop-shadow(0 3px 0 #0004); }
+    .cobra-intro .shadow { position:absolute; bottom:4px; left:36px; width:78px; height:12px; border-radius:50%; background:#0005; animation:cobraShadow 2.35s both; }
+    .cobra-intro .impact { position:absolute; left:75px; bottom:6px; width:10px; height:10px; border:3px solid #8af5a5; border-radius:50%; transform:translate(-50%,50%); opacity:0; animation:cobraImpact 2.35s both; }
+    @keyframes cobraJump {
+      0% { opacity:1; transform:translateY(calc(10vh + 155px)) scale(.92,1.08); animation-timing-function:cubic-bezier(.15,.55,.3,1); }
+      16% { transform:translateY(0) scale(1.09,.88); }
+      27% { transform:translateY(6px) scale(1.18,.74); animation-timing-function:cubic-bezier(.14,.55,.26,1); }
+      54% { transform:translateY(calc(-1 * min(56vh, max(0px, calc(90vh - 150px))))) rotate(-12deg) scale(.93,1.09); animation-timing-function:cubic-bezier(.55,.05,.92,.6); }
+      87% { transform:translateY(0) scale(.92,1.12); }
+      92% { transform:translateY(4px) scale(1.25,.68); }
+      100% { opacity:1; transform:translateY(0) scale(1,1); }
+    }
+    @keyframes cobraShadow { 0%{opacity:0;transform:scale(.3)} 24%{opacity:.7;transform:scale(1)} 54%{opacity:.2;transform:scale(.45)} 88%{opacity:.8;transform:scale(1.2)} 100%{opacity:.55;transform:scale(1)} }
+    @keyframes cobraImpact { 0%,86%{opacity:0;transform:translate(-50%,50%) scale(.3)} 88%{opacity:.85} 100%{opacity:0;transform:translate(-50%,50%) scale(15,3)} }
+    :host([data-cobra-intro="landed"]) .cobra-launch { animation:cobraMenuReveal .4s ease-out; }
+    :host([data-cobra-intro="landed"]) .cobra-dock:not([hidden]) { animation:cobraMenuReveal .32s ease-out; }
+    @keyframes cobraMenuReveal { from{opacity:0;transform:translateY(8px);box-shadow:0 0 25px #8af5a5aa} to{opacity:1;transform:translateY(0)} }
     @media(prefers-reduced-motion:reduce) {
       .cobra-intro { display:none!important; }
-      :host([data-cobra-intro="playing"]) :is(.cobra-launch,.cobra-dock,.fab,.panel) { opacity:1; pointer-events:auto; }
+      :host([data-cobra-intro="landed"]) :is(.cobra-launch,.cobra-dock) { animation:none; }
     }
 `;
 
@@ -7773,15 +7786,33 @@
   function cobraIntro() {
     if(cobraIntroPlayed||!ui||!S.liberado||S.bloqueado||!connected()||!S.me||!S.me.name)return;
     cobraIntroPlayed=true;
-    if(document.hidden||(typeof W.matchMedia==='function'&&W.matchMedia('(prefers-reduced-motion: reduce)').matches))return;
-    const host=ui.host,root=ui.root,stage=document.createElement('div');
+    const host=ui.host,root=ui.root;
+    let stage=null,landed=false,timeout=null;
+    const land=()=>{
+      if(landed)return;landed=true;
+      if(timeout!=null)clearTimeout(timeout);
+      if(stage)stage.remove();
+      host.dataset.cobraIntro='landed';entryIntroReady=true;
+      // Apenas revela a interface: as permissões VIP continuam sendo as originais.
+      if(S.liberado&&!S.bloqueado&&connected()){
+        const launch=root.querySelector('.cobra-launch'),dock=root.querySelector('.cobra-dock');
+        if(!document.hidden&&launch&&dock&&dock.hidden&&host.dataset.cobraClean==='on')launch.click();
+        showWelcome();
+      }
+    };
+    if(document.hidden||(typeof W.matchMedia==='function'&&W.matchMedia('(prefers-reduced-motion: reduce)').matches)){land();return;}
+    // Primeiro deixa o hotel aparecer sem nenhum menu do CobraTools.
+    setTimeout(()=>{
+      if(!S.liberado||S.bloqueado||!connected()||document.hidden){land();return;}
+      try{
+        stage=document.createElement('div');
     stage.className='cobra-intro';stage.setAttribute('aria-hidden','true');
     stage.innerHTML='<div class="shadow"></div><div class="impact"></div><svg class="snake" viewBox="0 0 120 106" shape-rendering="crispEdges" aria-hidden="true"><path fill="#183929" d="M24 91V83H14V66H22V56H43V26H49V15H57V8H89V15H98V30H105V50H96V63H83V75H109V83H116V94H104V101H34V97Z"/><path fill="#2f7845" d="M31 91V83H22V68H29V64H51V27H58V18H86V25H94V36H98V48H88V60H75V81H102V87H108V93H36V91Z"/><path fill="#61ad59" d="M58 25H66V17H85V24H93V38H58Z M29 69H49V76H31Z M40 87H95V92H40Z"/><path fill="#d9d09b" d="M57 45H84V55H75V74H67V84H56V71H63V58H57Z"/><path fill="#f3f0d7" d="M62 29H74V40H62Z M83 29H94V40H83Z"/><path fill="#172019" d="M69 30H74V39H69Z M89 30H94V39H89Z M80 49H91V53H80Z"/><path fill="#e47776" d="M88 52H100V55H108V51H112V59H100V56H88Z"/><path fill="#3c864b" d="M35 83H50V88H35Z M92 86H104V90H92Z"/></svg>';
     host.dataset.cobraIntro='playing';root.appendChild(stage);
-    let landed=false;
-    const land=()=>{if(landed)return;landed=true;host.dataset.cobraIntro='landed';stage.remove();};
     stage.querySelector('.snake').addEventListener('animationend',land,{once:true});
-    setTimeout(land,1850); // fallback: nunca deixa o menu invisível se a animação for interrompida
+    timeout=setTimeout(land,2600); // fallback para animação interrompida
+      }catch(e){land();console.warn(TAG,'Intro indisponível:',e.message);}
+    },650);
   }
 
   function mountUI() {
@@ -7794,6 +7825,7 @@
     if (S.bloqueado) return;
     const host = document.createElement('div');
     host.id = 'copiador-de-quarto';
+    host.dataset.cobraIntro = 'pending';
     host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;';
     if (!S.liberado) host.style.display = 'none';
     const root = host.attachShadow({ mode: 'closed' });
@@ -8736,7 +8768,7 @@
       const key = 'copiadorDeQuarto.cleanDock.v1';
       const favKey = 'copiadorDeQuarto.cleanFavorites.v1';
       const densityKey = 'copiadorDeQuarto.cleanDensity.v1';
-      const themeKey = 'copiadorDeQuarto.studioTheme.v2'; // nova identidade cinza; demais preferências preservadas
+      const themeKey = 'copiadorDeQuarto.studioTheme.v3'; // verde padrão após a intro; demais preferências preservadas
       const displayKey = 'copiadorDeQuarto.studioDisplay.v1';
       const themes = new Set(['classic','cobra','graphite','ocean','violet','contrast']);
       // IDs estáveis: os favoritos não dependem de rótulos ou idioma.
@@ -8845,7 +8877,7 @@
         host.dataset.cobraDensity = next; density.value = next; store.set(densityKey, next);
       }
       function setTheme(value) {
-        const next = themes.has(value) ? value : 'classic';
+        const next = themes.has(value) ? value : 'cobra';
         host.dataset.cobraTheme = next; theme.value = next; store.set(themeKey, next);
       }
       function setDisplay(value) {
@@ -8874,7 +8906,7 @@
       search.addEventListener('input', sync);
       dock.querySelector('.cd-reset').addEventListener('click', () => {
         favorites = new Set(['build','wired']); store.set(favKey, [...favorites]);
-        mode(true); setDensity('comfort'); setTheme('classic'); setDisplay('normal'); search.value = ''; arrange(); sync();
+        mode(true); setDensity('comfort'); setTheme('cobra'); setDisplay('normal'); search.value = ''; arrange(); sync();
       });
       for (const type of ['keydown','keyup','keypress']) dock.addEventListener(type, e => {
         e.stopPropagation();
@@ -14898,7 +14930,7 @@
 
   function render() {
     if (!ui) return;
-    try { cobraIntro(); } catch (_) { ui.host.dataset.cobraIntro='landed'; }
+    try { cobraIntro(); } catch (_) { ui.host.dataset.cobraIntro='landed'; entryIntroReady=true; }
     const total = S.floor.size + S.wall.size;
     ui.root.querySelector('.n').textContent = String(total);
     ui.root.querySelector('.mkon').hidden = S.markMode !== 'game';
