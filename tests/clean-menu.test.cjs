@@ -1,0 +1,101 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { test } = require('node:test');
+const src = fs.readFileSync('copiador-de-quarto.user.js','utf8');
+const start = src.indexOf('    // Menu Clean:');
+const end = src.indexOf('    setTimeout(showWelcome',start);
+assert.ok(start >= 0 && end > start);
+const mount = new Function('document','root','host','ui','store','CN','AC','raroValorLigado','MutationObserver',src.slice(start,end));
+
+class El {
+  constructor(tag='div') { this.tagName=tag; this.children=[]; this.parentElement=null; this.dataset={}; this.style={}; this.attrs={}; this.listeners={}; this.hidden=false; this.disabled=false; this.value=''; this.textContent=''; this.checked=false; this.clicks=0; }
+  set innerHTML(html) {
+    // The test only needs elements queried by the isolated menu, not the game.
+    this.children=[];
+    for(const name of ['cd-items','cd-clean','cd-search','cd-density','cd-empty','cd-close','cd-reset']) {
+      assert.ok(html.includes('class="'+name+'"'),name);
+      const child=new El(); child.className=name; this.appendChild(child);
+    }
+  }
+  appendChild(child) {
+    if(child.parentElement) child.parentElement.children=child.parentElement.children.filter(x=>x!==child);
+    this.children.push(child); child.parentElement=this; return child;
+  }
+  append(...children) { children.forEach(x=>this.appendChild(x)); }
+  querySelector(sel) {
+    for(const child of this.children) {
+      if((child.className||'').split(' ').includes(sel.slice(1))) return child;
+      const match=child.querySelector(sel); if(match) return match;
+    }
+    return null;
+  }
+  setAttribute(k,v) {this.attrs[k]=String(v);}
+  addEventListener(type,fn) {(this.listeners[type] ||= []).push(fn);}
+  fire(type,params={}) { for(const fn of this.listeners[type]||[]) fn({target:this,stopPropagation(){},preventDefault(){},...params}); }
+  click() {this.clicks++;this.fire('click');}
+  focus() {}
+  contains(el){return this===el||this.children.some(c=>c.contains(el));}
+}
+function setup(saved={},hide=[]) {
+  const values={...saved}, root=new El(), host=new El(), ui={};
+  for(const name of ['fabcn','fabcnmode','fabw','fab','fabrr','fabrv','fabac','fabchat','cnpanel','cnmodepanel','wpanel','rrpanel','acpanel','chatpanel']) {
+    ui[name]=new El(); ui[name].hidden=hide.includes(name)||name.endsWith('panel');
+  }
+  let refresh=()=>{};
+  class Observer {constructor(fn){refresh=fn;} observe(){}}
+  const store={get:k=>values[k]??null,set:(k,v)=>{values[k]=v;}};
+  mount({createElement:tag=>new El(tag)},root,host,ui,store,{modo:false},{on:false},()=>true,Observer);
+  const dock=root.querySelector('.cobra-dock'), launcher=root.querySelector('.cobra-launch');
+  function rows(){return dock.querySelector('.cd-items').children.flatMap(g=>g.children.filter(x=>x.className==='cd-row'));}
+  function row(title){return rows().find(x=>x.children[0].querySelector('.cd-title').textContent===title);}
+  function search(value){const box=dock.querySelector('.cd-search');box.value=value;box.fire('input');}
+  launcher.click();
+  return {values,host,ui,dock,launcher,rows,row,search,refresh:()=>refresh()};
+}
+
+test('favoritos padrão, busca sem acentos e busca vazia',()=>{
+  const t=setup();
+  assert.equal(t.row('Wired').parentElement.children[0].textContent,'★ Favoritos');
+  t.search('construcao');
+  assert.equal(t.row('Ajudante de construção').hidden,false);
+  assert.equal(t.row('Chat').hidden,true);
+  t.search('inexistente');
+  assert.ok(t.rows().every(r=>r.hidden));
+  assert.equal(t.dock.querySelector('.cd-empty').hidden,false);
+  t.search('');
+  assert.ok(t.rows().every(r=>!r.hidden));
+});
+
+test('atalho favorito não concede acesso a ferramenta oculta',()=>{
+  const t=setup({'copiadorDeQuarto.cleanFavorites.v1':['rare','wired']},['fabrr','fabw']);
+  const rare=t.row('Comprar raros');
+  assert.equal(rare.hidden,true);
+  rare.children[0].click();
+  assert.equal(t.ui.fabrr.clicks,0);
+  assert.equal(t.row('Wired').hidden,true);
+  t.ui.fabrr.hidden=false; t.refresh();
+  assert.equal(rare.hidden,false);
+  rare.children[0].click();
+  assert.equal(t.ui.fabrr.clicks,1);
+});
+
+test('favoritos, densidade, modo clássico e restauração persistem',()=>{
+  const t=setup();
+  const chat=t.row('Chat');
+  chat.children[1].click();
+  assert.ok(t.values['copiadorDeQuarto.cleanFavorites.v1'].includes('chat'));
+  assert.equal(chat.parentElement.children[0].textContent,'★ Favoritos');
+  const density=t.dock.querySelector('.cd-density');density.value='compact';density.fire('change');
+  assert.equal(t.host.dataset.cobraDensity,'compact');
+  const compact=t.dock.querySelector('.cd-clean');compact.checked=false;compact.fire('change');
+  assert.equal(t.host.dataset.cobraClean,'off');
+  const next=setup(t.values);
+  assert.equal(next.host.dataset.cobraDensity,'compact');
+  assert.equal(next.host.dataset.cobraClean,'off');
+  assert.equal(next.row('Chat').children[1].attrs['aria-pressed'],'true');
+  next.dock.querySelector('.cd-reset').click();
+  assert.equal(next.host.dataset.cobraDensity,'comfort');
+  assert.equal(next.host.dataset.cobraClean,'on');
+  assert.deepEqual(next.values['copiadorDeQuarto.cleanFavorites.v1'],['build','wired']);
+});

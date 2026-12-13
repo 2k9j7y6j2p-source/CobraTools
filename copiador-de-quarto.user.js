@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.1.4
+// @version      3.1.5
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.4
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.4
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.5
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.1.5
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.1.4';
+  const VERSION = '3.1.5';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -7494,6 +7494,32 @@
     .panel .cncard .chk { padding: 3px 0; line-height: 1.5; }
     .panel .x { min-width: 28px; min-height: 27px; }
     @media (max-height: 480px) { .cobra-dock { bottom: 53px; right: 65px; width: min(260px, calc(100vw - 80px)); max-height: calc(100vh - 65px); } }
+
+    /* Cobra Personal 3.1.5 — favoritos, busca e densidade visual */
+    .cobra-dock { width:min(320px,calc(100vw - 24px)); }
+    .cd-search { width:100%; min-height:36px; border:1px solid #345340; border-radius:9px; background:#0b1710; color:#eff8f1; padding:7px 10px; }
+    .cd-search::placeholder { color:#91ac99; }
+    .cd-group { margin:0; }
+    .cd-row { display:flex; align-items:center; gap:2px; }
+    .cd-row .cobra-dock-item { min-width:0; flex:1; }
+    .cd-fav { flex:none; width:30px; min-height:30px; color:#91ac99; font-size:17px; border-radius:7px; }
+    .cd-fav:hover { background:#294d34; color:#ffe2a0; }
+    .cd-fav[aria-pressed="true"] { color:#f5ce78; }
+    .cd-empty { padding:18px 5px; text-align:center; font-size:12px; color:#b0c9b8; }
+    .cobra-dock .cd-settings { margin:0; padding:0; border:0; }
+    .cd-settings summary { cursor:pointer; padding:5px 3px; color:#d7e9da; font-weight:650; }
+    .cd-settings select { max-width:142px; min-height:30px; }
+    .cd-settings .cd-density-label { justify-content:space-between; }
+    .cd-reset { color:#a7dcb6; text-decoration:underline; padding:6px 3px; font-size:11px; }
+    .cobra-dock .cd-state { white-space:nowrap; }
+    :host([data-cobra-density="compact"]) .cobra-dock-item { min-height:30px; padding:4px 8px; }
+    :host([data-cobra-density="compact"]) .cobra-dock-label { padding-top:6px; }
+    :host([data-cobra-density="compact"]) .panel .cncard { padding:7px 10px; margin-bottom:2px; }
+    :host([data-cobra-density="compact"]) .panel .actions { gap:4px; padding-top:5px; padding-bottom:5px; }
+    :host([data-cobra-density="compact"]) .panel .actions button { min-height:27px; padding:3px 8px; }
+    :host([data-cobra-density="compact"]) .panel .cnrow { gap:4px; }
+    :host([data-cobra-density="compact"]) .panel .cncard .chk { padding:1px 0; }
+    @media (max-height:480px) { .cobra-dock { width:min(290px,calc(100vw - 80px)); } }
 `;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -8407,6 +8433,24 @@
     // Menu Clean: usa os botões reais; não duplica ações nem altera a autorização.
     (() => {
       const key = 'copiadorDeQuarto.cleanDock.v1';
+      const favKey = 'copiadorDeQuarto.cleanFavorites.v1';
+      const densityKey = 'copiadorDeQuarto.cleanDensity.v1';
+      // IDs estáveis: os favoritos não dependem de rótulos ou idioma.
+      const sources = [
+        ['build', 'Construção', ui.fabcn, '🧰', 'Ajudante de construção', ui.cnpanel],
+        ['mode', 'Construção', ui.fabcnmode, '🧱', 'Modo construtor', ui.cnmodepanel],
+        ['wired', 'Construção', ui.fabw, '⚡', 'Wired', ui.wpanel],
+        ['vip', 'Ferramentas', ui.fab, '👑', 'Quartos / VIP', null],
+        ['rare', 'Ferramentas', ui.fabrr, '💎', 'Comprar raros', ui.rrpanel],
+        ['value', 'Ferramentas', ui.fabrv, '💎', 'Valor do raro', null],
+        ['click', 'Ferramentas', ui.fabac, '🖱', 'Autoclick', ui.acpanel],
+        ['chat', 'Comunidade', ui.fabchat, '💬', 'Chat', ui.chatpanel]
+      ];
+      const saved = store.get(favKey);
+      const known = new Set(sources.map(x => x[0]));
+      let favorites = new Set((Array.isArray(saved) ? saved : ['build','wired']).filter(id => known.has(id)));
+      const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      const available = source => !!source && !source.hidden && source.style.display !== 'none';
       const launch = document.createElement('button');
       launch.className = 'cobra-launch';
       launch.type = 'button';
@@ -8419,78 +8463,108 @@
       dock.hidden = true;
       dock.setAttribute('role', 'region');
       dock.setAttribute('aria-label', 'Ferramentas CobraTools');
-      dock.innerHTML = '<div class="cobra-dock-head"><strong>🐍 CobraTools</strong><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><div class="cd-items"></div><div class="cobra-dock-footer"><label><input type="checkbox" class="cd-clean"> Menu compacto</label><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
+      dock.innerHTML = '<div class="cobra-dock-head"><strong>🐍 CobraTools</strong><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
       const items = dock.querySelector('.cd-items');
       const check = dock.querySelector('.cd-clean');
-      const sources = [
-        ['Construção', ui.fabcn, '🧰', 'Ajudante de construção', ui.cnpanel],
-        ['Construção', ui.fabcnmode, '🧱', 'Modo construtor', ui.cnmodepanel],
-        ['Construção', ui.fabw, '⚡', 'Wired', ui.wpanel],
-        ['Ferramentas', ui.fab, '👑', 'Quartos / VIP', null],
-        ['Ferramentas', ui.fabrr, '💎', 'Comprar raros', ui.rrpanel],
-        ['Ferramentas', ui.fabrv, '💎', 'Valor do raro', null],
-        ['Ferramentas', ui.fabac, '🖱', 'Autoclick', ui.acpanel],
-        ['Comunidade', ui.fabchat, '💬', 'Chat', ui.chatpanel]
-      ];
+      const search = dock.querySelector('.cd-search');
+      const density = dock.querySelector('.cd-density');
+      const empty = dock.querySelector('.cd-empty');
+      const groups = new Map();
+      for (const section of ['Favoritos','Construção','Ferramentas','Comunidade']) {
+        const group = document.createElement('section');
+        group.className = 'cd-group';
+        const heading = document.createElement('div');
+        heading.className = 'cobra-dock-label';
+        heading.textContent = section === 'Favoritos' ? '★ Favoritos' : section;
+        group.appendChild(heading); items.appendChild(group); groups.set(section, group);
+      }
       const links = [];
-      let prev = '', heading;
-      for (const [section, source, icon, title, panel] of sources) {
+      for (const [id, section, source, icon, title, panel] of sources) {
         if (!source) continue;
-        if (section !== prev) {
-          prev = section;
-          heading = document.createElement('div');
-          heading.className = 'cobra-dock-label';
-          heading.textContent = section;
-          items.appendChild(heading);
-        }
+        const row = document.createElement('div'); row.className = 'cd-row';
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'cobra-dock-item';
         const glyph = document.createElement('span'); glyph.className = 'cd-icon'; glyph.textContent = icon; glyph.setAttribute('aria-hidden', 'true');
         const label = document.createElement('span'); label.className = 'cd-title'; label.textContent = title;
         const state = document.createElement('span'); state.className = 'cd-state';
-        button.append(glyph, label, state); items.appendChild(button);
-        links.push({ source, button, state, panel, heading });
+        const star = document.createElement('button'); star.type = 'button'; star.className = 'cd-fav';
+        button.append(glyph, label, state); row.append(button, star);
+        links.push({id, section, source, title, row, button, star, state, panel});
+        star.addEventListener('click', () => {
+          if (!available(source) || source.disabled) return;
+          if (favorites.has(id)) favorites.delete(id); else favorites.add(id);
+          store.set(favKey, [...favorites]);
+          arrange(); sync(); star.focus();
+        });
         button.addEventListener('click', () => {
-          if (source.hidden || source.disabled || source.style.display === 'none') return;
+          if (!available(source) || source.disabled) return;
           close(false);
           source.__arrastou = false;
           source.click();
         });
       }
-      function sync() {
-        for (const {source, button, state, panel} of links) {
-          button.hidden = source.hidden || source.style.display === 'none';
-          button.disabled = source.disabled;
-          const on = source === ui.fabcnmode ? CN.modo : source === ui.fabrv ? raroValorLigado() : source === ui.fabac ? AC.on : false;
-          state.textContent = source === ui.fabcnmode || source === ui.fabrv || source === ui.fabac
-            ? (on ? 'Ligado' : 'Desligado') : panel && !panel.hidden ? 'Aberto' : '';
+      function arrange() {
+        for (const {id, section, row, star, title} of links) {
+          const pinned = favorites.has(id);
+          groups.get(pinned ? 'Favoritos' : section).appendChild(row);
+          star.textContent = pinned ? '★' : '☆';
+          const label = (pinned ? 'Remover dos favoritos: ' : 'Adicionar aos favoritos: ') + title;
+          star.title = label; star.setAttribute('aria-label', label);
+          star.setAttribute('aria-pressed', String(pinned));
         }
-        for (const {heading} of links) heading.hidden = !links.some(x => x.heading === heading && !x.button.hidden);
+      }
+      function sync() {
+        const terms = normalize(search.value).split(/\s+/).filter(Boolean);
+        for (const {source, title, section, row, button, star, state, panel} of links) {
+          const haystack = normalize(title + ' ' + section);
+          row.hidden = !available(source) || !terms.every(term => haystack.includes(term));
+          button.disabled = source.disabled; star.disabled = source.disabled;
+          const on = source === ui.fabcnmode ? CN.modo : source === ui.fabrv ? raroValorLigado() : source === ui.fabac ? AC.on : false;
+          const current = source === ui.fabcnmode || source === ui.fabrv || source === ui.fabac
+            ? (on ? 'Ligado' : 'Desligado') : panel && !panel.hidden ? 'Aberto' : '';
+          if (state.textContent !== current) state.textContent = current;
+        }
+        for (const group of groups.values()) group.hidden = !links.some(x => x.row.parentElement === group && !x.row.hidden);
+        empty.hidden = links.some(x => !x.row.hidden);
       }
       function mode(value) {
         host.dataset.cobraClean = value ? 'on' : 'off';
         check.checked = value;
         store.set(key, value);
       }
+      function setDensity(value) {
+        const next = value === 'compact' ? 'compact' : 'comfort';
+        host.dataset.cobraDensity = next; density.value = next; store.set(densityKey, next);
+      }
       function close(focus) {
         dock.hidden = true; launch.setAttribute('aria-expanded', 'false');
         if (focus) launch.focus();
       }
+      function updateLaunch() {
+        const title = AC.on ? '🐍 CobraTools · Autoclick ligado' : '🐍 CobraTools';
+        if (launch.textContent !== title) launch.textContent = title;
+      }
       root.append(launch, dock);
-      // A opção é reversível; as posições guardadas dos atalhos clássicos são preservadas.
-      mode(store.get(key) !== false);
+      arrange(); mode(store.get(key) !== false); setDensity(store.get(densityKey)); updateLaunch();
       launch.addEventListener('click', () => {
         if (!dock.hidden) return close(false);
-        sync(); root.appendChild(dock); dock.hidden = false; launch.setAttribute('aria-expanded', 'true');
+        search.value = ''; sync(); root.appendChild(dock); dock.hidden = false; launch.setAttribute('aria-expanded', 'true');
       });
       dock.querySelector('.cd-close').addEventListener('click', () => close(true));
       check.addEventListener('change', () => mode(check.checked));
-      dock.addEventListener('keydown', e => {
-        if (e.key === 'Escape') { e.stopPropagation(); close(true); }
+      density.addEventListener('change', () => setDensity(density.value));
+      search.addEventListener('input', sync);
+      dock.querySelector('.cd-reset').addEventListener('click', () => {
+        favorites = new Set(['build','wired']); store.set(favKey, [...favorites]);
+        mode(true); setDensity('comfort'); search.value = ''; arrange(); sync();
       });
-      // Revalida a visibilidade e os estados sempre que os controles originais mudarem.
-      const observer = new MutationObserver(() => { launch.textContent = AC.on ? '🐍 CobraTools · Autoclick ligado' : '🐍 CobraTools'; if (!dock.hidden) sync(); });
+      for (const type of ['keydown','keyup','keypress']) dock.addEventListener(type, e => {
+        e.stopPropagation();
+        if (type === 'keydown' && e.key === 'Escape') { e.preventDefault(); close(true); }
+      });
+      // Revalida visibilidade dos atalhos originais, inclusive favoritos, após alterações de acesso.
+      const observer = new MutationObserver(() => { updateLaunch(); if (!dock.hidden) sync(); });
       for (const {source, panel} of links) {
         observer.observe(source, {attributes:true, attributeFilter:['hidden','disabled','style','class'], childList:true, characterData:true, subtree:true});
         if (panel) observer.observe(panel, {attributes:true, attributeFilter:['hidden']});
