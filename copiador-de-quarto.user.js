@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.36
+// @version      3.2.37
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.36';
+  const VERSION = '3.2.37';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -14521,7 +14521,7 @@
     r.querySelector('.ac-radar').hidden = !dv;
     r.querySelector('.ac-bang').hidden = modo !== 'bang';
     r.querySelector('.bbcalstatus').textContent = BB_CAL.status;
-    r.querySelector('.bbdiag').textContent = AC.bb ? `Avatares: ${AC.bb.seen||0} · alinhados: ${AC.bb.aligned||0}\nCorpo: ${AC.bb.direction??'—'} · cabeça: ${AC.bb.headDirection??'—'} · alvo: ${AC.bb.targetName||'—'}\nPrevisão: ${AC.bb.prediction||'—'} · giros: ${AC.bb.turns||0}\nCtrl: ${AC.bb.status} · cliques: ${AC.bb.nearStatus||'—'}` : 'Inicie o Bang Bang para verificar.';
+    r.querySelector('.bbdiag').textContent = AC.bb ? `Avatares: ${AC.bb.seen||0} · alinhados: ${AC.bb.aligned||0}\nCorpo: ${AC.bb.direction??'—'} · mira: ${AC.bb.desiredDirection??'—'} · alvo: ${AC.bb.targetName||'—'}\nDisparo: ${AC.bb.fireAllowed?'AUTORIZADO':'BLOQUEADO'}\nPrevisão: ${AC.bb.prediction||'—'} · giros: ${AC.bb.turns||0}\nCtrl: ${AC.bb.status} · cliques: ${AC.bb.nearStatus||'—'}` : 'Inicie o Bang Bang para verificar.';
     r.querySelector('.bbteststatus').textContent = BB_INPUT.testStatus;
     r.querySelector('[data-a="bbTestCtrl"]').disabled=AC.on;
     r.querySelector('[data-a="bbCal"]').disabled = AC.on;
@@ -14662,6 +14662,7 @@
     return {dir,d,x:p.x,y:p.y,diagonal:dir%2===1,exact};
   }
   function bbBodyAligned(me,dir){return !!(me&&me.bodySeq>0&&me.dir===dir);}
+  function bbCanFire(me,ray,pending){return !!(ray&&bbBodyAligned(me,ray.dir)&&(!pending||(me.bodySeq>pending.seq&&ray.dir===pending.dir)));}
   function bbPredict(u,now){
     if(now-u.t>350)return null;
     const m=/\bmv\s+(-?\d+),(-?\d+),(-?[\d.]+)/.exec(u.st||'');
@@ -14742,16 +14743,16 @@
     }
     return false;
   }
-  function bbNearClick(me,bb,confirmedId){
+  function bbNearClick(me,bb,selectedId){
     if(!bb.near){bb.nearStatus='Desativado';return;}
-    if(confirmedId==null){bb.nearStatus='Aguardando giro completo e linha reta';return;}
+    if(selectedId==null){bb.nearTarget=null;bb.nearStatus='Nenhum alvo próximo';return;}
     if(!bb.random&&!bb.names.size){bb.nearStatus='Sem nicks';return;}
     let best=null,dist=Infinity;
     for(const [id,u] of S.floorObs.units){
       if(id===S.floorObs.me||u.type!==1||(!bb.random&&!bb.names.has(String(u.name||'').toLowerCase()))||Math.abs((u.z||0)-(me.z||0))>0.6)continue;
-      if(id!==confirmedId)continue;
-      const ray=bbRay(me,u,(S.room.heightmap||'').split(/\r\n?|\n/));
-      if(ray&&bbBodyAligned(me,ray.dir)&&ray.d<=bb.range&&ray.d<dist){best={id,u};dist=ray.d;}
+      if(id!==selectedId)continue;
+      const d=Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y));
+      if(d>0&&d<=bb.range&&d<dist){best={id,u};dist=d;}
     }
     if(!best){bb.nearTarget=null;bb.nearStatus='Nenhum jogador próximo';return;}
     bb.nearStatus='Próximo: '+(best.u.name||'avatar');
@@ -14831,51 +14832,50 @@
     if(!AC.on||AC.modo!=='bang'||!AC.bb||Date.now()<AC.comecaEm||document.hidden||S.room.id!==AC.room||!S.liberado||S.bloqueado||!connected())return;
     const me=S.floorObs.units.get(S.floorObs.me),bb=AC.bb;
     bb.seen=[...S.floorObs.units].filter(([id,u])=>id!==S.floorObs.me&&u.type===1).length;
-    bb.aligned=0;bb.direction=me?.dir;bb.headDirection=me?.headDir;bb.targetName='';
-    if(!me){bb.status='Avatar próprio não identificado';return;}
-    if(bbTyping()){bb.status='Campo de texto em foco';return;}
-    if(!Number.isInteger(me.dir)||!BB_DIRS[me.dir]){bb.status='Direção não recebida';bbNearClick(me,bb);return;}
+    bb.aligned=0;bb.direction=me?.dir;bb.headDirection=me?.headDir;bb.targetName='';bb.desiredDirection=null;bb.fireAllowed=false;
+    if(!me||bbTyping()){bbReleaseAll();bb.status=!me?'Avatar próprio não identificado':'Campo de texto em foco';return;}
     if(bb.turnPending&&me.bodySeq>bb.turnPending.seq&&me.dir===bb.turnPending.dir)bb.turnPending=null;
     const rows=(S.room.heightmap||'').split(/\r\n?|\n/),now=Date.now();
-    let target=null,dist=Infinity,aimCandidate=null,bestScore=Infinity;
+    let choice=null,score=Infinity;
     bb.prediction='—';
     for(const [id,u] of S.floorObs.units){
-      if(id===S.floorObs.me||u.type!==1||Math.abs((u.z||0)-(me.z||0))>0.6)continue;
-      if(!bb.random&&!bb.names.has(String(u.name||'').toLowerCase()))continue;
+      if(id===S.floorObs.me||u.type!==1||Math.abs((u.z||0)-(me.z||0))>.6||(!bb.random&&!bb.names.has(String(u.name||'').toLowerCase())))continue;
+      const d=Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y));
+      if(!d||d>15)continue;
       const ray=bbRay(me,u,rows),p=bbPredict(u,now),pred=p&&bbRay(me,p,rows);
-      if(ray&&bbBodyAligned(me,ray.dir)&&(!bb.turnPending||(me.bodySeq>bb.turnPending.seq&&ray.dir===bb.turnPending.dir))){bb.aligned++;if(ray.d<dist){target=id;dist=ray.d;}}
-      // Close avatars first. Predict diagonal crossings only if no current close ray.
-      const candidate=ray||pred;
-      if(!candidate)continue;
-      const score=(candidate.d<=3?0:100)+candidate.d+(ray?0:0.25);
-      if(score<bestScore){bestScore=score;aimCandidate={id,u,ray:candidate,predicted:!ray,source:p?.source};}
+      if(bbCanFire(me,ray,bb.turnPending))bb.aligned++;
+      if(d>3&&!ray&&!pred)continue;
+      const rank=(d<=3?0:100)+d+(ray?0:.25)+(bb.nearTarget===id?-.1:0);
+      if(rank<score){score=rank;choice={id,u,d,ray,pred,p};}
     }
-    if(target==null||(bb.aim&&aimCandidate&&aimCandidate.ray.d<=3&&dist>3)){
-      bb.target=null;
-      if(bb.aim&&aimCandidate){
-        const {id,u,ray,predicted,source}=aimCandidate;
-        const key=id+':'+ray.dir;
-        bb.targetName=u.name||String(id);
-        bb.prediction=predicted?source:'posição atual';
-        bb.status='Girando '+(ray.diagonal?'na diagonal':'na direção '+ray.dir)+' · aguardando direção do corpo';
-        bb.nearStatus='Bloqueado até giro completo';
-        // Keep ordinary mouse clicks from undoing the turn while tracking.
-        bb.aimUntil=now+150;
-        if(now-bb.aimLast>=50&&(key!==bb.aimKey||now-bb.aimLast>=180)&&me.dir!==ray.dir){
-          // Look at the exact aligned tile; wait for a fresh body direction update.
-          bb.turnPending={dir:ray.dir,seq:me.bodySeq||0};
-          send(OUT.LOOK,w=>w.int(ray.x).int(ray.y));
+    if(!choice){
+      bbReleaseAll();bb.target=null;bb.turnPending=null;bb.aimUntil=0;bb.status='Nenhum alvo';bbNearClick(me,bb);return;
+    }
+    const {id:target,u,d:dist,ray,pred,p}=choice;
+    bb.targetName=u.name||String(target);
+    const desired=ray||pred;
+    bb.desiredDirection=desired?.dir??null;
+    bb.prediction=ray?'posição atual':pred?p?.source:'fora da linha reta';
+    // Selection tracks nearby avatars independently of the direction of our body.
+    bbNearClick(me,bb,target);
+    // A predicted or approximate position may guide the turn, never the shot.
+    if(!bbCanFire(me,ray,bb.turnPending)){
+      bbReleaseAll();bb.target=null;
+      bb.status=desired?'Corpo não confirmado na direção '+desired.dir:'Alvo fora da linha reta';
+      bb.aimUntil=now+100;
+      if(bb.aim&&desired&&me.dir!==desired.dir){
+        const key=target+':'+desired.dir;
+        if(now-bb.aimLast>=50&&(key!==bb.aimKey||now-bb.aimLast>=180)){
+          bb.turnPending={dir:desired.dir,seq:me.bodySeq||0};
+          send(OUT.LOOK,w=>w.int(desired.x).int(desired.y));
           bb.aimLast=now;bb.aimKey=key;bb.turns++;
         }
-      }else{bb.status='Aguardando linha reta';bb.aimUntil=0;bb.turnPending=null;bbNearClick(me,bb);}
+      }
       return;
     }
-    bb.aimUntil=now+80;
-    bb.turnPending=null;
-    bb.targetName=S.floorObs.units.get(target)?.name||String(target);
+    bb.fireAllowed=true;bb.aimUntil=now+80;bb.turnPending=null;
     bb.status='Corpo alinhado'+(dist<=3?' · perto':'');
     const elapsed=now-bb.last;
-    bbNearClick(me,bb,target);
     if(elapsed<10||(bb.target===target&&elapsed<bb.repeat))return;
     const el=bbCanvas();
     if(!el){bb.status='Canvas não encontrado';return;}
