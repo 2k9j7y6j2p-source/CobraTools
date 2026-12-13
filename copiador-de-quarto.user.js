@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.34
+// @version      3.2.35
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.34';
+  const VERSION = '3.2.35';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -14661,7 +14661,7 @@
     }
     return {dir,d,x:p.x,y:p.y,diagonal:dir%2===1,exact};
   }
-  function bbBodyAligned(me,dir){return !!(me&&me.bodySeq>0&&me.dir===dir&&me.headDir===dir);}
+  function bbBodyAligned(me,dir){return !!(me&&me.bodySeq>0&&me.dir===dir);}
   function bbPredict(u,now){
     if(now-u.t>350)return null;
     const m=/\bmv\s+(-?\d+),(-?\d+),(-?[\d.]+)/.exec(u.st||'');
@@ -14816,6 +14816,7 @@
     if(!me){bb.status='Avatar próprio não identificado';return;}
     if(bbTyping()){bb.status='Campo de texto em foco';return;}
     if(!Number.isInteger(me.dir)||!BB_DIRS[me.dir]){bb.status='Direção não recebida';bbNearClick(me,bb);return;}
+    if(bb.turnPending&&me.bodySeq>bb.turnPending.seq&&me.dir===bb.turnPending.dir)bb.turnPending=null;
     const rows=(S.room.heightmap||'').split(/\r\n?|\n/),now=Date.now();
     let target=null,dist=Infinity,aimCandidate=null,bestScore=Infinity;
     bb.prediction='—';
@@ -14837,15 +14838,14 @@
         const key=id+':'+ray.dir;
         bb.targetName=u.name||String(id);
         bb.prediction=predicted?source:'posição atual';
-        bb.status='Girando '+(ray.diagonal?'na diagonal':'na direção '+ray.dir)+' · aguardando corpo e cabeça';
+        bb.status='Girando '+(ray.diagonal?'na diagonal':'na direção '+ray.dir)+' · aguardando direção do corpo';
         bb.nearStatus='Bloqueado até giro completo';
         // Keep ordinary mouse clicks from undoing the turn while tracking.
         bb.aimUntil=now+150;
-        if(now-bb.aimLast>=50&&(key!==bb.aimKey||now-bb.aimLast>=180)){
-          // Exact unit vector ensures the LOOK request selects the intended grid direction.
-          const [dx,dy]=BB_DIRS[ray.dir];
+        if(now-bb.aimLast>=50&&(key!==bb.aimKey||now-bb.aimLast>=180)&&me.dir!==ray.dir){
+          // Look at the exact aligned tile; wait for a fresh body direction update.
           bb.turnPending={dir:ray.dir,seq:me.bodySeq||0};
-          send(OUT.LOOK,w=>w.int(me.x+dx).int(me.y+dy));
+          send(OUT.LOOK,w=>w.int(ray.x).int(ray.y));
           bb.aimLast=now;bb.aimKey=key;bb.turns++;
         }
       }else{bb.status='Aguardando linha reta';bb.aimUntil=0;bb.turnPending=null;bbNearClick(me,bb);}
