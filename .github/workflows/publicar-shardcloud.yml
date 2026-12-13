@@ -95,7 +95,23 @@ jobs:
           shardcloud auth login --token "$SHARDCLOUD_API_KEY"
           shardcloud app status "$SHARDCLOUD_APP_ID"
           shardcloud app commit "$SHARDCLOUD_APP_ID"
-          shardcloud app restart "$SHARDCLOUD_APP_ID"
+          for attempt in $(seq 1 24); do
+            state="$(shardcloud app status "$SHARDCLOUD_APP_ID" | sed -n 's/^Status: \([^ ]*\).*/\1/p')"
+            echo "Estado após envio: $state"
+            case "$state" in
+              stopped) shardcloud app start "$SHARDCLOUD_APP_ID"; break ;;
+              running) shardcloud app restart "$SHARDCLOUD_APP_ID"; break ;;
+              *) if [[ "$attempt" == 24 ]]; then echo "::error::Aplicação não ficou pronta para iniciar."; exit 1; fi; sleep 5 ;;
+            esac
+          done
+          for attempt in $(seq 1 24); do
+            result="$(shardcloud app status "$SHARDCLOUD_APP_ID")"
+            echo "$result"
+            if [[ "$result" == "Status: running "* ]]; then exit 0; fi
+            sleep 5
+          done
+          echo "::error::Aplicação não entrou no estado running após o comando de inicialização."
+          exit 1
 
       - name: Verificar portal e versão publicada
         shell: bash
@@ -107,6 +123,17 @@ jobs:
           from publicar_shardcloud import health
           health(Path("copiador-de-quarto.user.js").read_bytes())
           PY
+
+      - name: Diagnóstico do servidor em caso de falha
+        if: failure()
+        env:
+          SHARDCLOUD_APP_ID: 3df1b64f-91a0-401a-be77-60cfa71b3d8a
+        shell: bash
+        run: |
+          if command -v shardcloud >/dev/null 2>&1; then
+            shardcloud app status "$SHARDCLOUD_APP_ID" || true
+            timeout 20s shardcloud app logs "$SHARDCLOUD_APP_ID" --since 10m || true
+          fi
 
       - name: Resumo
         if: success()
