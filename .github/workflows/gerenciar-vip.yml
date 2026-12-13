@@ -1,0 +1,55 @@
+name: Gerenciar VIP CobraTools
+
+on:
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: 'O que deseja fazer?'
+        required: true
+        type: choice
+        options:
+          - conceder
+          - revogar
+      nick:
+        description: 'Nick do usuário no Habblet (sem espaços)'
+        required: true
+        type: string
+      dias:
+        description: 'VIP por quantos dias? 0 = vitalício (usado somente para conceder)'
+        required: true
+        default: '30'
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cobra-vip-list
+  cancel-in-progress: false
+
+jobs:
+  administrar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Baixar o repositório
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Atualizar o cadastro VIP
+        env:
+          VIP_ACAO: ${{ inputs.acao }}
+          VIP_NICK: ${{ inputs.nick }}
+          VIP_DIAS: ${{ inputs.dias }}
+        run: python3 .github/scripts/gerenciar_vip.py
+      - name: Salvar a mudança
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vip-users.json
+          if git diff --cached --quiet; then
+            echo "Nenhuma alteração necessária"
+          else
+            git commit -m "vip: atualizar lista de acessos"
+            git push
+          fi
