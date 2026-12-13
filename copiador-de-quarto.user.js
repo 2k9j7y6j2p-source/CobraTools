@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.44
+// @version      3.2.45
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.44';
+  const VERSION = '3.2.45';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -8790,7 +8790,7 @@
               <div class="dim">Radar de 10 ms + eventos de posição. Disparo imediato ao adquirir uma nova mira; repetição configurável. Jogadores aleatórios inclui aliados. Desmarque para usar apenas os nicks escolhidos.</div>
               <div class="acrow"><label><input type="checkbox" data-o="bbAim"> Mirar e prever movimentos nas 8 direções</label></div>
               <div class="act">Clique de proximidade</div>
-              <div class="acrow" hidden><input type="checkbox" data-o="bbNear" checked></div><div class="dim">Autoclick no chão sempre ativo durante o Bang Bang.</div>
+              <div class="acrow" hidden><input type="checkbox" data-o="bbNear" checked></div><div class="dim">Autoclick contínuo no bloco dos adversários, nunca no próprio bloco.</div>
               <div class="acrow">Distância <select data-o="bbRange"><option value="1">1 quadrado</option><option value="2">2 quadrados</option><option value="3">3 quadrados</option></select></div>
               <div class="acrow" hidden><input data-o="bbCalNick" placeholder="Nick do jogador para calibrar"><button data-a="bbCal">Aprender clique</button></div>
               <div class="dim bbcalstatus" hidden>O clique tenta usar o renderizador. Se indisponível, calibre com dois jogadores diferentes.</div>
@@ -14774,10 +14774,42 @@
     }
     return false;
   }
+  // Ground autoclick: use the current tile of another avatar, not our own tile.
+  function bbIsSelf(id,u){
+    return id===S.floorObs.me||!!(S.me&&((S.me.id!=null&&u.userId===S.me.id)||(S.me.name&&String(u.name||'').toLowerCase()===String(S.me.name).toLowerCase())));
+  }
+  function bbOwnUnit(){
+    const units=S.floorObs.units, account=S.me;
+    if(account&&(account.id!=null||account.name)){
+      for(const [id,u] of units)if(u.type===1&&((account.id!=null&&u.userId===account.id)||(account.name&&String(u.name||'').toLowerCase()===String(account.name).toLowerCase()))){
+        S.floorObs.me=id;return u;
+      }
+      return null;
+    }
+    return units.get(S.floorObs.me)||null;
+  }
+  function bbGroundTarget(me,bb){
+    if(!me||!Number.isInteger(me.x)||!Number.isInteger(me.y))return null;
+    let best=null,rank=Infinity;
+    for(const [id,u] of S.floorObs.units){
+      if(bbIsSelf(id,u)||u.type!==1||(!bb.random&&!bb.names.has(String(u.name||'').toLowerCase())))continue;
+      if(!Number.isInteger(u.x)||!Number.isInteger(u.y))continue;
+      const d=Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y));
+      if(!d)continue; // never click the tile currently occupied by our avatar
+      const score=(d<=bb.range?0:10000)+d;
+      if(score<rank||(score===rank&&id===bb.focusId)){best={id,u};rank=score;}
+    }
+    return best;
+  }
   function bbMouseClickTick(bb,now){
     if(now-(bb.freeClickLast??-Infinity)<bb.repeat)return;
     bb.freeClickLast=now;
-    if(cliqueNoJogo(MOUSE.x,MOUSE.y)){AC.feitos++;bb.nearClicks++;}else AC.fora++;
+    const me=bbOwnUnit(),target=bbGroundTarget(me,bb);
+    if(!target){bb.nearStatus=me?'Sem adversário em outro bloco':'Aguardando identificação do próprio avatar';return;}
+    const {id,u}=target;
+    send(OUT.WALK,w=>w.int(u.x).int(u.y));
+    AC.feitos++;bb.nearClicks++;bb.nearTarget=id;
+    bb.nearStatus='Clique no chão: '+(u.name||id)+' ('+u.x+','+u.y+')';
   }
   function bbNearClick(me,bb,selectedId){
     if(!bb.near){bb.nearStatus='Desativado';return;}
@@ -14868,8 +14900,8 @@
   }
   function bbCheck(){
     if(!AC.on||AC.modo!=='bang'||!AC.bb||Date.now()<AC.comecaEm||document.hidden||S.room.id!==AC.room||!S.liberado||S.bloqueado||!connected())return;
-    const me=S.floorObs.units.get(S.floorObs.me),bb=AC.bb;
-    bb.seen=[...S.floorObs.units].filter(([id,u])=>id!==S.floorObs.me&&u.type===1).length;
+    const me=bbOwnUnit(),bb=AC.bb;
+    bb.seen=[...S.floorObs.units].filter(([id,u])=>!bbIsSelf(id,u)&&u.type===1).length;
     bb.aligned=0;bb.direction=me?.dir;bb.headDirection=me?.headDir;bb.targetName='';bb.desiredDirection=null;bb.fireAllowed=false;
     if(!me||bbTyping()){bbReleaseAll();bb.status=!me?'Avatar próprio não identificado':'Campo de texto em foco';return;}
     if(bb.turnPending&&me.bodySeq>bb.turnPending.seq&&me.dir===bb.turnPending.dir)bb.turnPending=null;
@@ -14878,7 +14910,7 @@
     const nearby=[];bb.selectionMode='Mais próximo';
     bb.prediction='—';
     for(const [id,u] of S.floorObs.units){
-      if(id===S.floorObs.me||u.type!==1||Math.abs((u.z||0)-(me.z||0))>.6||(!bb.random&&!bb.names.has(String(u.name||'').toLowerCase())))continue;
+      if(bbIsSelf(id,u)||u.type!==1||Math.abs((u.z||0)-(me.z||0))>.6||(!bb.random&&!bb.names.has(String(u.name||'').toLowerCase())))continue;
       const d=Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y));
       if(!d||d>15)continue;
       const ray=bbRay(me,u,rows),p=bbPredict(u,now),pred=p&&bbRay(me,p,rows);
@@ -14901,7 +14933,7 @@
     const desired=ray||pred;
     bb.desiredDirection=desired?.dir??null;
     bb.prediction=ray?'posição atual':pred?p?.source:'fora da linha reta';
-    // Ground clicks are driven only by bbLoop, after checking shot alignment.
+    // Ground clicks run independently in acLoop, regardless of shot alignment.
     // A predicted or approximate position may guide the turn, never the shot.
     if(!bbCanFire(me,ray,bb.turnPending)){
       bbReleaseAll();bb.target=null;
