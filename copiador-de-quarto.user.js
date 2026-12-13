@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.6
+// @version      3.2.7
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.6
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.6
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.7
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.7
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.6';
+  const VERSION = '3.2.7';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -6010,12 +6010,12 @@
 
   const BUILDS_KEY = 'copiadorDeQuarto.construcoes.v1';
   const BUILDS = { list: store.get(BUILDS_KEY) || [], rec: null, sel: null, pick: null, copies: 1,
-    place: { n: 1, dir: 'x', gap: 0 }, queue: [] };
+    place: { n: 1, dir: 'x', gap: 0, buy: false }, queue: [] };
   const saveBuilds = () => { store.set(BUILDS_KEY, BUILDS.list.slice(-50)); scheduleRender(); };
   const floorAt = (x, y) => { const o = tileObs(x, y); return o.void || o.level == null ? 0 : o.level; };
 
   function buildRecStart() {
-    if (S.room.id == null || !S.seen.floorList) throw new Error('entre no quarto onde vai montar primeiro');
+    if (S.room.id == null || !S.seen.floorList || !S.me || roomProtected()) throw new Error('entre em um quarto permitido com sua conta identificada');
     BUILDS.rec = { roomId: S.room.id, base: new Set(S.floor.keys()), at: Date.now() };
     scheduleRender();
   }
@@ -6033,8 +6033,8 @@
       return { name: n.name, classname: n.classname, spriteId: o.spriteId, dx: o.x - x0, dy: o.y - y0,
         rz: round(o.z - floorAt(o.x, o.y)), rot: o.rot, state: o.state || '', height: o.height };
     });
-    const b = { id: Date.now(), name: `Construção ${BUILDS.list.length + 1}`, items, at: new Date().toISOString(),
-      w: Math.max(...items.map((i) => i.dx)) + 1, h: Math.max(...items.map((i) => i.dy)) + 1 };
+    const b = { id: Date.now(), name: `Construção ${BUILDS.list.length + 1}`, items, at: new Date().toISOString() };
+    Object.assign(b,buildDimensions(b));
     BUILDS.list.push(b);
     BUILDS.sel = b.id;
     saveBuilds();
@@ -6078,17 +6078,20 @@
   // Onde fica cada cópia: a partir do quadrado escolhido, uma do lado da outra (→ x ou ↓ y), com espaço entre elas.
   function buildAnchors(b, x, y, p = BUILDS.place) {
     const n = Math.max(1, Math.min(50, p.n | 0)), gap = Math.max(0, Math.min(20, p.gap | 0));
-    return Array.from({ length: n }, (_, i) => (p.dir === 'y' ? { x, y: y + i * (b.h + gap) } : { x: x + i * (b.w + gap), y }));
+    const {w,h}=buildDimensions(b);
+    return Array.from({ length: n }, (_, i) => (p.dir === 'y' ? { x, y: y + i * (h + gap) } : { x: x + i * (w + gap), y }));
   }
 
   async function buildJob(kind, b, opts = {}) {
     if (job) throw new Error('já tem uma tarefa rodando');
+    if(!connected()||S.bloqueado||!S.liberado||S.room.id==null)throw new Error('Entre em um quarto primeiro.');
     const current = { aborted: false };
     job = current;
     setBusy(true);
     try {
       // Sem janelas de confirmação: comprar e colocar construções vai direto.
-      const base = { reuseRoom: false, applyPlan: false, forceUp: true, groupSame: true, confirm: () => true, aborted: () => current.aborted, ...(opts.ctx || {}) };
+    const room=S.room.id,ws=S.ws,account=S.me&&S.me.id,gen=cobraStopGen;
+      const base = { reuseRoom: false, applyPlan: false, forceUp: true, groupSame: true, confirm: () => true, aborted: () => current.aborted||gen!==cobraStopGen||S.room.id!==room||S.ws!==ws||(S.me&&S.me.id)!==account||!connected()||!S.liberado||S.bloqueado, ...(opts.ctx || {}) };
       if (kind === 'buy') {
         const times = Math.max(1, Math.min(100, opts.times | 0));
         const ctx = makeCtx({ ...base, buyMode: 'always', copy: buildAsCopy(b, null, null, times) });
@@ -6099,7 +6102,7 @@
         await buyMissing(plan, ctx);
       } else {
         const anchors = opts.anchors || [{ x: opts.x, y: opts.y }];
-        const ctx = makeCtx({ ...base, buyMode: 'always', copy: buildAsCopyAt(b, anchors) });
+        const ctx = makeCtx({ ...base, buyMode: opts.buy?'always':'never', copy: buildAsCopyAt(b, anchors) });
         pasteLog(`Construção: colocar “${b.name}” ${anchors.length}× a partir de x=${anchors[0].x} y=${anchors[0].y}`);
         await pasteAll(ctx);
       }
@@ -6111,11 +6114,11 @@
       render();
       // cliques que chegaram enquanto colocava: um depois do outro
       const next = BUILDS.queue.shift();
-      if (next) setTimeout(() => runBuild(next.kind, next.b, next.opts), 0);
+      if(next)setTimeout(()=>{if(next.gen===cobraStopGen&&next.room===S.room.id&&next.ws===S.ws&&connected())runBuild(next.kind,next.b,next.opts);},0);
     }
   }
   function runBuild(kind, b, opts) {
-    if (job) { BUILDS.queue.push({ kind, b, opts }); toast(`Na fila: ${BUILDS.queue.length}`); return Promise.resolve(); }
+    if (job) { if(BUILDS.queue.length>=10){toast('Fila cheia (10 tarefas).',true);return Promise.resolve();}BUILDS.queue.push({kind,b,opts,gen:cobraStopGen,room:S.room.id,ws:S.ws});toast(`Na fila: ${BUILDS.queue.length}`);return Promise.resolve(); }
     return buildJob(kind, b, opts).catch((e) => { pasteLog('Construção: ' + e.message); toast('Erro: ' + e.message, true); });
   }
   // Clique para colocar: o quadrado clicado é o 1º mobi da construção (o primeiro da lista, o mais baixo) e ela
@@ -6126,8 +6129,31 @@
     for (const i of b.items) for (const [x, y] of footprintOf(i.spriteId, i.dx, i.dy, i.rot)) cells.set(x + ',' + y, [x, y]);
     return [...cells.values()];
   }
+  function buildDimensions(b){
+    const cells=buildCells(b);if(!cells.length)return {w:0,h:0};
+    return {w:Math.max(...cells.map(c=>c[0]))+1,h:Math.max(...cells.map(c=>c[1]))+1};
+  }
+  function buildSupply(b,n,counts,known){
+    const needs=new Map();for(const i of b.items)needs.set(i.spriteId,(needs.get(i.spriteId)||0)+n);
+    return [...needs].map(([spriteId,need])=>({spriteId,need,have:known?(counts.get(spriteId)||0):null,missing:known?Math.max(0,need-(counts.get(spriteId)||0)):null}));
+  }
+  function buildCheck(b,x,y){
+    if(!S.room.heightmap||!b.items.length)return {ok:false,reason:'Planta ou construção indisponível.'};
+    const rows=planRows(S.room.heightmap),cells=buildCells(b);
+    const first=b.items[0],ax=x-first.dx,ay=y-first.dy,z=floorAt(x,y);
+    const anchors=buildAnchors(b,ax,ay).map(a=>({...a,z}));
+    const outside=anchors.filter(a=>!buildFits(cells,a.x,a.y,rows)).length;
+    const badHeight=anchors.some(a=>b.items.some(i=>{
+      const target=a.z+i.rz,up=target-(macro().placeRel?tileHeight(S.room.heightmap,a.x+i.dx,a.y+i.dy):0);
+      return !Number.isFinite(up)||outOfReach(up);
+    }));
+    const occupied=new Set();
+    for(const a of anchors)for(const [dx,dy] of cells)if(furniUnder(a.x+dx,a.y+dy).length)occupied.add((a.x+dx)+','+(a.y+dy));
+    const supply=buildSupply(b,anchors.length,CNC.conta,CNC.carregado);
+    return {ok:!outside&&!badHeight,outside,badHeight,occupied:occupied.size,anchors,supply,reason:outside?outside+' cópia(s) não cabem no piso.':badHeight?'Altura fora dos limites do hotel.':'Todas as cópias cabem na planta.'};
+  }
   function buildFits(cells, ax, ay, rows) {
-    return cells.every(([x, y]) => { const c = (rows[ay + y] || '')[ax + x]; return c != null && c !== 'x' && c !== 'X'; });
+    return cells.length>0&&cells.every(([x, y]) => { if(ax+x<0||ay+y<0)return false;const c = (rows[ay + y] || '')[ax + x]; return c != null && c !== 'x' && c !== 'X'; });
   }
   function buildFit(b, x, y) {
     const rows = planRows(S.room.heightmap);
@@ -6155,13 +6181,10 @@
     return { x: ax, y: ay, z: round(z), moved };
   }
   function placeBuildAt(b, x, y, opts = {}) {
-    const a0 = buildFit(b, x, y);
-    const rows = planRows(S.room.heightmap), cells = buildCells(b);
-    const anchors = buildAnchors(b, a0.x, a0.y).map((a, k) => (k === 0 ? { x: a0.x, y: a0.y, z: a0.z } : { x: a.x, y: a.y, z: a0.z }))
-      .filter((a, k) => k === 0 || buildFits(cells, a.x, a.y, rows));
-    if (a0.moved) gameNotice(`🧱 “${b.name}” não cabia inteira aí: coloquei em x=${a0.x} y=${a0.y} para caber no quarto`);
-    if (a0.z < 0) pasteLog(`Construção: “${b.name}” vai com :up a partir de ${a0.z} para o topo caber no 63`);
-    return runBuild('place', b, { ...opts, anchors });
+    const check=buildCheck(b,x,y);
+    if(!check.ok){toast(check.reason,true,4500);return Promise.resolve();}
+    if(check.occupied&&!W.confirm(check.occupied+' quadrado(s) já têm mobis. Colocar mesmo assim?'))return Promise.resolve();
+    return runBuild('place',b,{...opts,anchors:check.anchors,buy:BUILDS.place.buy});
   }
 
   // ---------------------------------------------------------------- lajotas: área caminhável
@@ -7639,7 +7662,7 @@
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 
-    /* Cobra Control 3.2.6 — cores por ferramenta */
+    /* Cobra Control 3.2.7 — cores por ferramenta */
     .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
@@ -7803,6 +7826,9 @@
     .cd-ops-title {font-size:10px;font-weight:800;letter-spacing:1px;color:var(--cb-accent);}
     .cd-ops-state {font-size:11px;color:var(--cb-muted);margin:5px 0;overflow-wrap:anywhere;}
     .cd-stop-ops {width:100%;padding:6px;font-size:12px;}
+    .cnr-result{display:grid;gap:6px;margin-top:8px;}
+    .cnr-point,.cnr-delta{padding:7px;border:1px solid var(--cb-line);border-radius:6px;background:var(--cb-bg);color:var(--cb-ink);font-variant-numeric:tabular-nums;}
+    .cnr-delta{border-color:var(--cb-accent);color:var(--cb-accent);font-weight:700;}
     .np-title {font-weight:850;font-size:12px;letter-spacing:1px;color:#b8ff6a;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
     .np-title[hidden]{display:none!important}
     .np-title span {font:700 11px monospace;border:1px solid #76bd3b;border-radius:4px;padding:3px 6px;}
@@ -7858,7 +7884,7 @@
     if(RR.on||RR.ligando||RR.comprando||RR.fila.length)items.push('Raros');
     if(CNC.comprando||CNC.pendente!=null)items.push('Reposição de mobis');
     if(CNA.modo)items.push('Preencher área');
-    if(job&&!job.aborted)items.push('Construção / Wired');
+    if(job&&!job.aborted||BUILDS.queue.length||BUILDS.pick)items.push('Construção / Wired');
     if(NP.at||PLW.at)items.push('Prévia');
     if(CL.timer)items.push('Observação de cores');
     return items;
@@ -7879,6 +7905,7 @@
     for(const k of Object.keys(CN.timer)){clearTimeout(CN.timer[k]);delete CN.timer[k];}
     if(CNA.modo==='colocando')CNA.parar=true;else if(CNA.modo)cnaLimpa('Cancelado pela central');
     if(job)job.aborted=true;
+    BUILDS.queue.length=0;BUILDS.pick=null;
     if(NP.at)npEsquece();
     if(PLW.at){plwEsquece();plwPinta();}
     if(CL.timer)colorLearnStop('Observação encerrada pela central');
@@ -8410,6 +8437,12 @@
                 <button data-a="cnReload">🔄 Reconectar</button>
               </div>
               <div class="cncreatest dim"></div>
+            </div>
+            <div class="cncard cnr-card">
+              <div class="verdinho"><b>📏 Régua de construção</b></div>
+              <div class="dim">Meça dois pontos, diferenças de altura e pilhas. Só leitura, sem comandos.</div>
+              <div class="cnrow"><button data-a="cnRulerA">Marcar A onde estou</button><button data-a="cnRulerB">Marcar B onde estou</button><button data-a="cnRulerClear">Limpar</button><button data-a="cnRulerCopy">Copiar medidas</button></div>
+              <div class="cnr-result"></div>
             </div>
             <div class="cncard cnwallfree">
               <label class="chk verdinho"><input type="checkbox" data-o="cnWallFree"> <b>🖼 Parede livre</b></label>
@@ -9317,6 +9350,39 @@
 
   // Conta só de wired: ler, copiar e colar wired (wm…), aprender (apr…) e as categorias do guia.
   const SO_WIRED_OK = (a) => /^(wm|apr|cn|cnb|ia|vip|chat|auto)/.test(a) || ['wcat', 'close', 'stop', 'diag'].includes(a);
+  // Régua local: dois pontos, leitura de piso e pilhas; não altera mobis nem envia movimentos.
+  const CNR={room:null,a:null,b:null};
+  function cnRulerPoint(x,y){
+    if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||!S.room.heightmap||isVoid(x,y))return null;
+    const floor=tileHeight(S.room.heightmap,x,y);
+    const items=furniUnder(x,y).filter(it=>Number.isFinite(it.z)).sort((a,b)=>a.z-b.z);
+    const top=items.reduce((z,it)=>Math.max(z,it.z+(Number.isFinite(it.height)?Math.max(0,it.height):0)),floor);
+    return {x,y,floor,top:round(top),items:items.map(it=>({name:describe('floor',it).name,z:round(it.z),height:Number.isFinite(it.height)?round(it.height):null,rot:it.rot}))};
+  }
+  function cnRulerDelta(a,b){
+    return {dx:b.x-a.x,dy:b.y-a.y,tiles:Math.abs(b.x-a.x)+Math.abs(b.y-a.y),floor:round(b.floor-a.floor),top:round(b.top-a.top)};
+  }
+  function cnRulerSet(key){
+    if(!S.liberado||S.bloqueado||S.room.id==null||roomProtected()){toast('Régua indisponível neste quarto.',true);return;}
+    const me=myUnit();
+    if(!me){toast('Ande uma vez no quarto para identificar sua posição.',true);return;}
+    const p=cnRulerPoint(me.x,me.y);
+    if(!p){toast('A planta do quarto ainda não está disponível.',true);return;}
+    if(CNR.room!==S.room.id){CNR.room=S.room.id;CNR.a=null;CNR.b=null;}
+    CNR[key]={x:p.x,y:p.y};cnRulerRender();
+  }
+  function cnRulerRead(){
+    if(CNR.room!==S.room.id||roomProtected())return {a:null,b:null,delta:null};
+    const a=CNR.a&&cnRulerPoint(CNR.a.x,CNR.a.y),b=CNR.b&&cnRulerPoint(CNR.b.x,CNR.b.y);
+    return {a,b,delta:a&&b?cnRulerDelta(a,b):null};
+  }
+  function cnRulerRender(){
+    const el=ui&&ui.root.querySelector('.cnr-result');if(!el)return;
+    const r=cnRulerRead();
+    const card=(key,p)=>'<div class="cnr-point"><b>'+key+'</b> '+(p?'X '+p.x+' · Y '+p.y+' · piso '+p.floor+' · topo '+p.top+'<div class="dim">'+p.items.length+' mobi(s) na pilha'+(p.items.length?' · '+p.items.slice(-3).map(i=>esc(i.name)+' @ '+i.z).join(' / '):'')+'</div>':'Ainda não marcado')+'</div>';
+    const html=card('A',r.a)+card('B',r.b)+(r.delta?'<div class="cnr-delta">ΔX '+r.delta.dx+' · ΔY '+r.delta.dy+' · '+r.delta.tiles+' passos de grelha<br>Δ piso '+r.delta.floor+' · Δ topo '+r.delta.top+'</div>':'<div class="dim">Ande até cada ponto e marque A e B.</div>');
+    if(el.__cnr!==html){el.__cnr=html;el.innerHTML=html;}
+  }
   function cnCreativeBackup() {
     if (S.room.id == null) { toast('Entre em um quarto primeiro', true); return false; }
     if (roomProtected()) { toast('Quarto autoral: backup não permitido', true); return false; }
@@ -9438,6 +9504,9 @@
     if (a === 'cnPrevGira') { npGira(); return; }
     if (a === 'cnPrevZ') { npStudioZ(Number(el.dataset.d)*CN.upPasso); return; }
     if (a === 'cnPrevAlign') { npStudioAlign(el.dataset.d); return; }
+    if(a==='cnRulerA'||a==='cnRulerB'){cnRulerSet(a==='cnRulerA'?'a':'b');return;}
+    if(a==='cnRulerClear'){CNR.a=CNR.b=null;cnRulerRender();return;}
+    if(a==='cnRulerCopy'){if(await copy(JSON.stringify(cnRulerRead(),null,2)))toast('Medidas copiadas');return;}
     if (a === 'cnPrevReset') { npStudioReset(); return; }
     if (a === 'cnPrevOk') { npOk(); return; }
     if (a === 'cnPrevMove') { const [dx, dy] = String(el.dataset.d).split(',').map(Number); npMove(dx, dy); return; }
@@ -9950,10 +10019,18 @@
       renderBuild();
       return;
     }
+    if(a==='bAudit'||a==='bInventory'||a==='bBuyMissingToggle'){
+      const b=BUILDS.list.find(k=>k.id===BUILDS.sel);if(!b)return;
+      if(a==='bBuyMissingToggle'){BUILDS.place.buy=!BUILDS.place.buy;renderBuild();return;}
+      if(a==='bInventory'){await cncCarrega(true);renderBuild();return;}
+      const me=myUnit();if(!me){toast('Ande até o ponto de início para analisar.',true);return;}
+      const c=buildCheck(b,me.x,me.y);
+      toast(c.reason+(c.occupied?' · '+c.occupied+' quadrados ocupados':''),!c.ok,5000);return;
+    }
     if (a === 'bBuy' || a === 'bHere' || a === 'bPick') {
       const b = BUILDS.list.find((k) => k.id === BUILDS.sel);
       if (!b) return;
-      if (a === 'bBuy') { runBuild('buy', b, { times: BUILDS.copies }); return; }
+      if (a === 'bBuy') { if(W.confirm('Comprar '+(b.items.length*BUILDS.copies)+' mobis da construção “'+b.name+'”? Confira seu saldo antes de confirmar.'))runBuild('buy', b, { times: BUILDS.copies }); return; }
       if (a === 'bPick') {
         BUILDS.pick = BUILDS.pick === b.id ? null : b.id;
         if (BUILDS.pick) toast('Clique no chão do jogo: cada clique coloca a construção (o boneco não anda)');
@@ -10320,10 +10397,11 @@
     sel.hidden = !b;
     if (!b) return;
     const counts = buildCounts(b);
-    const n = BUILDS.copies;
+    const n = BUILDS.copies, dims=buildDimensions(b),supply=buildSupply(b,BUILDS.place.n,CNC.conta,CNC.carregado);
+    const missing=CNC.carregado?supply.reduce((sum,i)=>sum+i.missing,0):null;
     const act = ui.root.activeElement;
     if (act && sel.contains(act) && /^(bTimes|bN|bGap|bDir)$/.test(act.dataset.o || '')) return; // não redesenha enquanto você digita
-    sel.innerHTML = `<div><b>${esc(b.name)}</b> <span class="dim">${b.w}×${b.h} quadrados · ${pl(b.items.length, 'mobi', 'mobis')}</span></div>` +
+    sel.innerHTML = `<div><b>${esc(b.name)}</b> <span class="dim">${dims.w}×${dims.h} quadrados · ${pl(b.items.length, 'mobi', 'mobis')}</span></div>` +
       `<table><thead><tr><th>item</th><th>altura</th><th>qtd.</th><th>× ${n}</th></tr></thead><tbody>` +
       counts.map((c) => `<tr><td class="name">${esc(c.name)}</td><td class="num">${esc(c.heights)}</td><td class="num">${c.qty}</td><td class="num"><b>${c.qty * n}</b></td></tr>`).join('') +
       `</tbody></table>` +
@@ -10336,9 +10414,9 @@
       `<div class="opts"><button data-a="bHere">colocar ${BUILDS.place.n}× onde eu estou</button>` +
       `<button data-a="bPick" class="${BUILDS.pick === b.id ? 'learning' : ''}">${BUILDS.pick === b.id ? '■ parar de colocar no clique' : `colocar ${BUILDS.place.n}× a cada clique no chão`}</button>` +
       (BUILDS.queue.length ? ` <span class="warn">na fila: ${BUILDS.queue.length}</span>` : '') + `</div>` +
-      `<div class="dim">Sem confirmação. Comprar ${n}× compra a construção inteira ${n} vezes. Colocar usa os mobis do inventário e compra o que faltar. ` +
-      `O canto de cima da primeira fica no quadrado escolhido e as outras vão ${BUILDS.place.dir === 'y' ? 'para baixo' : 'para a direita'}; ` +
-      `a altura acompanha o piso. No modo clique, o boneco não anda. O andamento aparece na aba Colar.</div>`;
+      `<div class="cnr-point"><b>Planejamento de materiais</b><div>${b.items.length*BUILDS.place.n} mobis necessários · ${missing===null?'inventário não consultado':missing+' faltando (última leitura)'}</div>`+
+      `<div class="opts"><button data-a="bInventory">Atualizar inventário</button><button data-a="bAudit">Verificar espaço onde estou</button><button data-a="bBuyMissingToggle" aria-pressed="${BUILDS.place.buy}">${BUILDS.place.buy?'Comprar faltantes: SIM':'Comprar faltantes: NÃO'}</button></div></div>`+
+      `<div class="dim">Por padrão, colocar usa apenas o inventário. Ative comprar faltantes se desejar autorizar compras. O primeiro mobi fica no ponto escolhido; todas as cópias precisam caber. Se houver mobis no caminho, pede confirmação. O andamento aparece na aba Colar.</div>`;
   }
 
   // ---------------------------------------------------------------- wired: ler e montar pilhas
@@ -12379,7 +12457,7 @@
     if (!ui || !ui.cnpanel) return;
     cobraOpsRender();if(ui.cnpanel.hidden)return;
     renderPerg();
-    renderCommandCatalog();
+    renderCommandCatalog();cnRulerRender();
     const $ = (q) => ui.root.querySelector(q);
     const view = $('.cnview');
     if (view) view.dataset.cntab = ui.cntab || 'ajudante';
