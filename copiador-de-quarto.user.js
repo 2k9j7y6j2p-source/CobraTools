@@ -1,15 +1,15 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.1
+// @version      3.2.2
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.1
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.1
+// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.2
+// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js?v=3.2.2
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -34,7 +34,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.1';
+  const VERSION = '3.2.2';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1040,6 +1040,9 @@
       entryShadow = entryCard.attachShadow({mode:'closed'});
       entryShadow.innerHTML = '<style>:host{font-family:system-ui,sans-serif}.live{width:min(310px,calc(100vw - 36px));box-sizing:border-box;color:#edf9ef;background:linear-gradient(135deg,#203f2b,#101e16 72%);border:1px solid #4d8761;border-radius:17px;padding:14px;box-shadow:0 12px 36px #0007;animation:arrive .25s ease-out}.head{display:flex;align-items:center;gap:12px}.logo{font-size:25px;display:grid;place-items:center;width:45px;height:45px;border-radius:13px;background:#315b3c}.brand{font-size:16px;font-weight:800;letter-spacing:.1px}.version{font-size:11px;color:#b8d3c0}.title{font-size:14px;font-weight:750;margin:12px 0 3px}.message{font-size:12px;line-height:1.55;color:#c1d9c8;overflow-wrap:anywhere}.track{height:4px;background:#31543c;border-radius:8px;overflow:hidden;margin-top:12px}.track:after{content:"";display:block;width:40%;height:100%;background:#8af5a5;border-radius:8px;animation:travel 1.4s ease-in-out infinite}.live[data-state="ready"] .track:after{width:100%;animation:none}.live[data-state="wait"] .track:after,.live[data-state="offline"] .track:after{width:100%;background:#e2bf79;animation:none}.pill{display:inline-block;font-size:10px;font-weight:700;color:#e3fbe8;background:#2c5237;border-radius:6px;padding:3px 7px;margin-top:9px}.live[data-state="ready"] .pill{color:#ffe2a0}.live[data-state="offline"] .pill,.live[data-state="wait"] .pill{color:#f5d28f}@keyframes travel{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}@keyframes arrive{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.live,.track:after{animation:none}}</style><div class="live" role="status" aria-live="polite"><div class="head"><div class="logo" aria-hidden="true">🐍</div><div><div class="brand">CobraTools</div><div class="version"></div></div></div><div class="title"></div><div class="message"></div><div class="pill"></div><div class="track" aria-hidden="true"></div></div>';
       entryShadow.querySelector('.version').textContent = 'v' + VERSION + ' · Cobra Live';
+      const classicStyle=document.createElement('style');
+      classicStyle.textContent='.live{background:#e2e2e2;color:#222;border:2px solid #747474;border-radius:6px}.logo{background:#c9c9c9;border-radius:5px}.version,.message{color:#444}.pill,.live[data-state="ready"] .pill,.live[data-state="offline"] .pill,.live[data-state="wait"] .pill{background:#ccc;color:#333}.track{background:#bbb}.track:after,.live[data-state="wait"] .track:after,.live[data-state="offline"] .track:after{background:#666}';
+      entryShadow.appendChild(classicStyle);
       document.body.appendChild(entryCard);
       setTimeout(showWelcome, 18000);
     }
@@ -7638,7 +7641,7 @@
     .panel .cnbacts button { min-height:30px; min-width:30px; }
     .panel button:not(:disabled):active, .cobra-dock-item:active { filter:brightness(.88); }
 
-    /* Cobra Control 3.2.1 — cores por ferramenta */
+    /* Cobra Control 3.2.2 — cores por ferramenta */
     .panel { --tool-accent:var(--cb-accent); --tool-tint:#284634; }
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
@@ -7677,6 +7680,85 @@
     .cd-row[data-tool="chat"] .cd-icon { color:#f6aecb; }
     .cd-row[data-tool="vip"] .cd-icon { color:#ffe18b; }
     :host([data-cobra-theme="contrast"]) .panel { --tool-tint:#181818; }
+
+    /* Cobra Classic — cinza neutro, janelas inspiradas na interface do hotel. */
+    :host([data-cobra-theme="classic"]) {
+      --cb-bg:#dedede; --cb-surface:#f3f3f3; --cb-raised:#bababa; --cb-hover:#c8c8c8;
+      --cb-line:#a0a0a0; --cb-border:#646464; --cb-ink:#222; --cb-muted:#505050; --cb-accent:#333; --cb-input:#fff;
+      --hb-edge:#555; --hi:#333; --warn:#855000; --bad:#a52820;
+    }
+    :host([data-cobra-theme="classic"]) :is(.panel,.cobra-dock,.cobra-launch,.fab) {
+      font-family:Ubuntu,"Trebuchet MS",Arial,sans-serif; border-radius:6px; border:2px solid #646464; text-shadow:none;
+      box-shadow:inset 0 1px 0 #fff8,0 3px 0 #0003,0 8px 20px #0005;
+    }
+    :host([data-cobra-theme="classic"]) :is(.cobra-launch,.fab) {
+      background:linear-gradient(#f7f7f7,#bdbdbd); color:#222; animation:none; font-weight:700;
+    }
+    :host([data-cobra-theme="classic"]) :is(.cobra-launch,.fab):hover { background:linear-gradient(#fff,#d5d5d5); color:#111; }
+    :host([data-cobra-theme="classic"]) .fab.on { box-shadow:inset 0 0 0 2px #737373,0 3px 0 #0003; }
+    :host([data-cobra-theme="classic"]) .panel {
+      --tool-accent:#4f4f4f; --tool-tint:#bdbdbd; background:#dedede; color:#222; background-image:none;
+    }
+    :host([data-cobra-theme="classic"]) .panel header {
+      border-top:0; border-bottom:2px solid #646464; background:linear-gradient(#eeeeee 0%,#d1d1d1 48%,#b4b4b4 49%,#bdbdbd 100%);
+      border-radius:4px 4px 0 0; color:#222; box-shadow:inset 0 1px 0 #fff;
+    }
+    :host([data-cobra-theme="classic"]) .panel header :is(.hd,.ver,.role,.chatping) { color:#222; text-shadow:none; }
+    :host([data-cobra-theme="classic"]) .panel :is(.cncard,.cb-metrics>div,.rr-budget,.rrit,.vipcurrent,.lvbox,.height,.floorbox,.acst,.lgbox,.cnquick,.cncommands,.rrlog,.log,.wpanel,.empty) {
+      background:#f1f1f1; color:#222; border-color:#a4a4a4; border-radius:5px; box-shadow:none;
+    }
+    :host([data-cobra-theme="classic"]) .panel :is(.cncard,.cb-metrics>div) { border-left-color:#969696; border-top-color:#969696; }
+    :host([data-cobra-theme="classic"]) :is(.panel,.cobra-dock) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea) {
+      background:#fff; color:#222; border:1px solid #929292; border-radius:4px; box-shadow:inset 0 1px 2px #0001;
+    }
+    :host([data-cobra-theme="classic"]) .panel :is(button,.tabs button,.wmtabs button,.cntabs button,details.exp>summary) {
+      filter:grayscale(1); text-shadow:none; border-radius:4px;
+    }
+    :host([data-cobra-theme="classic"]) .panel button:not(:disabled):hover { filter:grayscale(1) brightness(1.05); }
+    :host([data-cobra-theme="classic"]) .panel :is(.verdinho,.act,.dim,.muted,.hd,.vipmsg) { color:#383838; text-shadow:none; }
+    :host([data-cobra-theme="classic"]) .cobra-dock { padding:8px; }
+    :host([data-cobra-theme="classic"]) .cobra-dock-head { background:linear-gradient(#f8f8f8,#bfbfbf); border:1px solid #999; border-radius:4px; padding:6px; margin-bottom:8px; }
+    :host([data-cobra-theme="classic"]) .cobra-dock-item { color:#222; background:linear-gradient(#fafafa,#e4e4e4); border:1px solid #b1b1b1; border-radius:4px; }
+    :host([data-cobra-theme="classic"]) .cobra-dock-item:hover { background:#fff; border-color:#777; }
+    :host([data-cobra-theme="classic"]) .cd-row { margin-bottom:3px; }
+    :host([data-cobra-theme="classic"]) .cd-row .cd-icon { color:#444; filter:grayscale(1); }
+    :host([data-cobra-theme="classic"]) .cd-fav[aria-pressed="true"] { color:#333; }
+    :host([data-cobra-theme="classic"]) .panel.chatpanel {
+      --dc-bg:#dedede; --dc-side:#c9c9c9; --dc-dark:#eee; --dc-tx:#222; --dc-mute:#4b4b4b;
+      --dc-hov:#f1f1f1; --dc-sel:#b4b4b4; --dc-blu:#a9a9a9; --dc-blu-tx:#222; --dc-line:#999; --dc-gold:#333;
+    }
+    :host([data-cobra-theme="classic"]) .panel.chatpanel :is(.chatin,.chatvoz,.pvbox,.pvpick.on,.dcjoin,.pvcod) { background:#eee; color:#222; border-color:#999; }
+    :host([data-cobra-theme="classic"]) .panel.chatpanel .chtab.on { color:#222; }
+    :host([data-cobra-theme="classic"]) .panel.chatpanel .dcguia code { color:#222; }
+    :host([data-cobra-theme="classic"]) :is(.negprev,.iapanel,.iabar) { background:#e6e6e6; border-color:#777; color:#222; }
+    :host([data-cobra-theme="classic"]) progress { accent-color:#686868; }
+    :host([data-cobra-theme="classic"]) .gamepanel .game-progress { accent-color:#686868; }
+
+    /* A cobra aparece, salta, cai com uma pequena compressão e revela o menu. */
+    .cobra-intro { position:fixed; left:50%; bottom:13vh; width:150px; height:132px; transform:translateX(-50%); pointer-events:none; z-index:2147483647; }
+    .cobra-intro[hidden] { display:none!important; }
+    .cobra-intro .snake { position:absolute; inset:0; width:150px; height:132px; transform-origin:50% 91%; animation:cobraJump 1.65s both; filter:drop-shadow(0 3px 0 #0004); }
+    .cobra-intro .shadow { position:absolute; bottom:4px; left:36px; width:78px; height:12px; border-radius:50%; background:#0005; animation:cobraShadow 1.65s both; }
+    .cobra-intro .impact { position:absolute; left:75px; bottom:6px; width:10px; height:10px; border:3px solid #eee; border-radius:50%; transform:translate(-50%,50%); opacity:0; animation:cobraImpact 1.65s both; }
+    @keyframes cobraJump {
+      0% { opacity:0; transform:translateY(25px) scale(.05,.05); }
+      16% { opacity:1; transform:translateY(0) scale(1.08,.88); }
+      26% { transform:translateY(4px) scale(1.15,.74); animation-timing-function:cubic-bezier(.15,.55,.3,1); }
+      55% { transform:translateY(-125px) rotate(-8deg) scale(.92,1.08); animation-timing-function:cubic-bezier(.55,.05,.9,.6); }
+      76% { transform:translateY(0) scale(1.22,.72); }
+      86% { transform:translateY(-14px) scale(.98,1.04); }
+      94% { opacity:1; transform:translateY(0) scale(1,1); }
+      100% { opacity:0; transform:translateY(0) scale(.96,.96); }
+    }
+    @keyframes cobraShadow { 0%{opacity:0;transform:scale(.3)} 24%{opacity:.7;transform:scale(1)} 55%{opacity:.25;transform:scale(.55)} 76%{opacity:.8;transform:scale(1.2)} 100%{opacity:0;transform:scale(1)} }
+    @keyframes cobraImpact { 0%,75%{opacity:0;transform:translate(-50%,50%) scale(.3)} 77%{opacity:.8} 94%,100%{opacity:0;transform:translate(-50%,50%) scale(15,3)} }
+    :host([data-cobra-intro="playing"]) :is(.cobra-launch,.cobra-dock,.fab,.panel) { opacity:0; pointer-events:none!important; }
+    :host([data-cobra-intro="landed"]) :is(.cobra-launch,.fab) { animation:cobraMenuReveal .24s ease-out; }
+    @keyframes cobraMenuReveal { from{opacity:0;translate:0 6px} to{opacity:1;translate:0 0} }
+    @media(prefers-reduced-motion:reduce) {
+      .cobra-intro { display:none!important; }
+      :host([data-cobra-intro="playing"]) :is(.cobra-launch,.cobra-dock,.fab,.panel) { opacity:1; pointer-events:auto; }
+    }
 `;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -7685,6 +7767,22 @@
   let mounting = false;
   let renderTimer = null;
   let job = null;
+
+  // Intro local: uma vez por carregamento e somente após o acesso ao jogo.
+  let cobraIntroPlayed=false;
+  function cobraIntro() {
+    if(cobraIntroPlayed||!ui||!S.liberado||S.bloqueado||!connected()||!S.me||!S.me.name)return;
+    cobraIntroPlayed=true;
+    if(document.hidden||(typeof W.matchMedia==='function'&&W.matchMedia('(prefers-reduced-motion: reduce)').matches))return;
+    const host=ui.host,root=ui.root,stage=document.createElement('div');
+    stage.className='cobra-intro';stage.setAttribute('aria-hidden','true');
+    stage.innerHTML='<div class="shadow"></div><div class="impact"></div><svg class="snake" viewBox="0 0 120 106" shape-rendering="crispEdges" aria-hidden="true"><path fill="#183929" d="M24 91V83H14V66H22V56H43V26H49V15H57V8H89V15H98V30H105V50H96V63H83V75H109V83H116V94H104V101H34V97Z"/><path fill="#2f7845" d="M31 91V83H22V68H29V64H51V27H58V18H86V25H94V36H98V48H88V60H75V81H102V87H108V93H36V91Z"/><path fill="#61ad59" d="M58 25H66V17H85V24H93V38H58Z M29 69H49V76H31Z M40 87H95V92H40Z"/><path fill="#d9d09b" d="M57 45H84V55H75V74H67V84H56V71H63V58H57Z"/><path fill="#f3f0d7" d="M62 29H74V40H62Z M83 29H94V40H83Z"/><path fill="#172019" d="M69 30H74V39H69Z M89 30H94V39H89Z M80 49H91V53H80Z"/><path fill="#e47776" d="M88 52H100V55H108V51H112V59H100V56H88Z"/><path fill="#3c864b" d="M35 83H50V88H35Z M92 86H104V90H92Z"/></svg>';
+    host.dataset.cobraIntro='playing';root.appendChild(stage);
+    let landed=false;
+    const land=()=>{if(landed)return;landed=true;host.dataset.cobraIntro='landed';stage.remove();};
+    stage.querySelector('.snake').addEventListener('animationend',land,{once:true});
+    setTimeout(land,1850); // fallback: nunca deixa o menu invisível se a animação for interrompida
+  }
 
   function mountUI() {
     if (ui || mounting || typeof document === 'undefined') return;
@@ -8638,9 +8736,9 @@
       const key = 'copiadorDeQuarto.cleanDock.v1';
       const favKey = 'copiadorDeQuarto.cleanFavorites.v1';
       const densityKey = 'copiadorDeQuarto.cleanDensity.v1';
-      const themeKey = 'copiadorDeQuarto.studioTheme.v1';
+      const themeKey = 'copiadorDeQuarto.studioTheme.v2'; // nova identidade cinza; demais preferências preservadas
       const displayKey = 'copiadorDeQuarto.studioDisplay.v1';
-      const themes = new Set(['cobra','graphite','ocean','violet','contrast']);
+      const themes = new Set(['classic','cobra','graphite','ocean','violet','contrast']);
       // IDs estáveis: os favoritos não dependem de rótulos ou idioma.
       const sources = [
         ['build', 'Construção', ui.fabcn, '🧰', 'Ajudante de construção', ui.cnpanel],
@@ -8670,7 +8768,7 @@
       dock.hidden = true;
       dock.setAttribute('role', 'region');
       dock.setAttribute('aria-label', 'Ferramentas CobraTools');
-      dock.innerHTML = '<div class="cobra-dock-head"><strong>🐍 CobraTools v' + VERSION + '</strong><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label><div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
+      dock.innerHTML = '<div class="cobra-dock-head"><strong>🐍 CobraTools v' + VERSION + '</strong><button type="button" class="cd-close" aria-label="Fechar menu">×</button></div><input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar ferramenta" autocomplete="off" spellcheck="false"><div class="cd-items"></div><div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div><div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Menu compacto</label><label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label><label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label><div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label><button type="button" class="cd-reset">Restaurar preferências</button></details><a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>';
       const items = dock.querySelector('.cd-items');
       const check = dock.querySelector('.cd-clean');
       const search = dock.querySelector('.cd-search');
@@ -8747,7 +8845,7 @@
         host.dataset.cobraDensity = next; density.value = next; store.set(densityKey, next);
       }
       function setTheme(value) {
-        const next = themes.has(value) ? value : 'cobra';
+        const next = themes.has(value) ? value : 'classic';
         host.dataset.cobraTheme = next; theme.value = next; store.set(themeKey, next);
       }
       function setDisplay(value) {
@@ -8776,7 +8874,7 @@
       search.addEventListener('input', sync);
       dock.querySelector('.cd-reset').addEventListener('click', () => {
         favorites = new Set(['build','wired']); store.set(favKey, [...favorites]);
-        mode(true); setDensity('comfort'); setTheme('cobra'); setDisplay('normal'); search.value = ''; arrange(); sync();
+        mode(true); setDensity('comfort'); setTheme('classic'); setDisplay('normal'); search.value = ''; arrange(); sync();
       });
       for (const type of ['keydown','keyup','keypress']) dock.addEventListener(type, e => {
         e.stopPropagation();
@@ -14800,6 +14898,7 @@
 
   function render() {
     if (!ui) return;
+    try { cobraIntro(); } catch (_) { ui.host.dataset.cobraIntro='landed'; }
     const total = S.floor.size + S.wall.size;
     ui.root.querySelector('.n').textContent = String(total);
     ui.root.querySelector('.mkon').hidden = S.markMode !== 'game';
