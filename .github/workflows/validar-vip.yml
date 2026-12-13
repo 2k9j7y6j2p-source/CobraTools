@@ -24,6 +24,8 @@ jobs:
         run: node --check copiador-de-quarto.user.js
       - name: Validar permissões anteriores e validade VIP
         run: node --test tests/vip-access.test.cjs
+      - name: Testar menu e preferências visuais
+        run: node --test tests/clean-menu.test.cjs
       - name: Testar concessão, renovação e revogação
         run: python3 -m unittest discover -s tests -p 'test_vip_*.py' -v
       - name: Validar JSON VIP
