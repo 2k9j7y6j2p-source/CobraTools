@@ -5,6 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const gzip = require('node:util').promisify(require('node:zlib').gzip);
 const routes = new Map([
+  ...['menu','ajudante','wired','autoclick','pecas','ia','mobis','montar'].map(id=>['/assets/'+id+'.webp', ['assets/'+id+'.webp','image/webp']]),
   ['/assets/cidade-architect.webp', ['assets/cidade-architect.webp', 'image/webp']],
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
