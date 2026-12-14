@@ -37,9 +37,13 @@ assert.equal(a.toRoomCopy(real,new Map([[322,{classname:'gothic_pool',name:'Pisc
 assert.throws(()=>a.toRoomCopy(real,new Map([[322,{classname:'different',xdim:2,ydim:3}]])));
 assert.ok(main.includes('return architectRoomCopy(raw.source'));
 assert.ok(main.includes('if(!ok||ctx.aborted())return false;'));
-for(const id of ['roomInventory','roomBuy','roomFloor','roomPlace','roomAll'])assert.ok(mod.includes('id="'+id+'"'));
-assert.ok(mod.includes("roomInventory:'plan',roomBuy:'buy',roomFloor:'applyPlan',roomPlace:'place',roomAll:'pasteAll'"));
+for(const id of ['roomCatalog','roomOffers','roomBuy','roomFloor','roomPlace','roomAll'])assert.ok(mod.includes('id="'+id+'"'));
+assert.ok(mod.includes("roomOffers:'architectCatalog',roomBuy:'buy',roomFloor:'applyPlan',roomPlace:'place',roomAll:'pasteAll'"));
 assert.ok(main.includes('function architectAction(project,action)'));
 assert.ok(main.includes("if(action==='pasteAll'&&buyMode)buyMode.value='always';"));
 assert.ok(main.includes('runJob(action);'));
+assert.ok(mod.includes("$('gameCatalog').onclick=$('roomCatalog').onclick"));
+const offerReader=main.slice(main.indexOf('async function readArchitectOffers(ctx)'),main.indexOf('async function loadWholeCatalog(opts'));
+assert.match(offerReader,/await ensureOffers\(keys,ctx/);assert.doesNotMatch(offerReader,/readInventory\(|makePlan\(/);
+assert.ok(main.includes("if (a === 'architectCatalog') await readArchitectOffers(ctx);"));
 console.log('Architect: 100 projetos, prompt, importação estrita, bundle e rejeições OK.');
