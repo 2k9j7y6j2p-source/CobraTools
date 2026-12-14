@@ -663,7 +663,7 @@
         // Ao entrar (ou recarregar) o quarto, nada fica selecionado nem marcando.
         S.lvPick.clear();
         if (S.lajPrev) S.lajPrev.clear(); // as prévias do quarto anterior somem com ele
-        try { npEsquece(); npSelFecha(); plwEsquece(); PLW_INV.clear(); } catch (_) { /* ignorado */ }
+        try { npEsquece(); npSelFecha(); plwEsquece(); PLW_INV.clear(); delete PLW.cal[d.id]; PLW.pointer=null; } catch (_) { /* ignorado */ }
         S.lajMode = false;
         try { if (CNA.modo) { CNA.parar = true; if (CNA.modo !== 'colocando') cnaLimpa(); } } catch (_) { /* ignorado */ }
         S.lvSel = null;
@@ -14233,7 +14233,6 @@
   // exata — a mesma conta do jogo, sem chute e sem calibração. Soltar em outro ponto move a prévia;
   // soltar no MESMO lugar confirma e o mobi fica exatamente onde a prévia estava.
   const PLW_ON_KEY = 'copiadorDeQuarto.paredeLivre.on.v1';
-  const PLW_KEY = 'copiadorDeQuarto.paredeCalib.v5'; // câmera do quarto aprendida pelo chão (v4: limpa as calibrações antigas ruins)
   const PLW = { on: store.get(PLW_ON_KEY) === true, at: null, fake: null, timer: null, dica: 0, mx: 0, my: 0, cal: {}, pointer: null };
   // inventário de mobis de parede (tipo 'I'): o CNC.inv do script só guarda chão ('S'), então a prévia
   // precisa do seu próprio mapa id → spriteId, carregado pelo mesmo readInventory do script.
@@ -14283,7 +14282,7 @@
     plwPinta();
     try {
       const ja = PLW.cal[S.room.id] && PLW.cal[S.room.id].a;
-      toast(PLW.on ? '🖼 Parede livre: ON — mova o mouse para levar a prévia; solte outra vez para confirmar' : '🖼 Parede livre: desligado', false, 3500);
+      toast(PLW.on ? '🖼 Parede livre: ON — mova a prévia e use Confirmar posição' : '🖼 Parede livre: desligado', false, 3500);
     } catch (_) {}
   }
   function plwLer(loc) {
@@ -14331,7 +14330,7 @@
     const agora = Date.now();
     if (PLW.dica && agora - PLW.dica < 8000) return;
     PLW.dica = agora;
-    try { toast('🖼 Solte o mobi de parede: aparece a prévia onde ele vai ficar; solte de novo no mesmo lugar para confirmar', false, 5000); } catch (_) {}
+    try { toast('🖼 Solte o mobi de parede na parede para abrir a prévia, mova no quarto e use Confirmar posição', false, 5000); } catch (_) {}
   }
   // ---- 🎯 Parede LIVRE: câmera do quarto aprendida pelo CHÃO ----
   // Para soltar o mobi de parede em QUALQUER lugar (até no chão), o script precisa saber como o quarto
@@ -14340,7 +14339,7 @@
   // (3+); em linha reta a conta não fecha e ele avisa para andar em outro ponto.
   const PLWS = 64; // escala usada na conta (a mesma na calibração e na correção)
   document.addEventListener('pointerdown', e=>{
-    if(e.isTrusted&&e.button===0&&e.target===plwCanvas())PLW.pointer={x:e.clientX,y:e.clientY,t:Date.now(),room:S.room.id};
+    if(PLW.on&&e.isTrusted&&e.button===0&&e.target===plwCanvas())PLW.pointer={x:e.clientX,y:e.clientY,t:Date.now(),room:S.room.id};
   },true);
   document.addEventListener('mousemove', function (e) {
     if(!e.isTrusted)return;
