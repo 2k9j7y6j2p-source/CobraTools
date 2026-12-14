@@ -129,6 +129,11 @@
       l.forEach((c, i) => {
         const m = G.mobi(c);
         let p = -Math.min(i, 8) * 0.3 + this.rng() * 1.5 + (pre[prefixo(c)] ? 1.1 : 0) - (this.glob.gasto[this.sala.tipo + papel + c] || 0) * 0.7;
+        const ref=this.spec.referencia;
+        if(ref){
+          if(ref.materiais.includes(c))p+=2.5;
+          if(ref.pares.some(([a,b])=>(a===c&&this.adotados?.has(b))||(b===c&&this.adotados?.has(a))))p+=3;
+        }
         if (doTema.size && !doTema.has(c)) p -= 2.2;
         if(this.glob.material&&PINTAVEL.has(papel)&&G.materialCombina&&G.materialCombina(c,this.glob.material))p+=5;
         if (cor) p -= dCor(m.cor, cor) * 14; else if (base && PINTAVEL.has(papel)) p -= dCor(m.cor, base) * 1.6;
@@ -138,6 +143,7 @@
       return melhor;
     }
     anota(papel, c) {   // peça usada: puxa as próximas para a mesma coleção/cor
+      if(this.spec.referencia)(this.adotados ||= new Set()).add(c);
       this.prefs = this.prefs || {}; this.prefs[prefixo(c)] = 1;
       if (PINTAVEL.has(papel) && GRUPO[papel] !== 'tapete' && !this.corBase) this.corBase = G.mobi(c).cor;
       const k = this.sala.tipo + papel + c; if (!this.usados.includes(k)) { this.usados.push(k); this.glob.gasto[k] = (this.glob.gasto[k] || 0) + 1; }
@@ -648,7 +654,7 @@
     linear: R('bosque beiraCaminho bancoPoste fonteGrande', 'cercaViva*1 canteiro/30 arvoreSolta/45 bancoPoste/65 flor/25', [0.24,0.30]),
     frontal: R('fonteGrande beiraCaminho canteiro bancoPoste', 'canteiro/30 cercaViva*1 bancoPoste/60 mesaFora*1>90 arvoreSolta/55', [0.25,0.32]),
   };
-  const receita = S => S.sala.tipo==='jardim' && JARDINS[S.sala.paisagem] || RECEITAS[S.sala.tipo];
+  const receita = S => ['jardim','varanda'].includes(S.sala.tipo) && JARDINS[S.sala.paisagem] || RECEITAS[S.sala.tipo];
   GR.fonteGrande = (S) => (S.area >= 60 || (S.spec.exterior || {}).fonte ? GR.fonte(S) : null);
   GR.estandartes = function (S) { const c = S.peca('estandarte', { maxW: 2, maxD: 2 }); if (!c) return null; const C = S.novo('estandartes'), [w] = pegada4(c); C.poe('estandarte', c, 0, 0, 4); return S.tenta(C, { onde: 'N O', pref: { longe: 0.5, contato: 0.8 } }); };
   GR.barrilDespensa = (S) => GR.entulho(S); GR.caixas = solto('caixaSom', ['caixaSom']); GR.poste = solto('poste', ['poste']);

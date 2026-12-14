@@ -46,6 +46,7 @@
   };
   const NEG = { planta: 'plantas|planta', tv: 'tv|televisao', tapete: 'tapetes|tapete', janela: 'janelas|janela', luz: 'luzes|luz', enfeite: 'enfeites|decoracao', jardim: 'jardim|quintal', cozinha: 'cozinha', banheiro: 'banheiro', telhado: 'telhado', piscina: 'piscina' };
   const ARQ = {
+    passarela:'torres independentes com passarelas|torres independentes com passarela|torres independentes|passarelas|passarela|skybridge|pasarela',
     "S": "em s|formato de s", "E": "em forma de e|formato de e|planta em e", "F": "em f|formato de f", "C": "em c|formato de c", "octogonal": "octogonal|octagono|octagonal", "circular": "circular|redonda|redondo|round", "diagonal": "diagonal escalonada|diagonal", "modular": "modular assimetrica|modular assimetrico|modular", "alas": "duas alas assimetricas|alas independentes|alas assimetricas", "palaciano": "complexo palaciano|palaciano|palaciana", "vilarejo": "vilarejo|aldeia|village|aldea", "multipatio": "multiplos patios|dois patios|double courtyard", "campus": "campus|multiplos edificios|varios edificios",
     Z: 'em z|formato de z|planta em z', H: 'em h|formato de h|planta em h', cruz: 'em cruz|formato de cruz|planta cruciforme|planta em cruz', L: 'em l|formato de l', U: 'em u|formato de u', T: 'em t|formato de t', torres: 'torres|torre', patio: 'patio|patio interno', mezanino: 'mezanino', pavilhoes: 'anexos|pavilhoes', degraus: 'terracos|em degraus' };
 
@@ -140,6 +141,17 @@
     if ((p = tem(t,'so a fachada|apenas a fachada|por fora|vista de fora|fechada')) || (!/\bfachada (de|em|com|assimetrica|monumental)\b/.test(todo) && (p=tem(t,'fachada')))) { S.modo = 'fechada'; tira(p); ent.push('só a fachada'); }
     if (sem.includes('telhado')) S.telhado = 'nenhum'; else if (p = tem(t, 'telhado plano|laje')) { S.telhado = 'plano'; tira(p); ent.push('telhado plano'); }
     // Reconhece a escada antes da planta em L/U: conceitos independentes.
+    for(const [chave,nomes] of [
+      ['jardimAlto','jardim multinivel|jardim suspenso|jardins multinivel|sky garden|jardin elevado'],
+      ['sacadaAlta','varanda suspensa|sacada suspensa|balcon suspendido|raised balcony'],
+      ['porAmbiente','telhados independentes por ambiente|telhados independentes|telhado por ambiente|independent roofs|techos independientes']
+    ]){
+      if(p=tem(t,nomes)){
+        tira(p);ent.push(p);S[chave]=true;
+        if(chave==='porAmbiente')S.telhado='independente';
+        else if(!S.andares)S.andares=2;
+      }
+    }
     const pedidoEscada=t.match(/ escadas? (?:em l|em u|curvas?|em curva|retas?) /);
     if(pedidoEscada){
       const nome=pedidoEscada[0].trim();
@@ -210,6 +222,7 @@
     if (S.tema === 'praia' && S.exterior.jardim == null) S.exterior.praia = true;
     const referencia = referencias.find(([nomes,k]) => G.TEMAS[k] && new RegExp('(?:^| )(?:'+nomes+')(?: |$)').test(todo));
     if(referencia && !S.tema){ S.tema=referencia[1]; ent.push('referência arquitetônica: '+G.TEMAS[S.tema].nome); }
+    if(S.arquetipo==='passarela'&&!S.andares)S.andares=2;
     if(S.tipo==='vertical'&&!S.andares)S.andares=4;
     if(S.tipo==='aldeia'&&!S.andares)S.andares=1;
     if (!S.tipo) S.tipo = 'casa'; if (!S.tema) S.tema = TP[S.tipo][2] || 'moderno';

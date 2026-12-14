@@ -12,7 +12,7 @@
   const area = (t) => (COM[t] || [36, 0])[0];
   const pref = (t) => (COM[t] || [36, 0])[1];
   const perfis = ["S", "E", "F", "C", "octogonal", "circular", "diagonal", "modular", "alas", "palaciano", "vilarejo", "multipatio", "campus"];
-  G.ARQUETIPOS = ['retangulo', 'L', 'abraco', 'degraus', 'U', 'patio', 'torres', 'T', 'mezanino', 'pavilhoes', 'cruz', 'H', 'Z', ...perfis];
+  G.ARQUETIPOS = ['retangulo', 'L', 'abraco', 'degraus', 'U', 'patio', 'torres', 'T', 'mezanino', 'pavilhoes', 'cruz', 'H', 'Z', 'passarela', ...perfis];
 
   // Pools de geometria por programa arquitetônico; os temas não substituem o tipo.
   G.candidatosTipo = function(spec) {
@@ -113,6 +113,7 @@
       const qtd=Math.min(n,Math.max(1,Math.floor(Number(spec.terracos)||1)));
       for(let k=n-1;k>=n-qtd;k--)if(!por[k].includes('varanda'))por[k].push('varanda');
     }
+    if((spec.jardimAlto||spec.sacadaAlta)&&n>1&&!por[n-1].includes('varanda'))por[n-1].push('varanda');
     // Varandas integradas entram no orçamento da planta antes do dimensionamento.
     // Não altera pedidos com distribuição explícita, terraços ou exclusão de varanda.
     const varandaPedida=(spec.exterior||{}).varanda===true||(spec.comodos||[]).some(c=>c.tipo==='varanda');
@@ -160,7 +161,19 @@
     const n = A.length, T = A.reduce((a, b) => a + b, 0), r = [], patios = [], lim = (v, a, b) => Math.max(a, Math.min(b, Math.round(v)));
     let W = lim(Math.sqrt(T) * (1.25 + rng() * 0.5), 14, 44), y = 0, torres = [], alas = null;
     const faixas = (w, de) => { for (let k = n - 1; k >= (de || 0); k--) { const h = lim(A[k] / w, 7, 18); r.push({ x: 0, y, w, h, andar: k }); y += h; } };
-    if (perfis.includes(tipo)) {
+    if(tipo==='passarela'){
+      // Torres em lotes distintos. Cada pavimento tem um corredor sobre terreno
+      // elevado contínuo. A grade não permite outro caminho sob a ponte.
+      W=lim(W,30,44);
+      const a=lim(W*(.28+rng()*.08),9,15),b=lim(W*.32,9,14);
+      for(let k=n-1;k>=0;k--){
+        const h=lim(A[k]/(a+b),10,Math.min(17,46-y-10*k));
+        const ponte={x:a,y:y+3,w:W-a-b,h:4,andar:k,ponte:true};
+        r.push({x:0,y,w:a,h,andar:k},{x:W-b,y,w:b,h,andar:k},ponte);
+        if(k===0)patios.push({x:a,y:y+7,w:W-a-b,h:h-7});
+        y+=h;
+      }
+    } else if (perfis.includes(tipo)) {
       // Faixas em décimos da largura. As margens contínuas ligam os recuos ao jardim.
       W=lim(W,28,44);
       const full=[0,10], left=[0,3], right=[7,10], split=[0,3,7,10];
@@ -307,6 +320,10 @@
     const cor = spec.cores || {}, op = [T.parede].concat(T.paredesAlt || []).filter((p) => p && G.mobi(p.c));
     let parede = rng.sim(0.5) ? op[0] : rng.um(op);
     if (cor.parede) { const b = op.map((p) => [distCor((G.mobi(p.c) || {}).cor, CORES[cor.parede]), p]).sort((x, y) => x[0] - y[0])[0]; parede = b && b[0] < 70 ? b[1] : { c: bloco(cor.parede), frente: 4, lado: 2, w: 1, pilha: 4, alt: 4 }; }
+    if(spec.referencia&&!cor.parede){
+      const similares=op.filter(p=>spec.referencia.materiais.includes(p.c));
+      if(similares.length)parede=rng.um(similares);
+    }
     if(spec.materiais?.parede&&G.materialCombina&&!cor.parede){
       const materiais=op.filter(p=>G.materialCombina(p.c,spec.materiais.parede));
       if(materiais.length)parede=rng.um(materiais);
@@ -314,6 +331,10 @@
     if (!parede) parede = { c: bloco('cinza'), frente: 4, lado: 2, w: 1, pilha: 4, alt: 4 };
     const tel = (T.telhado || []).filter((t) => G.mobi(t.c));
     let telhado = tel.length ? rng.um(tel) : null;
+    if(spec.referencia&&!cor.telhado){
+      const similares=tel.filter(p=>spec.referencia.materiais.includes(p.c));
+      if(similares.length)telhado=rng.um(similares);
+    }
     if (cor.telhado && tel.length) {
       const todos = Object.values(G.TEMAS).flatMap((t) => t.telhado || []).filter((t) => G.mobi(t.c));
       telhado = todos.find((t) => t.cor === cor.telhado) || todos.map((t) => [distCor(G.mobi(t.c).cor, CORES[cor.telhado]), t]).sort((a, b) => a[0] - b[0])[0][1];
@@ -338,7 +359,7 @@
   };
   // fachada fechada: volumes com todos os andares empilhados, telhado inteiro
   function formaFechada(arq, n, total, rng) {
-    if(perfis.includes(arq)){
+    if(perfis.includes(arq)||arq==='passarela'){
       const f=forma(arq,[total/n],rng);
       return {...f,vol:f.rets.map(q=>({...q,n:q.y===0?n:Math.max(1,n-1)})),rets:[],patios:[]};
     }
@@ -398,12 +419,16 @@
     let HA = Math.max(3, Math.min(5, Math.floor(aP + 0.3))); if (arq === 'mezanino' && !fechada) HA = 2;
     const HP = arq === 'mezanino' && !fechada ? Math.max(3, Math.min(5, Math.floor(aP + 0.3))) : HA;      // altura da parede do corpo do fundo
     let F, s = esc * (spec.folga || 1) * (({simples:0.92,sofisticada:1,monumental:1.08,extrema:1.12})[spec.complexidade]||1);
+    if(spec.referencia)s*=Math.max(.92,Math.min(1.08,spec.referencia.proporcao));
     const AREA = () => por.map((l) => l.reduce((a, t) => a + area(t) * 1.35 * s, 0));
     let brutas = [], andaresUsados = [];
     if (fechada) { F = formaFechada(arq, nAnd, AREA().reduce((a, b) => a + b, 0), rng); andaresUsados = [0]; }
     for (let i = 0; i < 16 && !fechada; i++) {
       const st = G.sorteio(Math.floor(rng() * 1e9)); F = forma(arq, AREA(), st, s); if (F.W > 50 || F.D > 46) { s *= 0.88; continue; }
-      brutas = []; andaresUsados = [...new Set(F.rets.map((q) => q.andar))]; for (const k of andaresUsados) repartir(F.rets.filter((q) => q.andar === k), por[k], brutas, rng);
+      brutas = []; andaresUsados = [...new Set(F.rets.map((q) => q.andar))]; for (const k of andaresUsados) {
+        repartir(F.rets.filter(q=>q.andar===k&&!q.ponte),por[k],brutas,rng);
+        for(const q of F.rets)if(q.andar===k&&q.ponte)brutas.push({...q,tipo:'corredor'});
+      }
       if (!brutas.some((b) => b.sobra && b.sobra.length)) break; s *= 1.12;       // algum cômodo não coube: aumenta a casa
     }
     const R = spec.telhado === 'nenhum' || fechada ? 0 : G.perfilCobertura(spec,F.W,rng);   // profundidade do corpo com telhado
@@ -423,6 +448,11 @@
     brutas.forEach((b, i) => {
       const r = { x: X0 + b.x, y: Y0 + b.y, w: b.w, h: b.h }, nivel = b.andar * HA;
       const sl = { id: 's' + i, tipo: b.tipo, externo: false, andar: b.andar, nivel, bruto: r, ret: { x: r.x + 1, y: r.y + 1, w: r.w - 1, h: r.h - 1 }, parede: { N: false, O: false, S: false, L: false }, passagens: [] };
+      if(b.ponte){
+        sl.ponte=true;
+        for(let x=r.x+1;x<r.x+r.w;x++)for(let y=r.y+1;y<r.y+r.h;y++)reservado[K(x,y)]=true;
+      }
+      if(sl.tipo==='varanda'&&sl.andar>0&&spec.jardimAlto)sl.paisagem=spec.paisagem||'linear';
       if (b.sobra && b.sobra.length) sl.junto = b.sobra;
       if(hibrido) sl.tema=temaSetor(r.x+r.w/2,r.y,F.W,F.D);
       salas.push(sl);
@@ -562,6 +592,9 @@
     // janelas e portas nas paredes altas
     let portas = 0, colPorta = 1; const semJanela = {};
     const fachada=G.perfilFachada(spec,G.sorteio(G.semente([spec.tipo,F.W,F.D,arq].join('|'))));
+    if(spec.referencia?.ritmo&&P.janela){
+      fachada.espaco=Math.max(1,Math.min(6,spec.referencia.ritmo-(P.janela.w||1)));
+    }
     if (fechada) { // porta no meio da frente do corpo principal (ou do avanço central)
       const q = arq === 'T' ? F.vol[1] : F.vol[0], D = P.porta; colPorta = q.x + (q.w >> 1) - 1; if (arq === 'degraus' || arq === 'mezanino') colPorta = F.vol[1].x + (F.vol[1].w >> 1) - 1;
       let y = H - 1; while (y > 0 && !dono[y][colPorta]) y--; y++; for (let i = -2; i < 4; i++) semJanela[K(colPorta + i, y)] = true;
@@ -604,6 +637,8 @@
       for (const k of Object.keys(beira.l)) { const [x, z] = k.split('|').map(Number); for (const [i, n] of corrida(beira.l[k])) if (n >= (P.guarda.w || 1)) faixa(P.guarda, false, x, i, n, topo(z), 'guarda'); }
     }
 
+    // Tramo independente para cada cômodo encostado na fachada posterior.
+    const tramos=salas.filter(s=>s.bruto.y===Y0).map(s=>({sala:s.id,x:s.bruto.x,w:s.bruto.w}));
     // telhado do corpo do fundo: água para a frente e para a direita, cumeeira no fundo, beirada reta
     if (R || (fechada && spec.telhado !== 'nenhum')) {
       const cel = (x, y) => dentro(x, y) && dono[y][x] === 'corpo';
@@ -624,6 +659,15 @@
           const fora = (c, d) => c < 0 || d < 0 || !meu(c, d); let q = 0, rot = 4;
           for (let k = 1; k < 24; k++) { let o = null; for (let i = 0; i <= k && o === null; i++) for (const sg of i ? [i, -i] : [0]) { if (fora(x + sg, y + k)) { o = 4; break; } if (fora(x + k, y + sg)) { o = 2; break; } if (fora(x + sg, y - k)) { o = 0; break; } if (fora(x - k, y + sg)) { o = 6; break; } } if (o !== null) { q = k - 1; rot = o; break; } }
           por2(P.telhado.c, x, y, z + folga + ps * (q - 1), rot, 'telhado'); if (q > 0 && fora(x + q + 1, y + q + 1) && rot === 4 && fora(x + q + 1, y)) por2(P.telhado.c, x, y, z + folga + ps * (q - 1) + 0.01, 2, 'telhado'); continue;
+        }
+        if(spec.telhado==='independente'){
+          const tramo=tramos.find(q=>x>=q.x&&x<q.x+q.w)||tramos.at(-1);
+          if(tramo){
+            const oeste=x-tramo.x,leste=tramo.x+tramo.w-1-x;
+            const faixa=Math.max(0,Math.min(oeste,leste,dy));
+            por2(P.telhado.c,x,y,z+folga+ps*(faixa-1),faixa===dy?4:oeste<leste?6:2,'telhado',tramo.sala);
+            continue;
+          }
         }
         const livreEsq = x - ex - 1 >= 0 && cel(x - ex - 1, y) && S[y][x - ex - 1] < z;       // torre no meio: também cai para a esquerda
         const d = Math.min(dx, dy), q = livreEsq ? Math.min(d, ex + 1) : d;
@@ -708,6 +752,10 @@
       const k=tipo+'|'+(tema||spec.tema), l=pisoDe(tipo,tema);
       if(escolha[k])return escolha[k];
       const mat=spec.materiais?.piso, candidatos=mat&&G.materialCombina&&['padrao','quarto','cozinha','banheiro'].includes(tipo)?l.filter(c=>G.materialCombina(c,mat)):[];
+      if(spec.referencia&&!(spec.materiais||{}).piso){
+        const vistos=l.filter(c=>spec.referencia.materiais.includes(c));
+        if(vistos.length)return escolha[k]=rng.um(vistos);
+      }
       return escolha[k]=l.length?rng.um((candidatos.length?candidatos:l).slice(0,3)):null;
     };
     const forrar = (r, c, z, sala, pula) => {
@@ -759,7 +807,7 @@
       ordenar(escadas.map((e) => [e.x, e.y, e.dx, e.dy, e.b.nivel,...(e.trajeto?[e.tipo,...e.trajeto.map(p=>[p.x,p.y,p.altura].join(':'))]:[])])),
       F.torres.slice().sort().join(','), F.alas ? F.alas.x + ',' + F.alas.w : ''
     ].join('|');
-    return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, temas, conexoes, integracoes, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, desenhoEscadas, terracos, varandas, fachada:{...fachada,colunasEntrada}, avisos: (fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : []).concat(avisosVerticais), pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
+    return { W, H, alt, coberturas:spec.telhado==='independente'&&P.telhado?tramos:[], porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, temas, conexoes, integracoes, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, desenhoEscadas, terracos, varandas, fachada:{...fachada,colunasEntrada}, avisos: (fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : []).concat(avisosVerticais), pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = G;
 })(globalThis.GQ = globalThis.GQ || {});

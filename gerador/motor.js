@@ -31,6 +31,7 @@
     return tp[0].toUpperCase() + tp.slice(1)  + ' · ' + (Array.isArray(spec.temas)&&spec.temas.length>1?spec.temas.map(k=>G.TEMAS[k]?.nome||k).join(' + '):T.nome) + (spec.andares > 1 ? ' · ' + spec.andares + ' andares' : '');
   }
   G.nomeArquetipo = {
+    passarela:'torres independentes com passarelas',
     "S": "planta em S", "E": "planta em E", "F": "planta em F", "C": "planta em C", "octogonal": "octogonal", "circular": "circular", "diagonal": "diagonal escalonada", "modular": "modular assimetrica", "alas": "duas alas assimetricas", "palaciano": "complexo palaciano", "vilarejo": "vilarejo", "multipatio": "multiplos patios", "campus": "campus",
     retangulo: 'casa comprida', L: 'planta em L', abraco: 'andar de cima abraça a frente', degraus: 'terraços em degraus', U: 'planta em U', patio: 'pátio no meio', torres: 'com torres', T: 'corpo central e alas', mezanino: 'mezanino', pavilhoes: 'anexos separados', cruz: 'planta em cruz', H: 'planta em H', Z: 'planta em Z' };
 
@@ -164,8 +165,31 @@
   G.preferirProjeto = function(a,b){
     return !b||(a.cabe!==b.cabe?a.cabe:a.cabe?(a.valido!==b.valido?a.valido:a.nota>b.nota):a.total<b.total||(a.total===b.total&&a.nota>b.nota));
   };
+  G.avaliarPedido=function(p,s){
+    const metas=[],salas=p.salas||[];
+    const meta=(nome,ok)=>metas.push({nome,ok:!!ok});
+    if(s.arquetipo)meta('planta '+s.arquetipo,p.arquetipo===s.arquetipo);
+    if(s.andares)meta('andares',p.andares===s.andares);
+    if(!p.fechada){
+      for(const c of s.comodos||[])meta((c.qtd||1)+' × '+c.tipo,salas.filter(z=>z.tipo===c.tipo&&(c.andar==null||c.andar===z.andar)).length>=(c.qtd||1));
+      for(const [k,v] of Object.entries(s.exterior||{}))if(v&&k!=='fonte'){
+        const tipo=k==='churrasqueira'?'churrasco':k,local=s.posicoesExterior?.[tipo];
+        meta(tipo,salas.some(z=>z.tipo===tipo&&(!local||z.local===local)));
+      }
+      if(s.jardimAlto||s.sacadaAlta)meta('varanda elevada',salas.some(z=>z.tipo==='varanda'&&z.nivel>0));
+      if(s.escada&&s.escada!=='auto')meta('escada '+s.escada,p.desenhoEscadas?.some(e=>e.tipo===s.escada));
+    }
+    if(s.materiais?.parede)meta('parede de '+s.materiais.parede,G.materialCombina(p.pecas?.parede,s.materiais.parede));
+    if(s.porAmbiente)meta('telhados independentes',p.coberturas?.length>1);
+    const pendentes=metas.filter(m=>!m.ok).map(m=>m.nome);
+    return {metas,pendentes,nota:Math.round(100*(1-pendentes.length/Math.max(1,metas.length)))};
+  };
   function configurar(texto,op){
     const base=op.spec?JSON.parse(JSON.stringify(op.spec)):G.interpretar(texto||'',{catalogo:op.catalogo});
+    if(op.referencia){
+      base.referencia=op.referencia;
+      if(!base.escada&&op.referencia.escada)base.escada=op.referencia.escada;
+    }
     if(op.tema&&Object.hasOwn(G.TEMAS,op.tema)){base.tema=op.tema;delete base.temas;}
     if(['conservador','equilibrado','criativo','experimental'].includes(op.criatividade))base.criatividade=op.criatividade;
     if(['minimal','equilibrado','detalhado','ultra'].includes(op.perfil))base.perfil=op.perfil;
@@ -217,9 +241,14 @@
         const espaco=G.avaliarEspaco(r.plano,spec,r.relatorio);
         if(r.relatorio)r.relatorio.espaco=espaco;
         const diagnostico=G.diagnosticarProjeto(r.plano,base,r.relatorio,estetica,espaco,limite);
-        const nota=espaco.aplicavel?tecnica*.65+estetica.nota*.10+espaco.nota*.15+diagnostico.funcionalidade*.10:tecnica*.85+estetica.nota*.15;
+        const fidelidade=G.avaliarPedido(r.plano,base);
+        const mapa=G.mascaraPlanta(r.plano);
+        const criatividade=melhor?Math.round(100*(1-G.similaridade(mapa,G.mascaraPlanta(melhor.plano)))):null;
+        if(r.relatorio)Object.assign(r.relatorio,{fidelidade,criatividade});
+        const qualidade=espaco.aplicavel?tecnica*.65+estetica.nota*.10+espaco.nota*.15+diagnostico.funcionalidade*.10:tecnica*.85+estetica.nota*.15;
+        const nota=qualidade*.84+fidelidade.nota*.14+(criatividade??50)*.02;
         const total = r.plano.itens.length, cabe = total > 0 && total <= limite;
-        historico.push({semente,estrategia,causas,arquetipo:r.plano.arquetipo,assinatura:r.plano.assinatura,tamanho:spec.tamanho,perfil:spec.perfil||'equilibrado',total,cabe,valido,nota:Math.round(nota*100)/100,tecnica,estetica:estetica.nota,espaco:espaco.aplicavel?espaco.nota:null,...diagnostico});
+        historico.push({semente,estrategia,causas,criatividade,fidelidade:fidelidade.nota,arquetipo:r.plano.arquetipo,assinatura:r.plano.assinatura,tamanho:spec.tamanho,perfil:spec.perfil||'equilibrado',total,cabe,valido,nota:Math.round(nota*100)/100,tecnica,estetica:estetica.nota,espaco:espaco.aplicavel?espaco.nota:null,...diagnostico});
         // Entre opções válidas, preserva a qualidade; entre excedentes, procura a menor.
         const candidato={nota,valido,total,cabe,semente,spec,plano:r.plano,relatorio:r.relatorio,diagnostico};
         if(G.preferirProjeto(candidato,melhor))melhor=candidato;
