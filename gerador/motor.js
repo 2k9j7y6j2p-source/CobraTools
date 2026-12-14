@@ -80,9 +80,9 @@
   // um pedido -> um quarto. Monta até 3 vezes e fica com a melhor nota.
   G.gerar = function (texto, op) {
     op = op || {}; const base = op.spec ? JSON.parse(JSON.stringify(op.spec)) : G.interpretar(texto || '', { catalogo: op.catalogo });
-    if (op.limite) base.limite = Math.min(Number(base.limite) || 1500, Number(op.limite) || 1500); if (op.arquetipo) base.arquetipo = op.arquetipo;
-    // O jogo aceita no máximo 1500 mobis. A nota não pode escolher uma opção que não cabe.
-    const limite = Math.max(1, Math.min(1500, Math.floor(Number(base.limite) || 1500))); base.limite = limite;
+    if (op.limite) base.limite = Math.min(Number(base.limite) || 4000, Number(op.limite) || 4000); if (op.arquetipo) base.arquetipo = op.arquetipo;
+    // Limite configurado do gerador: 4000 mobis; a capacidade real do hotel deve ser validada. A nota não pode escolher uma opção que não cabe.
+    const limite = Math.max(1, Math.min(4000, Math.floor(Number(base.limite) || 4000))); base.limite = limite;
     const s0 = op.semente == null ? G.sementeNova(texto) : op.semente; let melhor = null, erro = null;
     const normais = Math.max(1,Math.min(8,Math.floor(Number(op.tentativas)||3)));
     const extras = op.tentativas == null ? (base.tamanho === 'p' ? 3 : 6) : 0;

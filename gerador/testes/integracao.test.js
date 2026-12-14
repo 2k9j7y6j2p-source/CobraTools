@@ -12,7 +12,7 @@ const g=ctx.G; const mobis=Object.entries(g.MOBIS);
 const catalogo=mobis.map(([classname,m])=>({id:m.id,classname,name:m.n,xdim:m.w,ydim:m.d,canstandon:m.pisa}));
 const floor=new Map(catalogo.map(f=>[f.id,f]));
 const q=g.gerar('Casa moderna pequena com quarto e cozinha',{semente:7,catalogo});
-assert(q.total>20&&q.total<=1500);
+assert(q.total>20&&q.total<=4000);
 const valid=ctx.validar(q.copia,floor,g);assert.equal(valid.floor.length,q.total);
 const bad={...q.copia,floor:[{...q.copia.floor[0],classname:'mobi-inexistente'}]};
 assert.throws(()=>ctx.validar(bad,floor,g),/não encontrados/);
@@ -79,7 +79,7 @@ console.log('Professional: pedidos por andar, orçamento textual e bloqueio no m
  const alternativas=g.variantes(pedidoCriativo,3,{semente:307});
  assert.equal(alternativas.length,3);
  assert.equal(new Set(alternativas.map(x=>x.plano.assinatura)).size,3);
- assert(alternativas.every(x=>x.plano.arquetipo==='L'&&x.total<=1500));
+ assert(alternativas.every(x=>x.plano.arquetipo==='L'&&x.total<=4000));
  const sementes=new Set(Array.from({length:12},()=>g.sementeNova(pedidoCriativo)));
  assert(sementes.size>=11,'Cada solicitação deve ter uma nova semente');
  console.log('Fase 2: variedade geométrica, reprodução e respeito ao formato solicitado OK.');

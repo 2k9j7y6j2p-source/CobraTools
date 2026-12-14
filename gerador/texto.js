@@ -53,7 +53,7 @@
   function lerLimite(texto) {
     const a=String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     const m=a.match(/\b(?:ate|no maximo|maximo de|limite de|orcamento de)\s+([0-9]{1,4}(?:[., ]\d{3})?)\s+(?:mobis|moveis|itens)\b/);
-    return m ? Math.max(1,Math.min(1500,Number(m[1].replace(/[., ]/g,'')))) : null;
+    return m ? Math.max(1,Math.min(4000,Number(m[1].replace(/[., ]/g,'')))) : null;
   }
 
   G.acharMobi = function (texto, catalogo) {
@@ -77,7 +77,7 @@
       ['victoriano|victoriana|neogotico|neogotica','gotico'],
       ['loft industrial|estilo fabril','industrial']
     ];
-    const todo = norm(texto); let t = todo; const ent = [], ign = [], sem = [], S = { texto, tema: null, tipo: null, tamanho: 'm', andares: 0, comodos: [], exterior: {}, cores: { parede: null, telhado: null, moveis: null }, telhado: 'detalhado', modo: 'aberta', arquetipo: null, limite: 1500, extras: [], sem, entendido: ent, ignorado: ign };
+    const todo = norm(texto); let t = todo; const ent = [], ign = [], sem = [], S = { texto, tema: null, tipo: null, tamanho: 'm', andares: 0, comodos: [], exterior: {}, cores: { parede: null, telhado: null, moveis: null }, telhado: 'detalhado', modo: 'aberta', arquetipo: null, limite: 4000, extras: [], sem, entendido: ent, ignorado: ign };
     t = (' ' + t + ' ').replace(/ (?:sem|nao quero|nada de) (?:o |a |os |as |nenhum |nenhuma )?([a-z]+(?: (?:e|nem|ou)(?: sem)? [a-z]+)*)/g, (x, l) => { let r = ''; for (const p of l.split(/ (?:e|nem|ou)(?: sem)? /)) { const k = Object.keys(NEG).find((n) => tem(p, NEG[n])); if (k) { sem.push(k); ent.push('sem ' + p); } else r += ' ' + p; } return r; });
     const tira = (p) => { t = (' ' + t + ' ').split(' ' + p + ' ').join(' , '); };
     let p = t.match(new RegExp(' ' + RN + ' (?:andar|andares|pisos|pavimentos) ')); if (p) { S.andares = Math.max(1, Math.min(4, val(p[1]))); t = t.replace(p[0], ' '); } else if (/ (terreo|terrea) /.test(t)) S.andares = 1; else if (/ sobrado /.test(t)) S.andares = 2;
