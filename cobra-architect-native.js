@@ -66,6 +66,13 @@ function createNativeArchitect(){
     const stock=[...counts.values()].map(o=>({...o,missing:o.have===null?null:Math.max(0,o.need-o.have)})).sort((a,b)=>b.need-a.need);
     return {plan,items,ranges,stock,native:items.map(({w,d,group,...o})=>o)};
   }
+  // Testa só a área do módulo novo contra o que já existe, sem recompor o projeto inteiro em cada posição.
+  function spaceFinder(items,src,g){
+    const cells=new Map();for(const o of items){const[a,b]=size(o),top=round(o.rz+Math.max(.01,o.height??1));for(let x=o.dx;x<o.dx+a;x++)for(let y=o.dy;y<o.dy+b;y++){const k=x*64+y,l=cells.get(k);if(l)l.push(o.rz,top);else cells.set(k,[o.rz,top]);}}
+    const r={nx:1,ny:1,nz:1,stepX:0,stepY:0,stepZ:0,...g.repeat},need=[];
+    for(const m of transform(src,g.rot)){const[a,b]=size(m);for(let iz=0;iz<r.nz;iz++)for(let iy=0;iy<r.ny;iy++)for(let ix=0;ix<r.nx;ix++){const z=round(m.rz+g.z+iz*r.stepZ),top=round(z+Math.max(.01,m.height??1));for(let x=0;x<a;x++)for(let y=0;y<b;y++)need.push(m.dx+ix*r.stepX+x,m.dy+iy*r.stepY+y,z,top);}}
+    return (gx,gy)=>{for(let i=0;i<need.length;i+=4){const l=cells.get((gx+need[i])*64+gy+need[i+1]);if(l)for(let j=0;j<l.length;j+=2)if(need[i+2]<l[j+1]-.0001&&need[i+3]>l[j]+.0001)return false;}return true;};
+  }
   function score(s,desc){const tokens=norm(desc).match(/[a-z0-9]{3,}/g)||[];const hay=norm(s.name+' '+s.items.slice(0,18).map(o=>o.name+' '+o.classname).join(' '));return tokens.reduce((n,t)=>n+(hay.includes(t)?1:0),0);}
   function ranked(lib,desc){const sort=a=>[...a].sort((a,b)=>score(b,desc)-score(a,desc)||a.ref.localeCompare(b.ref,undefined,{numeric:true}));return {templates:sort(lib.templates),singles:sort(lib.singles)};}
   function prompt(lib,desc,selection=null){
@@ -110,8 +117,8 @@ function createNativeArchitect(){
     function getRef(ref){return lib.refs.find(o=>o.ref===ref);}
     function row(name,sub,button,fn){const d=doc.createElement('div');d.className='entry';const s=doc.createElement('span');s.textContent=name;const sm=doc.createElement('small');sm.textContent=sub;s.append(sm);d.append(s);if(fn){const b=doc.createElement('button');b.textContent=button;b.onclick=guard(fn);d.append(b);}return d;}
     function showLibrary(){const q=norm($('search').value),source=(mode==='projects'?lib.templates:lib.singles).filter(s=>norm(s.name+' '+s.ref).includes(q));$('library').replaceChildren();for(const s of source.slice(0,250))$('library').append(row(s.name,s.ref+' · '+s.w+'×'+s.d+' · '+s.count+' mobi(s)'+(s.stock!==null&&s.stock!==undefined?' · estoque '+s.stock:''),'+',()=>addRef(s.ref)));if(source.length>250)$('library').append(doc.createTextNode('Use a busca para ver mais resultados.'));}
-    function findSpace(p,g){const s=getRef(g.ref);if(!s)throw Error('Fonte não encontrada.');const rr=g.repeat||{},w=(g.rot===2||g.rot===6?s.d:s.w)+(rr.nx?rr.nx-1:0)*(rr.stepX||0),d=(g.rot===2||g.rot===6?s.w:s.d)+(rr.ny?rr.ny-1:0)*(rr.stepY||0);let tries=0;
-      for(let y=0;y<=p.depth-d;y++)for(let x=0;x<=p.width-w;x++){if(++tries>4096)break;try{const n={...p,groups:[...p.groups,{...g,x,y}]};const c=compose(n,lib);set(c);selected=n.groups.length-1;refresh();return;}catch{}}
+    function findSpace(p,g){const s=getRef(g.ref);if(!s)throw Error('Fonte não encontrada.');const rr=g.repeat||{},w=(g.rot===2||g.rot===6?s.d:s.w)+(rr.nx?rr.nx-1:0)*(rr.stepX||0),d=(g.rot===2||g.rot===6?s.w:s.d)+(rr.ny?rr.ny-1:0)*(rr.stepY||0);let tries=0;const livre=spaceFinder(p.groups.length?compose(p,lib).items:[],s,g);
+      for(let y=0;y<=p.depth-d;y++)for(let x=0;x<=p.width-w;x++){if(++tries>4096)break;if(!livre(x,y))continue;try{const n={...p,groups:[...p.groups,{...g,x,y}]};const c=compose(n,lib);set(c);selected=n.groups.length-1;refresh();return;}catch{}}
       throw Error('Não há área livre para esse módulo nas dimensões atuais.');}
     function addRef(ref){const p=copy(result?.plan||blank());findSpace(p,{ref,x:0,y:0,z:0,rot:0});msg('Fonte adicionada: '+getRef(ref).name);}
     function refresh(){ $('counts').textContent=lib.templates.length+' construções · '+lib.singles.length+' materiais reais'+(lib.skipped.length?' · '+lib.skipped.length+' aguardando dimensões/compatibilidade':'');
@@ -148,6 +155,6 @@ function createNativeArchitect(){
     $('export').onclick=guard(()=>{if(!result)return;const url=URL.createObjectURL(new Blob([JSON.stringify(result.plan,null,2)],{type:'application/json'}));const a=doc.createElement('a');a.href=url;a.download='cobra-fusion.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);});
     for(const e of ['keydown','keyup','keypress'])sh.addEventListener(e,event=>event.stopPropagation());new ResizeObserver(schedule).observe(canvas);refresh();
   }
-  return {snapshot,compose,transform,prompt,parse,auto,mount};
+  return {snapshot,compose,spaceFinder,transform,prompt,parse,auto,mount};
 }
 module.exports=createNativeArchitect();

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Script do VINIPETTER – Chat
 // @namespace    copiador-de-quarto
-// @version      1.7.0
+// @version      1.7.1
 // @description  Ajudante do Chat čøbřǎ ťööłs: leva as mensagens entre quem tem o script, passando pelo bot do Discord (CHAT PRIVADO HABBLET).
 // @match        *://*.habblet.city/*
 // @match        *://habblet.city/*
@@ -25,14 +25,17 @@
 (function () {
   'use strict';
   const BASE = 'https://chatdoscrip.shardweb.app';
-  const VERSAO = '1.7.0';
+  const VERSAO = '1.7.1';
   let desde = 0;       // id da última mensagem recebida
   let aberto = false;  // janela do chat aberta: busca mais rápido
   let timer = null;
   let buscando = false;
   let reler = false;
+  let denovo = false;  // pediram outra busca enquanto uma estava no ar
   let erros = 0;
   let vozTimer = null;
+  let vozBuscando = false;
+  const naFrente = () => aberto && !document.hidden; // só assim vale buscar rápido
 
   const avisar = (nome, dados) => document.dispatchEvent(new CustomEvent(nome, { detail: JSON.stringify(dados) }));
   const ler = (e) => { try { return JSON.parse(e.detail); } catch (_) { return null; } };
@@ -65,18 +68,20 @@
         },
         onerror: () => resolve({ status: 0, json: null }),
         ontimeout: () => resolve({ status: 0, json: null }),
+        onabort: () => resolve({ status: 0, json: null }), // sem isto, um pedido cancelado travava o chat até o F5
       });
     });
   }
 
   function agendar() {
     clearTimeout(timer);
-    const base = aberto ? 2500 : 12000; // com a janela fechada só conta as novas
+    const base = naFrente() ? 2500 : 12000; // janela fechada ou aba escondida: só conta as novas
     timer = setTimeout(buscar, Math.min(60000, base * (1 + Math.min(erros, 4))));
   }
 
   async function buscar() {
-    if (buscando) return;
+    if (buscando) { denovo = true; return; }
+    clearTimeout(timer);
     buscando = true;
     try {
       const r = await pedir('GET', `/app-chat/mensagens?desde=${desde}`, undefined, true);
@@ -91,16 +96,19 @@
       }
     } finally {
       buscando = false;
-      if(reler){reler=false;desde=0;buscar();}else agendar();
+      if (reler) desde = 0;
+      if (reler || denovo) { reler = denovo = false; buscar(); } else agendar();
     }
   }
 
   // Chat de voz: o canal de voz do Discord (quem está lá e o convite). Com a janela aberta, de 20 em 20 s.
   async function buscarVoz() {
     clearTimeout(vozTimer);
-    const r = await pedir('GET', '/app-chat/voz');
+    if (vozBuscando) return;
+    vozBuscando = true;
+    const r = await pedir('GET', '/app-chat/voz').finally(() => { vozBuscando = false; });
     avisar('vinichat:voz', r.status === 200 && r.json ? { ok: true, voz: r.json.voz || null } : { ok: false, voz: null });
-    if (aberto) vozTimer = setTimeout(buscarVoz, 20000);
+    if (naFrente()) vozTimer = setTimeout(buscarVoz, 20000);
   }
 
   document.addEventListener('vinichat:ola', () => {
@@ -114,6 +122,11 @@
     aberto = !!(d && d.aberto);
     if (aberto && !antes) { buscar(); buscarVoz(); }
     if (!aberto) clearTimeout(vozTimer);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!aberto) return;
+    if (document.hidden) clearTimeout(vozTimer);
+    else { buscar(); buscarVoz(); }
   });
   document.addEventListener('vinichat:enviar', async (e) => {
     const d = ler(e);

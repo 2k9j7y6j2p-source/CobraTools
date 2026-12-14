@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.90
+// @version      3.2.91
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.90';
+  const VERSION = '3.2.91';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1767,7 +1767,7 @@
       derivePlan.timer = setTimeout(() => { derivePlan(); scheduleRender(); }, 250);
     }
     notify(kind, out);
-    scheduleRender();
+    if (RITMO_LENTO.has(kind)) renderEm(Math.max(500, Math.min(3000, renderCusto * 30))); else scheduleRender();
   }
 
   // Para hotéis com headers diferentes: reconhece a planta e as listas de mobis pelo formato.
@@ -3704,7 +3704,7 @@
 
   function isVoid(x, y) {
     if (!S.room.heightmap) return false;
-    const row = S.room.heightmap.split(/\r\n?|\n/)[y];
+    const row = linhasDaPlanta(S.room.heightmap).cru[y];
     const c = row && row[x];
     return !c || c.toLowerCase() === 'x';
   }
@@ -3714,7 +3714,7 @@
 
   // Altura do piso num quadrado da planta ('0'–'9', depois 'a'–'z', ou como você ensinou).
   function tileHeight(map, x, y) {
-    const row = map && map.split(/\r\n?|\n/)[y];
+    const row = map && linhasDaPlanta(map).cru[y];
     const c = row && row[x];
     const h = c && c.toLowerCase() !== 'x' ? decodeChar(c.toLowerCase()) : 0;
     return Number.isFinite(h) ? h : 0;
@@ -3732,7 +3732,21 @@
 
   // ---- planta do quarto (níveis do piso)
 
-  const planRows = (map) => String(map || '').split(/\r\n?|\n/).map((r) => r.trim().toLowerCase()).filter(Boolean);
+  // As leituras quadrado a quadrado pedem a mesma planta milhares de vezes: corta as linhas uma vez só e guarda as
+  // últimas plantas usadas (a do quarto, a da cópia…). Quem chama de fora recebe uma cópia, para poder mexer nela.
+  const PLANTAS = new Map();
+  function linhasDaPlanta(map) {
+    const texto = String(map || '');
+    let p = PLANTAS.get(texto);
+    if (!p) {
+      const cru = texto.split(/\r\n?|\n/);
+      p = { cru, limpo: cru.map((r) => r.trim().toLowerCase()).filter(Boolean) };
+      if (PLANTAS.size >= 4) PLANTAS.delete(PLANTAS.keys().next().value);
+      PLANTAS.set(texto, p);
+    }
+    return p;
+  }
+  const planRows = (map) => linhasDaPlanta(map).limpo.slice();
   const samePlan = (a, b) => !!a && !!b && planRows(a).join('\r') === planRows(b).join('\r');
 
   function planInfo(map) {
@@ -5270,7 +5284,11 @@
   }
   const hideBareOn = () => S.hideBare && coverStats().built;
 
-  const unitsOn = (x, y) => [...S.floorObs.units.values()].filter((u) => u.x === x && u.y === y);
+  const unitsOn = (x, y) => {
+    const aqui = [];
+    for (const u of S.floorObs.units.values()) if (u.x === x && u.y === y) aqui.push(u);
+    return aqui;
+  };
   let furniIdx = null; // quadrado → mobis em cima (refeito quando os mobis mudam)
   function furniUnder(x, y) {
     if (!furniIdx || furniIdx.names !== S.furni.floor.size) {
@@ -5296,7 +5314,7 @@
   //   avatar → avatar em pé no quadrado vazio
   // Valores que não dão um nível inteiro são descartados (é mobi, ou alguém sentado).
   function tileObs(x, y) {
-    const rows = planRows(S.room.planDerived ? null : S.room.heightmap);
+    const rows = linhasDaPlanta(S.room.planDerived ? null : S.room.heightmap).limpo;
     const st = S.floorObs.stack;
     const idx = st ? y * st.w + x : -1;
     const o = { x, y, char: rows[y] ? rows[y][x] ?? null : null, stack: st && x < st.w && y < st.h ? st.values[idx] : null };
@@ -7692,7 +7710,15 @@
       '[data-cobra-verde="vip"]::after{content:"VIP";display:inline-block;margin-left:4px;padding:0 3px;border-radius:4px;background:#195b31;color:#edffb0;font-size:9px;line-height:1.2;font-weight:800;vertical-align:middle;text-shadow:none}' +
       ':is(.nitro-friends-messenger,.nitro-console,[data-cobra-console-native]) [data-cobra-verde="basico"],:is(.nitro-friends-messenger,.nitro-console,[data-cobra-console-native]) [data-cobra-verde="vip"]{color:#145c2c!important;background:#e4f6e8!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important;border-radius:3px;padding-inline:2px}';
     document.head.append(style);
-    amigosObserver = new MutationObserver(() => { if (!amigosT) amigosT = setTimeout(() => { amigosT = null; pintaAmigos(); }, 250); });
+    // Balões de fala, relógios e afins mudam a página o tempo todo: só janelas do jogo e a barra de amigos interessam.
+    const onde = '.nitro-card,.nitro-friends-messenger,.nitro-console,[data-cobra-console-native],.friend-bar,.friend-bar-item,#toolbar-friend-bar-container,' + COBRA_FRIENDS_NATIVE;
+    const interessa = (r) => {
+      const alvo = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+      if (alvo && alvo.closest(onde)) return true;
+      for (const n of r.addedNodes) if (n.nodeType === 1 && (n.matches(onde) || n.querySelector(onde))) return true;
+      return false;
+    };
+    amigosObserver = new MutationObserver((rs) => { if (!amigosT && rs.some(interessa)) amigosT = setTimeout(() => { amigosT = null; pintaAmigos(); }, 250); });
     amigosObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
     setInterval(pintaAmigos, 30000); // atualiza expiração e novos membros mesmo sem mudança de DOM
     pintaAmigos();
@@ -9805,6 +9831,7 @@
   }
   const COBRA_NATIVE_SCOPED_CSS = cobraNativeScopedCss(COBRA_NATIVE_CSS);
   let cobraNativeOn=store.get(COBRA_NATIVE_KEY)!==false;
+  let cobraNativeNode = null;
   function cobraNativeSync() {
     if(typeof document==='undefined'||!document.documentElement)return;
     const enabled=cobraNativeOn&&entryIntroReady&&S.liberado&&!S.bloqueado;
@@ -9817,8 +9844,12 @@
       style=document.createElement('style');style.id=COBRA_NATIVE_STYLE;
       (document.head||document.documentElement).appendChild(style);
     }
-    if(style.dataset.cobraVersion!==VERSION||style.textContent!==COBRA_NATIVE_SCOPED_CSS){style.textContent=COBRA_NATIVE_SCOPED_CSS;style.dataset.cobraVersion=VERSION;}
-    cobraConsoleNative();
+    // Compara o nó de texto que nós pusemos, não as dezenas de KB de CSS, a cada redesenho.
+    if(style.dataset.cobraVersion!==VERSION||!style.firstChild||style.firstChild!==cobraNativeNode||style.childNodes.length!==1){
+      style.textContent=COBRA_NATIVE_SCOPED_CSS;style.dataset.cobraVersion=VERSION;cobraNativeNode=style.firstChild;
+    }
+    // Depois de ligado, quem acompanha as janelas novas do jogo é o observador de amigos.
+    if(page.dataset.cobraNative!=='on'||!amigosObserver)cobraConsoleNative();
     if(page.dataset.cobraNative!=='on')page.setAttribute('data-cobra-native','on');
   }
   function cobraNativeSet(on) {
@@ -11373,10 +11404,14 @@
         if (type === 'keydown' && e.key === 'Escape') { e.preventDefault(); close(true); }
       });
       // Revalida visibilidade dos atalhos originais, inclusive favoritos, após alterações de acesso.
-      const observer = new MutationObserver(() => { updateLaunch(); if (!dock.hidden) sync(); });
+      // Reescrever o mesmo valor também gera aviso: só reage quando algo mudou de verdade.
+      const observer = new MutationObserver((rs) => {
+        if (rs && !rs.some((r) => r.type !== 'attributes' || r.oldValue !== r.target.getAttribute(r.attributeName))) return;
+        updateLaunch(); if (!dock.hidden) sync();
+      });
       for (const {source, panel} of links) {
-        observer.observe(source, {attributes:true, attributeFilter:['hidden','disabled','style','class'], childList:true, characterData:true, subtree:true});
-        if (panel) observer.observe(panel, {attributes:true, attributeFilter:['hidden']});
+        observer.observe(source, {attributes:true, attributeOldValue:true, attributeFilter:['hidden','disabled','style','class'], childList:true, characterData:true, subtree:true});
+        if (panel) observer.observe(panel, {attributes:true, attributeOldValue:true, attributeFilter:['hidden']});
       }
       root.addEventListener('pointerdown', e => {
         if (!dock.hidden && !dock.contains(e.target) && !launch.contains(e.target)) close(false);
@@ -11792,6 +11827,13 @@
     const stock=[...counts.values()].map(o=>({...o,missing:o.have===null?null:Math.max(0,o.need-o.have)})).sort((a,b)=>b.need-a.need);
     return {plan,items,ranges,stock,native:items.map(({w,d,group,...o})=>o)};
   }
+  // Testa só a área do módulo novo contra o que já existe, sem recompor o projeto inteiro em cada posição.
+  function spaceFinder(items,src,g){
+    const cells=new Map();for(const o of items){const[a,b]=size(o),top=round(o.rz+Math.max(.01,o.height??1));for(let x=o.dx;x<o.dx+a;x++)for(let y=o.dy;y<o.dy+b;y++){const k=x*64+y,l=cells.get(k);if(l)l.push(o.rz,top);else cells.set(k,[o.rz,top]);}}
+    const r={nx:1,ny:1,nz:1,stepX:0,stepY:0,stepZ:0,...g.repeat},need=[];
+    for(const m of transform(src,g.rot)){const[a,b]=size(m);for(let iz=0;iz<r.nz;iz++)for(let iy=0;iy<r.ny;iy++)for(let ix=0;ix<r.nx;ix++){const z=round(m.rz+g.z+iz*r.stepZ),top=round(z+Math.max(.01,m.height??1));for(let x=0;x<a;x++)for(let y=0;y<b;y++)need.push(m.dx+ix*r.stepX+x,m.dy+iy*r.stepY+y,z,top);}}
+    return (gx,gy)=>{for(let i=0;i<need.length;i+=4){const l=cells.get((gx+need[i])*64+gy+need[i+1]);if(l)for(let j=0;j<l.length;j+=2)if(need[i+2]<l[j+1]-.0001&&need[i+3]>l[j]+.0001)return false;}return true;};
+  }
   function score(s,desc){const tokens=norm(desc).match(/[a-z0-9]{3,}/g)||[];const hay=norm(s.name+' '+s.items.slice(0,18).map(o=>o.name+' '+o.classname).join(' '));return tokens.reduce((n,t)=>n+(hay.includes(t)?1:0),0);}
   function ranked(lib,desc){const sort=a=>[...a].sort((a,b)=>score(b,desc)-score(a,desc)||a.ref.localeCompare(b.ref,undefined,{numeric:true}));return {templates:sort(lib.templates),singles:sort(lib.singles)};}
   function prompt(lib,desc,selection=null){
@@ -11836,8 +11878,8 @@
     function getRef(ref){return lib.refs.find(o=>o.ref===ref);}
     function row(name,sub,button,fn){const d=doc.createElement('div');d.className='entry';const s=doc.createElement('span');s.textContent=name;const sm=doc.createElement('small');sm.textContent=sub;s.append(sm);d.append(s);if(fn){const b=doc.createElement('button');b.textContent=button;b.onclick=guard(fn);d.append(b);}return d;}
     function showLibrary(){const q=norm($('search').value),source=(mode==='projects'?lib.templates:lib.singles).filter(s=>norm(s.name+' '+s.ref).includes(q));$('library').replaceChildren();for(const s of source.slice(0,250))$('library').append(row(s.name,s.ref+' · '+s.w+'×'+s.d+' · '+s.count+' mobi(s)'+(s.stock!==null&&s.stock!==undefined?' · estoque '+s.stock:''),'+',()=>addRef(s.ref)));if(source.length>250)$('library').append(doc.createTextNode('Use a busca para ver mais resultados.'));}
-    function findSpace(p,g){const s=getRef(g.ref);if(!s)throw Error('Fonte não encontrada.');const rr=g.repeat||{},w=(g.rot===2||g.rot===6?s.d:s.w)+(rr.nx?rr.nx-1:0)*(rr.stepX||0),d=(g.rot===2||g.rot===6?s.w:s.d)+(rr.ny?rr.ny-1:0)*(rr.stepY||0);let tries=0;
-      for(let y=0;y<=p.depth-d;y++)for(let x=0;x<=p.width-w;x++){if(++tries>4096)break;try{const n={...p,groups:[...p.groups,{...g,x,y}]};const c=compose(n,lib);set(c);selected=n.groups.length-1;refresh();return;}catch{}}
+    function findSpace(p,g){const s=getRef(g.ref);if(!s)throw Error('Fonte não encontrada.');const rr=g.repeat||{},w=(g.rot===2||g.rot===6?s.d:s.w)+(rr.nx?rr.nx-1:0)*(rr.stepX||0),d=(g.rot===2||g.rot===6?s.w:s.d)+(rr.ny?rr.ny-1:0)*(rr.stepY||0);let tries=0;const livre=spaceFinder(p.groups.length?compose(p,lib).items:[],s,g);
+      for(let y=0;y<=p.depth-d;y++)for(let x=0;x<=p.width-w;x++){if(++tries>4096)break;if(!livre(x,y))continue;try{const n={...p,groups:[...p.groups,{...g,x,y}]};const c=compose(n,lib);set(c);selected=n.groups.length-1;refresh();return;}catch{}}
       throw Error('Não há área livre para esse módulo nas dimensões atuais.');}
     function addRef(ref){const p=copy(result?.plan||blank());findSpace(p,{ref,x:0,y:0,z:0,rot:0});msg('Fonte adicionada: '+getRef(ref).name);}
     function refresh(){ $('counts').textContent=lib.templates.length+' construções · '+lib.singles.length+' materiais reais'+(lib.skipped.length?' · '+lib.skipped.length+' aguardando dimensões/compatibilidade':'');
@@ -11874,7 +11916,7 @@
     $('export').onclick=guard(()=>{if(!result)return;const url=URL.createObjectURL(new Blob([JSON.stringify(result.plan,null,2)],{type:'application/json'}));const a=doc.createElement('a');a.href=url;a.download='cobra-fusion.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);});
     for(const e of ['keydown','keyup','keypress'])sh.addEventListener(e,event=>event.stopPropagation());new ResizeObserver(schedule).observe(canvas);refresh();
   }
-  return {snapshot,compose,transform,prompt,parse,auto,mount};
+  return {snapshot,compose,spaceFinder,transform,prompt,parse,auto,mount};
 })();
   function nativeArchitectRead() {
     const ids=new Map(), stockKnown=CNC.carregado&&CNC.dono===S.me?.id;
@@ -12766,8 +12808,25 @@
   }
 
   function scheduleRender() {
-    if (!ui || renderTimer) return;
-    renderTimer = setTimeout(() => { renderTimer = null; render(); }, 150);
+    renderEm(Math.max(150, Math.min(500, renderCusto * 5)));
+  }
+  // O andar dos avatares, rolos e wireds chega várias vezes por segundo: isso só atualiza as janelas 2x por segundo.
+  // Janela pesada (lista com milhares de mobis) espera mais, para o redesenho sozinho não passar de ~3% do tempo.
+  const RITMO_LENTO = new Set(['unitStatus', 'slide', 'stackUpdate', 'itemData', 'floorUpdate']);
+  let renderPara = 0, renderCusto = 0;
+  function renderEm(ms) {
+    if (!ui) return;
+    const agora = Date.now(), para = agora + ms;
+    if (renderTimer) {
+      if (para >= renderPara) return;
+      clearTimeout(renderTimer);
+    }
+    renderPara = para;
+    renderTimer = setTimeout(() => {
+      renderTimer = null;
+      const t0 = performance.now();
+      try { render(); } finally { renderCusto = performance.now() - t0; }
+    }, para - agora);
   }
 
   const describeMacro = (m) => m.placeMode
@@ -16166,6 +16225,7 @@
   // 🖼 Fotos do Discord: o bot manda a imagem (PNG pequeno em base64) e o script desenha num canvas,
   // porque o hotel não deixa carregar imagens de fora.
   const FOTOS = new Map();
+  let chatArte = 0; // sobe quando chega uma foto ou imagem nova para desenhar no chat
   function fotoGuardar(nick, b64) {
     if (typeof b64 !== 'string' || b64.length > 24000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return;
     const k = String(nick).toLowerCase();
@@ -16179,7 +16239,7 @@
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       W.createImageBitmap(new W.Blob([bytes], { type: 'image/png' }))
-        .then((bmp) => { item.bmp = bmp; renderChat(); })
+        .then((bmp) => { if (atual && atual.bmp) atual.bmp.close(); item.bmp = bmp; chatArte++; renderChat(); })
         .catch(() => { FOTOS.delete(k); });
     } catch (_) { FOTOS.delete(k); }
   }
@@ -16391,6 +16451,18 @@
   const IMGS = new Map(); // id -> { estado: 'indo'|'ok'|'erro'|'velho', bmp, w, h }
   let imgFila = 0;
   function imgLimpar() { for(const it of IMGS.values()) if(it.bmp)try{it.bmp.close();}catch(_){} IMGS.clear(); if(ui&&ui.root){const z=ui.root.querySelector('.chzoom');if(z)z.hidden=true;} }
+  // Cada imagem aberta ocupa alguns MB: guarda as 40 últimas, sem soltar as que estão na conversa aberta.
+  function imgLimite() {
+    if (IMGS.size <= 40) return;
+    const usadas = new Set();
+    for (const m of PV.aba ? PV.msgs[PV.aba] || [] : CH.msgs) { const x = IMG_RE.exec(m.texto); if (x) usadas.add(x[1]); }
+    for (const [id, it] of IMGS) {
+      if (IMGS.size <= 40) break;
+      if (usadas.has(id) || it.estado === 'indo') continue;
+      if (it.bmp) try { it.bmp.close(); } catch (_) { /* já solta */ }
+      IMGS.delete(id);
+    }
+  }
   function chatCorpo(texto) {
     const m = IMG_RE.exec(texto);
     if (!m) return chatLinks(texto);
@@ -16419,6 +16491,8 @@
         if(IMGS.get(id)!==it||!chatContaAtual()){bmp.close();return;}
         const k = Math.min(1, 240 / bmp.width, 180 / bmp.height);
         Object.assign(it, { estado: 'ok', bmp, w: Math.max(1, Math.round(bmp.width * k)), h: Math.max(1, Math.round(bmp.height * k)) });
+        chatArte++;
+        imgLimite();
       } catch (_) { it.estado = 'erro'; }
       finally { imgFila--; renderChat(); }
     };
@@ -16715,7 +16789,7 @@
     const msgs = g ? (PV.msgs[g.id] || []) : CH.msgs;
     if (g) pvLido(g.id);
     // estilo Discord: avatar e nome na primeira, as seguintes da mesma pessoa (até 5 min) ficam juntas
-    box.innerHTML = msgs.length
+    const html = msgs.length
       ? msgs.map((m, i) => {
         const hora = m.em ? new Date(m.em).toTimeString().slice(0, 5) : '';
         const ant = msgs[i - 1];
@@ -16727,8 +16801,13 @@
           : `<div class="${cls}">${dcAvatar(m.nick)}<div class="dcb"><div class="dch"><b style="color:${dcCor(m.nick)}">${esc(m.nick)}</b><span class="cht">${hora}</span></div><div class="dct">${corpo}</div></div></div>`;
       }).join('')
       : `<div class="chvazio">${CH.pronto ? (g ? 'Chat novo. Convide alguém e diga oi!' : 'Ninguém falou ainda. Diga oi!') : ''}</div>`;
-    fotoPintar(box);
-    imgPintar(box);
+    // Nada mudou: não refaz (não perde o texto selecionado nem o clique num link ou imagem).
+    if (box.__html !== html || box.__arte !== chatArte) {
+      if (box.__html !== html) { box.innerHTML = html; box.__html = html; }
+      box.__arte = chatArte;
+      fotoPintar(box);
+      imgPintar(box);
+    }
     if (box.__aba !== PV.aba) { box.__aba = PV.aba; box.scrollTop = box.scrollHeight; }
     if (noFim) box.scrollTop = box.scrollHeight;
   }
@@ -17184,12 +17263,12 @@
   function chatSegue() {
     clearTimeout(chatSegueT);
     chatSegueT = setTimeout(chatSegue, 700);
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || document.hidden) return;
+    const b = ui && ui.fabchat;
+    if (!b || b.hidden || (b.dataset.movido && !b.dataset.colado)) return; // nada para posicionar: não mede a página
     const chat = document.querySelector('.chatinput-container') || document.querySelector('.chat-input');
     const r = chat && chat.getBoundingClientRect();
     const visivel = !!(r && r.width > 0 && r.height > 0);
-    const b = ui && ui.fabchat;
-    if (!b || b.hidden) return;
     if (b.dataset.movido || !visivel) {
       if (b.dataset.colado) { delete b.dataset.colado; if (!b.dataset.movido) { b.style.left = ''; b.style.top = ''; b.style.right = ''; } }
       return;
@@ -19245,7 +19324,7 @@
     let alto = 96;
     for (const b of [ui.fab, ui.fabcn, ui.fabcnmode, ui.fabw, ui.fabrr, ui.fabchat, ui.fabac, ui.fabgame, ui.fabrv, ui.root.querySelector('.fabcmd')]) {
       if (b.hidden || b.dataset.colado) continue;
-      if (!b.dataset.movido) b.style.bottom = alto + 'px';
+      if (!b.dataset.movido && b.style.bottom !== alto + 'px') b.style.bottom = alto + 'px';
       alto += 38;
     }
     const vipCurrent = ui.root.querySelector('.vipcurrent');
@@ -19264,7 +19343,14 @@
     renderW(); // e a do Wired
     if (ui.panel.hidden) return;
 
-    const s = snapshot();
+    const protegido = roomProtected();
+    const precisaLista = ui.tab === 'floor' || ui.tab === 'wall' || ui.tab === 'list';
+    const s = precisaLista ? snapshot() : { room: protegido ? { id: S.room.id, paint: {} } : S.room, floor: [], wall: [], shoppingList: [] };
+    const tipos = new Set();
+    if (!protegido) {
+      for (const o of S.floor.values()) tipos.add('c' + (o.classname || classnameOf('floor', o.spriteId) || o.spriteId));
+      for (const o of S.wall.values()) tipos.add('p' + (o.classname || classnameOf('wall', o.spriteId) || o.spriteId));
+    }
     const furniCount = S.furni.floor.size + S.furni.wall.size;
     const p = s.room.paint;
     ui.root.querySelector('.status').innerHTML = [
@@ -19272,7 +19358,7 @@
         ? `<div class="warn">⚠ Não peguei a conexão do hotel: o script entrou depois do jogo abrir. Recarregue a página do hotel (F5).</div>`
         : '',
       `<div><b>Quarto</b> ${esc(s.room.id ?? '?')} · modelo <b>${esc(s.room.model ?? '?')}</b> · ` +
-        `<b>${s.floor.length}</b> no chão · <b>${s.wall.length}</b> na parede · ${s.shoppingList.length} tipos diferentes</div>`,
+        `<b>${protegido ? 0 : S.floor.size}</b> no chão · <b>${protegido ? 0 : S.wall.size}</b> na parede · ${tipos.size} tipos diferentes</div>`,
       p.floor || p.wallpaper || p.landscape
         ? `<div>Piso ${esc(p.floor ?? '-')} · Papel de parede ${esc(p.wallpaper ?? '-')} · Paisagem ${esc(p.landscape ?? '-')}</div>`
         : '',
