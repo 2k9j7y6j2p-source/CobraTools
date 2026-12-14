@@ -18,7 +18,7 @@ FILES = (
     "package.json", "package-lock.json", ".shardcloud",
     "copiador-de-quarto.user.js", "copiador-claude.user.js",
     "scripts/check-release.js", "tests/architect.test.cjs", "tests/architect-native.test.cjs", "tests/portal-tabs.test.cjs",
-    "cobra-architect-native.js",
+    "cobra-architect-native.js", "cobra-experience.js", "tests/experience.test.cjs",
 )
 
 def api(key, app_id, method, suffix, body=None, content_type=None):

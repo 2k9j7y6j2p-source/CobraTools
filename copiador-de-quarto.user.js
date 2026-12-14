@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.89
+// @version      3.2.90
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.89';
+  const VERSION = '3.2.90';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -9383,6 +9383,22 @@
     .cd-title {overflow-wrap:anywhere;line-height:1.35;}
     .cd-row .cd-state {white-space:normal;max-width:34%;text-align:right;font-size:var(--cb-small);line-height:1.3;}
     .cd-empty {color:var(--cb-muted);}
+    /* Experience: shared navigation polish without restyling game content globally. */
+    .cobra-dock {width:min(410px,calc(100vw - 24px));}
+    .cd-tool-copy {flex:1;min-width:0;display:grid;gap:3px;text-align:left;}
+    .cd-tool-copy .cd-title {font-weight:750;}
+    .cd-tool-desc {font-size:11px;line-height:1.4;color:var(--cb-muted);font-weight:450;overflow-wrap:anywhere;}
+    .cd-row .cobra-dock-item {min-height:54px;align-items:center;}
+    .cd-welcome {color:var(--cb-muted);font-size:11px;line-height:1.4;margin:0 0 8px;}
+    .cd-experience {width:100%;margin:7px 0 0;min-height:35px;font-weight:750;}
+    .cd-recent {margin:9px 12px 5px;padding:8px;border:1px solid var(--cb-line);border-radius:8px;}
+    .cd-recent-title {font-size:11px;color:var(--cb-muted);font-weight:750;margin-bottom:5px;}
+    .cd-recent button {width:100%;text-align:left;margin:3px 0;min-height:29px;font-size:12px;}
+    :host([data-cobra-density="compact"]) .cd-tool-desc {display:none;}
+    :host([data-cobra-density="compact"]) .cd-row .cobra-dock-item {min-height:36px;}
+    :host([data-cobra-photo="on"]) > :not([data-cobra-experience]) {visibility:hidden!important;pointer-events:none!important;}
+    @media(prefers-reduced-motion:reduce) {.cobra-dock * {animation:none!important;transition:none!important;}}
+
     .cobra-dock .cd-ops {margin:10px 12px;}
     .cobra-dock .cd-ops:has(.cd-stop-ops:disabled) {display:none;}
     .cobra-dock .cd-performance {border-top:1px solid var(--cb-line);padding:8px 0;margin:0 12px;}
@@ -10410,6 +10426,7 @@
               <div class="cnquick">
                 <button data-a="cnAbrirConstrucoes">🧱 Construções</button>
                 <button data-a="cnArchitectOpen">🐍 Architect Fusion</button>
+                <button data-a="cnExperienceOpen">✨ Cobra Experience</button>
                 <button data-a="cnAbrirPiso">🟫 Piso</button>
                 <button data-a="cnAbrirCatalogo">🛒 Catálogo</button>
                 <button data-a="cnAbrirParede">🖼 Parede</button>
@@ -11138,14 +11155,17 @@
             <button type="button" class="cd-restart" title="Parar atividades e recarregar o jogo">↻ Reiniciar</button>
             <button type="button" class="cd-close" aria-label="Fechar menu">×</button>
           </div>
+          <p class="cd-welcome">Tudo em um só lugar · busque por recurso, fixe seus favoritos ou descubra o estúdio visual.</p>
           <input class="cd-search" type="search" placeholder="Buscar em todas as ferramentas…" aria-label="Buscar em todas as ferramentas" autocomplete="off" spellcheck="false">
           <div class="cd-mini-tabs" role="group" aria-label="Categorias"></div>
+          <button type="button" class="cd-experience">✨ Experience · Personalizar meu jogo</button>
         </div>
         <div class="cd-ops">
           <div class="cd-ops-title">ATIVIDADES</div>
           <div class="cd-ops-state" role="status">Nenhuma atividade em execução</div>
           <button type="button" class="cd-stop-ops" disabled>■ Interromper atividades</button>
         </div>
+        <div class="cd-recent" hidden><div class="cd-recent-title">USADOS RECENTEMENTE</div></div>
         <div class="cd-items"></div>
         <div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div>
         <details class="cd-performance">
@@ -11201,6 +11221,9 @@
         heading.textContent = section === 'Favoritos' ? '★ Favoritos' : section;
         group.appendChild(heading); items.appendChild(group); groups.set(section, group);
       }
+      const recentKey='copiadorDeQuarto.experienceRecent.v1';
+      let recent=COBRA_EXPERIENCE.cleanRecent(store.get(recentKey),sources.map(x=>x[0]));
+      const recentBar=dock.querySelector('.cd-recent'),recentButtons=[];
       const links = [];
       for (const [id, section, source, icon, title, panel] of sources) {
         if (!source) continue;
@@ -11212,7 +11235,9 @@
         const label = document.createElement('span'); label.className = 'cd-title'; label.textContent = title;
         const state = document.createElement('span'); state.className = 'cd-state';
         const star = document.createElement('button'); star.type = 'button'; star.className = 'cd-fav';
-        button.append(glyph, label, state); row.append(button, star);
+        const desc=document.createElement('span');desc.className='cd-tool-desc';desc.textContent=COBRA_EXPERIENCE.descriptions[id]?.[0]||'';
+        const detail=document.createElement('span');detail.className='cd-tool-copy';detail.append(label,desc);
+        button.append(glyph, detail, state); row.append(button, star);
         links.push({id, section, source, title, row, button, star, state, panel});
         star.addEventListener('click', () => {
           if (!available(source) || source.disabled) return;
@@ -11222,11 +11247,13 @@
         });
         button.addEventListener('click', () => {
           if (!available(source) || source.disabled) return;
+          recent=COBRA_EXPERIENCE.cleanRecent([id,...recent],sources.map(x=>x[0]));store.set(recentKey,recent);
           close(false);
           source.__arrastou = false;
           source.click();
         });
       }
+      if(recentBar)for(let i=0;i<3;i++){const b=document.createElement('button');b.type='button';b.hidden=true;b.addEventListener('click',()=>{const link=links.find(x=>x.id===b.dataset.tool);if(link&&available(link.source)&&!link.source.disabled)link.button.click();});recentBar.appendChild(b);recentButtons.push(b);}
       function arrange() {
         for (const {id, section, row, star, title} of links) {
           const pinned = favorites.has(id);
@@ -11248,8 +11275,8 @@
           tab.hidden = tab.dataset.category !== 'Todas' && !availableCategories.has(tab.dataset.category);
           tab.setAttribute('aria-pressed', String(tab.dataset.category === activeCategory));
         }
-        for (const {source, title, section, row, button, star, state, panel} of links) {
-          const haystack = normalize(title + ' ' + section + (source===fabcmd ? ' ferramentas atalhos' : source===ui.fabchat ? ' comunidade' : ''));
+        for (const {id, source, title, section, row, button, star, state, panel} of links) {
+          const haystack = normalize(title + ' ' + section + ' ' + (COBRA_EXPERIENCE.descriptions[id]||[]).join(' ') + (source===fabcmd ? ' ferramentas atalhos' : source===ui.fabchat ? ' comunidade' : ''));
           row.hidden = !available(source) || (activeCategory !== 'Todas' && section !== activeCategory) || !terms.every(term => haystack.includes(term));
           button.disabled = source.disabled; star.disabled = source.disabled;
           const on = source === ui.fabcnmode ? CN.modo : source === ui.fabrv ? raroValorLigado() : source === ui.fabac ? AC.on : false;
@@ -11260,6 +11287,7 @@
         }
         for (const group of groups.values()) group.hidden = !links.some(x => x.row.parentElement === group && !x.row.hidden);
         empty.hidden = links.some(x => !x.row.hidden);
+        if(recentBar){const visible=recent.map(id=>links.find(x=>x.id===id)).filter(x=>x&&available(x.source)&&!x.source.disabled);recentBar.hidden=!!terms.length||activeCategory!=='Todas'||!visible.length;for(let i=0;i<recentButtons.length;i++){const b=recentButtons[i],link=visible[i];b.hidden=!link;if(link){b.dataset.tool=link.id;b.textContent='↗ '+link.title;}else b.dataset.tool='';}}
       }
       function mode(value) {
         host.dataset.cobraClean = value ? 'on' : 'off';
@@ -11296,6 +11324,7 @@
         search.value = ''; sync(); root.appendChild(dock); dock.hidden = false; dock.scrollTop = 0; launch.setAttribute('aria-expanded', 'true');
       });
       dock.querySelector('.cd-close').addEventListener('click', () => close(true));
+      dock.querySelector('.cd-experience')?.addEventListener('click',()=>{close(false);try{cobraExperienceOpen();}catch(e){toast(e.message,true);}});
       dock.querySelector('.cd-stop-ops').addEventListener('click',()=>cobraStopTasks());
       dock.querySelector('.cd-restart').addEventListener('click', () => {
         if (!W.confirm('Reiniciar o jogo e parar as atividades? As preferências salvas serão mantidas. Ações já enviadas podem ser concluídas.')) return;
@@ -11335,6 +11364,7 @@
       dock.querySelector('.cd-replay').addEventListener('click', () => { cobraIntro(true); });
       dock.querySelector('.cd-reset').addEventListener('click', () => {
         favorites = new Set(['mode','wired']); store.set(favKey, [...favorites]);
+        recent=[];store.set(recentKey,[]);root.querySelector('[data-cobra-experience]')?.__reset?.();
         activeCategory = 'Todas'; dock.scrollTop = 0; setLite(false);
         mode(true); setDensity('comfort'); setTheme('slime'); setDisplay('normal'); ctFpsSet('default'); nativeCheck.checked=true; cobraNativeSet(true); search.value = ''; arrange(); sync();
       });
@@ -11860,12 +11890,98 @@
     if(buildStorage.loading)throw Error('Aguarde a leitura dos projetos salvos e tente novamente.');
     NATIVE_ARCHITECT.mount(ui.root,{read:nativeArchitectRead,inventory:async()=>{if(!S.liberado||S.bloqueado||!S.me)throw Error('Acesso indisponível.');await cncCarrega(true);},save:async(name,items)=>{if(!S.liberado||S.bloqueado||buildStorage.loading)throw Error('Acesso ou armazenamento indisponível.');if(!items.length||items.some(i=>!S.furni.floor.has(i.spriteId)||isWiredCls(S.furni.floor.get(i.spriteId).classname)))throw Error('A biblioteca de mobis mudou. Releia a biblioteca.');const variant={items,...buildDimensions({items})};buildSaveVariant({name},'Fusion',variant);}});
   }
+  // Cobra Experience: estúdio visual local, integrado ao menu existente.
+  const COBRA_EXPERIENCE = (function createCobraExperience(){
+  'use strict';
+  const defaults=Object.freeze({theme:'slime',light:0,contrast:100,saturation:100,particles:false,adaptive:true});
+  const themes=Object.freeze({slime:'#8cf5a7',neon:'#63f9ef',crystal:'#b9c9ff',classic:'#e6d5aa',dark:'#d0d5df'});
+  const presets=Object.freeze({original:{light:0,contrast:100,saturation:100,particles:false},cinema:{light:-5,contrast:112,saturation:85,particles:false},vivid:{light:7,contrast:108,saturation:125,particles:false},soft:{light:4,contrast:91,saturation:80,particles:false},night:{light:-17,contrast:106,saturation:78,particles:false}});
+  const KEY='cobra-experience-v1';
+  const clamp=(n,min,max,base)=>typeof n==='number'&&Number.isFinite(n)?Math.min(max,Math.max(min,n)):base;
+  function normalize(p){p=p&&typeof p==='object'?p:{};return {theme:Object.hasOwn(themes,p.theme)?p.theme:defaults.theme,light:clamp(p.light,-30,30,0),contrast:clamp(p.contrast,80,130,100),saturation:clamp(p.saturation,0,150,100),particles:p.particles===true,adaptive:p.adaptive!==false};}
+  function effect(p,base=''){const s=normalize(p);if(s.light===0&&s.contrast===100&&s.saturation===100)return base;return [base==='none'?'':base,`brightness(${100+s.light}%) contrast(${s.contrast}%) saturate(${s.saturation}%)`].filter(Boolean).join(' ');}
+  function filterController(computed=e=>''){let target=null,original='',base='',priority='',applied=null;function restore(){if(target&&applied!==null&&target.style.getPropertyValue('filter')===applied){if(original)target.style.setProperty('filter',original,priority);else target.style.removeProperty('filter');}target=null;original='';base='';priority='';applied=null;}
+    function set(next,p){if(next!==target){restore();target=next;if(target){original=target.style.getPropertyValue('filter');base=original||computed(target)||'';priority=target.style.getPropertyPriority('filter');}}if(!target)return false;const current=target.style.getPropertyValue('filter');if(applied!==null&&current!==applied){original=current;base=original||computed(target)||'';priority=target.style.getPropertyPriority('filter');applied=null;}const value=effect(p,base);if(value===base){restore();return true;}if(current!==value)target.style.setProperty('filter',value,priority);applied=target.style.getPropertyValue('filter');return true;}
+    return{set,restore};}
+  function fpsSample(prev,dt,adaptive){if(!adaptive)return{slow:0,fast:0,eco:false};let slow=dt>28?prev.slow+1:Math.max(0,prev.slow-1),fast=dt<20?prev.fast+1:0,eco=prev.eco||slow>35;if(fast>180){eco=false;slow=0;}return{slow,fast,eco};}
+  const descriptions=Object.freeze({
+    build:['Construa, copie estruturas e crie projetos inéditos.','architect fusion IA pixel art imagem escultura floor piso parede blocos módulos construções escada'],
+    commands:['Encontre comandos e atalhos do jogo.','regua mover area duplicar altura :up estado :state desempenho comandos'],
+    mode:['Ajuste altura, estado e giro dos mobis.','posicionar editar rotação altura empilhar construção'],
+    wired:['Crie e revise sistemas de lógica do quarto.','ativador condição efeito visual amarrar soltar teleporte gatilho'],
+    vip:['Acesse recursos de cópia de quartos.','copiador colar quarto mobis lista backup'],
+    rare:['Consulte raros e configure limites de compra.','catalogo compras orçamento vigia oferta'],
+    value:['Consulte valores de raros.','preço raridade consulta'],
+    click:['Gerencie os modos disponíveis e seus controles.','colorindo bang bang autoclick'],
+    chat:['Converse com a comunidade CobraTools.','amigos mensagens comunidade']
+  });
+  const cleanRecent=(saved,known)=>Array.isArray(saved)?[...new Set(saved.filter(id=>typeof id==='string'&&known.includes(id)))].slice(0,3):[];
+  function mount(parent,bridge){
+    const doc=parent.ownerDocument||document,win=doc.defaultView||window;
+    const existing=parent.querySelector('[data-cobra-experience]');if(existing&&existing.__show){existing.__show();return existing;}
+    const host=doc.createElement('div');host.dataset.cobraExperience='1';host.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:2147483647;';parent.append(host);
+    const sh=host.attachShadow({mode:'open'});sh.innerHTML=`<style>
+      :host{font:14px/1.45 system-ui,sans-serif;color:#e8f4eb}*{box-sizing:border-box}[hidden]{display:none!important}
+      button,select,input{font:inherit}button,select{background:#20352a;color:#f1fff5;border:1px solid #54725f;border-radius:9px;padding:8px 11px;cursor:pointer}button:hover{background:#345441}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+      #panel{position:absolute;right:16px;bottom:70px;width:min(410px,calc(100vw - 32px));max-height:calc(100vh - 92px);overflow:auto;background:#102019;border:1px solid var(--accent);border-radius:16px;padding:16px;pointer-events:auto;box-shadow:0 12px 45px #0009;scrollbar-width:thin}h2,h3,p{margin:0}h2{font-size:22px;color:var(--accent);line-height:1.2}h3{font-size:13px;margin:0 0 8px;color:#dcf4e3}p,.hint{font-size:12px;color:#bfd6c6;line-height:1.5}.head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:12px}.eyebrow{font-size:10px;font-weight:800;letter-spacing:1.5px;color:var(--accent)}.card{padding:12px;background:#172b20;border:1px solid #395e48;border-radius:11px;margin:10px 0}.bar{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:8px}.primary{background:var(--accent);color:#08241a;font-weight:750}.primary:hover{background:#baf3ce}.slider{display:grid;grid-template-columns:1fr 115px 38px;align-items:center;gap:7px;margin:10px 0}.slider output{font-size:12px;text-align:right;font-variant-numeric:tabular-nums}.slider input{width:100%;accent-color:var(--accent)}label.check{display:flex;gap:7px;align-items:center;margin:10px 0}#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#restoreView{position:absolute;right:12px;top:12px;pointer-events:auto;box-shadow:0 4px 20px #0008}#status{white-space:pre-wrap;overflow-wrap:anywhere}button[data-selected="yes"]{border:2px solid var(--accent)}@media(max-height:500px){#panel{bottom:12px;max-height:calc(100vh - 24px)}}@media(max-width:380px){.slider{grid-template-columns:1fr 85px 32px}}
+      </style><canvas id="fx" hidden></canvas><button id="restoreView" hidden>↩ Sair da fotografia (Esc)</button><section id="panel" aria-label="Cobra Experience" hidden><div class="head"><div><div class="eyebrow">COBRA EXPERIENCE · STUDIO</div><h2>Personalize seu jogo</h2><p>Visual local, sem alterar a física do servidor.</p></div><button id="close" aria-label="Fechar Experience">×</button></div><div class="card"><h3>Estilos de imagem</h3><div class="bar" id="presets"><button data-preset="original">Original</button><button data-preset="cinema">Cinema</button><button data-preset="vivid">Vibrante</button><button data-preset="soft">Suave</button><button data-preset="night">Noite</button></div><label class="slider">Brilho<input id="light" type="range" min="-30" max="30"><output id="lightValue"></output></label><label class="slider">Contraste<input id="contrast" type="range" min="80" max="130"><output id="contrastValue"></output></label><label class="slider">Saturação<input id="saturation" type="range" min="0" max="150"><output id="saturationValue"></output></label><p>Os filtros só atuam no canvas reconhecido do quarto.</p></div><div class="card"><h3>Atmosfera e desempenho</h3><label>Estilo do estúdio <select id="theme"><option value="slime">Slime</option><option value="neon">Neon</option><option value="crystal">Cristal</option><option value="classic">Clássico</option><option value="dark">Escuro</option></select></label><label class="check"><input id="particles" type="checkbox"> Partículas ambientais (opcional)</label><label class="check"><input id="adaptive" type="checkbox"> Reduzir partículas quando a tela perde fluidez</label><p>Respeita a preferência de movimento reduzido e pausa em segundo plano. O limite de FPS do jogo continua no menu Desempenho.</p></div><div class="card"><h3>Fotografia e recuperação</h3><div class="bar"><button class="primary" id="photo">📷 Ocultar interface Cobra</button><button id="reset">Restaurar efeitos</button><button id="off">Desativar estúdio</button></div><p style="margin-top:8px">A fotografia esconde somente a interface do CobraTools, não os controles oficiais do jogo. Esc ou o botão de retorno restaura a interface.</p></div><div class="card"><h3>Estado da sessão</h3><p id="status" role="status" aria-live="polite"></p><div class="bar"><button id="diagnostic">Copiar diagnóstico</button></div><p>Sem senha, token, conteúdo do chat ou dados de conta.</p></div></section>`;
+    const $=id=>sh.getElementById(id),fx=$('fx'),ctx=fx.getContext('2d'),panel=$('panel');
+    let s={...defaults};try{s=normalize(JSON.parse(win.localStorage.getItem(KEY)||'{}'));}catch{}
+    // Stored values remain opt-in in each new game session: the first open applies them.
+    let enabled=false,photo=false,disposed=false,raf=0,timer=null,last=0,particles=[],lastStatus='',targetFound=false,perf={slow:0,fast:0,eco:false},lastDraw=0;
+    const reduced=win.matchMedia('(prefers-reduced-motion: reduce)'),filter=filterController(e=>win.getComputedStyle(e).filter);
+    const allowed=()=>!disposed&&bridge.allowed()&&!doc.hidden&&host.isConnected;
+    const activeColor=()=>s.light!==0||s.contrast!==100||s.saturation!==100;
+    const save=()=>{try{win.localStorage.setItem(KEY,JSON.stringify(s));}catch{}};
+    function restorePhoto(){photo=false;bridge.photo(false);$('restoreView').hidden=true;}
+    function stopLoop(){if(raf)win.cancelAnimationFrame(raf);raf=0;last=0;fx.hidden=true;}
+    function stopEffects(){stopLoop();filter.restore();targetFound=false;}
+    function colors(){if(!enabled||!allowed()||!activeColor()){filter.restore();targetFound=false;return;}try{const target=bridge.canvas();targetFound=filter.set(target,s);}catch{filter.restore();targetFound=false;}}
+    function status(){let d;try{d=bridge.status();}catch{d={version:'?',connection:'indisponível',renderer:'indisponível'};}const text=`CobraTools ${d.version} · ${d.connection}\nRenderizador: ${d.renderer}\n${!enabled?'Efeitos desligados':activeColor()?(targetFound?'Filtro ativo no canvas':'Aguardando canvas reconhecido'):'Imagem original'}${perf.eco?' · partículas em economia':''}${reduced.matches?' · movimento reduzido':''}`;if(text!==lastStatus){$('status').textContent=text;lastStatus=text;}}
+    function tick(t){raf=0;if(!enabled||!allowed()||!s.particles||reduced.matches||photo||!ctx){stopLoop();return;}const dt=last?Math.min(t-last,100):16;last=t;perf=fpsSample(perf,dt,s.adaptive);fx.hidden=perf.eco;
+      if(!perf.eco&&t-lastDraw>=32){lastDraw=t;const w=Math.max(1,win.innerWidth),h=Math.max(1,win.innerHeight);if(fx.width!==w||fx.height!==h){fx.width=w;fx.height=h;particles=[];}while(particles.length<24)particles.push({x:Math.random()*w,y:Math.random()*h,r:1+Math.random()*1.7,v:6+Math.random()*12});ctx.clearRect(0,0,w,h);ctx.fillStyle=themes[s.theme];ctx.globalAlpha=.22;for(const p of particles){p.y-=p.v*dt/500;if(p.y<0)p.y=h;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();}}
+      raf=win.requestAnimationFrame(tick);
+    }
+    function syncLoop(){if(enabled&&allowed()&&s.particles&&!reduced.matches&&!photo&&ctx){if(!raf)raf=win.requestAnimationFrame(tick);}else stopLoop();}
+    function update(){if(!bridge.allowed()){enabled=false;restorePhoto();panel.hidden=true;stopEffects();}else{colors();syncLoop();}if(!panel.hidden)status();if(timer!==null&&panel.hidden&&!photo&&(!enabled||!activeColor()&&!s.particles)){win.clearInterval(timer);timer=null;}}
+    function ensureTimer(){if(timer===null)timer=win.setInterval(update,1500);}
+    function sync(){host.style.setProperty('--accent',themes[s.theme]);for(const k of Object.keys(defaults)){const e=$(k);if(e.type==='checkbox')e.checked=s[k];else e.value=s[k];}for(const k of ['light','contrast','saturation'])$(k+'Value').textContent=(k==='light'&&s[k]>0?'+':'')+s[k]+'%';for(const b of sh.querySelectorAll('[data-preset]'))b.dataset.selected=Object.entries(presets[b.dataset.preset]).every(([k,v])=>s[k]===v)?'yes':'no';save();update();ensureTimer();}
+    function show(){if(!bridge.allowed())return;restorePhoto();enabled=true;panel.hidden=false;sync();$('close').focus();}
+    host.__show=show;host.__reset=()=>{s={...defaults};enabled=false;restorePhoto();stopEffects();perf={slow:0,fast:0,eco:false};sync();};
+    for(const k of Object.keys(defaults))$(k).addEventListener('input',()=>{const e=$(k);s=normalize({...s,[k]:e.type==='checkbox'?e.checked:e.type==='range'?Number(e.value):e.value});enabled=true;sync();});
+    for(const b of sh.querySelectorAll('[data-preset]'))b.addEventListener('click',()=>{s=normalize({...s,...presets[b.dataset.preset]});enabled=true;perf={slow:0,fast:0,eco:false};sync();});
+    $('close').onclick=()=>{panel.hidden=true;update();};$('reset').onclick=host.__reset;$('off').onclick=()=>{host.__reset();panel.hidden=true;update();};
+    $('photo').onclick=()=>{if(!bridge.canPhoto()){ $('status').textContent='Finalize as atividades em andamento antes da fotografia.';return;}photo=true;bridge.photo(true);panel.hidden=true;$('restoreView').hidden=false;stopLoop();ensureTimer();$('restoreView').focus();};
+    $('restoreView').onclick=()=>{restorePhoto();show();};$('diagnostic').onclick=async()=>{const d=bridge.status();const report={version:d.version,connection:d.connection,renderer:d.renderer,canvas:targetFound,effects:{enabled,adaptive:s.adaptive,particles:s.particles},reducedMotion:reduced.matches};try{await bridge.copy(JSON.stringify(report,null,2));$('status').textContent='Diagnóstico copiado.';}catch{$('status').textContent='Não foi possível copiar.';}};
+    function key(e){if(e.key==='Escape'&&photo){restorePhoto();show();}}
+    function vis(){if(doc.hidden){restorePhoto();stopEffects();}else if(enabled){update();ensureTimer();}}
+    function suspend(){restorePhoto();stopEffects();if(timer!==null){win.clearInterval(timer);timer=null;}}
+    function resume(){if(enabled){update();ensureTimer();}}
+    doc.addEventListener('keydown',key);doc.addEventListener('visibilitychange',vis);win.addEventListener('pagehide',suspend);win.addEventListener('pageshow',resume);reduced.addEventListener?.('change',update);
+    for(const type of ['keydown','keyup','keypress'])sh.addEventListener(type,e=>{if(type==='keydown'&&e.key==='Escape'){if(photo){restorePhoto();show();}else{panel.hidden=true;update();}e.preventDefault();}e.stopPropagation();});
+    host.__destroy=()=>{disposed=true;suspend();doc.removeEventListener('keydown',key);doc.removeEventListener('visibilitychange',vis);win.removeEventListener('pagehide',suspend);win.removeEventListener('pageshow',resume);reduced.removeEventListener?.('change',update);host.remove();};show();return host;
+  }
+  return {normalize,effect,filterController,fpsSample,descriptions,cleanRecent,mount};
+})();
+  function cobraExperienceOpen(){
+    if(!ui||!S.liberado||S.bloqueado)throw Error('Acesso ao CobraTools indisponível.');
+    const eligible=c=>{if(!c||c.tagName!=='CANVAS'||!c.isConnected)return false;const r=c.getBoundingClientRect(),s=W.getComputedStyle(c);return r.width>=300&&r.height>=200&&s.display!=='none'&&s.visibility!=='hidden';};
+    COBRA_EXPERIENCE.mount(ui.root,{
+      allowed:()=>!!ui&&S.liberado&&!S.bloqueado,
+      canvas:()=>{if(S.room.id==null)return null;for(const n of [W.Nitro?.instance,W.Nitro,W.nitro?.instance,W.nitro]){try{const app=n?.application,c=app?.canvas||app?.view||app?.renderer?.view;if(eligible(c))return c;}catch(_){}}const canvases=[...document.querySelectorAll('canvas')].filter(eligible);return canvases.length===1?canvases[0]:null;},
+      canPhoto:()=>!cobraOpsState().length,
+      photo:on=>{if(ui)ui.host.dataset.cobraPhoto=on?'on':'off';},
+      status:()=>({version:VERSION,connection:connected()?'Conectado':'Sem conexão',renderer:ctFpsTicker()?'Ticker reconhecido':'Ticker não exposto'}),
+      copy:async t=>{if(!await copy(t))throw Error('Falha ao copiar');}
+    });
+  }
   async function actionImpl(a, el) {
     if (S.nivel === 'wired' && !SO_WIRED_OK(a)) { toast(`Acesso negado: sua conta tem só os wired (ler, copiar e colar). ${CONTATO}`, true, 5000); return; }
     if (S.nivel === 'construcao' && !/^(cn|cnb|ia|vip|chat|auto)/.test(a) && !['close','stop','diag'].includes(a)) { toast(`Acesso negado: sua conta tem só o Ajudante de construção. ${CONTATO}`, true, 5000); return; }
     const $ = (sel) => ui.root.querySelector(sel);
     const fail = (e) => { S.authMsg = `<span class="bad">✗ ${esc(e.message)}</span>`; };
     if (a === 'cnArchitectOpen') { nativeArchitectOpen(); return; }
+    if (a === 'cnExperienceOpen') { cobraExperienceOpen(); return; }
     if(a.startsWith('bPx'))return pxAction(a,el);
     if(WM.mode==='visual'&&/^(wm|apr)/.test(a)&&!['wmCancel','wmUndo','wmDone','wmFechar'].includes(a))throw Error('Conclua ou cancele a montagem do fluxo atual.');
     if(a.startsWith('wmVis'))return wvAction(a,el);
