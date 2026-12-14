@@ -1,7 +1,7 @@
 name: Validar gerador de quartos
 on:
   push:
-    branches: [gerador-de-quartos]
+    branches: [gerador-de-quartos, architect-professional]
   pull_request:
     paths:
       - 'gerador/**'
@@ -23,4 +23,6 @@ jobs:
       - run: node gerador/testes/arquitetura.test.js
         if: always()
       - run: node gerador/testes/correcao.test.js
+        if: always()
+      - run: node gerador/testes/hibrido.test.js
         if: always()
