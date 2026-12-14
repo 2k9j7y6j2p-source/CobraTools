@@ -587,6 +587,20 @@
     for (const z of zonas) forrar(z.ret, z.tipo === 'jardim' || z.tipo === 'piscina' ? grama : /garagem|churrasco|entrada/.test(z.tipo) ? umPiso('externo') || pisoCam : z.tipo === 'praia' ? umPiso('areia') || grama : grama, 0, z.id, (x, y, a, b) => { for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) if (!reservado[K(x + i, y + j)] && !ocupado[K(x + i, y + j)]) return false; return true; });
     const ys = cam.filter((c) => c[0] === entrada).map((c) => c[1]).sort((a, b) => a - b);
     for (let i = 0; i < ys.length; i += 2) { const y = Math.min(ys[i], H - 2); if (pisoCam) { const [a] = G.pegada(pisoCam, 2); if (a === 2) por2(pisoCam, entrada, y, 0.03, 2, 'piso'); else for (let q = 0; q < 4; q++) por2(pisoCam, entrada + (q & 1), y + (q >> 1), 0.03, 2, 'piso'); } }
+    // Colunata de entrada: usa apenas pilares reais e células externas livres.
+    const colunasEntrada=[];
+    if(fachada.nome==='monumental'&&P.pilar){
+      const bloqueadas=new Set(itens.filter(i=>i.grupo!=='piso').flatMap(i=>G.celulas(i).map(([x,y])=>K(x,y))));
+      const pares=[[-2,3],[-4,5]];
+      for(const [a,b] of pares){
+        const y=yCasa+1, pontos=[{x:entrada+a,y},{x:entrada+b,y}];
+        if(!pontos.every(p=>dentro(p.x,p.y)&&p.y<H-1&&!dono[p.y][p.x]&&!ocupado[K(p.x,p.y)]&&!reservado[K(p.x,p.y)]&&!bloqueadas.has(K(p.x,p.y))))continue;
+        for(const p of pontos){
+          por2(P.pilar,p.x,p.y,0,4,'pilar');
+          ocupado[K(p.x,p.y)]=true;colunasEntrada.push(p);
+        }
+      }
+    }
     // faixa de um quadradinho que sobra ao lado da casa vira vazio
     const usado = {}; itens.forEach((i) => G.celulas(i).forEach(([x, y]) => { usado[K(x, y)] = true; })); zonas.forEach((z) => { for (let y = z.ret.y; y < z.ret.y + z.ret.h; y++) for (let x = z.ret.x; x < z.ret.x + z.ret.w; x++) usado[K(x, y)] = true; });
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!dono[y][x] && !usado[K(x, y)] && !reservado[K(x, y)]) alt[y][x] = -1;
@@ -609,7 +623,7 @@
       ordenar(escadas.map((e) => [e.x, e.y, e.dx, e.dy, e.b.nivel,...(e.trajeto?[e.tipo,...e.trajeto.map(p=>[p.x,p.y,p.altura].join(':'))]:[])])),
       F.torres.slice().sort().join(','), F.alas ? F.alas.x + ',' + F.alas.w : ''
     ].join('|');
-    return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, temas, conexoes, integracoes, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, desenhoEscadas, terracos, fachada, avisos: (fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : []).concat(avisosVerticais), pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
+    return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, temas, conexoes, integracoes, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, desenhoEscadas, terracos, fachada:{...fachada,colunasEntrada}, avisos: (fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : []).concat(avisosVerticais), pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = G;
 })(globalThis.GQ = globalThis.GQ || {});
