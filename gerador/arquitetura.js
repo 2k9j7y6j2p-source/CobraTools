@@ -383,7 +383,7 @@
           for(let q=0;q<p.altura;q++)por2(P.degrau,p.x,p.y,curva.b.nivel+q,2,'escada',curva.b.id);
         }
         for(const [p,sl] of [[curva.cima,curva.a],[curva.baixo,curva.b]]){
-          reservado[K(p.x,p.y)]=true;sl.passagens.push([p.x,p.y]);
+          reservado[K(p.x,p.y)]=true;abertas[K(p.x,p.y)]=sl;sl.passagens.push([p.x,p.y]);
         }
         continue;
       }
@@ -443,11 +443,12 @@
         const margem=Math.max(0,Math.min(sobra,Math.floor(sobra/2)+(fachada.alternar&&a%2?fachada.deslocamento:0)));
         const at = j.ini + margem + q * passo, x = j.emX ? at : j.fixo + (J.modo === 'frente' ? 1 : 0), y = j.emX ? j.fixo + (J.modo === 'frente' ? 1 : 0) : at;
         if (a === 0 && j.emX && semJanela[K(at, j.fixo)]) continue;
-        if (!dentro(x, y) || (J.modo === 'frente' && (ocupado[K(x, y)] || S[y][x] > j.z0 + 1))) continue;
+        if (!dentro(x, y) || reservado[K(x,y)] || (J.modo === 'frente' && (ocupado[K(x, y)] || S[y][x] > j.z0 + 1))) continue;
         if (a === 0 && q === meio) { const D = P.porta; por2(D.c, x, y, j.z0 + (D.z || 0), D.frente == null ? 4 : D.frente, 'porta'); reservado[K(x, y)] = true; dono[y][x].passagens.push([x, y]); portas++; continue; }
         if (J.modo === 'frente') por2(J.c, x, y, j.z0 + a * HP + (J.z == null ? 1 : J.z), j.emX ? (J.frente == null ? 4 : J.frente) : (J.lado == null ? 2 : J.lado), 'janela');
         else { // no vão: tira os painéis do trecho e põe a janela no lugar
           const cs = []; for (let i = 0; i < jw; i++) cs.push(j.emX ? K(at + i, j.fixo) : K(j.fixo, at + i));
+          if(cs.some(k=>reservado[k]))continue;
           const z = j.z0 + a * HP, sai = itens.filter((i) => i.grupo === 'parede' && Math.abs(i.z - z) < HP - 0.5 && i.z >= z - 0.1 && G.celulas(i).some(([cx, cy]) => cs.includes(K(cx, cy))));
           const cob = new Set(sai.flatMap((i) => G.celulas(i).map(([cx, cy]) => K(cx, cy)))); if ([...cob].some((c) => !cs.includes(c))) continue;
           for (const i of sai) itens.splice(itens.indexOf(i), 1);
@@ -460,10 +461,10 @@
     if (P.guarda) {
       const beira = { f: {}, l: {} };
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        if (dentro(x, y - 1) && dono[y - 1][x] && dono[y - 1][x] !== 'corpo' && S[y - 1][x] > S[y][x] && !abertas[K(x, y)]) por1(beira.f, y + '|' + S[y - 1][x], x);
+        if (dentro(x, y - 1) && dono[y - 1][x] && dono[y - 1][x] !== 'corpo' && S[y - 1][x] > S[y][x] && !abertas[K(x, y)] && !reservado[K(x,y)]) por1(beira.f, y + '|' + S[y - 1][x], x);
         if (dentro(x - 1, y) && dono[y][x - 1] && dono[y][x - 1] !== 'corpo' && S[y][x - 1] > S[y][x] && !abertas[K(x, y)]) por1(beira.l, x + '|' + S[y][x - 1], y);
       }
-      for (const [x, y, , z1] of cantos) { const d = dentro(x - 1, y - 1) && dono[y - 1][x - 1]; if (d && d !== 'corpo' && S[y - 1][x - 1] === z1) por1(beira.f, y + '|' + z1, x); }
+      for (const [x, y, , z1] of cantos) { const d = dentro(x - 1, y - 1) && dono[y - 1][x - 1]; if (d && d !== 'corpo' && S[y - 1][x - 1] === z1 && !reservado[K(x,y)]) por1(beira.f, y + '|' + z1, x); }
       const topo = (z) => z + Math.max(0, aP - HP) * (aP - HP > 0.9 ? 0 : 1);
       for (const k of Object.keys(beira.f)) { const [y, z] = k.split('|').map(Number); for (const [i, n] of corrida(beira.f[k])) if (n >= (P.guarda.w || 1)) faixa(P.guarda, true, y, i, n, topo(z), 'guarda'); }
       for (const k of Object.keys(beira.l)) { const [x, z] = k.split('|').map(Number); for (const [i, n] of corrida(beira.l[k])) if (n >= (P.guarda.w || 1)) faixa(P.guarda, false, x, i, n, topo(z), 'guarda'); }
