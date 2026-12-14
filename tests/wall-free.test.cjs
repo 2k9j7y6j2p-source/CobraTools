@@ -32,3 +32,16 @@ test('confirmar posição envia exatamente uma vez, sem segundo arraste',()=>{
 test('mudança de quarto invalida confirmação',()=>{
  const t=fixture();t.S.room.id=6;t.api.ok();assert.equal(t.sent.length,0);assert.equal(t.PLW.at,null);
 });
+
+test('prévia fixa: movimento do mouse não muda posição; reposicionar exige clique explícito',()=>{
+ const code=section('  function plwReposition(){','  function plwCanvas()');
+ const PLW={on:true,at:{room:5,sprite:12,positioning:false,rawLoc:{side:'l'},loc:{localX:10,localY:20}},cal:{5:{a:32}}};
+ const S={room:{id:5}},events={},canvas={};let draws=0;
+ const api=new Function('PLW','S','document','plwCanvas','plwCorrige','plwDesenha','plwPinta',code+'\nreturn {move:plwReposition,fix:plwFixAt};')(PLW,S,{addEventListener:(k,fn)=>events[k]=fn},()=>canvas,()=>({localX:PLW.mx,localY:PLW.my}),()=>draws++,()=>{});
+ events.mousemove({isTrusted:true,clientX:200,clientY:300});assert.equal(PLW.at.loc.localX,10);assert.equal(draws,0);
+ assert.equal(api.fix(200,300),false);api.move();assert.equal(PLW.at.positioning,true);
+ events.mousemove({isTrusted:true,clientX:400,clientY:500});assert.equal(PLW.at.loc.localX,10);
+ let blocked=false;events.pointerdown({isTrusted:true,button:0,target:canvas,clientX:80,clientY:90,preventDefault:()=>{blocked=true;},stopImmediatePropagation:()=>{}});
+ assert.equal(blocked,true);assert.equal(PLW.at.positioning,false);assert.equal(PLW.at.loc.localX,80);assert.equal(draws,1);
+ events.mousemove({isTrusted:true,clientX:900,clientY:100});assert.equal(PLW.at.loc.localX,80);assert.equal(draws,1);
+});
