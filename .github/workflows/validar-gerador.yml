@@ -1,7 +1,7 @@
 name: Validar gerador de quartos
 on:
   push:
-    branches: [gerador-de-quartos, architect-professional]
+    branches: [gerador-de-quartos, architect-professional, architect-diversidade-32117]
   pull_request:
     paths:
       - 'gerador/**'
@@ -16,13 +16,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Reconstruir distribuições de desenvolvimento
-        if: github.ref == 'refs/heads/architect-professional'
+        if: (github.ref == 'refs/heads/architect-professional' || github.ref == 'refs/heads/architect-diversidade-32117')
         run: node scripts/sync-gerador.js
       - run: npm run build
       - run: node gerador/testes/integracao.test.js
         if: always()
       - run: node gerador/testes/tudo.test.js 7 300
         if: always()
+      - run: node gerador/testes/diversidade.test.js
+        if: always() && github.ref == 'refs/heads/architect-diversidade-32117'
       - run: node gerador/testes/arquitetura.test.js
         if: always()
       - run: node gerador/testes/correcao.test.js
@@ -45,17 +47,17 @@ jobs:
       - run: node gerador/testes/vertical.test.js
         if: always()
       - name: Auditoria profissional (32 projetos)
-        if: always() && github.ref == 'refs/heads/architect-professional'
+        if: always() && (github.ref == 'refs/heads/architect-professional' || github.ref == 'refs/heads/architect-diversidade-32117')
         run: node gerador/testes/auditoria.test.js
       - name: Guardar galeria e relatório da auditoria
-        if: always() && github.ref == 'refs/heads/architect-professional'
+        if: always() && (github.ref == 'refs/heads/architect-professional' || github.ref == 'refs/heads/architect-diversidade-32117')
         uses: actions/upload-artifact@v6
         with:
           name: cobra-architect-auditoria
           path: gerador/saida/auditoria/
           retention-days: 14
       - name: Guardar distribuições validadas
-        if: success() && github.ref == 'refs/heads/architect-professional'
+        if: success() && (github.ref == 'refs/heads/architect-professional' || github.ref == 'refs/heads/architect-diversidade-32117')
         uses: actions/upload-artifact@v6
         with:
           name: cobra-architect-development
