@@ -152,3 +152,28 @@ test('1.600 pixels com 24 cores cabem no limite e não travam',()=>{
   assert.equal(g.colors.length,24);assert.ok(Date.now()-t<1500);
   assert.equal(p.pxQuantize(d,40,40,24).colors.length,24);
 });
+
+
+test('falha ao recalcular Pixel Art invalida a prévia antiga e permite recuperar',()=>{
+  const a=src.indexOf('  function pxSample(){'),b=src.indexOf('  // Estoque ou desenhos novos:',a);
+  assert.ok(a>0&&b>a);
+  const boxes=new Map(),values={'.pxshape':'plano','.pxsize':'8','.pxcolors':'6'};
+  const box=k=>{if(!boxes.has(k))boxes.set(k,{value:values[k]||'',hidden:false,disabled:false,textContent:''});return boxes.get(k);};
+  const p={image:{width:1,height:1},grid:{old:true},choices:['old'],touched:true};
+  const save='[data-a="bPxSave"]';
+  let fail=true;
+  const sample=new Function('PIXEL','pxSolid','pxBox','pxSource','pxSize','document','pxView','pxLab','pxMaterials','pxFitBlocks','pxPool','pxPick','pxRows',
+    src.slice(a,b)+'\nreturn pxSample;')(
+    p,()=>false,box,()=>'blocos',()=>[1,1],
+    {createElement:()=>({getContext:()=>({drawImage(){},getImageData(){return {data:[1,2,3,255]};}})})},
+    ()=>'chao',()=>[0],()=>[],()=>{if(fail)throw Error('paleta vazia');return {cells:[0],colors:[{id:1}]};},
+    ()=>[],()=>['1'],()=>{box(save).disabled=false;});
+  assert.throws(sample,/paleta vazia/);
+  assert.equal(p.grid,null);assert.deepEqual(p.choices,[]);
+  assert.equal(box('.pxout').hidden,true);assert.equal(box(save).disabled,true);
+  assert.equal(box('.pxbad').textContent,'paleta vazia');
+  fail=false;sample();
+  assert.ok(p.grid);assert.deepEqual(p.choices,['1']);
+  assert.equal(box('.pxout').hidden,false);assert.equal(box(save).disabled,false);
+  assert.equal(box('.pxbad').textContent,'');
+});

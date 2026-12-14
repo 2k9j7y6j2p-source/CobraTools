@@ -7303,6 +7303,10 @@
     pxBox('.pxsource option[value="meus"]').disabled=solid;
     pxBox('.pxcolors').disabled=pxSource()==='tenho';
     if(!p.image)return;
+    // Uma nova amostra invalida a prévia anterior, inclusive em atualizações assíncronas.
+    p.grid=null;p.choices=[];p.touched=false;
+    pxBox('.pxout').hidden=true;pxBox('[data-a="bPxSave"]').disabled=true;
+    try{
     const [w,h]=pxSize(p.image.width,p.image.height,+pxBox('.pxsize').value);
     const c=document.createElement('canvas');c.width=w;c.height=h;
     const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(p.image,0,0,w,h);
@@ -7317,7 +7321,13 @@
       p.grid=pxFitStock(data,w,h,pxPool(p.materials,source,solid),weights);
     }else p.grid=pxFitBlocks(data,w,h,limit,pxPool(p.materials,source,solid));
     p.grid.lum=lum;p.choices=pxPick();p.touched=false;
-    pxBox('.pxbad').textContent='';pxBox('.pxout').hidden=false;pxRows();
+    pxRows();pxBox('.pxbad').textContent='';pxBox('.pxout').hidden=false;
+    }catch(error){
+      p.grid=null;p.choices=[];
+      pxBox('.pxout').hidden=true;pxBox('[data-a="bPxSave"]').disabled=true;
+      pxBox('.pxbad').textContent=error.message||'Não consegui gerar a prévia.';
+      throw error;
+    }
   }
   // Estoque ou desenhos novos: refaz a paleta, mas nunca apaga o que a pessoa escolheu à mão.
   function pxUpdate(){
