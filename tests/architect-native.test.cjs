@@ -12,7 +12,7 @@ assert.ok(a.prompt(lib,'castelo').includes('Portal medieval'));assert.ok(a.promp
 assert.ok(a.auto(lib,'castelo 20x20').native.length);
 assert.throws(()=>a.compose({...p,library:'stale'},lib),/biblioteca/);
 assert.throws(()=>a.compose({...p,groups:[p.groups[0],p.groups[0]]},lib),/sobreposição/);
-assert.throws(()=>a.compose({...p,groups:[{...p.groups[0],x:11}]},lib),/fora/);
+assert.throws(()=>a.compose({...p,groups:[{...p.groups[0],y:11}]},lib),/fora/);
 assert.throws(()=>a.compose({...p,groups:[{...p.groups[0],ref:'inventado'}]},lib),/não existe/);
 assert.throws(()=>a.compose({...p,groups:[{...p.groups[1],repeat:{nx:2,stepX:0}}]},lib),/repetição/);
 assert.throws(()=>a.compose({...p,groups:[{...p.groups[1],repeat:{nx:64,ny:64,nz:2,stepX:1,stepY:1,stepZ:1}}]},lib));
