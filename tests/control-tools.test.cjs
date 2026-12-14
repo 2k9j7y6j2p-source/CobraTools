@@ -32,10 +32,10 @@ test('Ctrl manual valida alinhamento atual e não deixa tecla presa',()=>{
  const AC={on:true,modo:'bang',room:1,comecaEm:0,bb:{focusId:2,range:3,random:true,names:new Set(),turnPending:null}};
  const me={x:1,y:1,z:0,dir:2,bodySeq:2},target={x:2,y:1,z:0,type:1};
  const S={room:{id:1,heightmap:'11111\n11111\n11111'},liberado:true,bloqueado:false,floorObs:{units:new Map([[2,target]])}};
- let typing=false;
- const {ready,key}=new Function('AC','S','document','connected','bbOwnUnit','bbIsSelf','bbTyping',code+'\nreturn {ready:bbManualReady,key:bbManualKey};')(AC,S,{hidden:false},()=>true,()=>me,()=>false,()=>typing);
+ let typing=false,holds=0;
+ const {ready,key}=new Function('AC','S','document','connected','bbOwnUnit','bbIsSelf','bbTyping','bbHold',code+'\nreturn {ready:bbManualReady,key:bbManualKey};')(AC,S,{hidden:false},()=>true,()=>me,()=>false,()=>typing,()=>{holds++;});
  function ev(type,repeat=false){const e={type,repeat,key:'Control',code:'ControlLeft',isTrusted:true,blocked:false,preventDefault(){this.blocked=true;},stopImmediatePropagation(){}};key(e);return e.blocked;}
- assert.equal(ready(),true);assert.equal(ev('keydown'),false);
+ assert.equal(ready(),true);assert.equal(ev('keydown'),false);assert.equal(holds,1);
  me.dir=0;assert.equal(ev('keydown',true),true);assert.equal(ev('keyup'),false);
  assert.equal(ev('keydown'),true);me.dir=2;assert.equal(ev('keydown',true),true);assert.equal(ev('keyup'),true);
  assert.equal(ev('keydown'),false);assert.equal(ev('keyup'),false);
