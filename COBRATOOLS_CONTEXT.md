@@ -47,6 +47,17 @@ Arquivos: `gerador/estudio.js` (núcleo), `gerador/conversa.js` (pedidos em text
 - **Testes executados**: 13 testes do estúdio, 141 testes de `tests/`, todos os de `gerador/testes/`, `npm run build`, navegador em 1366 e 375 px, e a tela com um hotel simulado.
 - **Não testado**: nada foi conferido dentro do Habblet (imagens reais, compra, floor, montagem, `:furni`) e os mobis do projeto de referência não foram conferidos um a um no catálogo à venda.
 - Desktop: a execução 49308167436 falhou só no macOS, por falta de máquina no GitHub ("job was not acquired by Runner"); Windows passou. É rodar de novo.
-- Limites conhecidos: quarto de no máximo 64 × 64; com 5 andares a mansão encosta no fundo e não cabe uma serra atrás. As casas são abertas na frente, em degraus, para os andares aparecerem.
+- Limites conhecidos: quarto de no máximo 64 × 64; com 5 andares a mansão encosta no fundo e não cabe uma serra atrás. As casas saem fechadas desde a entrega 5; o corte com cômodos é opcional.
 - Próxima tarefa: validar no jogo a mansão na montanha (menu ⋯ → "Abrir a mansão na montanha"), depois publicar com autorização do proprietário.
 - CI: o teste do estúdio roda dentro de `npm run build`. O artefato do CI ainda guarda só o app e o gerador; `cobra-architect.user.js` e `architect.html` já estão reconstruídos na branch. Para incluí-los no artefato é preciso editar `.github/workflows/validar-gerador.yml` com uma conta que tenha permissão de workflow.
+
+## Entrega 5 — cidade, construções fechadas e mover com o mouse (2026-12-14)
+Arquivos novos: `gerador/obras.js` (registro `E.obra`, classe `Prancheta`, rua e estátua), `gerador/obras-cidade.js`, `gerador/obras-lazer.js`, `gerador/obras-mundo.js`. A ordem dos módulos está em `mods`, em `scripts/sync-gerador.js`.
+- **Regra do proprietário**: construção sai sempre FECHADA: paredes nos quatro lados, porta no chão, janelas, telhado cobrindo tudo, telha em cada andar e colunas entre os andares. `aberta:true` na casa mostra o corte com os cômodos ("mostre por dentro" / "feche a casa"). Só posto, estacionamento e espaços ao ar livre são abertos.
+- **Casa**: os andares ficam um em cima do outro; `E.profundidade` é fixa na casa fechada. `beirais:false` e `colunas:false` desligam telha e colunas.
+- **Obras**: cada tipo tem tamanho normal e mínimo, palavras da conversa e opções; entram sozinhas no prompt das IAs, na conversa ("coloque uma padaria") e nos botões "Acrescentar" da aba Peças. Para criar outra, chamar `E.obra(tipo, {...})`.
+- **Cidade pronta**: `E.exemploCidade()`, menu ⋯ → "Abrir a cidade", ou pedir "crie uma cidade".
+- **Mover com o mouse**: arrastar a construção no visor (`Conversa.mover(id,dx,dy)`). Se não couber, para no lugar livre mais próximo; desfazer volta. O botão "Mover" desliga. Para outras regras de cada obra, ver o arquivo dela. No celular, tocar primeiro na peça e depois arrastar. Shift + setas move a peça selecionada. Arrastar o chão ou a montanha continua andando pela vista.
+- **Não testado**: nada desta entrega foi montado dentro do Habblet, e os mobis não foram conferidos um a um no catálogo à venda.
+- **Testes executados**: 19 testes do estúdio, 141 de `tests/`, os 15 de `gerador/testes/`, `npm run build`, e navegador em 1366 e 375 px (arrastar com mouse, com a vista girada e com toque simulado).
+- **Próxima tarefa**: montar a cidade pronta num quarto vazio do Habblet e conferir alturas, giros e itens à venda; só então publicar, com autorização do proprietário.

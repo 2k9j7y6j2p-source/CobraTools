@@ -12818,7 +12818,8 @@ const GQ={};
   const COMODOS = [['sala', 'cozinha', 'jantar', 'escritorio'], ['quarto', 'banheiro', 'quarto', 'closet'], ['biblioteca', 'quarto', 'spa', 'jogos'], ['academia', 'jogos', 'bar', 'quarto'], ['quarto', 'varanda', 'escritorio', 'banheiro']];
   E.faixas = (p) => { const n = lim(Math.round(p.andares || 1), 1, 6), f = (p.faixas || []).slice(0, n); while (f.length < n) f.push(p.faixa || 7); return f; };
   E.fundoTelhado = (p) => (p.telhado === 'nenhum' ? 1 : 4);
-  E.profundidade = (p) => E.faixas(p).reduce((a, b) => a + b, 0) + E.fundoTelhado(p);
+  // casa fechada (padrão): todos os andares um em cima do outro; aberta: true = corte mostrando os cômodos
+  E.profundidade = (p) => (p.aberta !== true ? Math.max(8, (p.faixa || 7) + 4) : E.faixas(p).reduce((a, b) => a + b, 0) + E.fundoTelhado(p));
   // y da casa é a linha da FRENTE (exclusiva): somar andares cresce só para trás
   E.caixa = function (p) { if (p.tipo === 'casa') { const d = E.profundidade(p); return { x: p.x, y: p.frente - d, w: p.w + 1, d }; } if (p.tipo === 'piscina' || p.tipo === 'lago') { const b = p.borda == null ? 2 : p.borda; return { x: p.x - b, y: p.y - b, w: p.w + 2 * b, d: p.d + 2 * b }; }
     if (p.tipo === 'mobi') { const c = E.resolver(p.mobi), g = c ? G.pegada(c, p.rot || 0) : [1, 1], r = p.repetir || {}; return { x: p.x, y: p.y, w: g[0] + ((r.nx || 1) - 1) * (r.dx || g[0]), d: g[1] + ((r.ny || 1) - 1) * (r.dy || g[1]) }; }
@@ -12835,10 +12836,32 @@ const GQ={};
       if ((par.pilha || 1) > 1) for (let k = 0; k < alt; k++) o.poe(p, c, emX ? i : fixo, emX ? fixo : i, z + k, rot, grupo || 'parede'); else o.poe(p, c, emX ? i : fixo, emX ? fixo : i, z, rot, grupo || 'parede');
       i += passo; }
   }
+  const COLUNA = { luxo: 'Habblet_natal26_05', moderno: 'Habblet_haaziq_146', gotico: 'Bletween26_42', medieval: 'Bletween26_42', magia: 'Bletween26_42', grego: 'olympus_c25_pillar', industrial: 'pilarazul_kdh_25', retro: 'pilarazul_kdh_25', kawaii: 'Habblet_natal26_19' };
+  const colunaDe = (p, th) => [p.coluna && E.resolver(p.coluna), COLUNA[th], 'Bletween26_36'].find((c) => c && G.mobi(c));
+  const telhaDe = (p, T) => (p.corTelhado && Object.values(G.TEMAS).flatMap((t) => t.telhado).find((t) => t.cor === p.corTelhado)) || T.telhado[0];
+  let blocos = null; // bloco colorido mais parecido com a cor da parede (para fechar a empena)
+  const blocoPerto = (c) => { const m = G.mobi(c); if (/^bc_block/.test(c)) return c; const h = (x) => [0, 2, 4].map((i) => parseInt(String(x).slice(i, i + 2), 16) || 0); blocos = blocos || Object.keys(COR_BLOCO).map((k) => ['bc_block_1*' + COR_BLOCO[k]]).concat([['bc_block_n']]).filter(([k]) => G.mobi(k)).map(([k]) => [k, h(G.mobi(k).cor)]); const a = h(m.cor); let best = blocos[0][0], n = 1e9; for (const [k, b] of blocos) { const d = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]); if (d < n) { n = d; best = k; } } return best; };
+  function casaFechada(o, p) { // corpo com 4 paredes; a coluna da direita e a linha da frente ficam para beiral, colunas, janelas e porta
+    const th = tema(p.tema || o.p.theme), T = G.TEMAS[th], B = E.caixa(p), n = E.faixas(p).length, z0 = p._z, par = { ...(parPorCor(p.cor) || T.parede), resto: T.degrau.c }, telha = telhaDe(p, T), ps = telha.passo || 0.5, x0 = p.x, x1 = p.x + p.w - 1, y0 = B.y, y1 = p.frente - 2, W = x1 - x0 + 1, D = y1 - y0 + 1, topo = z0 + n * AND;
+    for (let k = 0; k < n; k++) { const z = z0 + k * AND; muro(o, p, par, true, y0, x0, W, z, AND); muro(o, p, par, false, x0, y0 + 1, D - 2, z, AND); muro(o, p, par, true, y1, x0, W, z, AND); muro(o, p, par, false, x1, y0 + 1, D - 2, z, AND); }
+    // porta no meio da frente, no chão; janelas no mesmo compasso em todos os andares, na frente e na lateral
+    let P = T.porta; if (!P || !G.mobi(P.c) || G.mobi(P.c).top - 0.5 > 3.4) P = { c: 'door_neat_02', w: 1, frente: 4 }; let J = T.janela; if (!J || (G.mobi(J.c) || { top: 9 }).top - 0.5 + (J.z || 0) > 3.3) J = { c: 'Habblet_MR_06', z: 1, w: 1, frente: 4, lado: 2 }; const jw = J.w || 1, px = x0 + ((W - P.w) >> 1), usada = new Set(), passo = Math.max(4, jw + 2), jz = J.modo === 'vao' ? 0.3 : J.z == null ? 1 : J.z;
+    o.poe(p, P.c, px, y1 + 1, z0, P.frente == null ? 4 : P.frente, 'janela'); for (let a = px - 1; a <= px + P.w; a++) usada.add(a + ',0');
+    const eixoX = []; for (let a = (px + (P.w >> 1)) % passo; a < W + x0; a += passo) if (a >= x0 + 1 && a + jw <= x1) eixoX.push(a); const eixoY = []; for (let b = y0 + 2 + (((D - 4) % passo) >> 1); b + jw <= y1; b += passo) eixoY.push(b);
+    for (let k = 0; k < n; k++) { const z = z0 + k * AND + jz; for (const a of eixoX) { let livre = true; for (let q = a; q < a + jw; q++) if (usada.has(q + ',' + k)) livre = false; if (livre) { o.poe(p, J.c, a, y1 + 1, z, J.frente == null ? 4 : J.frente, 'janela'); for (let q = a; q < a + jw; q++) usada.add(q + ',' + k); } } for (const b of eixoY) o.poe(p, J.c, x1 + 1, b, z, J.lado == null ? 2 : J.lado, 'janela'); }
+    // colunas: na frente, entre as janelas, do chão de cada andar até o beiral; nos cantos também na lateral
+    const C = p.colunas !== false && colunaDe(p, th), m = C && G.mobi(C); if (m) { const u = Math.max(1, (m.z || 0) > 1.5 ? m.z : m.top - 0.5), rot = m.dirs.includes(4) ? 4 : m.dirs[0], lug = [[x0, y1 + 1], [x1 + 1, y1 + 1], [x1 + 1, y0]]; for (const a of eixoX) { const q = a + passo - 1; if (q < x1 - 1) lug.push([q, y1 + 1]); } for (let k = 0; k < n; k++) for (const [a, b] of lug) { if (b === y1 + 1 && usada.has(a + ',' + k)) continue; let q = 0; do { o.poe(p, C, a, b, z0 + k * AND + q, rot, 'coluna'); q += u; } while (q + u < AND + 0.3); } }
+    // telha em todos os andares: beiral reto em volta, na frente e na lateral
+    if (p.beirais !== false && p.telhado !== 'nenhum') for (let k = 1; k < n; k++) { const z = z0 + k * AND - ps; for (let a = x0; a <= x1 + 1; a++) o.poe(p, telha.c, a, y1 + 1, z, 4, 'telhado'); for (let b = y0; b <= y1; b++) o.poe(p, telha.c, x1 + 1, b, z, 2, 'telhado'); }
+    if (p.telhado === 'nenhum') { const L = T.piso.externo, c = [].concat(L).find((q) => G.mobi(q)), g = G.pegada(c, G.mobi(c).dirs[0]); for (let b = y0; b + g[1] <= y1 + 1; b += g[1]) for (let a = x0; a + g[0] <= x1 + 1; a += g[0]) o.poe(p, c, a, b, topo, G.mobi(c).dirs[0], 'telhado'); const gd = blocoPerto(par.c); for (let a = x0; a <= x1; a++) o.poe(p, gd, a, y1, topo, 0, 'parede'); for (let b = y0; b < y1; b++) o.poe(p, gd, x1, b, topo, 0, 'parede'); return; }
+    // telhado de duas águas cobrindo tudo, beiral incluído; empena da lateral fechada
+    const N = D + 1, sobeT = (j) => Math.min(j, N - 1 - j) * ps, emp = blocoPerto(par.c); for (let j = 0; j < N; j++) { for (let a = x0; a <= x1 + 1; a++) o.poe(p, telha.c, a, y0 + j, topo + sobeT(j) - (j === N - 1 ? 0 : 0), 4, 'telhado'); if (j < D) for (const e of [x0, x1]) for (let q = 0; q + 0.4 < sobeT(j); q++) o.poe(p, emp, e, y0 + j, topo + Math.min(q, sobeT(j) - 1), 0, 'parede'); }
+  }
   FAZ.casa = {
-    terreno(o, p) { const b = E.caixa(p), f = E.faixas(p), z0 = p.nivel != null ? p.nivel : o.nivel(p.x, p.frente - f[0], p.w, f[0]); p._z = z0; let y = p.frente; f.forEach((r, k) => { o.aplaina(p.x, y - r, p.w, r, z0 + k * AND); y -= r; }); o.aplaina(p.x, b.y, p.w, y - b.y, z0 + (f.length - 1) * AND); o.aplaina(p.x + p.w, b.y, 1, b.d, z0); o.marca(p, b.x, b.y, b.w, b.d); },
+    terreno(o, p) { if (p.aberta !== true) { const q = E.caixa(p); p._z = p.nivel != null ? p.nivel : o.nivel(q.x, q.y, q.w, q.d); o.aplaina(q.x, q.y, q.w, q.d, p._z); o.marca(p, q.x, q.y, q.w, q.d); return; } const b = E.caixa(p), f = E.faixas(p), z0 = p.nivel != null ? p.nivel : o.nivel(p.x, p.frente - f[0], p.w, f[0]); p._z = z0; let y = p.frente; f.forEach((r, k) => { o.aplaina(p.x, y - r, p.w, r, z0 + k * AND); y -= r; }); o.aplaina(p.x, b.y, p.w, y - b.y, z0 + (f.length - 1) * AND); o.aplaina(p.x + p.w, b.y, 1, b.d, z0); o.marca(p, b.x, b.y, b.w, b.d); },
     obra(o, p) {
-      const th = tema(p.tema || o.p.theme), T = G.TEMAS[th], f = E.faixas(p), z0 = p._z, n = f.length, par = { ...(parPorCor(p.cor) || T.parede), resto: T.degrau.c }, rng0 = (p.semente || p.id) + '|', res = [], pilha = []; let y1 = p.frente;
+      if (p.aberta !== true) return casaFechada(o, p);
+      const th = tema(p.tema || o.p.theme), T = G.TEMAS[th], f = E.faixas(p), z0 = p._z, n = f.length, par = { ...(parPorCor(p.cor) || T.parede), resto: T.degrau.c }, rng0 = (p.semente || p.id) + '|', res = [], pilha = [], telha = telhaDe(p, T); let y1 = p.frente;
       const grandes = p.w >= 22 ? 3 : p.w >= 12 ? 2 : 1;
       for (let k = 0; k < n; k++) {
         const r = f[k], y0 = y1 - r, z = z0 + k * AND, rng = G.sorteio(rng0 + k), sobeMais = k < n - 1, ex = k % 2 ? p.x + 2 : p.x + p.w - 4;
@@ -12854,7 +12877,10 @@ const GQ={};
           x += w; });
         if (k === 0) o.chao(p, T.piso.padrao, p.x, y1 - 1, 1, 1, z);
         for (const e of escada) [1, 2, 3].forEach((h, i) => { const yy = y0 + 2 - i; for (let q = 0; q < h; q++) o.poe(p, T.degrau.c, e, yy, z + q, 2, 'escada'); });
-        for (const i of o.itens) if (i.parte === p.id && i.grupo !== 'piso' && i.grupo !== 'telhado') for (const [a, b] of G.celulas(i)) ocup[K(a, b)] = true;
+        for (const i of o.itens) if (i.parte === p.id && i.grupo !== 'piso' && i.grupo !== 'telhado' && i.grupo !== 'coluna') for (const [a, b] of G.celulas(i)) ocup[K(a, b)] = true;
+        // telha em todos os andares: beiral no topo das paredes; colunas sustentam o andar de cima
+        if (p.beirais !== false && p.telhado !== 'nenhum' && sobeMais) { for (let a = p.x; a < p.x + p.w; a++) if (!vao(a)) { o.poe(p, telha.c, a, y0, z + AND, 4, 'telhado'); o.poe(p, telha.c, a, y0 + 1, z + AND - (telha.passo || 0.5), 4, 'telhado'); } }
+        if (p.colunas !== false && n > 1 && sobeMais) { const C = colunaDe(p, th), m = C && G.mobi(C); if (m) { const u = Math.max(1, (m.z || 0) > 1.5 ? m.z : m.top - 0.5), pos = []; for (let a = p.x + 1; a < p.x + p.w; a += 4) pos.push(a); if (pos[pos.length - 1] < p.x + p.w - 2) pos.push(p.x + p.w - 1); for (const a of pos) { const ch = K(a, y0 + 1); if (reservado[ch] || ocup[ch]) continue; let pos1 = null; let q = 0; do { pos1 = o.poe(p, C, a, y0 + 1, z + q, m.dirs.includes(4) ? 4 : m.dirs[0], 'coluna'); q += u; } while (q + u < AND + 0.6); if (pos1 && AND - q > 0.8 && AND - q < 1.1) o.poe(p, 'bc_block_1*14', a, y0 + 1, z + q - 0.02, 0, 'coluna'); if (pos1) ocup[ch] = true; } } }
         // janelas no compasso, nunca em cima da escada
         const J = T.janela; if (J.modo === 'frente') for (let a = p.x + 3; a < p.x + p.w - 1; a += 4) if (!escada.includes(a) && !escada.includes(a - 1) && !escada.includes(a + 1)) pilha.push(o.poe(p, J.c, a, y0 + 1, z + (J.z == null ? 1 : J.z), J.frente == null ? 4 : J.frente, 'janela'));
         res.push({ k, z, y0, y1, r, salas, reservado, ocup, rng }); y1 = y0;
@@ -12864,7 +12890,7 @@ const GQ={};
       for (let y = p.frente - f[0]; y < p.frente; y++) delete o.dono[K(p.x + p.w, y)];
       const alto = z0 + n * AND, yt = res[n - 1].y0;
       for (let q = 0; q < n; q++) muro(o, p, par, false, p.x + p.w, fim, yt - fim + (p.telhado === 'nenhum' ? 0 : 1), z0 + q * AND, AND);
-      if (p.telhado !== 'nenhum') { const R = (p.corTelhado && Object.values(G.TEMAS).flatMap((t) => t.telhado).find((t) => t.cor === p.corTelhado)) || T.telhado[0], ps = R.passo || 0.5; for (let i = 0; i <= yt - fim; i++) { const y = yt - i, emp = i <= 2 ? i : 4 - i; for (let x = p.x; x <= p.x + p.w; x++) o.poe(p, R.c, x, y, alto + emp * ps, 4, 'telhado'); } }
+      if (p.telhado !== 'nenhum') { const R = telha, ps = R.passo || 0.5; for (let i = 0; i <= yt - fim; i++) { const y = yt - i, emp = i <= 2 ? i : 4 - i; for (let x = p.x; x <= p.x + p.w; x++) o.poe(p, R.c, x, y, alto + emp * ps, 4, 'telhado'); } }
       // móveis por andar, cada um com a própria semente
       for (const s of res) { const plano = { W: o.W, H: o.H, alt: o.alt, salas: s.salas, ocupado: s.ocup, reservado: s.reservado, tema: th, itens: o.itens.filter((i) => i.parte === p.id).map((i) => ({ ...i })), avisos: [] }, antes = plano.itens.length;
         if (p.mobilia !== false) { try { G.decorar(plano, { texto: rng0 + s.k, tema: th, sem: p.sem || [], extras: [], cores: { moveis: p.corMoveis || null }, limite: antes + 260, perfil: p.perfil || 'equilibrado' }, s.rng); } catch (er) { o.avisos.push('Móveis do andar ' + (s.k + 1) + ' não couberam: ' + er.message); } }
@@ -12909,8 +12935,8 @@ const GQ={};
   FAZ.mobis = { solto: 1, obra(o, p) { for (const i of p.itens) { const c = E.resolver(i[0]), x = i[1] + (p.x || 0), y = i[2] + (p.y || 0), rot = i[4] || 0; o.poe(p, c, x, y, i[3] == null ? apoio(o, c, x, y, rot) : i[3] + (p.z || 0), rot, p.grupo || 'movel', { st: i[5] || 0 }); } } };
   function apoio(o, c, x, y, rot) { const meu = new Set(G.celulas({ c, x, y, rot: G.giro(c, rot) }).map(([a, b]) => K(a, b))); let z = 0; for (const k of meu) { const [a, b] = k.split(',').map(Number); if (o.dentro(a, b)) z = Math.max(z, o.alt[b][a]); } for (const i of o.itens) { if (Math.abs(i.x - x) > 9 || Math.abs(i.y - y) > 9 || ['janela', 'telhado'].includes(i.grupo)) continue; if (G.celulas(i).some(([a, b]) => meu.has(K(a, b)))) z = Math.max(z, i.z + sobe(G.mobi(i.c))); } return Math.round(z * 100) / 100; }
 
-  E.TIPOS = Object.keys(FAZ);
-  const ORDEM = ['relevo', 'montanha', 'lago', 'jardim', 'piscina', 'casa'];
+  E.TIPOS = Object.keys(FAZ); E.FAZ = FAZ;
+  const ORDEM = ['relevo', 'montanha', 'lago', 'jardim', 'piscina', 'casa']; E.ORDEM = ORDEM;
   E.montar = function (proj) {
     const p = copia(proj), o = new Obra(p), ps = p.parts, nat = ps.filter((q) => ORDEM.includes(q.tipo)).sort((a, b) => ORDEM.indexOf(a.tipo) - ORDEM.indexOf(b.tipo));
     for (const q of nat) if (FAZ[q.tipo].terreno) FAZ[q.tipo].terreno(o, q);
@@ -12924,9 +12950,9 @@ const GQ={};
   };
 
   // ---------- conferência
-  const NOME = { casa: 'Casa', montanha: 'Montanha', relevo: 'Relevo', gramado: 'Gramado', piscina: 'Piscina', lago: 'Lago', jardim: 'Jardim', piso: 'Piso', bloco: 'Bloco', parede: 'Parede', escada: 'Escada', telhado: 'Telhado', mobi: 'Mobi', mobis: 'Mobis' };
+  const NOME = { casa: 'Casa', montanha: 'Montanha', relevo: 'Relevo', gramado: 'Gramado', piscina: 'Piscina', lago: 'Lago', jardim: 'Jardim', piso: 'Piso', bloco: 'Bloco', parede: 'Parede', escada: 'Escada', telhado: 'Telhado', mobi: 'Mobi', mobis: 'Mobis' }; E.NOMES = NOME;
   E.nome = (p) => p.nome || (p.tipo === 'mobi' ? (G.mobi(E.resolver(p.mobi)) || {}).n : null) || NOME[p.tipo] || p.tipo;
-  const FIXO = new Set(['parede', 'telhado', 'janela', 'piso', 'rocha', 'escada', 'divisoria', 'agua', 'bloco']);
+  const FIXO = new Set(['parede', 'telhado', 'janela', 'piso', 'rocha', 'escada', 'divisoria', 'agua', 'bloco', 'coluna']);
   E.validar = function (proj, m) {
     m = m || E.montar(proj); const erros = [], avisos = m.avisos.map((t) => ({ texto: t })), por = {}, nome = Object.fromEntries(proj.parts.map((q) => [q.id, E.nome(q)])), solto = new Set(proj.parts.filter((q) => FAZ[q.tipo].solto).map((q) => q.id));
     m.itens.forEach((i, n) => { for (const [x, y] of G.celulas(i)) (por[K(x, y)] = por[K(x, y)] || []).push(n); });
@@ -12947,7 +12973,7 @@ const GQ={};
     const sup = (x, y) => { let h = m.alt[y][x], ok = h >= 0; for (const n of por[K(x, y)] || []) { const i = m.itens[n], q = G.mobi(i.c); if (i.grupo === 'janela' || i.grupo === 'telhado') continue; if (raso(q) || q.pisa) { const t = i.z + sobe(q); if (t >= h) { h = t; } } else if (i.z - m.alt[y][x] < 2.2) ok = false; } return ok ? h : null; };
     const S = m.alt.map((l, y) => l.map((_, x) => sup(x, y))), visto = {}; let andaveis = 0, alcanca = 0; for (const l of S) for (const v of l) if (v !== null) andaveis++;
     const P = m.porta; if (!P || S[P.y][P.x] === null) erros.push({ tipo: 'porta', texto: 'A entrada está fora do piso ou bloqueada.' }); else { const fila = [[P.x, P.y]]; visto[K(P.x, P.y)] = 1; while (fila.length) { const [x, y] = fila.pop(); alcanca++; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = x + a, j = y + b; if (j < 0 || i < 0 || j >= m.H || i >= m.W || visto[K(i, j)] || S[j][i] === null || Math.abs(S[j][i] - S[y][x]) > 1.1) continue; visto[K(i, j)] = 1; fila.push([i, j]); } } }
-    const chega = {}; for (const q of proj.parts) if (['casa', 'jardim', 'piscina'].includes(q.tipo)) { if (q.tipo === 'casa') { let y1 = q.frente; const f = E.faixas(q), falta = []; f.forEach((r, k) => { let ok = false; for (let y = y1 - r + 1; y < y1; y++) for (let x = q.x + 1; x < q.x + q.w; x++) if (visto[K(x, y)]) ok = true; if (!ok) falta.push(k + 1); y1 -= r; }); chega[q.id] = !falta.length; if (falta.length) erros.push({ tipo: 'circulacao', texto: E.nome(q) + ': não dá para chegar a pé no andar ' + falta.join(', ') + '.' }); } else { const b = E.caixa(q); let ok = false; for (let y = b.y; y < b.y + b.d; y++) for (let x = b.x; x < b.x + b.w; x++) if (visto[K(x, y)]) ok = true; chega[q.id] = ok; if (!ok) avisos.push({ texto: E.nome(q) + ': sem acesso a pé.' }); } }
+    const chega = {}; for (const q of proj.parts) if (['casa', 'jardim', 'piscina'].includes(q.tipo)) { if (q.tipo === 'casa' && q.aberta !== true) { let ok = q.frente >= m.H; for (let x = q.x; x < q.x + q.w && !ok; x++) for (let y = q.frente; y < Math.min(m.H, q.frente + 2); y++) if (visto[K(x, y)]) ok = true; chega[q.id] = ok; if (!ok) erros.push({ tipo: 'circulacao', texto: E.nome(q) + ': não dá para chegar a pé até a porta.' }); } else if (q.tipo === 'casa') { let y1 = q.frente; const f = E.faixas(q), falta = []; f.forEach((r, k) => { let ok = false; for (let y = y1 - r + 1; y < y1; y++) for (let x = q.x + 1; x < q.x + q.w; x++) if (visto[K(x, y)]) ok = true; if (!ok) falta.push(k + 1); y1 -= r; }); chega[q.id] = !falta.length; if (falta.length) erros.push({ tipo: 'circulacao', texto: E.nome(q) + ': não dá para chegar a pé no andar ' + falta.join(', ') + '.' }); } else { const b = E.caixa(q); let ok = false; for (let y = b.y; y < b.y + b.d; y++) for (let x = b.x; x < b.x + b.w; x++) if (visto[K(x, y)]) ok = true; chega[q.id] = ok; if (!ok) avisos.push({ texto: E.nome(q) + ': sem acesso a pé.' }); } }
     const total = m.itens.length, ornam = {}; for (const i of m.itens) if (!FIXO.has(i.grupo)) ornam[i.c] = (ornam[i.c] || 0) + 1; const enf = Object.values(ornam).reduce((a, b) => a + b, 0);
     for (const c in ornam) if (ornam[c] > 60 && ornam[c] / enf > 0.25) avisos.push({ tipo: 'repeticao', texto: 'Repetição: ' + ornam[c] + ' × ' + G.mobi(c).n + ' (' + Math.round(100 * ornam[c] / enf) + '% da decoração).' });
     if (sem.size) avisos.push({ texto: (sem.size === 1 ? '1 tipo' : sem.size + ' tipos') + ' com altura desconhecida: confira no jogo (' + [...sem].slice(0, 3).map((c) => G.mobi(c).n).join(', ') + ').' });
@@ -12987,6 +13013,7 @@ const GQ={};
       if (r.tipo === 'casa') { if (r.frente == null && INT(r.y, -64, 64) && INT(r.d, 1, 64)) r.frente = r.y + r.d; if (!INT(r.x, 0, 63) || !INT(r.frente, 1, MAXL) || !INT(r.w, 8, 62)) falha(T + 'casa precisa de x, frente (linha da frente) e w (8 a 62) inteiros.'); r.andares = r.andares == null ? 1 : r.andares; if (!INT(r.andares, 1, 6)) falha(T + 'andares vai de 1 a 6.'); if (r.faixa != null && !INT(r.faixa, 4, 12)) falha(T + 'faixa vai de 4 a 12.'); if (r.tema && !G.TEMAS[r.tema]) falha(T + 'tema "' + r.tema + '" não existe.'); }
       else if (r.tipo === 'mobis') { if (!Array.isArray(r.itens) || r.itens.length > MAX_ITENS) falha(T + 'itens precisa ser uma lista.'); r.itens = r.itens.map((i, k) => { const a = Array.isArray(i) ? i : [i && (i.mobi || i.type || i.classname), i && i.x, i && i.y, i && i.z, i && i.rot, i && i.estado]; if (!Number.isInteger(a[1]) || !Number.isInteger(a[2]) || (a[3] != null && !(Number.isFinite(a[3]) && a[3] >= -25 && a[3] <= 63)) || (a[4] != null && !INT(a[4], 0, 7))) falha(T + 'item ' + (k + 1) + ' inválido. Use [mobi, x, y, z, rot].'); return [usa(a[0], n + 1) || a[0], a[1], a[2], a[3] == null ? null : a[3], a[4] || 0].concat(a[5] ? [a[5]] : []); }); }
       else { if (!Number.isInteger(r.x) || !Number.isInteger(r.y)) falha(T + 'x e y precisam ser inteiros.'); if (!['mobi', 'parede', 'escada'].includes(r.tipo) && !(r.tipo === 'relevo' && r.mapa) && (!INT(r.w, 1, MAXL) || !INT(r.d, 1, MAXL))) falha(T + 'w e d precisam ser inteiros de 1 a 64.'); }
+      const ob = E.OBRAS && E.OBRAS[r.tipo]; if (ob && (r.w < ob.min[0] || r.d < ob.min[1]) && (r.w < ob.min[1] || r.d < ob.min[0] || r.tipo !== 'rua')) falha(T + r.tipo + ' precisa de pelo menos ' + ob.min.join(' × ') + '.'); if (r.estatua && !E.ESTATUAS[r.estatua]) delete r.estatua;
       if (r.tipo === 'relevo') { if (r.mapa) { if (!Array.isArray(r.mapa) || !r.mapa.length || r.mapa.some((l) => typeof l !== 'string' || !/^[0-9a-tx]+$/i.test(l))) falha(T + 'mapa inválido: use linhas de texto com 0-9, a-t ou x.'); } else if (!INT(r.nivel, -1, MAXN)) falha(T + 'nivel vai de -1 (vazio) a 29.'); }
       if (r.tipo === 'montanha') { if (!INT(r.altura, 1, 24)) falha(T + 'altura da montanha vai de 1 a 24.'); if (r.w < 6 || r.d < 6) falha(T + 'a montanha precisa de pelo menos 6 × 6.'); if (r.material && !MATERIAL[r.material]) falha(T + 'material: ' + E.MATERIAIS.join(', ') + '.'); if (r.plato && !['x', 'y', 'w', 'd'].every((k) => Number.isInteger(r.plato[k]))) falha(T + 'plato precisa de x, y, w e d.'); }
       if (r.tipo === 'parede' && !INT(r.comprimento, 1, MAXL)) falha(T + 'comprimento vai de 1 a 64.');
@@ -13021,7 +13048,7 @@ const GQ={};
   E.exemplo = () => ({ version: 2, title: 'Mansão da montanha', theme: 'luxo', width: 64, depth: 64, door: { x: 24, y: 63, dir: 0 }, parts: [
     { tipo: 'montanha', id: 'monte', nome: 'Montanha', x: 0, y: 0, w: 64, d: 64, altura: 6, plato: { x: 10, y: 8, w: 42, d: 36 }, trilha: true, material: 'rocha' },
     { tipo: 'casa', id: 'mansao', nome: 'Mansão', x: 12, frente: 34, w: 28, andares: 3, tema: 'luxo', telhado: 'duas aguas', comodos: [['sala', 'cozinha', 'jantar'], ['quarto', 'banheiro', 'quarto'], ['biblioteca', 'spa']] },
-    { tipo: 'piscina', id: 'piscina', nome: 'Piscina', x: 14, y: 37, w: 10, d: 4 }, { tipo: 'jardim', id: 'jardim', nome: 'Jardim', x: 32, y: 35, w: 14, d: 8 }] });
+    { tipo: 'piscina', id: 'piscina', nome: 'Piscina', x: 14, y: 37, w: 10, d: 4 }, { tipo: 'estatua', id: 'estatua', nome: 'Estátua', genero: 'a', x: 45, y: 27, w: 5, d: 5, estatua: 'anjo' }, { tipo: 'jardim', id: 'jardim', nome: 'Jardim', x: 32, y: 35, w: 14, d: 8 }] });
   E.instrucoesIA = function (pedido, atual) {
     return ['Você projeta quartos isométricos do Habblet. Responda SOMENTE com um JSON válido no formato Cobra v2, sem texto fora dele.',
       'PEDIDO: ' + String(pedido || 'mansão luxuosa sobre uma montanha').trim().slice(0, 2000),
@@ -13032,12 +13059,673 @@ const GQ={};
       '- relevo {x,y,w,d,nivel} ou {x,y,mapa:["000","011"]}: altura do chão (0-9, a-t = 10-29, x = vazio).', '- gramado {x,y,w,d}: grama no que sobrar descoberto.',
       '- casa {x,frente,w 8-62,andares 1-6,faixa 4-12 (padrão 7),tema,telhado:"duas aguas"|"nenhum",cor,corTelhado,comodos:[[térreo],[2º andar]…]}: casa mobiliada com escadas. frente = primeira linha y na frente dela; ocupa para trás andares×faixa + 4 linhas e w + 1 colunas.',
       '  Temas: ' + Object.keys(G.TEMAS).join(', ') + '. Cores: ' + E.CORES.join(', ') + '. Cômodos: sala, quarto, quartoInfantil, cozinha, jantar, banheiro, escritorio, biblioteca, closet, varanda, salaTrono, salao, taverna, loja, cafe, bar, palco, academia, jogos, recepcao, spa.',
+      '  A casa já vem com beiral de telha em cada andar e colunas de apoio; desligue com beirais:false ou colunas:false; coluna aceita um mobi.',
+      '- obras prontas {tipo,x,y,w,d,nome}, com tamanho sugerido: ' + Object.values(E.OBRAS || {}).map((o) => o.tipo + ' ' + o.tam.join('×') + (o.opcoes ? ' (' + o.opcoes + ')' : '')).join('; ') + '. Prefira estas peças para rua, comércio, praça, estátuas e monumentos.',
       '- piscina {x,y,w,d,borda:2}, lago {x,y,w,d,borda:2}, jardim {x,y,w,d}: a borda fica por fora de x,y,w,d. Use medidas pares.',
       '- bloco {mobi,x,y,z,w,d,h}: volume cheio de mobis iguais. parede {mobi,x,y,eixo:"x"|"y",comprimento,altura,vaos:[[início,tamanho]]}. piso {mobi,x,y,w,d,z}. escada {mobi,x,y,dir:"N"|"S"|"L"|"O",sobe,largura}. telhado {mobi,x,y,w,d,z,agua:"uma"|"duas"}.',
       '- mobi {mobi,x,y,rot,z?,repetir:{nx,ny,dx,dy}}: sem z ele assenta sozinho no que houver embaixo. mobis {itens:[[mobi,x,y,z,rot],…]}: lista livre, z null = assentar.',
       'REGRAS: nada fora do quarto; nada flutuando; dois mobis não ocupam o mesmo volume; porta livre; todos os andares alcançáveis com degraus de no máximo 1; ' + E.REFERENCIA + ' mobis é referência, não limite: use mais só quando a obra pedir. Não preencha o chão com tapetes ou decoração repetida. Prefira montanha, casa, piscina e jardim para o volume, e mobi/mobis para os detalhes que dão personalidade.',
       atual ? 'PROJETO ATUAL (altere só o que o pedido manda e devolva o projeto inteiro): ' + JSON.stringify(atual) : 'EXEMPLO VÁLIDO: ' + JSON.stringify(E.exemplo())].join('\n');
   };
+})(GQ);
+
+;
+/* Obras prontas: peças que ocupam um retângulo w×d do projeto (rua, praça, estátua, loja…).
+   E.obra(tipo, {nome, genero:'a'|'o', palavras:/regex sem acento/, tam:[w,d], min:[w,d], grupo, opcoes, faz(k,p)})
+   k é a Prancheta: coordenadas LOCAIS (0,0 = fundo à esquerda; x cresce p/ direita, y cresce p/ a frente; a câmera vê as faces +x e +y). */
+(function (G) {
+  'use strict';
+  const E = G.Estudio, FAZ = E.FAZ;
+  E.OBRAS = {};
+  const COR = { creme: 1, amarelo: 2, laranja: 3, rosa: 4, vermelho: 5, marrom: 6, verde: 7, lima: 8, roxo: 9, violeta: 10, azul: 11, 'azul claro': 12, cinza: 13, branco: 14 };
+  const sobe = (c) => { const m = G.mobi(c); return m ? Math.max(0, m.z || 0) : 0; };
+  class Prancheta {
+    constructor(o, p) { this.o = o; this.p = p; this.W = p.w; this.D = p.d; this.z = p._z || 0; this.sorte = G.sorteio((p.semente || p.id) + '|obra'); }
+    tem(c) { return !!G.mobi(c); }
+    cor(c) { return c === 'preto' ? 'bc_block_n' : 'bc_block_1*' + (COR[c] || 14); }
+    // mobi na casa local x,y e altura z (acima do chão da obra). Fora do retângulo ou fora do catálogo: não põe e devolve null
+    poe(c, x, y, z, rot, grupo, st) { if (!G.mobi(c)) return null; const g = G.pegada(c, G.giro(c, rot || 0)); if (x < 0 || y < 0 || x + g[0] > this.W || y + g[1] > this.D) return null; const d = this.o.porta; if (d && !E.raso(G.mobi(c)) && (z || 0) < 2.2 && d.x >= this.p.x + x && d.x < this.p.x + x + g[0] && d.y >= this.p.y + y && d.y < this.p.y + y + g[1]) return null; return this.o.poe(this.p, c, this.p.x + x, this.p.y + y, this.z + (z || 0), rot || 0, grupo || 'movel', st ? { st } : null); }
+    // piso (cobre o retângulo com o mobi de chão)
+    chao(c, x, y, w, d, rot, st) { const m = G.mobi(c); if (!m) return; const r = G.giro(c, rot == null ? m.dirs[0] : rot), [a, b] = G.pegada(c, r); for (let j = y; j + b <= y + d; j += b) for (let i = x; i + a <= x + w; i += a) this.poe(c, i, j, 0, r, 'piso', st); }
+    // caixa de blocos coloridos 1×1×1, oca: só as faces que a câmera vê (+x, +y) e o topo. pinta(x,y,z) pode devolver outra cor, ou false p/ deixar aberto
+    caixa(cor, x, y, z, w, d, h, pinta, semTopo) { for (let k = 0; k < h; k++) for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { if (!(i === w - 1 || j === d - 1 || (k === h - 1 && !semTopo))) continue; const q = pinta ? pinta(i, j, k) : null; if (q === false) continue; this.poe(this.cor(q || cor), x + i, y + j, z + k, 0, 'bloco'); } }
+    // telhado de telhas. agua: 'duas' (cumeeira ao longo de x), 'uma' (cai p/ a frente)
+    telhado(c, x, y, z, w, d, agua, passo) { const ps = passo || 0.5; for (let j = 0; j < d; j++) { const i = d - 1 - j, e = agua === 'uma' ? i : Math.min(i, j); for (let a = 0; a < w; a++) this.poe(c, x + a, y + j, z + e * ps, 4, 'telhado'); } }
+    // coluna de apoio do chão z até a altura h
+    coluna(c, x, y, z, h) { const m = G.mobi(c); if (!m) return; const alto = Math.max(0.5, m.top - 0.5), u = sobe(c) > 0.4 ? sobe(c) : alto; for (let a = 0; a + 0.3 < h; a += u) this.poe(c, x, y, z + (a + alto > h + 0.2 && a > 0 ? Math.max(0, h - alto) : a), m.dirs[0], 'coluna'); }
+    sobe(c) { return sobe(c); }
+  }
+  E.Prancheta = Prancheta;
+  E.obra = function (tipo, d) {
+    E.OBRAS[tipo] = { tipo, genero: 'o', grupo: 'obra', min: d.tam, ...d }; E.NOMES[tipo] = d.nome; if (!E.ORDEM.includes(tipo)) E.ORDEM.push(tipo); E.TIPOS.push(tipo);
+    FAZ[tipo] = {
+      terreno(o, p) { p._z = p.nivel != null ? p.nivel : o.nivel(p.x, p.y, p.w, p.d); o.aplaina(p.x, p.y, p.w, p.d, p._z); o.marca(p, p.x, p.y, p.w, p.d); },
+      obra(o, p) { d.faz(new Prancheta(o, p), p); },
+    };
+  };
+
+  // ---------- rua: calçada com meio-fio, asfalto de duas faixas, faixa de pedestre, carros e tudo o que fica na calçada
+  const CARROS = ['MB_g63', 'habblet_sportcar_02', 'hween_c25_retrocar1', 'MB_slr', 'habblet_sportcar_01', 'MB_pullman_s600'];
+  E.obra('rua', { nome: 'Rua', genero: 'a', palavras: /\b(ruas?|avenidas?|estradas?|asfalto|calcadas?)\b/, tam: [40, 8], min: [12, 8], grupo: 'rua', opcoes: 'carros:true|false, calcada:true', faz(k, p) {
+    const emX = p.w >= p.d, L = emX ? p.w : p.d, T = emX ? p.d : p.w, cal = p.calcada === false || T < 8 ? 0 : 2, pista = T - 2 * cal, meio = 2 * Math.round(L / 4);
+    const em = (c, a, t, z, rot, gr, st) => (emX ? k.poe(c, a, t, z, rot, gr, st) : k.poe(c, t, a, z, rot === 4 ? 2 : rot === 0 ? 6 : rot === 2 ? 4 : rot, gr, st));
+    for (let a = 0; a + 2 <= L; a += 2) {
+      if (cal) { em('urban_sidewalk', a, 0, 0, 4, 'piso'); em('urban_sidewalk', a, T - 2, 0, 0, 'piso'); }
+      for (let t = 0; t + 2 <= pista; t += 2) { const faixa = L >= 16 && a === meio; if (faixa) em('tokyo_c18_road', a, cal + t, 0, emX ? 0 : 2, 'piso'); else em('hween_c15_road', a, cal + t, 0, 0, 'piso', t === 2 * Math.floor(pista / 4) ? 1 : 0); }
+    }
+    if (p.carros !== false) for (const t of pista >= 4 ? [cal, cal + pista - 2] : [cal]) { let a = 1 + (t === cal ? 0 : 5), i = (k.sorte() * 6) | 0; while (a < L - 4) { const c = CARROS[i++ % CARROS.length], r = G.giro(c, emX ? 2 : 4), g = G.pegada(c, r), comp = emX ? g[0] : g[1]; if (L >= 16 && a < meio + 3 && a + comp > meio - 1) { a = meio + 3; continue; } if (a + comp <= L) (emX ? k.poe(c, a, t, 0.1, r, 'carro') : k.poe(c, t, a, 0.1, r, 'carro')); a += comp + 3 + ((k.sorte() * 4) | 0); } }
+    if (!cal) return; const alto = 0.3, A = ['br_c25_lamppost', 'es_bench', 'Habblet_HN_16', null, 'Orelhao_Blet', 'br_c25_lamppost', 'hblooza_hotdog', null, 'busbord', 'es_bench'], B = ['br_c25_lamppost', null, 'Habblet_HN_16', 'loljohn_bicycle', null, 'br_c25_lamppost', 'br_c25_caramelodog', null, 'Habblet_HN_05', null];
+    for (const [t, l, rot] of [[0, A, 4], [T - 1, B, 4]]) for (let a = 1, i = 0; a < L - 1; a += 3, i++) { const c = l[i % l.length]; if (c && Math.abs(a - meio - 0.5) > 2) em(c, a, t, alto, rot, 'rua'); }
+  } });
+
+  // ---------- estátua em pedestal com degrau
+  E.ESTATUAS = { anjo: 'hp_angel', pensador: 'diamond_paint39', rei: 'Bellarose_Chase_estatua2', dragao: 'BW_DragonStatue', gargula: 'BW_GargoyleStatue', leao: 'cstm_j21_golden_lion', cavaleiro: 'hogwartsknight', bruxo: 'leheart_hogwartsestatue3', obelisco: 'anc_trophy_obsidian', hera: 'hween_c26_ivystatue', icaro: 'hp_icarus', deusa: 'greek' };
+  const estatuaDe = (p) => [E.ESTATUAS[p.estatua], p.mobi && E.resolver(p.mobi), 'hp_angel'].find((c) => c && G.mobi(c));
+  E.obra('estatua', { nome: 'Estátua', genero: 'a', palavras: /\b(estatuas?|monumentos?|esculturas?|obeliscos?)\b/, tam: [5, 5], min: [3, 3], grupo: 'monumento', opcoes: 'estatua:' + Object.keys(E.ESTATUAS).slice(0, 11).join('|') + ', cor', faz(k, p) {
+    const cx = (p.w - 1) >> 1, cy = (p.d - 1) >> 1; const b = p.w >= 5 && p.d >= 5 ? 1 : 0; if (b) k.caixa(p.corPiso || 'creme', cx - 2, cy - 2, 0, 5, 5, 1);
+    k.caixa(p.cor || 'cinza', cx - 1, cy - 1, b, 3, 3, 1); k.poe(k.cor('branco'), cx, cy, b + 1, 0, 'bloco'); k.poe(estatuaDe(p), cx, cy, b + 2, 4, 'estatua');
+  } });
+})(GQ);
+
+;
+/* Obras de cidade: comércio e serviços de rua. Todas usam a mesma função de fachada (fachada) e são prédios FECHADOS
+   (paredes inteiras na frente e na lateral direita, porta, janelas, beiral de telha em cada andar, telhado cobrindo tudo, empena preenchida).
+   Só o posto e o estacionamento são abertos, como na vida real. */
+(function (G) {
+  'use strict';
+  const E = G.Estudio;
+  if (!E || !E.obra) return;
+  const COR = ['creme', 'amarelo', 'laranja', 'rosa', 'vermelho', 'marrom', 'verde', 'lima', 'roxo', 'violeta', 'azul', 'azul claro', 'cinza', 'branco'];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const corDe = (p, padrao) => (p.cor && (COR.includes(p.cor) || p.cor === 'preto') ? p.cor : padrao);
+  // posições das colunas ao longo de um comprimento n (0..n), vãos de ~4 casas
+  const vaos = (n) => { const nb = Math.max(1, Math.round(n / 4)), r = []; for (let i = 0; i <= nb; i++) { const v = Math.round((i * n) / nb); if (!r.includes(v)) r.push(v); } return r; };
+
+  /* ---------- fachada comum ----------
+     c: {cor, base, andares, h0, hf, telhado (mobi do telhado) | 'laje', tel (beiral), toldos[], col, colTodos, janela, porta,
+         cruz:{cor,z,arm,lado}, pinta(ctx), ox, oy, w, rua, calcada:true|false, topo(g) }
+     Cobre o retângulo [ox..ox+w) × [oy..oy+d): caixa de blocos + camada de mobis planos na casa à frente da parede (y=db) e à direita (x=wb). */
+  function fachada(k, p, c) {
+    const ox = c.ox || 0, oy = c.oy || 0, W = c.w || p.w, D = c.d || p.d, rua = c.rua || 0;
+    const nf = c.andares, h0 = c.h0 || 4, hf = c.hf || 4, H = h0 + (nf - 1) * hf;
+    const db = Math.max(3, c.db != null ? c.db : D - rua - 4), wb = W - 1, cor = c.cor;
+    const tel = c.tel || 'br_c25_telhabaixa', janela = c.janela || 'Habblet_MR_06', portaC = c.porta || 'br_c25_portabrasileira';
+    const poe = (m, x, y, z, rot, gr) => k.poe(m, ox + x, oy + y, z, rot, gr);
+    const zf = (f) => (f === 0 ? 0 : h0 + (f - 1) * hf);
+    const cx = Math.round(wb / 2), cy = Math.round(db / 2), cr = c.cruz;
+    const naCruz = (eixo, pos, z0, z1) => { if (!cr) return false; const ctr = eixo === 'f' ? cx : cy; if (eixo === 's' && !cr.lado) return false; return Math.abs(pos - ctr) <= cr.arm && z1 > cr.z - cr.arm && z0 < cr.z + cr.arm + 1; };
+    // paredes
+    const pinta = (i, j, kk) => {
+      const front = j === db - 1, side = i === wb - 1;
+      if (cr) {
+        if (front && kk >= cr.z - cr.arm && kk <= cr.z + cr.arm && ((i === cx && true) || kk === cr.z) && Math.abs(i - cx) <= cr.arm && (i === cx || kk === cr.z)) return cr.cor;
+        if (side && cr.lado && kk >= cr.z - cr.arm && kk <= cr.z + cr.arm && Math.abs(j - cy) <= cr.arm && (j === cy || kk === cr.z)) return cr.cor;
+      }
+      if (c.pinta) { const q = c.pinta({ i, j, kk, front, side, wb, db, H, topo: kk === H - 1 && i < wb - 1 && j < db - 1 }); if (q) return q; }
+      if (kk === 0 && c.base) return c.base;
+      return null;
+    };
+    const laje = c.telhado === 'laje';
+    k.caixa(cor, ox, oy, 0, wb, db, H, pinta, !laje);
+    // colunas (aparentes) nos limites dos vãos, na camada da frente e da lateral
+    const fc = vaos(wb), sc = vaos(db), colH = c.colTodos ? H : h0;
+    // uma coluna por andar (nunca passa do topo); c.colCanto: só nos cantos da frente
+    const pilar = (x, y) => { if (c.colTodos) for (let f = 0; f < nf; f++) k.poe(c.col, ox + x, oy + y, zf(f), G.giro(c.col, 4), 'coluna'); else k.coluna(c.col, ox + x, oy + y, 0, colH); };
+    if (c.col) { for (const x of fc) if (!c.colCanto || x === 0 || x === wb) pilar(x, db); for (const y of sc) if (y < db && !c.colCanto) pilar(wb, y); }
+    const ehCol = (arr, v) => arr.includes(v);
+    // porta no vão central da frente
+    let bays = []; for (let i = 0; i + 1 < fc.length; i++) bays.push([fc[i], fc[i + 1]]);
+    const mid = bays.reduce((a, b) => (Math.abs((a[0] + a[1]) / 2 - wb / 2) <= Math.abs((b[0] + b[1]) / 2 - wb / 2) ? a : b));
+    const porta = c.portaX != null ? c.portaX : Math.floor((mid[0] + mid[1]) / 2);
+    if (c.porta !== false) poe(portaC, porta, db, 0, 4, 'porta');
+    // janelas
+    for (let f = 0; f < nf; f++) {
+      const z = zf(f) + 1, zt = zf(f) + h0 - 0.3;
+      // uma janela por vão (a esquadria ocupa duas casas na tela): nunca encosta na coluna, na porta nem na quina
+      for (const [a, b] of bays) { const x = a + 1; if (b - a < 2 || x > wb - 2 || (f === 0 && c.porta !== false && porta >= a && porta < b) || naCruz('f', x, z, zt) || naCruz('f', x + 1, z, zt)) continue; poe(janela, x, db, z, 4, 'janela'); }
+      for (let i = 0; i + 1 < sc.length; i++) { const y = sc[i] + 1; if (sc[i + 1] - sc[i] < 2 || y > db - 3 || naCruz('s', y, z, zt) || naCruz('s', y + 1, z, zt)) continue; poe(janela, wb, y, z, 2, 'janela'); }
+    }
+    // beiral de telha entre os andares (frente e lateral) e no alto
+    for (let f = 1; f <= nf; f++) {
+      const z = f < nf ? zf(f) : H; if (f === nf && laje === false) continue;
+      for (let x = 0; x <= wb; x++) poe(tel, x, db, z, 4, 'beiral');
+      for (let y = 0; y < db; y++) poe(tel, wb, y, z, 2, 'beiral');
+    }
+    // toldos no térreo, em pares nos vãos
+    if (c.toldos && c.toldos.length) { let n = 0; for (const [a, b] of bays) for (let x = a + 1; x + 1 < b; x += 2) poe(c.toldos[n++ % c.toldos.length], x, db, 3, 4, 'toldo'); }
+    // telhado de duas águas com empena preenchida
+    if (!laje) {
+      const ps = 0.5, d = db + 1; k.telhado(c.telhado, ox, oy, H, wb + 1, d, 'duas', ps);
+      for (let j = 0; j < d; j++) { const e = Math.min(d - 1 - j, j), n = Math.floor(e * ps + 1e-6); for (let z = 0; z < n; z++) k.poe(k.cor(cor), ox + wb, oy + j, H + z, 0, 'bloco'); }
+    }
+    // calçada em frente (até 4 fileiras a partir da camada da frente)
+    if (c.calcada !== false) k.chao('urban_sidewalk', ox, oy + db, W, 4, 4);
+    if (rua) k.chao('hween_c15_road', ox, oy + D - rua, W, rua, 0);
+    return { ox, oy, W, D, wb, db, H, porta, fc, sc, h0, hf, nf, y1: db + 1, yk: db + 3, poe };
+  }
+
+  // linha de produtos/objetos encostados na parede da frente, deixando livre a porta e a fileira do meio da calçada
+  function exibe(k, g, lista, o) {
+    o = o || {}; const y = g.db + 1 + (o.y || 0); let i = 0, x = o.ini != null ? o.ini : 1;
+    while (x < g.W - 1 && lista.length) {
+      const c = lista[i++ % lista.length]; if (!c) { x += 1; continue; }
+      const m = G.mobi(c); if (!m) continue; const r = G.giro(c, 4), pg = G.pegada(c, r);
+      if (Math.abs(x - g.porta) <= 1 || (x < g.porta && x + pg[0] > g.porta - 1)) { x = g.porta + 2; continue; }
+      if (x + pg[0] <= g.W) k.poe(c, g.ox + x, g.oy + y, o.z || 0, r, 'produto');
+      x += pg[0] + (o.vao != null ? o.vao : 1);
+    }
+  }
+  // mobiliário de meio-fio (poste, lixeira, banco) na última fileira da calçada
+  function meiofio(k, g, itens) {
+    const y = g.db + 3; let i = 0; for (let x = 1; x < g.W - 1; x += 5) { const c = itens[i++ % itens.length]; if (c) k.poe(c, g.ox + x, g.oy + y, 0.3, G.giro(c, 4), 'rua'); }
+  }
+  const nAnd = (p, a, b, pad) => clamp(Math.round(+p.andares || pad), a, b);
+  const loja = (tipo, d) => E.obra(tipo, { grupo: 'comercio', tam: [12, 10], min: [8, 8], opcoes: 'andares:1|2, cor', ...d });
+
+  // ---------- comércio de 1–2 andares
+  loja('padaria', { nome: 'Padaria', genero: 'a', palavras: /\b(padarias?|confeitarias?|panificadoras?)\b/, faz(k, p) {
+    const g = fachada(k, p, { cor: corDe(p, 'amarelo'), base: 'marrom', andares: nAnd(p, 1, 2, 2), telhado: 'cutiezor_roof_recolor_2', toldos: ['bobbassa_swd_redtarpaulin', 'bobbassa_swd_whitetarpaulin'], col: 'Bletween26_36' });
+    exibe(k, g, ['cstm_cait_broodmandje', null, 'Hellsinore_Culinaria_03', 'Isa_thegala_boloniver_02', null, 'stark_lost_town_caja', 'Hellsinore_Culinaria_02'], { z: 0 }); meiofio(k, g, ['br_c25_lamppost', 'es_bench', 'isa_lixeira_grande']);
+  } });
+  loja('farmacia', { nome: 'Farmácia', genero: 'a', palavras: /\b(farmacias?|drogarias?|boticas?)\b/, faz(k, p) {
+    const n = nAnd(p, 1, 2, 2);
+    const g = fachada(k, p, { cor: corDe(p, 'branco'), base: 'verde', andares: n, telhado: 'nify_toit_vert_chalet', toldos: ['bobbassa_swd_greentarpaulin', 'bobbassa_swd_whitetarpaulin'], col: 'Habblet_haaziq_146', cruz: n > 1 ? { cor: 'verde', z: 6, arm: 2 } : null });
+    exibe(k, g, ['br_c25_vasogrande', null, 'habbox_finley_nyc_open', null, 'br_c25_vasogrande'], {}); meiofio(k, g, ['br_c25_lamppost', 'es_bench', 'Habblet_HN_16']);
+    if (n === 1) { k.poe('Hellsinore_HospitalModerno_55', g.ox + g.porta + 2, g.oy + g.db + 1, 1.5, 4, 'placa'); }
+  } });
+  loja('mercado', { nome: 'Mercado', genero: 'o', palavras: /\b(mercados?|mercearias?|supermercados?|quitandas?|hortifruti)\b/, tam: [14, 10], faz(k, p) {
+    const g = fachada(k, p, { cor: corDe(p, 'branco'), base: 'verde', andares: nAnd(p, 1, 2, 1), telhado: 'nify_toit_marron_chalet', toldos: ['bobbassa_swd_greentarpaulin', 'bobbassa_swd_whitetarpaulin'], col: 'Habblet_natal26_05', pinta: (q) => (q.front && q.kk === 3 ? 'verde' : null) });
+    exibe(k, g, ['br_c25_fruitstore', 'habbox_finley_marchandise', 'ranch_c26_basket_tomatoes', 'ranch_c26_carrotsack', 'stark_lost_town_verduras', 'kasja_a_tpumpkins', 'ranch_c26_tomatosack', 'br_c25_fruitstore'], {});
+    k.poe('Habblet_HN_05', g.ox + g.W - 2, g.oy + g.db + 1, 0, 4, 'produto'); k.poe('brouette_yvess', g.ox + 2, g.oy + g.db + 3, 0, 4, 'produto'); meiofio(k, g, ['br_c25_lamppost', 'isa_lixeira_grande']);
+  } });
+  loja('sorveteria', { nome: 'Sorveteria', genero: 'a', palavras: /\b(sorveterias?|gelaterias?|picoles?|sorvetes?)\b/, faz(k, p) {
+    const g = fachada(k, p, { cor: corDe(p, 'rosa'), base: 'branco', andares: nAnd(p, 1, 2, 1), telhado: 'xmas_pink_roof', toldos: ['bobbassa_swd_whitetarpaulin', 'bobbassa_swd_yellowtarpaulin'], col: 'Habblet_natal26_05', pinta: (q) => (q.front && q.kk === 3 ? 'branco' : null) });
+    exibe(k, g, ['hblooza_icecream', null, 'bobbassa_swd_plastictable', 'bobbassa_swd_whitechair', null, 'Habblet_HN_17'], {}); exibe(k, g, ['habbox_finley_parasol'], { ini: 3, y: 2, vao: 5 }); meiofio(k, g, ['br_c25_lamppost', 'es_bench']);
+  } });
+  loja('lanchonete', { nome: 'Lanchonete', genero: 'a', palavras: /\b(lanchonetes?|hamburguerias?|pastelarias?|cachorro quente|cantinas?)\b/, faz(k, p) {
+    const g = fachada(k, p, { cor: corDe(p, 'vermelho'), base: 'amarelo', andares: nAnd(p, 1, 2, 1), telhado: 'nify_toit_noir_chalet', toldos: ['bobbassa_swd_yellowtarpaulin', 'bobbassa_swd_redtarpaulin'], col: 'Bletween26_36', pinta: (q) => (q.front && q.kk === 3 ? 'amarelo' : null) });
+    exibe(k, g, ['hblooza_hotdog', null, 'bobbassa_swd_plastictable', 'bobbassa_swd_redchair', 'Habblet_HN_05', 'bobbassa_swd_beermenu', 'bobbassa_swd_redstockbeer'], {}); meiofio(k, g, ['br_c25_lamppost', 'Habblet_HN_16', 'es_bench']);
+  } });
+
+  // ---------- serviços
+  E.obra('hospital', { nome: 'Hospital', genero: 'o', palavras: /\b(hospitais|hospital|pronto socorro|pronto atendimento|upa)\b/, grupo: 'servico', tam: [14, 14], min: [11, 12], opcoes: 'andares:2|3, cor', faz(k, p) {
+    const n = nAnd(p, 2, 3, 2);
+    const g = fachada(k, p, { cor: corDe(p, 'branco'), base: 'cinza', andares: n, hf: 5, h0: 4, telhado: 'laje', col: 'olympus_c25_pillar', cruz: { cor: 'vermelho', z: 6, arm: 2, lado: true }, rua: 3,
+      pinta: (q) => (q.topo ? 'cinza' : q.front && q.kk === 3 ? 'azul claro' : null), toldos: ['bobbassa_swd_whitetarpaulin'] });
+    k.poe('br_c25_caixadeagua', g.ox + 2, g.oy + 2, g.H, 4, 'topo'); k.poe('Ld_antena_parabolica_1', g.ox + g.wb - 3, g.oy + 2, g.H, 4, 'topo');
+    const rua = p.d - 3, a = 'Hellsinore_HospitalModerno_02'; k.poe(a, g.ox + 3, g.oy + rua + 0, 0.1, G.giro(a, 4), 'carro');
+    exibe(k, g, ['br_c25_vasogrande', null, 'es_bench', null, 'Hellsinore_HospitalModerno_28'], {}); meiofio(k, g, ['br_c25_lamppost', 'isa_lixeira_grande']);
+  } });
+  E.obra('delegacia', { nome: 'Delegacia', genero: 'a', palavras: /\b(delegacias?|policia|batalhao|distrito policial)\b/, grupo: 'servico', tam: [12, 12], min: [9, 10], opcoes: 'andares:1|2, cor', faz(k, p) {
+    const g = fachada(k, p, { cor: corDe(p, 'azul'), base: 'cinza', andares: nAnd(p, 1, 2, 2), telhado: 'nify_toit_noir_chalet', toldos: ['bobbassa_swd_whitetarpaulin'], col: 'Habblet_haaziq_146', rua: 2, pinta: (q) => (q.front && q.kk === 3 ? 'branco' : null) });
+    const y = p.d - 2; k.poe('Chase_omerta_harleyCarvao', g.ox + 3, g.oy + y, 0.1, 4, 'moto'); k.poe('Chase_omerta_harleyCarvao', g.ox + 6, g.oy + y, 0.1, 4, 'moto'); k.poe('barriere_yvess', g.ox + g.W - 3, g.oy + g.db + 1, 0, 4, 'barreira'); k.poe('bump_tottero', g.ox + g.W - 5, g.oy + y - 0, 0, 0, 'cone');
+    exibe(k, g, ['es_bench', null, 'isa_lixeira_grande'], { ini: 1 }); meiofio(k, g, ['br_c25_lamppost', 'Habblet_HN_16']);
+  } });
+  E.obra('correio', { nome: 'Correio', genero: 'o', palavras: /\b(correios?|agencia dos correios|posto de correio)\b/, grupo: 'servico', tam: [12, 10], min: [8, 8], opcoes: 'andares:1|2, cor', faz(k, p) {
+    const g = fachada(k, p, { cor: corDe(p, 'amarelo'), base: 'azul', andares: nAnd(p, 1, 2, 1), telhado: 'nify_toit_bleu_chalet', toldos: ['bobbassa_swd_yellowtarpaulin'], col: 'Habblet_natal26_05', pinta: (q) => (q.front && q.kk === 3 ? 'azul' : null) });
+    // caixa de correio de blocos: azul com tampa cinza
+    const cxm = g.ox + 2, cym = g.oy + g.db + 1; k.poe(k.cor('azul'), cxm, cym, 0, 0, 'bloco'); k.poe(k.cor('azul'), cxm, cym, 1, 0, 'bloco'); k.poe(k.cor('cinza'), cxm, cym, 2, 0, 'bloco');
+    exibe(k, g, [null, null, 'br_c25_bikes', null, 'Habblet_Luandaa_18', 'stark_lost_town_caja', 'habbox_telephone_fabien'], { ini: 4 }); meiofio(k, g, ['br_c25_lamppost', 'es_bench', 'isa_lixeira_grande']);
+  } });
+  E.obra('agencia', { nome: 'Agência bancária', genero: 'a', palavras: /\b(agencias?|bancos? (?:financeiro|bancario)|agencias? bancarias?|bancarias?|caixas? eletronicos?)\b/, grupo: 'servico', tam: [14, 11], min: [10, 9], opcoes: 'andares:1|2, cor', faz(k, p) {
+    const g = fachada(k, p, { cor: corDe(p, 'creme'), base: 'cinza', andares: nAnd(p, 1, 2, 2), telhado: 'nify_toit_marron_chalet', toldos: ['bobbassa_swd_whitetarpaulin'], col: 'olympus_c25_pillar', colTodos: true, pinta: (q) => (q.front && q.kk === 3 ? 'marrom' : null) });
+    k.poe('Hellsinore_CasaBergstrom_06', g.ox + 1, g.oy + g.db + 1, 0, 4, 'caixa'); k.poe('Hellsinore_CasaBergstrom_06', g.ox + g.W - 3, g.oy + g.db + 1, 0, 4, 'caixa');
+    exibe(k, g, [null, 'br_c25_vasogrande', null, null, 'br_c25_vasogrande'], { ini: 3 }); meiofio(k, g, ['br_c25_lamppost', 'es_bench', 'Habblet_HN_16']);
+  } });
+  E.obra('apartamentos', { nome: 'Edifício de apartamentos', genero: 'o', palavras: /\b(apartamentos?|edificios? residenciais?|condominios?|predios? de apartamentos?|torres? residenciais?)\b/, grupo: 'residencial', tam: [8, 9], min: [6, 8], opcoes: 'andares:3..8, cor', faz(k, p) {
+    const n = nAnd(p, 3, 8, 5);
+    const g = fachada(k, p, { cor: corDe(p, 'creme'), base: 'cinza', andares: n, telhado: 'laje', col: 'Bletween26_36', colTodos: true, colCanto: true, pinta: (q) => (q.topo ? 'cinza' : null) });
+    k.poe('br_c25_caixadeagua', g.ox + 1, g.oy + 1, g.H, 4, 'topo'); k.poe('Ld_antena_parabolica_1', g.ox + g.wb - 2, g.oy + 1, g.H, 4, 'topo');
+    exibe(k, g, ['br_c25_arbusto', null, 'br_c25_vasogrande'], { ini: 1 }); meiofio(k, g, ['br_c25_lamppost', 'isa_lixeira_grande']);
+  } });
+
+  // ---------- posto de gasolina (aberto: cobertura sobre colunas)
+  E.obra('posto', { nome: 'Posto de gasolina', genero: 'o', palavras: /\b(postos? de gasolina|postos? de combustivel|postos?|bombas? de gasolina)\b/, grupo: 'servico', tam: [22, 17], min: [18, 16], opcoes: 'cor', faz(k, p) {
+    const W = p.w, D = p.d, corp = corDe(p, 'vermelho');
+    // loja de conveniência ao fundo
+    const lw = Math.min(12, W - 8), g = fachada(k, p, { w: lw, d: 6, db: 4, cor: 'branco', base: 'cinza', andares: 1, telhado: 'nify_toit_noir_chalet', toldos: ['bobbassa_swd_redtarpaulin', 'bobbassa_swd_whitetarpaulin'], col: 'Habblet_natal26_05', calcada: false, pinta: (q) => (q.front && q.kk === 3 ? corp : null) });
+    // pátio de concreto
+    k.chao('urban_sidewalk', 0, 5, W, 6, 4); k.chao('hween_c15_road', 0, 11, W, D - 11, 0);
+    // cobertura
+    const cy0 = 11, cd = 3, cx0 = 3, cw = Math.min(W - 6, 14), zc = 4;
+    k.caixa('branco', cx0, cy0, zc, cw, cd, 1, (i, j, kk) => (j === cd - 1 || i === cw - 1 ? corp : null));
+    for (const x of [cx0, cx0 + (cw >> 1), cx0 + cw - 1]) for (const y of [cy0, cy0 + cd - 1]) k.coluna('Habblet_haaziq_146', x, y, 0, zc);
+    // bombas de blocos
+    const pump = (x, y) => { k.poe(k.cor('cinza'), x, y, 0, 0, 'bloco'); k.poe(k.cor(corp), x, y, 1, 0, 'bloco'); k.poe(k.cor('preto'), x, y, 2, 0, 'bloco'); };
+    const ilhas = [cx0 + 3, cx0 + cw - 5]; for (const x of ilhas) { pump(x, cy0 + cd - 1); pump(x + 1, cy0 + cd - 1); }
+    // carros abastecendo e vaga
+    const c1 = 'habblet_sportcar_01', c2 = 'habblet_sportcar_02'; k.poe(c1, ilhas[0] - 1, cy0 + cd, 0.1, G.giro(c1, 2), 'carro'); k.poe(c2, ilhas[1] - 1, cy0 + cd, 0.1, G.giro(c2, 2), 'carro');
+    k.poe('W2_Barril_de_oleo', 1, 6, 0.3, 4, 'posto'); k.poe('Habblet_isakwouto_01', lw - 1, 5, 0, 4, 'posto'); k.poe('br_c25_lamppost', W - 2, 6, 0.3, 4, 'rua'); k.poe('habbox_finley_nyc_open', 2, 5, 0, 4, 'placa');
+  } });
+
+  // ---------- estacionamento (aberto): pisos de asfalto com faixas, vagas e carros
+  E.obra('estacionamento', { nome: 'Estacionamento', genero: 'o', palavras: /\b(estacionamentos?|garagens?|parking)\b/, grupo: 'servico', tam: [20, 14], min: [10, 8], opcoes: 'carros:true|false', faz(k, p) {
+    const W = p.w, D = p.d, carros = ['habblet_sportcar_01', 'habblet_sportcar_02', 'hween_c25_retrocar1', 'habblet_sportcar_01', 'habblet_sportcar_02'];
+    for (let y = 0; y + 2 <= D; y += 2) for (let x = 0; x + 2 <= W; x += 2) k.poe('sporttrack1*2', x, y, 0, G.giro('sporttrack1*2', 4), 'piso');
+    let i = (k.sorte() * 5) | 0;
+    // fileiras de vagas de 2 casas (carro de 4 de comprimento ao longo de y), corredor no meio
+    for (const y of [0, D - 4]) if (y + 4 <= D) for (let x = 0; x + 2 <= W; x += 2) { if (p.carros === false || k.sorte() < 0.25) continue; const c = carros[i++ % carros.length], r = G.giro(c, 4), pg = G.pegada(c, r); if (c === 'hween_c25_retrocar1' || (pg[0] <= 2 && pg[1] <= 4)) k.poe(c, x, y + (pg[1] < 4 ? 1 : 0), 0.1, r, 'carro'); }
+    k.poe('br_c25_lamppost', 0, D >> 1, 0.1, 4, 'rua'); k.poe('br_c25_lamppost', W - 1, D >> 1, 0.1, 4, 'rua');
+    k.poe('barriere_yvess', 0, (D >> 1) + 2, 0, 4, 'cancela'); k.poe('bump_tottero', W - 1, 4, 0, 0, 'cone'); k.poe('Habblet_HN_16', W - 1, D - 5, 0, 4, 'rua');
+  } });
+
+})(GQ);
+
+;
+/* Obras de praça e lazer: praça, fonte, parquinho, quadra, feira, coreto, pista de skate, circo, palco de show, piquenique. */
+(function (G) {
+  'use strict';
+  const E = G.Estudio;
+  const ARV = ['olympus_c25_olivetree', 'br_c25_cocoatree', 'olympus_c25_olivetree', 'W08_Palmeira_Jurassica', 'olympus_c25_olivetree'];
+  const ARB = ['br_c25_arbusto', 'kasja_sghibli_shrub', 'Atlanta_Japandi_Plant_8', 'pink_plants'];
+  const BANCO = { f: 4, d: 2, t: 0, e: 6 }; // direção para onde o assento olha: f=+y, d=+x, t=-y, e=-x
+  const um = (k, ...l) => l.find((c) => k.tem(c));
+  const rim = (p, d) => p.cor || d;
+
+  // cobre o retângulo com blocos 2x2 alternando duas peças; a sobra ímpar vai com peça 1x1
+  function manta(k, a, b, um1, x, y, w, d, rot) {
+    const w2 = w & ~1, d2 = d & ~1;
+    for (let j = 0; j < d2; j += 2) for (let i = 0; i < w2; i += 2) { const c = ((i + j) / 2) % 2 ? b || a : a; if (c) k.poe(c, x + i, y + j, 0, rot == null ? G.mobi(c).dirs[0] : rot, 'piso'); }
+    if (um1) { for (let j = 0; j < d; j++) for (let i = (j < d2 ? w2 : 0); i < w; i++) k.poe(um1, x + i, y + j, 0, G.mobi(um1).dirs[0], 'piso'); }
+  }
+  const pedra = (k) => um(k, 'gravier_blanc', 'br_c25_stonefloor', 'br_c25_ptfloor', 'urban_sidewalk');
+  const pedra1 = (k) => um(k, 'ithalo_medieval_piso4', 'tile_neat_01');
+  const grama = (k, x, y, w, d, listra) => manta(k, um(k, 'Habblet_green25_24', 'kasja_g2_grass'), listra ? um(k, 'kasja_g2_grass', 'Habblet_pascoa24_71') : null, um(k, 'kasja_sghibli_s_grass'), x, y, w, d);
+  const pavimento = (k, x, y, w, d) => manta(k, pedra(k), null, pedra1(k), x, y, w, d);
+  const arvore = (k, x, y, z, i) => k.poe(ARV[i % ARV.length], x, y, z, G.mobi(ARV[i % ARV.length]).dirs[0], 'arvore');
+  const banco = (k, x, y, lado, z) => { const r = BANCO[lado]; const g = G.pegada('es_bench', G.giro('es_bench', r)); return k.poe('es_bench', x, y, z || 0, r, 'banco') || g; };
+  const poste = (k, x, y, z) => k.poe('br_c25_lamppost', x, y, z || 0, 0, 'poste');
+
+  // canteiro rebaixado: borda de bloco (2 de altura) e grama (1), com árvore/arbustos dentro
+  function canteiro(k, x, y, w, d, rimc, i, arv) {
+    for (let j = 0; j < d; j++) for (let a = 0; a < w; a++) {
+      const borda = a === 0 || j === 0 || a === w - 1 || j === d - 1;
+      k.poe(k.cor(borda ? rimc : 'verde'), x + a, y + j, 0, 0, 'canteiro'); if (borda) k.poe(k.cor(rimc), x + a, y + j, 1, 0, 'canteiro');
+    }
+    if (w < 3 || d < 3) return;
+    let n = 0;
+    for (let j = 1; j < d - 1; j++) for (let a = 1; a < w - 1; a++) {
+      if (arv && a === ((w - 1) >> 1) && j === ((d - 1) >> 1)) arvore(k, x + a, y + j, 1, i);
+      else { const c = ARB[(n++ + i + a * 3 + j) % ARB.length]; if (k.sorte() < 0.8) k.poe(c, x + a, y + j, 1, G.mobi(c).dirs[0], 'planta'); }
+    }
+  }
+  // moldura de blocos 1 de altura (rim) no perímetro de um retângulo
+  function aro(k, c, x, y, w, d, z) { for (let j = 0; j < d; j++) for (let a = 0; a < w; a++) if (a === 0 || j === 0 || a === w - 1 || j === d - 1) k.poe(c, x + a, y + j, z || 0, 0, 'bloco'); }
+  // cerca baixa ao longo de x (eixo 'x') ou y, do ponto (x,y) com n casas; usa blocos de moita baixos para não depender da direção do mobi
+  function cerca(k, x, y, n, eixo, cor) {
+    for (let a = 0; a < n; a++) { const px = eixo === 'x' ? x + a : x, py = eixo === 'x' ? y : y + a; const c = k.cor(cor); if (k.poe('bc_halfcylinder*' + (cor === 'verde' ? 7 : 5), px, py, 0, 0, 'cerca') == null) k.poe(c, px, py, 0, 0, 'cerca'); }
+  }
+
+  // ---------- PRAÇA
+  E.obra('praca', { nome: 'Praça', genero: 'a', palavras: /\b(pracas?|pracinhas?|largos?|chafariz central)\b/, tam: [24, 18], min: [12, 10], grupo: 'praca',
+    opcoes: 'estatua:' + Object.keys(E.ESTATUAS || {}).join('|') + ', cor, fonte:true|false', faz(k, p) {
+      const W = k.W, D = k.D; pavimento(k, 0, 0, W, D);
+      const bw = Math.max(3, Math.min(6, (W - 8) >> 1)), bd = Math.max(3, Math.min(5, (D - 7) >> 1)), rc = rim(p, 'creme');
+      [[0, 0], [W - bw, 0], [0, D - bd], [W - bw, D - bd]].forEach(([x, y], i) => canteiro(k, x, y, bw, bd, rc, i, true));
+      const cx = (W - 1) >> 1, cy = (D - 1) >> 1, grande = W >= 16 && D >= 12;
+      if (p.estatua && E.ESTATUAS[p.estatua] || p.mobi) {
+        const s = grande ? 5 : 3, o = (s - 1) >> 1; let z = 0;
+        if (grande) { k.caixa(rc, cx - o, cy - o, 0, s, s, 1); z = 1; }
+        k.caixa('cinza', cx - 1, cy - 1, z, 3, 3, 1); k.caixa('cinza', cx, cy, z + 1, 1, 1, 1);
+        const c = [E.ESTATUAS[p.estatua], p.mobi && E.resolver && E.resolver(p.mobi), 'hp_angel'].find((c) => c && k.tem(c)); k.poe(c, cx, cy, z + 2, 4, 'estatua');
+      } else {
+        const bx = cx - 2, by = cy - 2; aro(k, k.cor(rc), bx, by, 5, 5, 0); aro(k, k.cor(rc), bx, by, 5, 5, 1);
+        for (let j = 1; j < 4; j++) for (let a = 1; a < 4; a++) k.poe(k.cor('azul claro'), bx + a, by + j, 0, 0, 'agua');
+        k.poe('ads_twi_fountn', cx - 1, cy - 1, 1, 0, 'fonte');
+      }
+      const bz = 0, r = grande ? 4 : 3;
+      if (W >= 14) { banco(k, cx - 1, cy - r - 1, 'f', bz); banco(k, cx - 1, cy + r, 't', bz); }
+      if (D >= 11) { banco(k, cx - r - 2, cy - 1, 'd', bz); banco(k, cx + r + 1, cy - 1, 'e', bz); }
+      for (const [x, y] of [[cx - r - 1, cy - r], [cx + r + 1, cy - r], [cx - r - 1, cy + r + 1], [cx + r + 1, cy + r + 1]]) if (x > bw - 1 || y > bd - 1 && y < D - bd) poste(k, x, y);
+      for (let x = bw + 1; x < W - bw - 1; x += 5) if (Math.abs(x - cx) > 3) { poste(k, x, 0); poste(k, x, D - 1); }
+    } });
+
+  // ---------- FONTE / CHAFARIZ
+  E.obra('fonte', { nome: 'Fonte', genero: 'a', palavras: /\b(fontes?|chafariz(?:es)?|espelhos? d'?agua)\b/, tam: [12, 12], min: [6, 6], grupo: 'praca', opcoes: 'agua:azul|verde, cor', faz(k, p) {
+    const W = k.W, D = k.D; pavimento(k, 0, 0, W, D);
+    const agua = p.agua === 'verde' && k.tem('Atlanta_Japandi_Water') ? 'Atlanta_Japandi_Water' : um(k, 'Yvess5_Piscine_1', 'Atlanta_Japandi_Water');
+    const rc = rim(p, 'branco'), pass = W >= 10 && D >= 10 ? 2 : 1;
+    let bw = (W - 2 * pass) & ~1, bd = (D - 2 * pass) & ~1; bw = Math.max(bw, 4); bd = Math.max(bd, 4);
+    const bx = (W - bw) >> 1, by = (D - bd) >> 1;
+    aro(k, k.cor(rc), bx, by, bw, bd, 0);
+    const ix = bx + 1, iy = by + 1, iw = (bw - 2) & ~1, id = (bd - 2) & ~1, mx = ix + ((iw >> 1) & ~1), my = iy + ((id >> 1) & ~1), cen = iw >= 4 && id >= 4;
+    for (let j = 0; j < id; j += 2) for (let i = 0; i < iw; i += 2) { if (cen && ix + i === mx && iy + j === my) continue; k.poe(agua, ix + i, iy + j, 0.4, G.mobi(agua).dirs[0], 'agua'); }
+    if (cen) { k.caixa('cinza', mx, my, 0, 2, 2, 1); k.poe('ads_twi_fountn', mx, my, 1, 0, 'fonte'); } else k.poe('ads_twi_fountn', ix, iy, 0, 0, 'fonte');
+    if (pass >= 2) { for (const [x, y] of [[0, 0], [W - 1, 0], [0, D - 1], [W - 1, D - 1]]) poste(k, x, y); banco(k, (W >> 1) - 1, D - 1, 't'); banco(k, W - 1 - 0, (D >> 1) - 1, 'e'); }
+    else for (const [x, y] of [[0, 0], [W - 1, D - 1]]) poste(k, x, y);
+  } });
+
+  // ---------- PARQUINHO
+  E.obra('parquinho', { nome: 'Parquinho', genero: 'o', palavras: /\b(parquinhos?|playgrounds?|parques? infantis?|parques? de diversoes?|gira-?giras?|escorregadores?)\b/, tam: [16, 12], min: [8, 7], grupo: 'lazer', opcoes: 'cor', faz(k, p) {
+    const W = k.W, D = k.D, S = um(k, 'seaside_c26_sand'), vivo = ['vermelho', 'amarelo', 'azul', 'laranja', 'rosa', 'verde'], cc = (i) => (p.cor && i === 0 ? p.cor : vivo[(i + ((k.sorte() * 3) | 0)) % vivo.length]);
+    const x0 = 1, y0 = 1, w = W - 2, d = D - 2; manta(k, S, null, null, x0, y0, w, d, 0);
+    // cerca baixa em volta, com entrada na frente
+    const ent = (W >> 1) - 1; cerca(k, 0, 0, W, 'x', 'verde'); cerca(k, 0, 1, D - 1, 'y', 'verde'); cerca(k, W - 1, 1, D - 1, 'y', 'verde');
+    for (let a = 0; a < W; a++) if (a < ent - 1 || a > ent + 2) cerca(k, a, D - 1, 1, 'x', 'verde');
+    // escorregador: torre 2x2 (altura 2), escada de degraus e rampa
+    const ex = 2, ey = 2; k.caixa(cc(0), ex, ey, 0, 2, 2, 2);
+    k.poe('bc_stairs*' + 11, ex + 2, ey, 0, 2, 'escada'); k.poe('bc_stairs*' + 11, ex + 2, ey + 1, 0, 2, 'escada'); k.poe('bc_stairs*' + 11, ex + 2, ey, 0.5, 2, 'escada');
+    k.poe('bc_ramp*' + 5, ex, ey + 2, 1, 4, 'escorrega'); k.poe('bc_ramp*' + 5, ex, ey + 3, 0, 4, 'escorrega'); k.poe('bc_ramp*' + 5, ex + 1, ey + 2, 1, 4, 'escorrega'); k.poe('bc_ramp*' + 5, ex + 1, ey + 3, 0, 4, 'escorrega');
+    if (W >= 14 && D >= 10) { // gira-gira
+      const gx = W - 6, gy = 2; k.caixa('cinza', gx, gy, 0, 3, 3, 1); const hs = ['hblooza14_horsecarob', 'hblooza14_horsecaroy', 'hblooza14_horsecarop'];
+      let n = 0; for (let j = 0; j < 3; j++) for (let a = 0; a < 3; a++) if (a !== 1 || j !== 1) k.poe(hs[n % 3], gx + a, gy + j, 1, n++ % 2 ? 2 : 4, 'cavalinho');
+      k.poe('bc_cylinder*14', gx + 1, gy + 1, 1, 0, 'mastro'); k.poe('bc_cylinder*14', gx + 1, gy + 1, 2, 0, 'mastro'); k.caixa('vermelho', gx, gy, 3, 3, 3, 1); k.poe('bc_cone*3', gx + 1, gy + 1, 4, 0, 'topo');
+    }
+    const ty = D - 5; k.poe('olympics_c16_trampoline', 2, ty, 0, 0, 'trampolim'); if (W >= 12) k.poe('olympics_c16_trampoline', 4, ty + 1, 0, 0, 'trampolim');
+    k.caixa('cinza', Math.min(W - 3, 7), ty, 0, 1, 1, 1); k.poe('Habblet_miniferriswheel', Math.min(W - 3, 7), ty, 1, 4, 'brinquedo');
+    if (W >= 12 && D >= 9) k.poe('bala_neige', W >= 14 ? 8 : W - 4, 2, 0, 4, 'balanco');
+    banco(k, W - 4, D - 3, 'f'); k.poe('Habblet_haaziq_145', 0, 0, 0, 2, 'arvore'); if (W >= 12) arvore(k, W - 1, 0, 0, 0);
+  } });
+
+  // ---------- QUADRA (campo de futebol)
+  E.obra('quadra', { nome: 'Quadra', genero: 'a', palavras: /\b(quadras?|campos? de futebol|campinhos?|estadios?)\b/, tam: [26, 16], min: [14, 9], grupo: 'lazer', opcoes: 'cor', faz(k, p) {
+    const W = k.W, D = k.D, B = W >= 20 && D >= 13 ? 3 : 0; // arquibancada atrás
+    const fx = 1, fy = 1 + (B ? 2 : 0), fw = W - 2, fd = D - 2 - (B ? 2 : 0);
+    grama(k, fx, fy, fw, fd, true);
+    const br = um(k, 'gracie_24_tile_01', 'tile_neat_01'), li = (x, y) => br && k.poe(br, x, y, 0, G.mobi(br).dirs[0], 'linha');
+    for (let a = 0; a < fw; a++) { li(fx + a, fy); li(fx + a, fy + fd - 1); } for (let j = 0; j < fd; j++) { li(fx, fy + j); li(fx + fw - 1, fy + j); }
+    const mx = fx + (fw >> 1); for (let j = 0; j < fd; j++) li(mx, fy + j);
+    const my = fy + (fd >> 1);
+    for (let a = -2; a <= 2; a++) { li(mx + a, my - 2); li(mx + a, my + 2); } for (let j = -1; j <= 1; j++) { li(mx - 2, my + j); li(mx + 2, my + j); }
+    // traves nos dois lados (fundo à esquerda e à direita)
+    const gcy = fy + (fd >> 1) - 1; k.poe('fball_goal_b', fx - 0, gcy, 0, 2, 'trave'); k.poe('fball_goal_b', fx + fw - 1, gcy, 0, 6, 'trave');
+    if (B) { for (let a = 0; a + 4 <= fw - 2; a += 4) k.poe('fball_audbench', 2 + a, 1, 0, 4, 'arquibancada'); }
+    else { banco(k, 2, 0, 'f'); banco(k, W - 4, 0, 'f'); }
+    for (const x of [0, W - 1]) { poste(k, x, B ? 3 : 0); poste(k, x, D - 1); }
+    arvore(k, 0, D - 1, 0, 0); arvore(k, W - 1, D - 1, 0, 1);
+  } });
+
+  // ---------- FEIRA
+  const BARRACAS = ['br_c25_fruitstore', 'br_c25_quiosque', 'hblooza_popcorn', 'hblooza_icecream', 'sheji_stall', 'xmas_c17_chestnutstall', 'br_c25_quiosque', 'hblooza_icecream'];
+  E.obra('feira', { nome: 'Feira', genero: 'a', palavras: /\b(feiras?|feirinhas?|mercados? de rua|barracas?)\b/, tam: [24, 10], min: [10, 7], grupo: 'rua', opcoes: 'semente', faz(k, p) {
+    const W = k.W, D = k.D; pavimento(k, 0, 0, W, D);
+    let a = 1, i = (k.sorte() * BARRACAS.length) | 0; const fila = [];
+    while (a < W - 1) { const c = BARRACAS[i++ % BARRACAS.length]; if (!k.tem(c)) continue; const r = G.giro(c, 4), g = G.pegada(c, r); if (a + g[0] > W - 1) break; k.poe(c, a, 1, 0, r, 'barraca'); fila.push([a, g[0]]); a += g[0] + 1 + (g[0] === 1 ? 1 : 0); }
+    if (D >= 8) { const b = BARRACAS[(i + 2) % BARRACAS.length]; for (let y = 4; y + 2 <= D - 3; y += 3) { const r = G.giro(b, 2); k.poe(b, W - 3, y, 0, r, 'barraca'); } }
+    if (W >= 14) for (let x = 2; x + 2 <= W - 5; x += 4) k.poe('Habblet_circus_115', x, 3, 0, 4, 'luzes');
+    for (let x = 3; x < W - 3; x += 6) { poste(k, x, D - 1); } banco(k, 2, D - 1, 't'); banco(k, W - 6, D - 1, 't');
+    for (const c of ['ranch_c26_basket_tomatoes', 'mushroom_basket']) if (k.tem(c)) k.poe(c, 1 + ((k.sorte() * (W - 4)) | 0), 3, 0, 0, 'cesto');
+    arvore(k, 0, D - 1, 0, 0); arvore(k, W - 1, D - 1, 0, 1);
+  } });
+
+  // ---------- CORETO
+  E.obra('coreto', { nome: 'Coreto', genero: 'o', palavras: /\b(coretos?|gazebos?|pergolas? de praca)\b/, tam: [9, 9], min: [7, 7], grupo: 'praca', opcoes: 'forma:redondo|quadrado, cor', faz(k, p) {
+    const W = k.W, D = k.D, redondo = p.forma !== 'quadrado' && !/quadr/.test(p.forma || ''), CO = um(k, 'olympus_c25_pillar', 'Habblet_haaziq_146', 'Habblet_natal26_05'), TE = um(k, 'br_c25_telhabaixa', 'nify_toit_noir_chalet');
+    pavimento(k, 0, 0, W, D); const px = 1, py = 1, w = W - 2, d = D - 3, rc = rim(p, 'branco'); // sobra a frente para circular
+    const dentro = (x, y) => { if (!redondo) return true; const dx = x - (w - 1) / 2, dy = y - (d - 1) / 2; return dx * dx / ((w / 2) ** 2) + dy * dy / ((d / 2) ** 2) <= 1.05; };
+    for (let j = 0; j < d; j++) for (let a = 0; a < w; a++) if (dentro(a, j)) k.poe(k.cor(a === 0 || j === 0 || a === w - 1 || j === d - 1 || !dentro(a - 1, j) || !dentro(a + 1, j) || !dentro(a, j - 1) || !dentro(a, j + 1) ? rc : 'creme'), px + a, py + j, 0, 0, 'palco');
+    const cx = px + ((w - 1) >> 1);
+    k.poe('bc_stairs*' + 14, cx, py + d, 0, 4, 'escada'); k.poe('bc_stairs*' + 14, cx - 1, py + d, 0, 4, 'escada');
+    // colunas no contorno da plataforma, em cima do bloco (z=1)
+    const pts = [], H = 3; for (let j = 0; j < d; j += d - 1) for (let a = 0; a < w; a += (w - 1) / 2) pts.push([Math.round(a), j]); pts.push([0, (d - 1) >> 1], [w - 1, (d - 1) >> 1]);
+    const seen = new Set(); for (const [a, j] of pts) { let aa = a, jj = j; if (!dentro(aa, jj)) { aa = a === 0 ? 1 : a === w - 1 ? a - 1 : a; jj = j === 0 ? 1 : j === d - 1 ? j - 1 : j; } const key = aa + ',' + jj; if (seen.has(key)) continue; seen.add(key); k.coluna(CO, px + aa, py + jj, 1, H); }
+    // telhado de telha em degraus, do beiral para o centro, saindo 1 casa além da plataforma quando couber
+    // telhado de duas águas com beirada reta, uma casa maior que a plataforma, e a empena da direita fechada
+    const rz = 1 + H; k.telhado(TE, 0, 0, rz, W, d + 2, 'duas', 0.5); for (let j = 1; j <= d; j++) for (let q = 0; q + 0.4 < Math.min(j, d + 1 - j) * 0.5; q++) k.poe(k.cor(rc), px + w - 1, j, rz + Math.min(q, Math.min(j, d + 1 - j) * 0.5 - 1), 0, 'palco');
+    for (const [x, y] of [[0, D - 1], [W - 1, D - 1]]) poste(k, x, y);
+  } });
+
+  // ---------- PISTA DE SKATE
+  E.obra('skate', { nome: 'Pista de skate', genero: 'a', palavras: /\b(pistas? de skate|skate ?parks?|skates?|half ?pipes?)\b/, tam: [20, 12], min: [12, 8], grupo: 'lazer', opcoes: 'cor', faz(k, p) {
+    const W = k.W, D = k.D, concreto = um(k, 'suelo_concreto', 'Habblet_RO_21'); manta(k, concreto, null, um(k, 'ithalo_medieval_piso4'), 0, 0, W, D);
+    const c1 = p.cor || 'azul', c2 = 'amarelo';
+    // quarter pipes (rampa curva) no fundo, curva virada para a frente
+    const qp = Math.max(2, (W - 4) / 3 | 0); for (let a = 0; a < Math.min(W - 2, qp * 3); a++) if (a % (qp + 1) < qp) k.poe('bc_curvedramp*' + 11, 1 + a, 0, 0, 4, 'rampa');
+    // funbox central: caixa baixa de blocos com rampas de cunha nos quatro lados
+    const bw = Math.min(5, W - 8), bd = Math.min(3, D - 6), bx = (W - bw) >> 1, by = (D - bd) >> 1 + 0;
+    if (bw >= 3 && bd >= 2) {
+      k.caixa('cinza', bx, by, 0, bw, bd, 1); for (let j = 0; j < bd; j++) { k.poe('bc_wedge*' + 11, bx - 1, by + j, 0, 6, 'rampa'); k.poe('bc_wedge*' + 11, bx + bw, by + j, 0, 2, 'rampa'); }
+      for (let a = 0; a < bw; a++) k.poe('bc_wedge*' + 3, bx + a, by + bd, 0, 4, 'rampa');
+      k.caixa(c2, bx + 1, by, 1, Math.max(1, bw - 2), 1, 1);
+    }
+    // degrau/escada e corrimão de bloco fino
+    k.poe('bc_stairs*' + 5, 1, D - 4, 0, 2, 'degrau'); k.poe('bc_stairs*' + 5, 2, D - 4, 0, 2, 'degrau'); for (let a = 0; a < 3; a++) k.poe('bc_cylinder*14', W - 6 + a, D - 4, 0, 0, 'corrimao');
+    for (let a = 0; a < Math.min(5, W - 4); a++) k.poe('bc_halfcylinder*' + 14, 3 + a, D - 2, 0, 0, 'borda');
+    banco(k, W - 4, D - 2, 'f'); for (const [x, y] of [[0, 3], [W - 1, 3]]) poste(k, x, y); k.poe('bc_block_1*' + 13, W - 1, D - 1, 0, 0, 'bloco');
+  } });
+
+  // ---------- CIRCO (tenda fechada)
+  E.obra('circo', { nome: 'Circo', genero: 'o', palavras: /\b(circos?|tendas? de circo|lonas? de circo|picadeiros?)\b/, tam: [14, 14], min: [10, 10], grupo: 'lazer', opcoes: 'cor', faz(k, p) {
+    const W = k.W, D = k.D, fr = 3, w = W - 2 + ((W - 2) % 2 ? 0 : 0), d = D - fr - 1, x0 = 1, y0 = 1, A = p.cor || 'vermelho', B = 'branco', H = 3;
+    const listra = (a, j) => ((j === 0 || j === d - 1 ? a : j) % 2 ? B : A);
+    const ec = (w >> 1) - 1;
+    // paredes: contorno completo, com a porta tapada por cortina
+    for (let k2 = 0; k2 < H; k2++) for (let j = 0; j < d; j++) for (let a = 0; a < w; a++) { if (!(a === 0 || j === 0 || a === w - 1 || j === d - 1)) continue; const porta = j === d - 1 && (a === ec || a === ec + 1) && k2 < 2; k.poe(k.cor(porta ? 'roxo' : listra(a, j)), x0 + a, y0 + j, k2, 0, 'lona'); }
+    // lona cônica em anéis estreitando; só os anéis visíveis, o último fecha o centro
+    let s = 0, z = H; const cxm = (w - 1) / 2, cym = (d - 1) / 2;
+    while (s * 2 < Math.min(w, d)) {
+      const ww = w - 2 * s, dd = d - 2 * s;
+      for (let j = 0; j < dd; j++) for (let a = 0; a < ww; a++) { if (!(a === 0 || j === 0 || a === ww - 1 || j === dd - 1 || ww <= 2 || dd <= 2)) continue; const gx = a + s, gy = j + s; k.poe(k.cor(s % 2 ? B : A), x0 + gx, y0 + gy, z, 0, 'lona'); }
+      s++; z++; if (Math.min(ww, dd) <= 2) break;
+    }
+    k.poe('bc_cone*' + 3, x0 + (w >> 1), y0 + (d >> 1), z, 0, 'topo');
+    // frente: arco de balões, bilheteria, luzes, postes
+    k.poe('Habblet_circus_13', x0 + ec, y0 + d, 0, 4, 'arco'); k.poe('br_c25_quiosque', 1, y0 + d + 1, 0, 4, 'bilheteria'); k.poe('hblooza_popcorn', W - 3, y0 + d + 1, 0, 4, 'barraca');
+    poste(k, 0, D - 1); poste(k, W - 1, D - 1); k.poe('Habblet_circus_115', x0 + ec + 2, y0 + d, 0, 4, 'luzes');
+  } });
+
+  // ---------- PALCO DE SHOW
+  E.obra('show', { nome: 'Palco de show', genero: 'o', palavras: /\b(palcos?|shows?|festivais?|concertos?|arena de show)\b/, tam: [24, 16], min: [14, 10], grupo: 'lazer', opcoes: 'cor', faz(k, p) {
+    const W = k.W, D = k.D, pd = Math.max(4, Math.min(6, D >> 1)), pw = W - 2, cor = p.cor || 'preto', TV = um(k, 'Habblet_HN_14');
+    manta(k, um(k, 'suelo_concreto', 'Habblet_RO_21'), null, um(k, 'ithalo_medieval_piso4'), 0, 0, W, D);
+    k.caixa(cor, 1, 0, 0, pw, pd, 1); // palco elevado
+    for (let a = 0; a < pw; a += 2) k.poe('bc_block_1*' + 13, 1 + a, pd - 0, 0, 0, 'degrau'); // frente baixa
+    if (TV && pw >= 9) k.poe(TV, (W - 7) >> 1, 0, 1, 4, 'telao');
+    const tx = [1, W - 2]; for (const x of tx) { for (let z = 1; z < 7; z++) k.poe('bc_block_1*' + 14, x, 0, z, 0, 'torre'); k.poe('circus_c24_spotlight', x, 1, 1, 0, 'foco'); k.caixa('cinza', x, 0, 7, 1, 1, 1); }
+    for (let a = 1; a < W - 1; a++) if (a % 2) k.poe('bc_block_1*14', a, 0, 7, 0, 'trelica');
+    for (const [x, z] of [[3, 1], [W - 4, 1]]) { k.poe('TeAmoRockDoido_Caixa', x, 1, z, 4, 'caixa-som'); k.poe('TeAmoRockDoido_Caixa', x, 1, z + 1, 4, 'caixa-som'); }
+    for (let a = 5; a < W - 5; a += 3) k.poe('circus_c24_spotlight', a, pd - 1, 1, 0, 'foco'); k.poe('Habblet_HN_04', 3, pd - 1, 1, 4, 'led'); k.poe('Habblet_HN_04', W - 4, pd - 1, 1, 4, 'led');
+    // plateia: corredor e postes nos lados da pista
+    for (const x of [0, W - 1]) for (let y = pd + 3; y < D; y += 5) poste(k, x, y);
+    for (let x = 2; x < W - 2; x += 5) banco(k, x, D - 1, 't');
+  } });
+
+  // ---------- PIQUENIQUE
+  E.obra('piquenique', { nome: 'Piquenique', genero: 'o', palavras: /\b(piqueniques?|pic-?nics?|gramados? de lazer|areas? de descanso)\b/, tam: [14, 10], min: [8, 6], grupo: 'lazer', opcoes: 'semente', faz(k, p) {
+    const W = k.W, D = k.D; grama(k, 0, 0, W, D, true);
+    arvore(k, 1, 1, 0, 0); arvore(k, W - 2, 1, 0, 2); if (W >= 12) arvore(k, (W >> 1), 0, 0, 4);
+    const toalhas = ['babyboo_23_rug_01', 'falque_ete9', 'belmondfolasade_rug1']; let x = 2;
+    for (let i = 0; i < 3 && x < W - 3; i++) { const c = toalhas[(i + ((k.sorte() * 3) | 0)) % 3]; if (!k.tem(c)) continue; const g = G.pegada(c, G.mobi(c).dirs[0]); if (x + g[0] > W - 1) break; const y = 3 + (i % 2); if (y + g[1] > D) continue; k.poe(c, x, y, 0, G.mobi(c).dirs[0], 'toalha'); const cs = ['mushroom_basket', 'ranch_c26_basket_tomatoes', 'Habblet_natal26_03']; k.poe(cs[i % 3], x + (g[0] >> 1), y + (g[1] >> 1), 0.1, 4, 'cesta'); x += g[0] + 1; }
+    k.poe('hbt_summerbuoy', W - 3, D - 2, 0, 4, 'bola'); k.poe('Hellsinore_Esportes_05', 1, D - 2, 0, 4, 'bola'); banco(k, W - 6, D - 1, 't'); poste(k, W - 1, D - 1);
+  } });
+
+})(GQ);
+
+;
+(function (G) {
+  'use strict';
+  const E = G.Estudio;
+  const C = (p, d) => p.cor || d;
+  const R = Math.round, cl = (a, b, c) => Math.max(b, Math.min(c, a));
+  // voxels de blocos coloridos: só as faces visíveis viram mobis
+  function Vox(k) {
+    const m = new Map(), id = (x, y, z) => z * 65536 + y * 256 + x;
+    const v = {
+      set(x, y, z, c) { x = R(x); y = R(y); z = R(z); if (x < 0 || y < 0 || z < 0 || x >= k.W || y >= k.D) return; m.set(id(x, y, z), c); },
+      del(x, y, z) { m.delete(id(R(x), R(y), R(z))); },
+      has(x, y, z) { return m.has(id(x, y, z)); },
+      box(x, y, z, w, d, h, c) { for (let a = 0; a < h; a++) for (let b = 0; b < d; b++) for (let i = 0; i < w; i++) v.set(x + i, y + b, z + a, typeof c === 'function' ? c(i, b, a) : c); },
+      disc(cx, cy, z, r2, c) { const r = Math.ceil(Math.sqrt(r2)); for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r2) v.set(cx + dx, cy + dy, z, typeof c === 'function' ? c(dx, dy) : c); },
+      flush() { for (const [key, c] of m) { const x = key & 255, y = (key >> 8) & 255, z = key >> 16, vx = m.has(id(x + 1, y, z)), vy = m.has(id(x, y + 1, z)), vz = m.has(id(x, y, z + 1)); if (vx && vy && (vz || m.has(id(x + 1, y + 1, z + 1)))) continue; k.poe(k.cor(c), x, y, z, 0, 'bloco'); } },
+    };
+    return v;
+  }
+  const acha = (k, l) => l.find((c) => k.tem(c));
+  const TELHAS = ['nify_toit_marron_chalet', 'br_c25_telhabaixa', 'cutiezor_roof_recolor_2', 'nify_toit_noir_chalet'];
+  const pegaCor = (p, d) => p.cor || d;
+  // telhado com cumeeira ao longo de y (empena para a frente); duas águas
+  function telhadoY(k, tile, x0, x1, y0, y1, z, pula) { for (let x = x0; x <= x1; x++) { const e = Math.min(x - x0, x1 - x); for (let y = y0; y <= y1; y++) { if (pula && pula(x, y)) continue; k.poe(tile, x, y, z + e * 0.5, 2, 'telhado'); } } }
+  const empena = (v, x0, x1, y, z, cor, cor2) => { for (let x = x0; x <= x1; x++) { const e = Math.min(x - x0, x1 - x), n = Math.floor((e + 1) * 0.5 + 0.0); for (let a = 0; a < n; a++) v.set(x, y, z + a, a === n - 1 && cor2 ? cor2 : cor); } };
+
+  // ---------------- igreja
+  E.obra('igreja', { nome: 'Igreja', genero: 'a', palavras: /\b(igrejas?|capelas?|catedrais?|matriz)\b/, tam: [15, 20], min: [13, 16], grupo: 'monumento', opcoes: 'cor, altura (da torre)', faz(k, p) {
+    const W = k.W, D = k.D, v = Vox(k), cx = W >> 1, par = C(p, 'branco'), hn = W >= 19 ? 5 : 4, nx0 = cx - hn, nx1 = cx + hn, wallH = 5, ny0 = 1, nfy = D - 3, ty0 = D - 6, ty1 = D - 2, Ht = cl(p.altura || 10, 9, 20), tile = acha(k, TELHAS);
+    v.box(nx0, ny0, 0, 2 * hn + 1, nfy - ny0 + 1, wallH, (i, b, a) => (a === 0 ? 'cinza' : a === wallH - 1 ? 'creme' : par));
+    v.box(cx - 2, ty0, 0, 5, 5, Ht, (i, b, a) => (a === 0 || a === Ht - 1 ? 'cinza' : par));
+    // campanário fechado: 3 faces cheias com janelas escuras pintadas
+    v.box(cx - 1, ty1 - 3, Ht, 3, 3, 3, (i, b, a) => (a === 1 && ((b === 2 && i === 1) || (i === 2 && b === 1)) ? 'preto' : a === 1 && ((i + b) % 2 === 0) ? 'creme' : par));
+    v.box(cx - 2, ty1 - 4, Ht + 3, 5, 5, 1, 'marrom'); v.box(cx - 1, ty1 - 3, Ht + 4, 3, 3, 2, 'marrom'); v.box(cx, ty1 - 2, Ht + 6, 1, 1, 3, 'marrom');
+    for (let a = 0; a < 3; a++) v.set(cx, ty1 - 2, Ht + 9 + a, 'amarelo'); v.set(cx - 1, ty1 - 2, Ht + 10, 'amarelo'); v.set(cx + 1, ty1 - 2, Ht + 10, 'amarelo');
+    empena(v, nx0, nx1, nfy, wallH, par); empena(v, nx0, nx1, ny0, wallH, par);
+    if (tile) telhadoY(k, tile, nx0 - 1, nx1 + 1, 0, nfy, wallH, (x, y) => x >= cx - 2 && x <= cx + 2 && y >= ty0);
+    // pilastras e janelas na lateral direita
+    for (let y = ny0 + 1; y < nfy; y++) { const t = (y - ny0) % 3; if (t === 0) v.box(nx1 + 1, y, 0, 1, 1, wallH - 1, (i, b, a) => (a === 0 ? 'cinza' : 'creme')); else if (y < nfy - 1) k.poe('Habblet_MR_06', nx1 + 1, y, 1, 2, 'janela'); }
+    k.poe('br_c25_portabrasileira', cx, D - 1, 0, 4, 'porta'); k.poe('Habblet_MR_06', cx, D - 1, 3.5, 4, 'janela');
+    k.poe('Habblet_MR_06', cx - 3, D - 2, 1, 4, 'janela'); k.poe('Habblet_MR_06', cx + 3, D - 2, 1, 4, 'janela');
+    k.poe('Habblet_MR_06', cx + 3, ty0 + 2, 7, 2, 'janela'); v.flush();
+  } });
+
+  // ---------------- farol
+  E.obra('farol', { nome: 'Farol', genero: 'o', palavras: /\b(far[oó]is|farol|farois|faroletes?)\b/, tam: [9, 9], min: [7, 7], grupo: 'monumento', opcoes: 'altura, cor', faz(k, p) {
+    const W = k.W, D = k.D, v = Vox(k), cx = W >> 1, cy = D >> 1, H = Math.max(13, p.altura || 18), base = 3, zs = H - 7, big = W >= 9 && D >= 9, rb = big ? 11 : 8;
+    for (let z = 0; z < base; z++) v.disc(cx, cy, z, rb, 'cinza');
+    for (let z = base; z < zs; z++) { const t = (z - base) / (zs - base), r2 = t < 0.5 ? 5 : t < 0.8 ? 4 : 2, Rm = Math.floor(Math.sqrt(r2)), banda = Math.floor((z - base) / 3) % 2 ? 'vermelho' : C(p, 'branco'), jan = (z - base) % 5 === 2 && z > base + 1;
+      v.disc(cx, cy, z, r2, (dx, dy) => (jan && ((dx === 0 && dy === Rm) || (dx === Rm && dy === 0)) ? 'preto' : banda)); }
+    v.disc(cx, cy, zs, 5, 'preto'); v.disc(cx, cy, zs + 1, 5, (dx, dy) => (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 ? 'cinza' : 'preto'));
+    v.disc(cx, cy, zs + 2, 2, (dx, dy) => (dx && dy ? 'cinza' : 'amarelo')); v.disc(cx, cy, zs + 3, 2, (dx, dy) => (dx && dy ? 'cinza' : 'amarelo'));
+    v.disc(cx, cy, zs + 4, 2, 'vermelho'); v.set(cx, cy, zs + 5, 'vermelho'); v.set(cx, cy, zs + 6, 'preto');
+    k.poe('br_c25_portabrasileira', cx, cy + (big ? 4 : 3), 0, 4, 'porta'); v.flush();
+  } });
+
+  // ---------------- moinho
+  E.obra('moinho', { nome: 'Moinho', genero: 'o', palavras: /\b(moinhos?|cata-?vento)\b/, tam: [11, 11], min: [9, 9], grupo: 'monumento', opcoes: 'altura, cor', faz(k, p) {
+    const W = k.W, D = k.D, v = Vox(k), cx = W >> 1, cy = D - 5, H = Math.max(9, p.altura || 11), par = C(p, 'branco');
+    for (let z = 0; z < 3; z++) v.disc(cx, cy, z, 11, 'cinza');
+    for (let z = 3; z < H; z++) v.disc(cx, cy, z, 5, (dx, dy) => ((z === 6 || z === 9) && ((dx === 0 && dy === 2) || (dx === 2 && dy === 0)) ? 'preto' : z === H - 1 ? 'marrom' : par));
+    v.disc(cx, cy, H, 8, 'marrom'); v.disc(cx, cy, H + 1, 2, 'marrom'); v.disc(cx, cy, H + 2, 2, 'marrom'); v.set(cx, cy, H + 3, 'marrom'); v.set(cx, cy, H + 4, 'preto');
+    const hy = cy + 3, hz = H - 2, L = Math.min((W - 1) >> 1, hz - 3);
+    v.set(cx, hy, hz, 'preto');
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 1; i <= L; i++) { v.set(cx + sx * i, hy, hz + sz * i, 'marrom'); if (i >= 2) v.set(cx + sx * i - sx, hy, hz + sz * i, 'creme'); }
+    k.poe('br_c25_portabrasileira', cx, cy + 4, 0, 4, 'porta'); v.flush();
+  } });
+
+  // ---------------- ponte
+  E.obra('ponte', { nome: 'Ponte', genero: 'a', palavras: /\b(pontes?|viadutos?|passarelas?)\b/, tam: [26, 8], min: [16, 5], grupo: 'monumento', opcoes: 'altura, cor', faz(k, p) {
+    const W = k.W, D = k.D, v = Vox(k), bl = Math.max(2, R(W / 9)), xs = bl, xe = W - 1 - bl, S = xe - xs + 1, y0 = 1, y1 = D - 2, hm = cl(p.altura || 4, 3, 5), corpo = C(p, 'cinza');
+    const h = (x) => (x < xs || x > xe ? 1 : Math.min(hm, x - xs + 2, xe - x + 2));
+    const n = Math.max(1, Math.floor((S - 2) / 8)), aw = Math.floor((S - 2 * (n + 1)) / n), off = 2 + ((S - 2 * (n + 1) - aw * n) >> 1), ah = hm - 1;
+    for (let x = 0; x < W; x++) { const banco = x < xs || x > xe; for (let y = 0; y < D; y++) { if (banco) { const dentro = y >= y0 && y <= y1; v.box(x, y, 0, 1, 1, 1, (x === xs - 1 || x === xe + 1) && !dentro ? 'cinza' : dentro ? 'creme' : 'verde'); } else if (y >= y0 && y <= y1) v.box(x, y, 0, 1, 1, h(x), (i, b, a) => (a === h(x) - 1 ? 'creme' : corpo)); } }
+    for (let i = 0; i < n; i++) { const a0 = xs + off + i * (aw + 2); for (let z = 0; z < ah; z++) { const ins = z === ah - 1 ? Math.min(2, (aw - 1) >> 1) : z === ah - 2 && ah > 2 ? 1 : 0; for (let x = a0 + ins; x < a0 + aw - ins; x++) for (let y = y0; y <= y1; y++) v.del(x, y, z); } }
+    for (let x = xs; x <= xe; x++) for (let y = 0; y < D; y++) if (!v.has(x, y, 0)) k.poe('hbt_clearwater_summer', x, y, 0, 4, 'agua');
+    for (let x = xs; x <= xe; x++) for (const y of [y0, y1]) k.poe('Timeturnerbalustrade', x, y, h(x), 4, 'corrimao');
+    v.flush();
+  } });
+
+  // ---------------- pirâmide
+  E.obra('piramide', { nome: 'Pirâmide', genero: 'a', palavras: /\b(piramides?|egito|egipcia)\b/, tam: [21, 23], min: [11, 13], grupo: 'monumento', opcoes: 'altura, cor', faz(k, p) {
+    const W = k.W, D = k.D, v = Vox(k); let S = Math.min(W, D - 2); if (S % 2 === 0) S--; const x0 = (W - S) >> 1, y0 = D - 2 - S, nl = (S + 1) >> 1, hs = Math.max(1, p.altura ? R(p.altura / nl) : 1), cor = C(p, 'creme');
+    for (let l = 0; l < nl; l++) v.box(x0 + l, y0 + l, l * hs, S - 2 * l, S - 2 * l, hs, (i, b, a) => (l >= nl - 3 ? 'amarelo' : l === 0 ? 'marrom' : cor));
+    const cx = x0 + (S >> 1); k.poe('door_neat_02', cx, y0 + S, 0, 4, 'porta'); v.flush();
+  } });
+
+  // ---------------- Cristo Redentor
+  E.obra('cristo', { nome: 'Cristo Redentor', genero: 'o', palavras: /\b(cristo|redentor)\b/, tam: [25, 17], min: [17, 11], grupo: 'monumento', opcoes: 'altura (da estátua)', faz(k, p) {
+    const W = k.W, D = k.D, v = Vox(k), cx = W >> 1, cy = D >> 1, Hs = Math.max(14, p.altura || R((Math.min(W - 3, 25)) / 0.93)), A = Math.min((W - 1) >> 1, R(Hs * 0.46)), ARM = R(Hs * 0.74), Pd = R(Hs * 0.27);
+    for (let t = 0; t < 3; t++) { const ix = 1 + 2 * t, iy = Math.min(1 + 2 * t, (D - 7) >> 1); v.box(ix, iy, t, W - 2 * ix, D - 2 * iy, 1, (i, b, a) => (t === 2 ? 'creme' : 'cinza')); }
+    v.box(cx - 3, cy - 2, 3, 7, 5, Pd, (i, b, a) => (a === Pd - 1 ? 'cinza' : 'creme'));
+    const z0 = 3 + Pd, wd = (z) => (z < 5 ? 5 : z >= ARM - 4 ? 5 : 3);
+    for (let z = 0; z <= ARM; z++) { const w = wd(z) >> 1; for (let dx = -w; dx <= w; dx++) for (let dy = -1; dy <= 1; dy++) v.set(cx + dx, cy + dy, z0 + z, 'branco'); }
+    for (let dx = 3; dx <= A; dx++) for (const s of [-1, 1]) { for (let dy = 0; dy <= 1; dy++) { v.set(cx + s * dx, cy + dy, z0 + ARM, 'branco'); if (dx <= A * 0.65) v.set(cx + s * dx, cy + dy, z0 + ARM - 1, 'branco'); } }
+    v.set(cx, cy, z0 + ARM + 1, 'branco'); v.set(cx, cy + 1, z0 + ARM + 1, 'branco'); const hh = 5;
+    for (let a = 0; a < hh; a++) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (a === 0 || a === hh - 1 ? !(dx && dy) : true) v.set(cx + dx, cy + dy, z0 + ARM + 1 + a, 'branco');
+    k.poe('door_neat_02', cx, cy + 3, 3, 4, 'porta'); v.flush();
+  } });
+
+  // ---------------- Torre Eiffel
+  E.obra('torreeiffel', { nome: 'Torre Eiffel', genero: 'a', palavras: /\b(torres? eiffel|eiffel|torre (de )?paris)\b/, tam: [17, 17], min: [11, 11], grupo: 'monumento', opcoes: 'altura', faz(k, p) {
+    const W = k.W, D = k.D, v = Vox(k), cx = W >> 1, cy = D >> 1, w0 = Math.min(cx, cy) - 1, H = Math.max(24, p.altura || R(W * 2.3)), zm = 0.6 * H, M = 'marrom';
+    const w = (z) => (z >= zm ? 0 : w0 * Math.pow(1 - z / zm, 1.8)), th = (z) => (z < 0.3 * H ? 2 : z < 0.78 * H ? 2 : 1);
+    for (let z = 0; z < H; z++) { const t = th(z), hi = Math.max(R(w(z)), R(w(z + 1))), lo = Math.max(0, Math.min(R(w(z)), R(w(z + 1))) - (t - 1)); if (z >= 0.78 * H) { v.set(cx, cy, z, M); continue; }
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (let a = lo; a <= hi; a++) for (let b = lo; b <= hi; b++) v.set(cx + sx * a, cy + sy * b, z, M); }
+    const z1 = R(0.17 * H), z2 = R(0.36 * H), z3 = R(0.78 * H), beams = [z1, z2], ex = Math.max(3, R(H / 8)); for (let z = ex; z < zm; z += ex) beams.push(z);
+    const wr = (z) => R(w(z));
+    for (const z of beams) { const o = wr(z); for (let a = -o; a <= o; a++) { v.set(cx + a, cy + o, z, M); v.set(cx + o, cy + a, z, M); } }
+    const bs = [...new Set(beams)].sort((a, b) => a - b);
+    for (let i = 0; i + 1 < bs.length; i++) { const a = bs[i], b = bs[i + 1]; if (a < z1 - 1 && false) continue; for (let z = a; z <= b; z++) { const f = (z - a) / (b - a), o = wr(z), o1 = wr(a), o2 = wr(b), x1 = R(-o1 + (o2 + o1) * f), x2 = R(o1 - (o1 + o2) * f); if (Math.abs(x1) <= o) { v.set(cx + x1, cy + o, z, M); v.set(cx + o, cy + x1, z, M); } if (Math.abs(x2) <= o) { v.set(cx + x2, cy + o, z, M); v.set(cx + o, cy + x2, z, M); } } }
+    for (const z of [z1, z2]) { const o = wr(z) + 1; for (let a = -o; a <= o; a++) for (const e of [o, -o]) { v.set(cx + a, cy + e, z, 'cinza'); v.set(cx + e, cy + a, z, 'cinza'); } }
+    // arcos entre as pernas
+    const wA = Math.max(2, w0 - 2), zA = Math.max(2, R(z1 * 0.85)); for (let x = -wA; x <= wA; x++) { const z = R(zA * Math.sqrt(1 - (x / wA) * (x / wA))), o = wr(z); v.set(cx + x, cy + o, z, M); v.set(cx + x, cy + o, z + 1, M); v.set(cx + o, cy + x, z, M); v.set(cx + o, cy + x, z + 1, M); }
+    v.box(cx - 1, cy - 1, z3, 3, 3, 2, 'cinza'); for (let z = z3 + 2; z < H; z++) v.set(cx, cy, z, 'cinza'); v.flush();
+  } });
+
+  // ---------------- arco do triunfo
+  E.obra('arco', { nome: 'Arco do Triunfo', genero: 'o', palavras: /\b(arcos? (do |de )?triunfo|arcos? triunfal|triunfo)\b/, tam: [19, 11], min: [13, 9], grupo: 'monumento', opcoes: 'altura, cor', faz(k, p) {
+    const W = k.W, D = k.D, v = Vox(k), cx = W >> 1, cy = D >> 1, bx = 1, by = 1, Wb = W - 2, Db = D - 2, H = Math.max(12, p.altura || R(Wb * 1.05)), cor = C(p, 'creme'), yf = D - 2, xr = W - 2;
+    v.box(bx, by, 0, Wb, Db, H - 5, (i, b, a) => (a === 0 ? 'cinza' : cor));
+    v.box(0, 0, H - 5, W, D, 1, 'branco');
+    v.box(bx, by, H - 4, Wb, Db, 4, (i, b, a) => (a === 3 ? 'branco' : ((i % 3 === 1) && a >= 1 && a <= 2 ? 'cinza' : cor)));
+    const aw = (R(Wb * 0.4) | 1), hw = aw >> 1, ah = R(H * 0.55);
+    for (let z = 0; z < ah; z++) { const zc = ah - 1 - hw; let half = hw; if (z > zc) half = Math.floor(Math.sqrt(hw * hw + 0.5 - (z - zc) * (z - zc))); for (let x = -half; x <= half; x++) for (let y = 0; y < D; y++) v.del(cx + x, y, z); }
+    const sh = Math.max(4, R(ah * 0.6)), sw = 1;
+    for (let z = 0; z < sh; z++) { const half = z === sh - 1 ? 0 : sw; for (let y = -half; y <= half; y++) for (let x = 0; x < W; x++) v.del(x, cy + y, z); }
+    // arquivolta clara no vão da frente e da direita
+    const rim = (fix, eixoX) => { for (let z = 0; z < H - 5; z++) for (let t = 1; t < (eixoX ? W - 1 : D - 1); t++) { const x = eixoX ? t : fix, y = eixoX ? fix : t; if (!v.has(x, y, z)) continue; const viz = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const tt = t + a, zz = z + b; const xx = eixoX ? tt : fix, yy = eixoX ? fix : tt; return zz >= 0 && tt > 0 && tt < (eixoX ? W - 1 : D - 1) && !v.has(xx, yy, zz) && zz < H - 5; }); if (viz) v.set(x, y, z, 'branco'); } };
+    rim(yf, true); rim(xr, false); v.flush();
+  } });
+
+  // ---------------- coliseu
+  E.obra('coliseu', { nome: 'Coliseu', genero: 'o', palavras: /\b(coliseus?|colosseum|colosseu|anfiteatros?)\b/, tam: [23, 19], min: [17, 13], grupo: 'monumento', opcoes: 'altura, cor', faz(k, p) {
+    const W = k.W, D = k.D, v = Vox(k), cxm = (W - 1) / 2, cym = (D - 1) / 2, a = (W - 1) / 2 - 1, b = (D - 1) / 2 - 1, H = Math.max(7, p.altura || 10), cor = C(p, 'creme');
+    const dentro = (x, y) => x >= 0 && y >= 0 && x < W && y < D && Math.hypot((x - cxm) / (a + 0.5), (y - cym) / (b + 0.5)) <= 1;
+    const dist = Array.from({ length: D }, () => Array(W).fill(0)), fila = [];
+    for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (dentro(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => !dentro(x + i, y + j))) { dist[y][x] = 1; fila.push([x, y]); }
+    for (let q = 0; q < fila.length; q++) { const [x, y] = fila[q]; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (dentro(x + i, y + j) && !dist[y + j][x + i]) { dist[y + j][x + i] = dist[y][x] + 1; fila.push([x + i, y + j]); } }
+    let dm = 0; for (const l of dist) for (const d of l) dm = Math.max(dm, d);
+    const dA = Math.max(5, Math.round(dm * 0.62)), bord = []; for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) if (dist[y][x] === 1) bord.push([x, y]);
+    bord.sort((s, t) => Math.atan2((s[1] - cym) / b, (s[0] - cxm) / a) - Math.atan2((t[1] - cym) / b, (t[0] - cxm) / a));
+    const bay = new Map(); bord.forEach(([x, y], i) => bay.set(x + ',' + y, i)); const nt = Math.floor((H - 1) / 3), arco = (x, y) => bay.has(x + ',' + y) && bay.get(x + ',' + y) % 2 === 1;
+    const eixo = (x, y) => Math.abs(x - cxm) < 1.6 || Math.abs(y - cym) < 1.6;
+    for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) { const d = dist[y][x]; if (!d) continue;
+      if (d >= dA) { v.set(x, y, 0, 'amarelo'); continue; }
+      const hh = d <= 2 ? H : Math.max(2, H - 1 - (d - 3) * 2), pier = bay.has(x + ',' + y) && !arco(x, y);
+      for (let z = 0; z < hh; z++) { if (d <= 2 && z < 3 && eixo(x, y) && (Math.abs(x - cxm) < 1.6) === (y > cym) !== false && ((Math.abs(x - cxm) < 1.6 && y > cym) || (Math.abs(y - cym) < 1.6 && x > cxm))) continue;
+        let c = d <= 2 ? (z % 3 === 2 ? 'branco' : cor) : (d % 2 ? cor : 'marrom'); if (d === 1 && arco(x, y) && z < H - 1 && z % 3 !== 2) continue; if (d === 2 && z < H - 1 && z % 3 !== 2 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => arco(x + i, y + j) && dist[y + j] && dist[y + j][x + i] === 1)) c = 'cinza'; v.set(x, y, z, c); } }
+    // colunas aparentes diante dos pilares (frente e direita)
+    const pil = acha(k, ['olympus_c25_pillar']);
+    if (pil) for (const [x, y] of bord) { if (arco(x, y)) continue; for (const [i, j] of [[1, 0], [0, 1]]) if (!dentro(x + i, y + j) && x + i < W && y + j < D && !eixo(x, y)) k.poe(pil, x + i, y + j, 0, 0, 'coluna'); }
+    v.flush();
+  } });
+
+  // ---------------- templo de colunas (panteão/partenon)
+  E.obra('panteao', { nome: 'Panteão', genero: 'o', palavras: /\b(panteoes|panteao|panteon|partenon|acropoles?|colunatas?)\b/, tam: [19, 15], min: [13, 11], grupo: 'monumento', opcoes: 'altura (colunas, em peças), cor', faz(k, p) {
+    const W = k.W, D = k.D, v = Vox(k), par = C(p, 'branco'), np = cl(p.altura || 2, 1, 3), colH = R(np * 3), zb = 3, zc = zb + colH, tile = acha(k, TELHAS), pil = 'olympus_c25_pillar';
+    for (let t = 0; t < 3; t++) v.box(t, t, t, W - 2 * t, D - 2 * t, 1, par);
+    const xs = [], ys = []; const nx = Math.max(2, Math.floor((W - 5) / 2)), ny = Math.max(2, Math.floor((D - 5) / 2));
+    for (let i = 0; i <= nx; i++) xs.push(R(2 + (i * (W - 5)) / nx)); for (let i = 0; i <= ny; i++) ys.push(R(2 + (i * (D - 5)) / ny));
+    const col = (x, y) => k.coluna(pil, x, y, zb, colH);
+    for (const x of xs) { col(x, 2); col(x, D - 3); } for (const y of ys.slice(1, -1)) { col(2, y); col(W - 3, y); }
+    // cela fechada atrás das colunas
+    v.box(4, 4, zb, W - 8, D - 8, colH + 1, (i, b, a) => (a === 0 ? 'cinza' : par));
+    for (let x = 2; x <= W - 3; x++) for (const y of [2, D - 3]) { v.set(x, y, zc, 'creme'); v.set(x, y, zc + 1, x % 2 ? 'cinza' : par); }
+    for (let y = 2; y <= D - 3; y++) for (const x of [2, W - 3]) { v.set(x, y, zc, 'creme'); v.set(x, y, zc + 1, y % 2 ? 'cinza' : par); }
+    for (let x = 1; x <= W - 2; x++) for (const y of [1, D - 2]) v.set(x, y, zc + 2, par); for (let y = 1; y <= D - 2; y++) for (const x of [1, W - 2]) v.set(x, y, zc + 2, par);
+    const e0 = 1, e1 = W - 2; empena(v, e0, e1, D - 2, zc + 3, par, 'cinza'); empena(v, e0, e1, 1, zc + 3, par);
+    if (tile) telhadoY(k, tile, e0, e1, 1, D - 2, zc + 3);
+    k.poe('greek_gate_realm', (W >> 1) - 1, D - 4, zb, 0, 'porta'); v.flush();
+  } });
+
+  // ---------------- muralha
+  E.obra('muralha', { nome: 'Muralha', genero: 'a', palavras: /\b(muralhas?|ameias?)\b/, tam: [30, 7], min: [16, 5], grupo: 'monumento', opcoes: 'altura, cor', faz(k, p) {
+    const W = k.W, D = k.D, v = Vox(k), cor = C(p, 'cinza'), Hw = Math.max(5, p.altura || 7), Ht = Hw + 3, T = Math.min(D - 1, 7), fy = D - 2, Dw = Math.min(T, 4), cx = W >> 1;
+    const pedra = () => (k.sorte() < 0.12 ? 'creme' : cor);
+    v.box(0, fy - Dw + 1, 0, W, Dw, Hw, (i, b, a) => (a === 0 ? 'cinza' : a === Hw - 1 ? 'creme' : pedra()));
+    for (let x = 0; x < W; x++) { if (x % 2 === 0) { v.set(x, fy, Hw, cor); v.set(x, fy - Dw + 1, Hw, cor); } }
+    for (const tx of [0, W - T]) { v.box(tx, fy - T + 1, 0, T, T, Ht, (i, b, a) => (a === 0 ? 'cinza' : a === Ht - 1 ? 'creme' : (a === Ht - 3 && ((i === T >> 1 && b === T - 1) || (b === T >> 1 && i === T - 1))) ? 'preto' : pedra()));
+      for (let i = 0; i < T; i++) for (let b = 0; b < T; b++) if ((i === 0 || b === 0 || i === T - 1 || b === T - 1) && (i + b) % 2 === 0) v.set(tx + i, fy - T + 1 + b, Ht, cor); }
+    k.poe('BW_MarbleCastleDoor', cx - 1, D - 1, 0, 4, 'porta'); v.box(cx - 2, fy, Hw - 1, 5, 1, 1, 'branco'); v.flush();
+  } });
+
+  // ---------------- caixa d'água
+  E.obra('caixadagua', { nome: "Caixa d'água", genero: 'a', palavras: /\b(caixas? ?d['’ ]?agua|reservatorios?)\b/, tam: [7, 7], min: [5, 5], grupo: 'monumento', opcoes: 'altura, cor', faz(k, p) {
+    const W = k.W, D = k.D, v = Vox(k), cx = W >> 1, cy = D >> 1, o = W >= 7 && D >= 7 ? 2 : 1, Hc = Math.max(6, p.altura || 9), par = C(p, 'branco');
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (let z = 0; z < Hc; z++) v.set(cx + sx * o, cy + sy * o, z, 'cinza');
+    for (const z of [R(Hc / 2) , Hc - 1]) for (let a = -o; a <= o; a++) for (const e of [o, -o]) { v.set(cx + a, cy + e, z, 'cinza'); v.set(cx + e, cy + a, z, 'cinza'); }
+    const r2 = o === 2 ? 8 : 2; v.disc(cx, cy, Hc, r2, 'cinza');
+    for (let z = 1; z <= 4; z++) v.disc(cx, cy, Hc + z, r2, z === 2 ? 'azul' : par);
+    v.disc(cx, cy, Hc + 5, o === 2 ? 2 : 0, 'cinza'); v.set(cx, cy, Hc + 6, 'cinza'); v.set(cx, cy, Hc + 7, 'preto');
+    for (let z = 0; z < Hc; z++) v.set(cx + o + 1, cy + o, z, 'marrom');
+    k.poe('br_c25_portabrasileira', cx, cy + o + 1, 0, 4, 'porta'); v.flush();
+  } });
 })(GQ);
 
 ;
@@ -13061,6 +13749,7 @@ const GQ={};
     adicionar: /\b(adicion|acrescent|coloq|coloc|constru|cri[ae]|fac[ae]|faz|bot[ae]|ponha|poe|inclu|insir|ger[ae]|mont[ae]|plant[ae]|quero|mais|com |tenha|precis|instal|acima)/,
   };
   const PECA = [
+    ...Object.values(E.OBRAS).map((o) => [o.tipo, o.palavras]),
     ['montanha', /\b(montanhas?|morros?|colinas?|serras?|picos?|vulca[o]|vulcoes|penhascos?|rochedos?|monte)\b/], ['piscina', /\b(piscinas?)\b/], ['lago', /\b(lagos?|lagoas?|laguinho|acude|espelho d ?agua)\b/],
     ['jardim', /\b(jardins?|jardim|quintal|horta|praca|canteiros?)\b/], ['gramado', /\b(gramados?|grama|relva)\b/],
     ['casa', /\b(mans(?:ao|oes)|casas?|casarao|castelos?|predios?|edificios?|palacios?|hotel|hoteis|chales?|cabanas?|sobrados?|torres?|templos?|construcao|imovel|vila|loja|escola|restaurante|taverna|biblioteca publica)\b/],
@@ -13112,14 +13801,14 @@ const GQ={};
   }
   function projetar(texto) {
     const t = norm(texto), tc = tipoCasa(t), th = temaDe(t) || (/mans|palaci|hotel/.test(t) ? 'luxo' : /castel|torre|taverna/.test(t) ? 'medieval' : /chale|cabana/.test(t) ? 'rustico' : /templo/.test(t) ? 'grego' : 'moderno');
-    const temCasa = PECA.find(([k]) => k === 'casa')[1].test(t), temM = PECA[0][1].test(t), ma = new RegExp('\\b' + RN + ' (?:andar|pavimento|piso)').exec(t), n = lim(num(ma && ma[1]) || (temCasa ? tc[3] : 0), 1, 6), gr = /\b(enorme|gigante|imensa?|gigantesc)/.test(t) ? 1.3 : /\b(grande|ampl)/.test(t) ? 1.15 : /\b(pequen|compact)/.test(t) ? 0.75 : 1, w = lim(par(tc[2] * gr), 10, 38);
-    const faixa = n > 4 ? 5 : n > 3 ? 6 : 7, prof = temCasa ? n * faixa + 4 : 0, pisc = /\bpiscina/.test(t), lago = /\blag(o|oa)\b/.test(t), jard = /\bjardi|quintal/.test(t) || /mans|palaci/.test(t), quint = temCasa ? 11 : 4, A = temM ? lim(/\b(alta|altissim|enorme)/.test(t.replace(/.*montanha/, '')) ? 8 : /\bcolina|morro/.test(t) ? 4 : 6, 3, 12) : 0;
+    const temCasa = PECA.find(([k]) => k === 'casa')[1].test(t), temM = PECA.find(([k]) => k === 'montanha')[1].test(t), ma = new RegExp('\\b' + RN + ' (?:andar|pavimento|piso)').exec(t), n = lim(num(ma && ma[1]) || (temCasa ? tc[3] : 0), 1, 6), gr = /\b(enorme|gigante|imensa?|gigantesc)/.test(t) ? 1.3 : /\b(grande|ampl)/.test(t) ? 1.15 : /\b(pequen|compact)/.test(t) ? 0.75 : 1, w = lim(par(tc[2] * gr), 10, 38);
+    const faixa = n > 4 ? 5 : n > 3 ? 6 : 7, prof = temCasa ? E.profundidade({ faixa: 7 }) : 0, pisc = /\bpiscina/.test(t), lago = /\blag(o|oa)\b/.test(t), jard = /\bjardi|quintal/.test(t) || /mans|palaci/.test(t), quint = temCasa ? 11 : 4, A = temM ? lim(/\b(alta|altissim|enorme)/.test(t.replace(/.*montanha/, '')) ? 8 : /\bcolina|morro/.test(t) ? 4 : 6, 3, 12) : 0;
     const frenteM = temM && temCasa ? A + 10 : 0, W = temM && temCasa ? 64 : lim(par(w + (pisc || jard ? 18 : 8)), 24, 64), H = temM && temCasa ? 64 : lim(par(prof + quint + (temCasa ? 6 : 14) + (temM ? 16 : 0)), 20, 64);
     const P = { version: 2, title: String(texto).trim().replace(/^(?:por favor,?\s*)?(?:crie|construa|fa[çc]a|gere|monte|quero|projete|desenhe)\s+(?:uma?\s+)?/i, '').replace(/^./, (c) => c.toUpperCase()).slice(0, 90) || 'Meu projeto', theme: th, width: W, depth: H, door: { x: W >> 1, y: H - 1, dir: 0 }, parts: [] };
     if (temCasa) {
       const atras = temM && (ladoDe(t) === 'atras'), x = par((W - w) / 2 - (pisc && !temM ? 0 : 0)), frente = temM && !atras ? lim(H - frenteM - quint, prof + 2, H - 12) : H - quint - 3;
       if (temM && !atras) P.parts.push({ tipo: 'montanha', id: 'montanha', nome: 'Montanha', x: 0, y: 0, w: W, d: H, altura: A, plato: { x: Math.max(4, x - 4), y: Math.max(2, par(frente - prof - 1)), w: Math.min(W - Math.max(4, x - 4) - 6, w + 10), d: 0 }, trilha: true, material: (MATM.find(([, r]) => r.test(t)) || ['rocha'])[0] });
-      const casa = { tipo: 'casa', id: 'casa', nome: tc[1], genero: tc[4], x, frente, w, andares: n, faixa, tema: th, telhado: /sem telhado|terraco|cobertura plana/.test(t) ? 'nenhum' : 'duas aguas' }; const cm = comodosDe(t.replace(/\bcom (uma )?vista\b/g, ''), n, PROPRIO[tc[1]]); if (cm && cm.every((c) => c.length)) casa.comodos = cm; else if (cm || PROPRIO[tc[1]]) casa.comodos = (cm || PROPRIO[tc[1]]).map((c, i) => (c && c.length ? c : [['sala', 'cozinha', 'jantar'], ['quarto', 'banheiro', 'quarto'], ['biblioteca', 'spa'], ['academia', 'jogos'], ['quarto', 'escritorio']][i % 5])).slice(0, n); const cor = /\bparede|\bcasa \w+ (azul|verm|bran|pre|cin)/.test(t) && corDe(t); if (cor) casa.cor = cor; P.parts.push(casa);
+      const casa = { tipo: 'casa', id: 'casa', nome: tc[1], genero: tc[4], x, frente, w, andares: n, tema: th, telhado: /sem telhado|terraco|cobertura plana/.test(t) ? 'nenhum' : 'duas aguas' }; const cm = comodosDe(t.replace(/\bcom (uma )?vista\b/g, ''), n, PROPRIO[tc[1]]); if (cm && cm.every((c) => c.length)) casa.comodos = cm; else if (cm || PROPRIO[tc[1]]) casa.comodos = (cm || PROPRIO[tc[1]]).map((c, i) => (c && c.length ? c : [['sala', 'cozinha', 'jantar'], ['quarto', 'banheiro', 'quarto'], ['biblioteca', 'spa'], ['academia', 'jogos'], ['quarto', 'escritorio']][i % 5])).slice(0, n); const cor = /\bparede|\bcasa \w+ (azul|verm|bran|pre|cin)/.test(t) && corDe(t); if (cor) casa.cor = cor; P.parts.push(casa);
       const mt = P.parts[0].tipo === 'montanha' ? P.parts[0] : null; if (mt) mt.plato.d = par(frente + quint - mt.plato.y);
       const py = frente + 3; if (pisc) P.parts.push({ tipo: 'piscina', id: 'piscina', nome: 'Piscina', x: x + 2, y: py, w: 10, d: 4 }); else if (lago) P.parts.push({ tipo: 'lago', id: 'lago', nome: 'Lago', x: x + 2, y: py, w: 10, d: 4 });
       if (jard) P.parts.push({ tipo: 'jardim', id: 'jardim', nome: 'Jardim', x: pisc || lago ? x + 16 : x + 1, y: frente + 1, w: Math.max(8, pisc || lago ? w - 16 : w - 2), d: 7 }); if (pisc && lago) { const c = { tipo: 'lago', id: 'lago', nome: 'Lago', w: 6, d: 4, borda: 1 }, l = acha(P, 8, 6, casa); if (l) P.parts.push({ ...c, x: l.x + 1, y: l.y + 1 }); }
@@ -13138,6 +13827,15 @@ const GQ={};
     const k = P.parts.findIndex((p) => p.tipo !== 'montanha' && p.tipo !== 'relevo'); P.parts.splice(k < 0 ? P.parts.length : k, 0, m); return m;
   }
   E.projetar = projetar;
+  // cidade pronta: duas ruas, quarteirões de prédios ao fundo e coisas baixas na frente, para nada tapar nada
+  E.exemploCidade = function (th) {
+    const P = { version: 2, title: 'Cidade', theme: th || 'brasileiro', width: 64, depth: 64, door: { x: 31, y: 63, dir: 0 }, parts: [] }, usa = {};
+    const fila = (lista, y0, y1) => { let x = 1; for (const k of lista) { const o = E.OBRAS[k]; if (!o) continue; const [w, d] = [o.tam[0], Math.min(o.tam[1], y1 - y0)]; if (d < o.min[1] || x + w > 63) continue; usa[k] = (usa[k] || 0) + 1; P.parts.push({ tipo: k, id: k + (usa[k] > 1 ? usa[k] : ''), nome: o.nome + (usa[k] > 1 ? ' ' + usa[k] : ''), genero: o.genero, x, y: y1 - d, w, d }); x += w + 1; } };
+    const rua = (y) => P.parts.push({ tipo: 'rua', id: 'rua' + y, nome: y < 20 ? 'Rua de cima' : 'Rua de baixo', genero: 'a', x: 0, y, w: 64, d: 8 });
+    fila(['apartamentos', 'padaria', 'hospital', 'farmacia', 'correio', 'sorveteria'], 0, 14); rua(14); fila(['mercado', 'praca', 'delegacia', 'posto', 'estatua', 'lanchonete'], 22, 35); rua(36); fila(['parquinho', 'feira', 'igreja', 'fonte', 'piquenique'], 45, 63);
+    P.parts.push({ tipo: 'gramado', id: 'gramado', nome: 'Gramado', x: 0, y: 0, w: 64, d: 64 }); return P;
+  };
+  const obrasEm = (t) => { let s = t; const l = []; for (const o of Object.values(E.OBRAS)) { const m = o.palavras.exec(s); if (m) { l.push([m.index, o.tipo]); s = s.slice(0, m.index) + '#'.repeat(m[0].length) + s.slice(m.index + m[0].length); } } return l.sort((a, b) => a[0] - b[0]).map((x) => x[1]); };
 
   // ---------- a conversa
   G.Conversa = function (inicial, op) {
@@ -13153,6 +13851,7 @@ const GQ={};
     function somaAndares(c, n) {
       const antes = c.andares, alvoN = lim(antes + n, 1, 6); if (alvoN === antes) pergunta(n > 0 ? Art(c) + ' já tem 6 andares, que é o máximo por construção.' : Art(c) + ' já está com 1 andar só.'); const f = E.faixas(c), P0 = c.frente;
       if (n < 0) { c.andares = alvoN; c.faixas = f.slice(0, alvoN); if (c.comodos) c.comodos = c.comodos.slice(0, alvoN); return; }
+      if (c.aberta !== true) { c.andares = alvoN; delete c.faixas; return; }
       let r = c.faixa || 7; const k = alvoN - antes, sobra = () => c.frente - E.profundidade({ ...c, faixas: f, andares: antes }); while (r > 4 && k * r > sobra() + (64 - P.depth)) r--; const falta = k * r - sobra(); if (falta > 0 && !abrir(P, 'atras', falta)) pergunta('Não cabem mais ' + k + ' andares: faltam ' + falta + ' linhas atrás d' + art(c) + ' e o quarto já tem ' + P.depth + ' das 64 possíveis. Cabem ' + Math.max(0, Math.floor((sobra() + 64 - P.depth) / 4)) + '. Quer que eu faça só esses, ou mova ' + art(c) + ' para a frente antes?');
       c.andares = alvoN; c.faixas = f.concat(Array(k).fill(r)); void P0; if (c.comodos) { const extra = [['biblioteca', 'spa'], ['academia', 'jogos'], ['quarto', 'banheiro', 'escritorio'], ['bar', 'varanda']]; for (let i = c.comodos.length; i < alvoN; i++) c.comodos.push(extra[i % extra.length].slice()); }
       for (const m of partes('montanha')) if (m.plato) { const b = E.caixa(c); if (b.x < m.plato.x + m.plato.w && b.x + b.w > m.plato.x && b.y < m.plato.y) { const y = Math.max(0, par(b.y - 2) - (b.y < 2 ? 2 : 0)); m.plato.d += m.plato.y - y; m.plato.y = y; } }
@@ -13174,7 +13873,7 @@ const GQ={};
       if (!ach) { const j = partes('jardim').find((q) => q !== p); const l = acha({ ...P, parts: P.parts.filter((q) => q !== p) }, w + 2 * bd, d + 2 * bd, p, null, { folga: 0 }); if (l) ach = { x: l.x + bd, y: l.y + bd, w, d }; else if (j && p.tipo !== 'jardim') { const c = E.caixa(p), espaco = j.w - 6; if (espaco >= 2 && j.x > c.x) { const k = par(Math.min(espaco, w - p.w)); j.x += k; j.w -= k; p.w += k; notas.push('Cedi ' + k + ' colunas do jardim para isso.'); return antes.w + ' × ' + antes.d + ' → ' + p.w + ' × ' + p.d; } } if (!ach) pergunta('Não achei espaço para ' + art(p) + ' crescer (hoje ' + p.w + ' × ' + p.d + '). Posso mover para outro lugar ou diminuir o que está em volta.'); }
       Object.assign(p, ach); return antes.w + ' × ' + antes.d + ' → ' + p.w + ' × ' + p.d + (ach.w * ach.d < w * d ? ' (o máximo que coube ali)' : '');
     }
-    function chocou(p) { const b = E.caixa(p); for (const q of P.parts) if (q !== p && SOLIDO(q) && !['mobi', 'mobis'].includes(q.tipo) && cruza(b, E.caixa(q), 0)) pergunta('Assim ' + art(p) + ' bateria em ' + art(q) + '. Mova ou reduza ' + art(q) + ' primeiro, ou peça outra posição.'); if (b.x < 0 || b.y < 0 || b.x + b.w > P.width || b.y + b.d > P.depth) pergunta('Assim ' + art(p) + ' sairia do quarto (' + P.width + ' × ' + P.depth + ').'); }
+    function chocou(p) { const b = E.caixa(p); for (const q of P.parts) if (q !== p && SOLIDO(q) && !['mobi', 'mobis'].includes(q.tipo) && cruza(b, E.caixa(q), 0)) pergunta('Assim ' + art(p) + ' bateria n' + art(q) + '. Mova ou reduza ' + art(q) + ' primeiro, ou peça outra posição.'); if (b.x < 0 || b.y < 0 || b.x + b.w > P.width || b.y + b.d > P.depth) pergunta('Assim ' + art(p) + ' sairia do quarto (' + P.width + ' × ' + P.depth + ').'); }
     let notas = [], vago = null;
     function mobiPorNome(t) {                                   // "3 sofás vermelhos perto da piscina"
       let s = t.replace(V.adicionar, ' ').replace(/^[a-z]*(?:e|ar|a|que|ue)\b(?= )/, ' '); s = ' ' + t.replace(/\b(adicion\w*|acrescent\w*|coloq\w*|coloc\w*|constru\w*|cri[ae]r?|fac[ae]|botar?|bote|ponha|poe|inclu\w*|insir\w*|ger[ae]r?|mont[ae]r?|plant[ae]r?|quero|instal\w*|por favor|mais|tambem|um pouco|alguns|algumas|varios|varias)\b/g, ' ') + ' ';
@@ -13202,19 +13901,25 @@ const GQ={};
 
     function muro(b, th) { if (!b) pergunta('Muro em volta do quê?'); const c = E.caixa(b), x = Math.max(0, c.x - 2), y = Math.max(0, c.y - 2), w = Math.min(P.width - x, c.w + 4), d = Math.min(P.depth - y, c.d + 4), g = G.TEMAS[th || P.theme].guarda.c, g1 = G.pegada(g, 4)[0] === 1 ? g : 'bc_block_1*14', m = { mobi: g1, altura: 1, tipo: 'parede' }, meio = w >> 1, its = []; for (let i = 0; i < w; i++) { its.push([i + x, y]); if (Math.abs(i - meio) > 1) its.push([i + x, y + d - 1]); } for (let i = 1; i < d - 1; i++) its.push([x, y + i], [x + w - 1, y + i]); const o = E.montar(P), cheio = new Set(); for (const i of o.itens) if (!E.raso(G.mobi(i.c))) for (const [a, e] of G.celulas(i)) cheio.add(G.chave(a, e)); const l = its.filter(([a, e]) => !cheio.has(G.chave(a, e)) && !o.livre[G.chave(a, e)] && !(P.door.x === a && P.door.y === e)); void m; if (!l.length) pergunta('Não há espaço livre em volta d' + art(b) + '.'); P.parts.push({ tipo: 'mobis', id: idNovo(P, 'muro'), nome: 'Muro', itens: l.map(([a, e]) => [g1, a, e, null, 4]) }); return 'Cerquei ' + art(b) + ' com ' + l.length + ' × ' + G.mobi(g1).n + ', com passagem na frente.'; }
     const mobiEm = (d) => { const n = notas.length, a = mobiPorNome(d); notas.length = n; return !!(a && a.s && a.s.length > 2); };
+    const dentroS = (p) => (p.aberta === true ? '' : ' A construção está fechada, então os cômodos só aparecem se você pedir "mostre por dentro".');
     function ordem(t, verbo) {                                  // uma ordem → frase do que foi feito (ou lança Pergunta)
       const cor = corDe(t), th = temaDe(t), lado = ladoDe(t), nA = new RegExp('(?:\\b' + RN + ' )?(?:\\b(?:novos?|outros?) )?\\b(andar|andares|pavimentos?|pisos? a mais|niveis)\\b').exec(t), casas = partes('casa'); let p;
       const ordAndar = /\b(primeiro|segundo|terceiro|quarto|quinto|sexto) andar|\b(terreo)\b/.exec(t), comodo = ORDC.find((c) => new RegExp('\\b(?:' + COMODO[c] + ')\\b').test(t.replace(/\b(quarto|segundo|terceiro) andar/g, '')));
-      const LUGAR = /\b(?:perto|ao lado|do lado|em volta|ao redor|em torno|em frente|na frente|atras|aos fundos|no fundo|dentro|sobre|em cima|a direita|a esquerda|junto|proxim\w*|n[oa]s?|d[oa]s?)\b.*$/, direto = t.replace(LUGAR, ' '), obj = PECA.find(([, r]) => r.test(direto)) || (mobiEm(direto) ? null : PECA.find(([, r]) => r.test(t))), kind = obj && obj[0];
+      const LUGAR = /\b(?:perto|ao lado|do lado|em volta|ao redor|em torno|em frente|na frente|atras|aos fundos|no fundo|dentro|sobre|em cima|a direita|a esquerda|junto|proxim\w*|n[oa]s?|d[oa]s?)\b.*$/, direto = t.replace(LUGAR, ' '), corteL = t.search(LUGAR), obj = PECA.find(([k, r]) => { const m = corteL > 0 && E.OBRAS[k] && r.exec(t); return m && m.index < corteL && m.index + m[0].length > corteL; }) || PECA.find(([, r]) => r.test(direto)) || (mobiEm(direto) ? null : PECA.find(([, r]) => r.test(t))), kind = obj && obj[0];
       if (/\b(cerque|cerca[re]?|mure|murar|contorne)\b/.test(t) && kind !== 'parede' && verbo !== 'remover') return muro(alvo(t.replace(/\b(muros?|muralhas?|cercas?)\b/g, ' ')) || casas[0], th);
+      const obra = E.OBRAS[kind];
+      if (casas.length && !obra && (/\b(abr[ae]|abrir|por dentro|interior|corte)\b/.test(t) || /\b(feche|fecha|fechar|fechad[ao]s?)\b/.test(t)) && !/\bporta\b/.test(t)) { p = alvo(t, (q) => q.tipo === 'casa') || casas[0]; foco = p.id; if (/\bfech/.test(t)) { if (p.aberta !== true) return Art(p) + ' já está fechad' + ((p.genero || 'a') === 'a' ? 'a' : 'o') + '.'; delete p.aberta; return 'Fechei ' + art(p) + ': paredes nos quatro lados, porta, janelas e telhado.'; } if (p.aberta === true) return Art(p) + ' já mostra o interior.'; p.aberta = true; const falta = E.profundidade(p) - p.frente; if (falta > 0 && !abrir(P, 'atras', falta)) pergunta('Não cabe mostrar o interior d' + art(p) + ': faltam ' + falta + ' linhas atrás.'); chocou(p); return 'Abri ' + art(p) + ' em corte, com os cômodos mobiliados. Para voltar, diga "feche".'; }
+      if (/\b(?:coisas?|itens|elementos|construcoes|objetos)\b.*\brua\b/.test(t) && verbo === 'adicionar') { const l = ['rua', 'praca', 'padaria', 'apartamentos', 'feira'].filter((k) => E.OBRAS[k] && !partes(k).length), f = []; for (const k of l) { try { f.push(ordem('coloque uma ' + norm(E.OBRAS[k].nome), 'adicionar')); } catch (er) { if (!(er instanceof Pergunta)) throw er; } } if (!f.length) pergunta('Não achei espaço livre para mais construções de rua. O quarto tem ' + P.width + ' × ' + P.depth + ' (máximo 64 × 64).'); return f.join(' '); }
+      // telhas e colunas da casa
+      if (casas.length && !obra && kind !== 'montanha' && /\b(telhas?|beira(?:l|is)|colunas?|pilar(?:es)?|suportes?|sustentac\w+|apoios?)\b/.test(t)) { p = alvo(t, (q) => q.tipo === 'casa'); const l = p ? [p] : casas, tl = /\b(telhas?|beira(?:l|is))\b/.test(t), co = /\b(colunas?|pilar(?:es)?|suportes?|sustentac\w+|apoios?)\b/.test(t), f = []; foco = l[0].id; for (const q of l) { if (tl) { q.beirais = verbo !== 'remover'; if (verbo !== 'remover' && q.telhado === 'nenhum') q.telhado = 'duas aguas'; } if (co) q.colunas = verbo !== 'remover'; } if (tl) f.push(verbo === 'remover' ? 'sem telha entre os andares' : 'telha em todos os andares'); if (co) f.push(verbo === 'remover' ? 'sem colunas aparentes' : 'colunas sustentando cada andar'); return junta(l.map(Art)) + ': ' + junta(f) + '.' + (l.every((q) => q.andares < 2) ? ' Com 1 andar só aparece o telhado; acrescente andares para ver o resto.' : ''); }
       // andares
-      if (nA && !ordAndar && (verbo !== 'mover')) { p = alvo(t, (q) => q.tipo === 'casa') || casas[0]; if (!p) pergunta('Ainda não há uma construção para mexer nos andares. Diga, por exemplo, "construa uma casa de 2 andares".'); const a0 = p.andares, n = num(nA[1]) || 1; let x; if (verbo === 'remover' || verbo === 'diminuir') x = somaAndares(p, -n); else if (verbo === 'trocar' || /\b(fique|ficar|total|deixe|ter|tenha|para) /.test(t) && !/\bmais\b/.test(t) || (/\bcom /.test(t) && !/\bmais\b/.test(t))) { if (n === p.andares) return Art(p) + ' já tem ' + pl(n, 'andar', 'andares') + '.'; x = somaAndares(p, n - p.andares); } else x = somaAndares(p, n); foco = p.id; return Art(p) + ' foi de ' + a0 + ' para ' + pl(p.andares, 'andar', 'andares') + '.' + (x || ''); }
+      if (nA && !ordAndar && (verbo !== 'mover') && !(obra && verbo === 'adicionar')) { p = alvo(t, (q) => q.tipo === 'casa') || casas[0]; if (!p) pergunta('Ainda não há uma construção para mexer nos andares. Diga, por exemplo, "construa uma casa de 2 andares".'); const a0 = p.andares, n = num(nA[1]) || 1; let x; if (verbo === 'remover' || verbo === 'diminuir') x = somaAndares(p, -n); else if (verbo === 'trocar' || /\b(fique|ficar|total|deixe|ter|tenha|para) /.test(t) && !/\bmais\b/.test(t) || (/\bcom /.test(t) && !/\bmais\b/.test(t))) { if (n === p.andares) return Art(p) + ' já tem ' + pl(n, 'andar', 'andares') + '.'; x = somaAndares(p, n - p.andares); } else x = somaAndares(p, n); foco = p.id; return Art(p) + ' foi de ' + a0 + ' para ' + pl(p.andares, 'andar', 'andares') + '.' + (x || ''); }
       // cômodos
-      if (comodo && casas.length && !(kind === 'piscina') && ['adicionar', 'remover', 'trocar'].includes(verbo) && !(kind === 'casa' && verbo === 'adicionar' && /\b(outr[ao]|nov[ao])\b/.test(t)) && !new RegExp('\\b(na|no|da|do|dentro)\\s+(?:' + COMODO[comodo] + ')').test(t)) {
+      if (comodo && casas.length && !obra && !(kind === 'piscina') && ['adicionar', 'remover', 'trocar'].includes(verbo) && !(kind === 'casa' && verbo === 'adicionar' && /\b(outr[ao]|nov[ao])\b/.test(t)) && !new RegExp('\\b(na|no|da|do|dentro)\\s+(?:' + COMODO[comodo] + ')').test(t)) {
         p = alvo(t, (q) => q.tipo === 'casa') || casas[0]; const n = p.andares, gr = p.w >= 22 ? 3 : p.w >= 12 ? 2 : 1, padrao = [['sala', 'cozinha', 'jantar', 'escritorio'], ['quarto', 'banheiro', 'quarto', 'closet'], ['biblioteca', 'quarto', 'spa', 'jogos'], ['academia', 'jogos', 'bar', 'quarto'], ['quarto', 'varanda', 'escritorio', 'banheiro']]; if (!p.comodos) p.comodos = Array.from({ length: n }, (_, i) => padrao[i % 5].slice(0, gr)); const max = Math.max(1, Math.floor((p.w - 1) / 5)), nomeC = (G.COMODOS && G.COMODOS[comodo]) || { salaTrono: 'sala do trono', quartoInfantil: 'quarto infantil', jogos: 'sala de jogos', jantar: 'sala de jantar', escritorio: 'escritório', recepcao: 'recepção', laboratorio: 'laboratório' }[comodo] || comodo, k = ordAndar ? ORD[ordAndar[1] || ordAndar[2]] : null, an = (i) => (i ? i + 1 + 'º andar' : 'térreo');
         if (k != null && k >= n) pergunta(Art(p) + ' tem ' + pl(n, 'andar', 'andares') + '. Quer que eu acrescente mais ' + (k + 1 - n) + ' primeiro?'); foco = p.id;
-        if (verbo === 'remover') { const i = p.comodos.findIndex((c, j) => (k == null || j === k) && c.includes(comodo)); if (i < 0) pergunta('Não há ' + nomeC + ' n' + art(p) + '. Os cômodos são: ' + p.comodos.map((c, j) => an(j) + ': ' + c.join(', ')).join('; ') + '.'); if (p.comodos[i].length < 2) pergunta('É o único cômodo do ' + an(i) + '. Diga por qual trocar.'); p.comodos[i].splice(p.comodos[i].indexOf(comodo), 1); return 'Tirei ' + nomeC + ' do ' + an(i) + '; os vizinhos ocuparam o espaço.'; }
-        let i = k; if (i == null) { i = 0; for (let j = 1; j < n; j++) if (p.comodos[j].length < p.comodos[i].length) i = j; } if (p.comodos[i].length >= max) pergunta('O ' + an(i) + ' já tem ' + p.comodos[i].length + ' cômodos (' + p.comodos[i].join(', ') + '). Posso trocar um deles, alargar ' + art(p) + ' ou acrescentar um andar.'); p.comodos[i].push(comodo); return 'Coloquei ' + nomeC + ' no ' + an(i) + ' d' + art(p) + '. Os outros andares não mudaram.';
+        if (verbo === 'remover') { const i = p.comodos.findIndex((c, j) => (k == null || j === k) && c.includes(comodo)); if (i < 0) pergunta('Não há ' + nomeC + ' n' + art(p) + '. Os cômodos são: ' + p.comodos.map((c, j) => an(j) + ': ' + c.join(', ')).join('; ') + '.'); if (p.comodos[i].length < 2) pergunta('É o único cômodo do ' + an(i) + '. Diga por qual trocar.'); p.comodos[i].splice(p.comodos[i].indexOf(comodo), 1); return 'Tirei ' + nomeC + ' do ' + an(i) + '; os vizinhos ocuparam o espaço.' + dentroS(p); }
+        let i = k; if (i == null) { i = 0; for (let j = 1; j < n; j++) if (p.comodos[j].length < p.comodos[i].length) i = j; } if (p.comodos[i].length >= max) pergunta('O ' + an(i) + ' já tem ' + p.comodos[i].length + ' cômodos (' + p.comodos[i].join(', ') + '). Posso trocar um deles, alargar ' + art(p) + ' ou acrescentar um andar.'); p.comodos[i].push(comodo); return 'Coloquei ' + nomeC + ' no ' + an(i) + ' d' + art(p) + '. Os outros andares não mudaram.' + dentroS(p);
       }
       if (verbo === 'redecorar') { p = alvo(t) || casas[0] || partes('jardim')[0]; if (!p) pergunta('Diga o que redecorar.'); p.semente = (p.semente || p.id) + '+'; foco = p.id; return 'Refiz a decoração d' + art(p) + '; a estrutura é a mesma.'; }
       // telhado
@@ -13224,7 +13929,7 @@ const GQ={};
         if (/\b(moveis|mobilia)\b/.test(t)) { p = alvo(t) || casas[0]; if (!p) pergunta('Tirar os móveis de onde?'); p.mobilia = false; return 'Tirei os móveis d' + art(p) + '.'; } if (/\b(arvores?|plantas?|mato)\b/.test(t)) { const l = partes('montanha').concat(partes('jardim')); if (!l.length) pergunta('Não há plantas para tirar.'); for (const q of l) if (q.tipo === 'montanha') q.verde = 0; else (q.sem = q.sem || []).push('planta', 'arvore'); return 'Tirei as plantas soltas.'; }
         const a = mobiPorNome(t.replace(V.remover, ' ').replace(/^\w*\b/, ' ')), g = a && a.c && P.parts.find((q) => (q.tipo === 'mobi' && q.mobi === a.c) || (q.tipo === 'mobis' && q.itens.some((i) => i[0] === a.c))); if (g) { P.parts.splice(P.parts.indexOf(g), 1); return 'Tirei ' + E.nome(g) + '.'; } pergunta('Não achei isso no projeto. As peças são: ' + junta(P.parts.map(E.nome)) + '.');
       }
-      if (verbo === 'mover') { p = alvo(t) || de(foco); if (!p) pergunta('Mover o quê? As peças são: ' + junta(P.parts.map(E.nome)) + '.'); const L = [['atras', /\b(tras|fundo|cima)\b/], ['frente', /\bfrente\b/], ['direita', /\bdireita\b/], ['esquerda', /\besquerda\b/]].find(([, r]) => r.test(t)), q = new RegExp('\\b' + RN + '\\b').exec(t), n = num(q && q[1]) || 4; if (!L) pergunta('Para que lado? Diga, por exemplo, "mova ' + art(p) + ' 4 casas para a direita".'); const d = { atras: [0, -n], frente: [0, n], direita: [n, 0], esquerda: [-n, 0] }[L[0]]; if (p.tipo === 'mobis') p.itens.forEach((i) => { i[1] += d[0]; i[2] += d[1]; }); else andaPeca(p, ...d); chocou(p); foco = p.id; return 'Movi ' + art(p) + ' ' + pl(n, 'casa', 'casas') + ' para ' + { atras: 'trás', frente: 'a frente', direita: 'a direita', esquerda: 'a esquerda' }[L[0]] + '.'; }
+      if (verbo === 'mover') { p = alvo(t.replace(new RegExp('\\b' + RN + ' casas?\\b', 'g'), ' ')) || de(foco); if (!p) pergunta('Mover o quê? As peças são: ' + junta(P.parts.map(E.nome)) + '.'); const L = [['atras', /\b(tras|fundo|cima)\b/], ['frente', /\bfrente\b/], ['direita', /\bdireita\b/], ['esquerda', /\besquerda\b/]].find(([, r]) => r.test(t)), q = new RegExp('\\b' + RN + '\\b').exec(t), n = num(q && q[1]) || 4; if (!L) pergunta('Para que lado? Diga, por exemplo, "mova ' + art(p) + ' 4 casas para a direita".'); const d = { atras: [0, -n], frente: [0, n], direita: [n, 0], esquerda: [-n, 0] }[L[0]]; if (p.tipo === 'mobis') p.itens.forEach((i) => { i[1] += d[0]; i[2] += d[1]; }); else andaPeca(p, ...d); chocou(p); foco = p.id; return 'Movi ' + art(p) + ' ' + pl(n, 'casa', 'casas') + ' para ' + { atras: 'trás', frente: 'a frente', direita: 'a direita', esquerda: 'a esquerda' }[L[0]] + '.'; }
       if (verbo === 'aumentar' || verbo === 'diminuir') { p = alvo(t) || de(foco); if (!p) pergunta('O que devo ' + (verbo === 'aumentar' ? 'aumentar' : 'diminuir') + '? As peças são: ' + junta(P.parts.map(E.nome)) + '.'); const r = tamanho(p, t, verbo === 'aumentar' ? 1 : -1); foco = p.id; return Art(p) + ': ' + r + '.'; }
       if (verbo === 'trocar') {
         const por = /\b(?:tro[cq]u?\w*|substitu\w*|mud\w*)\s+(.+?)\s+(?:por|para|pel[oa]s?)\s+(.+)$/.exec(t); p = alvo(por ? por[1] : t);
@@ -13238,6 +13943,19 @@ const GQ={};
       // adicionar
       const base = (() => { const s = obj && obj[1].test(direto) ? t.replace(obj[1], ' ') : t; return alvo(s, (q) => q.tipo !== 'gramado') || casas[0] || null; })();
       if (kind === 'montanha') { const m = partes('montanha').find((q) => q.plato); if (m && /\b(mais alta|altura)/.test(t)) return ordem(t, 'aumentar'); if (lado === 'cima' || /\bembaixo|\bsob\b/.test(t)) pergunta('Para pôr tudo em cima de uma montanha preciso refazer o terreno. Diga "novo projeto: ' + (casas[0] ? E.nome(casas[0]).toLowerCase() : 'casa') + ' sobre uma montanha", ou peça a montanha atrás, ao lado ou na frente.'); const serra = partes('montanha').find((q) => q.plato); if (serra && (lado || 'atras') === 'atras') { if (serra.plato.y - serra.y < 5) pergunta('A construção já encosta no fundo do quarto (limite de 64), então não há onde subir uma serra atrás. Com menos andares eu consigo.'); const f = serra.fundo == null ? 4 : serra.fundo; serra.fundo = lim(f + (/\b(alt|enorme|gigant|imens)/.test(t) ? 10 : 6), 0, 18); foco = serra.id; return 'A construção já fica numa montanha, então ergui a serra atrás dela: ' + (serra.fundo - f) + ' níveis a mais.'; } const q = novaMontanha(P, base && base.tipo !== 'montanha' ? base : casas[0] || null, t, lado); foco = q.id; return 'Fiz uma montanha de ' + { neve: 'neve', vulcao: 'rocha vulcânica', deserto: 'deserto', verde: 'mata', rocha: 'rocha' }[q.material] + ' ' + ({ atras: 'atrás', frente: 'na frente', direita: 'à direita', esquerda: 'à esquerda' }[lado] || 'atrás') + (base && base.tipo !== 'montanha' ? ' d' + art(base) : '') + ', com ' + q.w + ' × ' + q.d + ' de base e altura ' + q.altura + '.'; }
+      if (obra) {
+        const n = lim(num((new RegExp('\\b' + RN + ' (?:[a-z]+ )?(?=' + obra.palavras.source.replace(/^\\b|\\b$/g, '') + ')').exec(t) || [])[1]) || 1, 1, 8), med = /(\d{1,2}) ?(?:x|por) ?(\d{1,2})/.exec(t), gr = /\b(grande|enorme|ampl|gigant)/.test(t) ? 1.4 : /\b(pequen)/.test(t) ? 0.7 : 1, ld = ['atras', 'frente', 'direita', 'esquerda'].includes(lado) ? lado : null, feitas = [];
+        for (let i = 0; i < n; i++) {
+          const q = { tipo: kind, nome: obra.nome, genero: obra.genero, w: lim(med ? Number(med[1]) : par(obra.tam[0] * gr), obra.min[0], 64), d: lim(med ? Number(med[2]) : kind === 'rua' ? obra.tam[1] : par(obra.tam[1] * gr), obra.min[1], 64) }; if (obra.tam[0] % 2 && !med && gr === 1) q.w = obra.tam[0]; if (obra.tam[1] % 2 && !med && gr === 1) q.d = obra.tam[1];
+          if (cor) q.cor = cor; if (nA) q.andares = lim(num(nA[1]) || 1, 1, 8); if (E.ESTATUAS[Object.keys(E.ESTATUAS).find((k) => new RegExp('\\b' + k).test(t))]) q.estatua = Object.keys(E.ESTATUAS).find((k) => new RegExp('\\b' + k).test(t)); else if (kind === 'estatua' && n > 1) q.estatua = Object.keys(E.ESTATUAS)[i % 11];
+          let l = null;
+          if (kind === 'rua') { q.w = P.width; l = acha(P, q.w, q.d, base, ld, { folga: 0 }); if (!l && (ld === 'direita' || ld === 'esquerda')) { const s = q.w; q.w = q.d; q.d = P.depth; l = acha(P, q.w, q.d, base, ld, { folga: 0 }) || (abrir(P, ld, 8) ? acha(P, q.w, q.d, base, ld, { folga: 0 }) : null); if (!l) { q.d = q.w; q.w = s; } } if (!l && abrir(P, ld === 'atras' ? 'atras' : 'frente', 8)) l = { x: 0, y: ld === 'atras' ? 0 : P.depth - 8 }; while (!l && q.w > 16) { q.w = par(q.w - 4); l = acha(P, q.w, q.d, base, ld, { folga: 0 }); } }
+          else for (let k = 0; k < 14 && !l; k++) { l = acha(P, q.w, q.d, base, ld, { folga: 1 }) || acha(P, q.w, q.d, base, ld, { folga: 0 }); if (l) break; if (!partes('relevo').some((r) => r.mapa) && !partes('montanha').some((r) => r.plato)) { const ops = ld ? [ld] : P.width <= P.depth ? ['direita', 'frente'] : ['frente', 'direita']; if (ops.some((x) => abrir(P, x, 8))) continue; } if (q.w - 2 >= obra.min[0]) q.w -= 2; else if (q.d - 2 >= obra.min[1]) q.d -= 2; else break; }
+          if (!l) { if (feitas.length) { notas.push('Só couberam ' + feitas.length + ' de ' + n + '.'); break; } pergunta('Não há espaço plano livre ' + (ld ? { atras: 'atrás', frente: 'na frente', direita: 'à direita', esquerda: 'à esquerda' }[ld] : 'no quarto') + ' para ' + (obra.genero === 'a' ? 'uma ' : 'um ') + obra.nome.toLowerCase() + ' (' + q.w + ' × ' + q.d + '). Posso pôr em outro lado, ou você pode reduzir algo antes.'); }
+          q.id = idNovo(P, kind); const iguais = partes(kind).length; if (iguais) q.nome += ' ' + (iguais + 1); q.x = l.x; q.y = l.y; P.parts.push(q); foco = q.id; feitas.push(q);
+        }
+        const q = feitas[0]; return 'Coloquei ' + (feitas.length > 1 ? feitas.length + ' × ' + obra.nome.toLowerCase() : (obra.genero === 'a' ? 'uma ' : 'um ') + obra.nome.toLowerCase() + ' de ' + q.w + ' × ' + q.d) + '.';
+      }
       if (kind === 'gramado') { if (partes('gramado').length) return 'O terreno já tem gramado.'; P.parts.push({ tipo: 'gramado', id: idNovo(P, 'gramado'), nome: 'Gramado', x: 0, y: 0, w: P.width, d: P.depth }); return 'Cobri de grama tudo o que estava descoberto.'; }
       if (['piscina', 'lago', 'jardim', 'casa'].includes(kind)) {
         const gr = /\b(grande|enorme|ampl)/.test(t) ? 1.6 : /\b(pequen)/.test(t) ? 0.6 : 1, med = /(\d{1,2}) ?(?:x|por) ?(\d{1,2})/.exec(t); let q;
@@ -13259,6 +13977,16 @@ const GQ={};
       get projeto() { return P && copia(P); }, get foco() { return foco; }, set foco(v) { foco = v; }, get podeVoltar() { return atras.length > 0; }, get podeRefazer() { return frente.length > 0; }, falas,
       carregar(novo, texto) { if (P) atras.push(P); frente.length = 0; P = copia(novo); foco = null; if (texto) falas.push({ de: 'cobra', texto }); return P; },
       editar(fn) { const q = copia(P); fn(q); const ok = E.conferirProjeto(q); atras.push(P); if (atras.length > 60) atras.shift(); frente.length = 0; P = ok; return copia(P); },
+      /* arrastar: anda dx,dy casas; se não couber, nada muda e diz por quê */
+      mover(id, dx, dy) {
+        const q0 = P && de(id); if (!q0 || (!dx && !dy)) return { ok: false, resposta: '' }; const antes = copia(P), f0 = foco, nome = art(q0), v0 = E.validar(P).erros.length, caixa = E.caixa(q0); if (q0.tipo !== 'mobis' || q0.itens.length) { dx = lim(dx, -caixa.x, P.width - caixa.w - caixa.x); dy = lim(dy, -caixa.y, P.depth - caixa.d - caixa.y); }
+        const n = Math.max(Math.abs(dx), Math.abs(dy)); let porque = 'Não há mais espaço para esse lado.', ant = '';
+        for (let k = n; k > 0; k--) {                           // do ponto onde soltou, volta em linha reta até a primeira posição livre
+          const x = Math.round((dx * k) / n), y = Math.round((dy * k) / n); if (x + ',' + y === ant) continue; ant = x + ',' + y; P = copia(antes); const p = de(id);
+          try { if (p.tipo === 'mobis') p.itens.forEach((i) => { i[1] += x; i[2] += y; if (i[3] != null && !p.pronto) i[3] = null; }); else andaPeca(p, x, y); if (p.tipo === 'mobi') delete p.z; if (p.tipo !== 'mobis' && p.tipo !== 'mobi' && SOLIDO(p)) chocou(p); const b = E.caixa(p), D = P.door; if (p.tipo !== 'mobis' && p.tipo !== 'rua' && SOLIDO(p) && D.x >= b.x && D.x < b.x + b.w && D.y >= b.y && D.y < b.y + b.d) pergunta('Aí ' + nome + ' taparia a entrada do quarto.'); E.conferirProjeto(P); const v = E.validar(P); if (v.erros.length > v0) pergunta('Não dá para soltar aí. ' + v.erros[v.erros.length - 1].texto); foco = id; lembra(id); atras.push(antes); if (atras.length > 60) atras.shift(); frente.length = 0; return { ok: true, resposta: 'Movi ' + nome + (k < n ? ' até o lugar livre mais próximo.' : '.') }; } catch (er) { if (k === n) porque = er instanceof Pergunta ? er.message : 'Aí não cabe: sai do quarto.'; }
+        }
+        P = antes; foco = f0; return { ok: false, resposta: porque };
+      },
       vazio() { P = null; foco = null; focos = []; frente.length = 0; },
       voltar() { let q = atras.pop(); while (q && !q.parts.length) q = atras.pop(); if (!q) return false; if (P) frente.push(P); P = q; return true; }, refazer() { if (!frente.length) return false; atras.push(P); P = frente.pop(); return true; },
       /* põe um mobi escolhido na lista, perto da peça em foco */
@@ -13268,7 +13996,9 @@ const GQ={};
         if (/^(?:desfaz\w*|desfaca|volt[ae]r?|ctrl z|cancela isso)\b/.test(t) && t.length < 40) return api.voltar() ? fim(true, 'Desfeito. ' + P.parts.length + ' peças no projeto.', ['*']) : fim(false, 'Não há nada para desfazer.'); if (/^refaz(?:er)?$|^refaca$/.test(t)) return api.refazer() ? fim(true, 'Refeito.', ['*']) : fim(false, 'Não há nada para refazer.');
         if (P && (/\b(o que (?:tem|ha)|quantos mobis|resum|quais pecas|descrev|esta (?:ok|certo|valido)|algum erro|confir[ae])/.test(t))) return fim(true, resumo()); if (/^(?:ajuda|help|o que voce (?:faz|sabe|pode)|como (?:funciona|uso))/.test(t)) return fim(true, P ? 'Mexo em andares, cômodos, estilo, cores, telhado, tamanho e posição de cada peça, e coloco qualquer mobi do catálogo. Agora você pode dizer ' + exemplos() + '. "Desfazer" volta um passo.' : 'Descreva a construção, por exemplo "mansão de luxo sobre uma montanha com piscina e jardim". Depois é só ir pedindo mudanças.');
         if (/^(?:oi|ola|opa|e ai|eai|bom dia|boa (?:tarde|noite)|tudo bem|obrigad[oa]|valeu|legal|ficou (?:bom|otimo|lindo)|perfeito|show|ok)\b/.test(t) && t.split(' ').length < 6) return fim(true, P ? 'Seu projeto tem ' + junta(P.parts.filter((x) => x.tipo !== 'gramado').slice(0, 4).map(E.nome)) + '. O próximo passo pode ser ' + exemplos() + '.' : 'Olá. Diga o que construir, por exemplo "castelo medieval de 3 andares com lago".');
-        if (ehNovo(t)) { let q = null; try { q = projetar(String(texto).replace(/^.*?(?:novo projeto|do zero|projeto novo)[:, -]*/i, '') || texto); } catch (er) { return fim(false, er.message); } if (!q) return fim(false, 'Diga o que construir: uma casa, castelo, hotel, montanha, piscina, lago ou jardim. Ex.: "chalé rústico de 2 andares com lago".'); q = E.conferirProjeto(q); if (P) atras.push(P); frente.length = 0; P = q; const c = partes('casa')[0]; focos = P.parts.filter((x) => x.tipo !== 'gramado').map((x) => x.id); foco = c ? c.id : P.parts[0].id; lembra(foco); return fim(true, 'Pronto. ' + resumo(), ['*']); }
+        if (ehNovo(t)) { let q = null; try { q = projetar(String(texto).replace(/^.*?(?:novo projeto|do zero|projeto novo)[:, -]*/i, '') || texto); } catch (er) { return fim(false, er.message); } const extras = obrasEm(t), cidade = /\b(cidade|bairro|vila|vilarejo|quarteirao|centro urbano|favela)\b/.test(t) && E.exemploCidade; if (cidade) { q = E.exemploCidade(temaDe(t)); q.title = String(texto).trim().slice(0, 90); } else if (!q && extras.length) q = { version: 2, title: String(texto).trim().slice(0, 90), theme: temaDe(t) || 'moderno', width: 32, depth: 24, door: { x: 16, y: 23, dir: 0 }, parts: [{ tipo: 'gramado', id: 'gramado', nome: 'Gramado', x: 0, y: 0, w: 32, d: 24 }] }; if (!q) return fim(false, 'Diga o que construir: uma casa, cidade, rua, praça, castelo, hotel, montanha, piscina, lago ou jardim. Ex.: "chalé rústico de 2 andares com lago".'); q = E.conferirProjeto(q); if (P) atras.push(P); frente.length = 0; P = q; const c = partes('casa')[0]; focos = P.parts.filter((x) => x.tipo !== 'gramado').map((x) => x.id); foco = c ? c.id : P.parts[0].id; lembra(foco); const naoCoube = []; notas = [];
+          if (/\b(cidade|bairro|vila|vilarejo|quarteirao)\b/.test(t) || extras.length) for (const k of extras) { if (partes(k).length) continue; const s = copia(P); try { ordem('coloque uma ' + norm(E.OBRAS[k].nome) + (k === 'estatua' ? ' ' + (Object.keys(E.ESTATUAS).find((x) => new RegExp('\\b' + x).test(t)) || '') : ''), 'adicionar'); E.conferirProjeto(P); } catch (er) { P = s; naoCoube.push(E.OBRAS[k].nome.toLowerCase()); } } if (c) foco = c.id;
+          return fim(true, 'Pronto. ' + resumo() + (naoCoube.length ? ' Não coube: ' + junta(naoCoube) + '.' : ''), ['*']); }
         const antes = copia(P), f0 = foco, feitos = [], naoDeu = []; notas = []; let v = null; const m0 = assinaturas(antes);
         for (const o of separa(t)) { const salvo = copia(P), fo = foco; v = verboDe(o, v); try { const r = ordem(o, v); E.conferirProjeto(P); lembra(foco); feitos.push(r); } catch (er) { P = salvo; foco = fo; naoDeu.push(er instanceof Pergunta ? er.message : 'Não consegui: ' + er.message); } }
         if (!feitos.length) { P = antes; foco = f0; return fim(false, naoDeu.join(' ')); }
@@ -13305,8 +14035,8 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
 .topo{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--linha);background:var(--painel);flex:none;flex-wrap:wrap}
 .marca{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--verde);margin-right:4px}.marca svg{width:22px;height:18px}
 .nome{min-width:0;flex:1 1 160px}.nome b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nome span{display:block;color:var(--suave);font-size:12.5px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.meio{display:flex;flex:1;min-height:0}.visor{position:relative;flex:1;min-width:0;background:var(--visor)}.visor canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}.visor canvas.puxa{cursor:grabbing}
-.barra{position:absolute;left:10px;bottom:10px;display:flex;gap:5px;flex-wrap:wrap;max-width:calc(100% - 20px)}.barra button{background:#101912e6}.barra button[aria-pressed=false]{color:var(--suave)}.barra button[aria-pressed=true]{border-color:var(--forte)}
+.meio{display:flex;flex:1;min-height:0}.visor{position:relative;flex:1;min-width:0;background:var(--visor)}.visor canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}.visor canvas.puxa{cursor:grabbing}.visor canvas.leva{cursor:move}
+.barra{position:absolute;left:10px;bottom:10px;display:flex;gap:5px;max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none}.barra button{flex:none}.barra button{background:#101912e6}.barra button[aria-pressed=false]{color:var(--suave)}.barra button[aria-pressed=true]{border-color:var(--forte)}
 .legenda{position:absolute;left:12px;top:10px;font-size:12.5px;color:#c9d8ca;pointer-events:none;max-width:70%}.alvo{position:absolute;right:10px;top:10px;display:flex;align-items:center;gap:8px;background:#101912f0;border:1px solid var(--forte);border-radius:8px;padding:4px 4px 4px 10px;max-width:min(340px,80%)}.alvo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vazio{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;color:var(--suave);pointer-events:none}.vazio h2{font-size:19px;color:var(--texto);margin-bottom:4px;font-weight:650}
 .lado{width:372px;flex:none;display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--linha);background:var(--painel)}
@@ -13321,7 +14051,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
 .contas{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-variant-numeric:tabular-nums}.contas dd{margin:0;text-align:right}.contas dt{color:var(--suave)}.ca dl{margin:0}
 .ca details>summary{cursor:pointer;color:var(--suave);padding:4px 0}.ca pre{margin:0;max-height:150px;overflow:auto;background:var(--campo);border:1px solid var(--linha);border-radius:7px;padding:8px;font:11px/1.25 ui-monospace,Menlo,monospace}
 .mais{position:relative}.mais>div{position:absolute;right:0;top:calc(100% + 4px);z-index:5;background:#17241b;border:1px solid var(--forte);border-radius:9px;padding:5px;display:flex;flex-direction:column;min-width:210px;box-shadow:0 10px 30px #0009}.mais>div button{border:0;background:none;text-align:left}.mais>div button:hover{background:#22362a}
-.recado{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);background:#101912;border:1px solid var(--forte);border-radius:8px;padding:8px 14px;max-width:88%;box-shadow:0 8px 24px #0008}.recado.ruim{border-color:#8d4d42}
+.recado{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);background:#101912;border:1px solid var(--forte);border-radius:8px;padding:8px 14px;width:max-content;max-width:88%;z-index:2;box-shadow:0 8px 24px #0008}.recado.ruim{border-color:#8d4d42}
 @container ca (max-width:760px){.meio{flex-direction:column}.visor{flex:1 1 46%;min-height:200px}.lado{width:auto;flex:1 1 54%;border-left:0;border-top:1px solid var(--linha)}.abas{overflow-x:auto}.topo{padding:6px 8px;gap:6px}.marca{font-size:0;gap:0}.legenda{top:auto;bottom:54px;max-width:94%}.nome{order:9;flex-basis:100%}}
 @media (prefers-reduced-motion:no-preference){.ca button{transition:border-color .12s,background-color .12s}}
 `;
@@ -13330,17 +14060,17 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
   const bt = (a, k, rot, ex) => '<button type="button" class="so" data-a="' + a + '" aria-label="' + rot + '" title="' + rot + '"' + (ex || '') + '>' + icone(k) + '</button>';
   const HTML = (h) => `<div class="ca"><header class="topo"><div class="marca"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14h9a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"/><path d="M16 2h3v2"/></svg>Cobra Architect</div>
 <div class="nome"><b data-r="titulo"></b><span data-r="resumo"></span></div>${bt('voltar', 'volta', 'Desfazer')}${bt('refazer', 'refaz', 'Refazer')}<button type="button" data-a="importar">Importar</button><button type="button" data-a="exportar">Exportar</button>${h ? '<button type="button" class="vai" data-a="usar">Usar na aba Colar</button>' : ''}
-<div class="mais">${bt('menu', 'pontos', 'Mais opções', ' aria-expanded="false"')}<div data-r="menu" hidden><button type="button" data-a="novo">Começar outro projeto</button><button type="button" data-a="exemplo">Abrir a mansão na montanha</button>${h ? '<button type="button" data-a="da-copia">Abrir a cópia da aba Colar</button>' : ''}<button type="button" data-a="foto">Salvar imagem do visor</button><button type="button" data-a="so-projeto">Exportar só o projeto, para a IA</button><button type="button" data-a="gerador">Gerador local de quartos</button><button type="button" data-a="classico">Editor clássico</button></div></div>${bt('fechar', 'fecha', 'Fechar')}<input type="file" accept=".json,.txt,application/json" data-r="arquivo" hidden></header>
+<div class="mais">${bt('menu', 'pontos', 'Mais opções', ' aria-expanded="false"')}<div data-r="menu" hidden><button type="button" data-a="novo">Começar outro projeto</button><button type="button" data-a="exemplo">Abrir a mansão na montanha</button><button type="button" data-a="cidade">Abrir a cidade</button>${h ? '<button type="button" data-a="da-copia">Abrir a cópia da aba Colar</button>' : ''}<button type="button" data-a="foto">Salvar imagem do visor</button><button type="button" data-a="so-projeto">Exportar só o projeto, para a IA</button><button type="button" data-a="gerador">Gerador local de quartos</button><button type="button" data-a="classico">Editor clássico</button></div></div>${bt('fechar', 'fecha', 'Fechar')}<input type="file" accept=".json,.txt,application/json" data-r="arquivo" hidden></header>
 <div class="meio"><section class="visor" aria-label="Visor do projeto"><canvas tabindex="0" aria-label="Projeto em vista isométrica. Arraste para mover, use a roda para aproximar e clique numa peça para falar dela."></canvas><div class="legenda" data-r="legenda"></div><div class="alvo" data-r="alvo" hidden><span></span>${bt('solta', 'fecha', 'Parar de falar desta peça')}</div><div class="vazio" data-r="vazio"><h2>Descreva o que você quer construir</h2><p>Escreva ao lado, ou importe um projeto feito pelo ChatGPT ou Claude.</p></div><div class="recado" role="status" data-r="recado" hidden></div>
-<div class="barra">${bt('menos', 'menos', 'Afastar')}${bt('mais', 'mais', 'Aproximar')}${bt('cabe', 'cabe', 'Ver tudo')}${bt('gira', 'gira', 'Girar a vista')}<button type="button" data-a="telhado" aria-pressed="true">Telhados</button><button type="button" data-a="plantas" aria-pressed="true">Plantas</button>${h ? '<button type="button" data-a="fotos" aria-pressed="true">Imagens do jogo</button>' : ''}</div></section>
+<div class="barra">${bt('menos', 'menos', 'Afastar')}${bt('mais', 'mais', 'Aproximar')}${bt('cabe', 'cabe', 'Ver tudo')}${bt('gira', 'gira', 'Girar a vista')}<button type="button" data-a="mover" aria-pressed="true" title="Arraste uma construção para mudar de lugar. Desligado, o mouse só anda pela vista.">Mover</button><button type="button" data-a="telhado" aria-pressed="true">Telhados</button><button type="button" data-a="plantas" aria-pressed="true">Plantas</button>${h ? '<button type="button" data-a="fotos" aria-pressed="true">Imagens do jogo</button>' : ''}</div></section>
 <aside class="lado"><div class="abas" role="tablist">${[['conversa', 'Conversa'], ['pecas', 'Peças'], ['ia', 'IA'], ['mobis', 'Mobis'], ['montar', 'Montar']].map(([k, n]) => '<button type="button" role="tab" data-aba="' + k + '" aria-selected="false">' + n + '</button>').join('')}</div>
 <section class="folha" data-f="conversa" role="tabpanel"><ul class="falas" data-r="falas" aria-live="polite"></ul><div class="dicas" data-r="dicas"></div></section>
-<section class="folha" data-f="pecas" role="tabpanel" hidden><p class="suave">O projeto é feito destas peças. Escolha uma e peça a mudança na conversa.</p><ul class="pecas" data-r="pecas"></ul></section>
+<section class="folha" data-f="pecas" role="tabpanel" hidden><p class="suave">O projeto é feito destas peças. Escolha uma e peça a mudança na conversa.</p><ul class="pecas" data-r="pecas"></ul><h3>Acrescentar</h3><p class="suave">Toque para pôr no lugar livre mais próximo.</p><div class="dicas" data-r="obras"></div></section>
 <section class="folha" data-f="ia" role="tabpanel" hidden><div class="passo"><h3>1. Conte o que você quer</h3><textarea rows="3" data-r="pedido" aria-label="Pedido para a IA" placeholder="Mansão de luxo numa montanha, com piscina e três andares"></textarea><label class="linha suave"><input type="checkbox" data-r="junto"> Mandar o projeto atual para a IA modificar</label></div><div class="passo"><h3>2. Leve para o ChatGPT ou Claude</h3><p class="suave" data-r="quantos"></p><div class="linha"><button type="button" class="vai" data-a="copiar-ia">Copiar instruções</button><button type="button" data-a="baixar-ia">Baixar .txt</button><button type="button" data-a="catalogo">Baixar catálogo</button></div></div><div class="passo"><h3>3. Cole a resposta</h3><textarea rows="6" data-r="json" aria-label="Resposta da IA em JSON" placeholder="Cole aqui o JSON que a IA devolveu"></textarea><p class="ruim" data-r="erro-ia" role="alert" hidden></p><div class="linha"><button type="button" class="vai" data-a="importar-ia">Conferir e abrir</button><button type="button" data-a="importar">Abrir arquivo</button></div></div></section>
 <section class="folha" data-f="mobis" role="tabpanel" hidden><input type="search" data-r="busca" aria-label="Procurar mobi" placeholder="Nome, código ou número do mobi"><p class="suave" data-r="achados"></p><ul class="mobis" data-r="mobis"></ul></section>
 <section class="folha" data-f="montar" role="tabpanel" hidden><div data-r="conferir" class="passo"></div><div data-r="custos" class="passo"></div><div class="passo" data-r="acoes"></div><details><summary>Código do floor</summary><pre data-r="floor"></pre><button type="button" data-a="copiar-floor">Copiar código do floor</button></details><details><summary>Lista de mobis</summary><ul class="pecas" data-r="lista"></ul></details></section>
 <form class="dizer" data-r="dizer"><textarea aria-label="Diga o que construir ou mudar" data-r="texto"></textarea><button class="vai" type="submit">Enviar</button></form></aside></div></div>`;
-  const INICIO = ['Mansão de luxo sobre uma montanha com piscina e jardim', 'Castelo medieval de 3 andares com lago', 'Chalé rústico com uma montanha de neve atrás', 'Hotel moderno de 4 andares com piscina grande'];
+  const INICIO = ['Mansão de luxo sobre uma montanha com piscina e jardim', 'Cidade com ruas, praça, igreja e lojas', 'Castelo medieval de 3 andares com lago', 'Chalé rústico com uma montanha de neve atrás', 'Hotel moderno de 4 andares com piscina grande'];
 
   G.abrirEstudio = function (raiz, op) {
     op = op || {}; const H = op.hotel || null, doc = raiz.ownerDocument || document, win = doc.defaultView || globalThis, st = doc.createElement('style'); st.textContent = CSS + (op.css || ''); raiz.append(st); const caixa = doc.createElement('div'); caixa.style.cssText = 'height:100%'; caixa.innerHTML = HTML(!!H); raiz.append(caixa);
@@ -13365,22 +14095,27 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     }
     function pede() { if (!quadro && vivo) quadro = win.requestAnimationFrame ? win.requestAnimationFrame(pinta) : setTimeout(pinta, 16); }
     const zoom = (f, x, y) => { if (!vista) return; const a = esc || vista.escala, b = Math.max(vista.cabe * 0.6, Math.min(3, a * f)), cx = (x == null ? 0 : x - tela.clientWidth / 2), cy = (y == null ? 0 : y - tela.clientHeight / 2); dx = cx - ((cx - dx) * b) / a; dy = cy - ((cy - dy) * b) / a; esc = b; pede(); };
+    // arrastar uma construção com o mouse (ou o dedo): a peça acompanha o ponteiro, casa por casa, e só muda o projeto ao soltar
+    const FIXA = ['montanha', 'relevo', 'gramado']; let pega = null, moverLig = true;
+    const casasDe = (px, py) => { const a = px / (32 * vista.escala), b = py / (16 * vista.escala); let x = Math.round((a + b) / 2), y = Math.round((b - a) / 2); for (let i = 0; i < giro; i++) [x, y] = [y, -x]; return [x, y]; };
+    const arrasta = (dx1, dy1) => { pega.d = [dx1, dy1]; const id = pega.id, m = { ...M, itens: pega.base.map((i) => (i.parte === id ? { ...i, x: i.x + dx1, y: i.y + dy1 } : i)) }; const g = M; M = m; arrumaVista(); M = g; pede(); };
+    const soltaPeca = (vale) => { const g = pega; pega = null; tela.classList.remove('leva'); if (!g || !g.d) return; if (vale && (g.d[0] || g.d[1])) { const r = C.mover(g.id, ...g.d); if (!r.ok && r.resposta) recado(r.resposta, true); else if (r.ok) recado(r.resposta + ' Desfazer volta.'); } tudo(true); };
     const cabe = () => { esc = dx = dy = 0; pede(); }, dedos = new Map(); let andou = 0, abre0 = 0;
-    tela.addEventListener('pointerdown', (e) => { dedos.set(e.pointerId, [e.clientX, e.clientY]); andou = 0; abre0 = 0; try { tela.setPointerCapture(e.pointerId); } catch (_) { /* toque já solto */ } tela.classList.add('puxa'); });
-    tela.addEventListener('pointermove', (e) => { const a = dedos.get(e.pointerId); if (!a) return; const p = [e.clientX, e.clientY]; dedos.set(e.pointerId, p); if (dedos.size === 2) { const [q, r] = [...dedos.values()], d = Math.hypot(q[0] - r[0], q[1] - r[1]), b = tela.getBoundingClientRect(); if (abre0) zoom(d / abre0, (q[0] + r[0]) / 2 - b.left, (q[1] + r[1]) / 2 - b.top); abre0 = d; andou = 99; return; } dx += p[0] - a[0]; dy += p[1] - a[1]; andou += Math.abs(p[0] - a[0]) + Math.abs(p[1] - a[1]); if (!esc && vista) esc = vista.escala; pede(); });
-    const solta = (e) => { if (!dedos.delete(e.pointerId)) return; tela.classList.remove('puxa'); if (e.type === 'pointerup' && andou < 5 && V && vista) { const b = tela.getBoundingClientRect(), i = G.previa.pega(V, vista, e.clientX - b.left, e.clientY - b.top); if (i && i.parte) { foca(i.parte, G.mobi(i.c) && G.mobi(i.c).n); } } }; tela.addEventListener('pointerup', solta); tela.addEventListener('pointercancel', solta);
+    tela.addEventListener('pointerdown', (e) => { dedos.set(e.pointerId, [e.clientX, e.clientY]); andou = 0; abre0 = 0; try { tela.setPointerCapture(e.pointerId); } catch (_) { /* toque já solto */ } if (pega) soltaPeca(false); if (moverLig && dedos.size === 1 && e.button === 0 && !e.shiftKey && V && vista && C.projeto) { const b = tela.getBoundingClientRect(), i = G.previa.pega(V, vista, e.clientX - b.left, e.clientY - b.top), p = i && i.parte && peca(i.parte); if (p && !FIXA.includes(p.tipo) && !p.pronto && (e.pointerType === 'mouse' || visto === p.id)) pega = { id: p.id, x: e.clientX, y: e.clientY, base: M.itens, d: null }; } tela.classList.add('puxa'); });
+    tela.addEventListener('pointermove', (e) => { const a = dedos.get(e.pointerId); if (!a) return; const p = [e.clientX, e.clientY]; dedos.set(e.pointerId, p); if (pega && dedos.size === 1) { andou += Math.abs(p[0] - a[0]) + Math.abs(p[1] - a[1]); if (andou < 5) return; const d = casasDe(p[0] - pega.x, p[1] - pega.y); if (!pega.d) { if (!esc) esc = vista.escala; foca(pega.id); tela.classList.add('leva'); } if (!pega.d || d[0] !== pega.d[0] || d[1] !== pega.d[1]) arrasta(d[0], d[1]); return; } if (dedos.size === 2) { const [q, r] = [...dedos.values()], d = Math.hypot(q[0] - r[0], q[1] - r[1]), b = tela.getBoundingClientRect(); if (abre0) zoom(d / abre0, (q[0] + r[0]) / 2 - b.left, (q[1] + r[1]) / 2 - b.top); abre0 = d; andou = 99; return; } dx += p[0] - a[0]; dy += p[1] - a[1]; andou += Math.abs(p[0] - a[0]) + Math.abs(p[1] - a[1]); if (!esc && vista) esc = vista.escala; pede(); });
+    const solta = (e) => { if (!dedos.delete(e.pointerId)) return; tela.classList.remove('puxa'); if (pega) { const levou = !!pega.d; soltaPeca(e.type === 'pointerup'); if (levou) return; } if (e.type === 'pointerup' && andou < 5 && V && vista) { const b = tela.getBoundingClientRect(), i = G.previa.pega(V, vista, e.clientX - b.left, e.clientY - b.top); if (i && i.parte) { foca(i.parte, G.mobi(i.c) && G.mobi(i.c).n); } } }; tela.addEventListener('pointerup', solta); tela.addEventListener('pointercancel', solta);
     tela.addEventListener('wheel', (e) => { e.preventDefault(); const b = tela.getBoundingClientRect(); zoom(Math.exp(-Math.max(-80, Math.min(80, e.deltaY)) * 0.0035), e.clientX - b.left, e.clientY - b.top); }, { passive: false });
-    tela.addEventListener('keydown', (e) => { const t = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] }[e.key]; if (t) { dx += t[0]; dy += t[1]; if (!esc && vista) esc = vista.escala; e.preventDefault(); pede(); } else if (e.key === '+' || e.key === '=') zoom(1.25); else if (e.key === '-') zoom(0.8); else if (e.key === '0') cabe(); });
+    tela.addEventListener('keydown', (e) => { const t = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] }[e.key]; if (t && e.shiftKey && visto && C.projeto) { e.preventDefault(); const q = peca(visto); if (!q || FIXA.includes(q.tipo)) return; let v = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; for (let i = 0; i < giro; i++) v = [v[1], -v[0]]; const r = C.mover(visto, ...v); if (!r.ok) recado(r.resposta, true); tudo(true); return; } if (t) { dx += t[0]; dy += t[1]; if (!esc && vista) esc = vista.escala; e.preventDefault(); pede(); } else if (e.key === '+' || e.key === '=') zoom(1.25); else if (e.key === '-') zoom(0.8); else if (e.key === '0') cabe(); });
     const RO = win.ResizeObserver ? new win.ResizeObserver(pede) : null; if (RO) RO.observe(tela);
 
     // ---------- painéis
     const peca = (id) => { const P = C.projeto; return P && P.parts.find((p) => p.id === id); };
     function foca(id, mobi) { const p = peca(id); if (!p) return; C.foco = id; visto = id; R.alvo.hidden = false; R.alvo.firstElementChild.textContent = E.nome(p) + (mobi ? ', ' + mobi : ''); R.texto.placeholder = 'O que mudar: ' + E.nome(p) + '?'; if (aba === 'pecas') desenhaPecas(); }
     function soltaAlvo() { visto = null; R.alvo.hidden = true; R.texto.placeholder = C.projeto ? 'Ex.: adicione mais um andar' : 'Ex.: ' + INICIO[0].toLowerCase(); }
-    function dicas() { const P = C.projeto; if (!P) return INICIO; const c = P.parts.find((p) => p.tipo === 'casa'), m = P.parts.find((p) => p.tipo === 'montanha'), pi = P.parts.find((p) => p.tipo === 'piscina'), r = []; if (c && c.andares < 5) r.push('Adicione mais um andar'); r.push(pi ? 'Aumente a piscina' : 'Coloque uma piscina na frente'); if (!m && P.depth < 50) r.push('Construa uma montanha atrás'); if (c) r.push(c.tema === 'gotico' ? 'Deixe em estilo moderno' : 'Deixe em estilo gótico'); r.push('Coloque 6 pinheiros em volta'); return r.slice(0, 4); }
+    function dicas() { const P = C.projeto; if (!P) return INICIO; const c = P.parts.find((p) => p.tipo === 'casa'), m = P.parts.find((p) => p.tipo === 'montanha'), pi = P.parts.find((p) => p.tipo === 'piscina'), r = []; if (c && c.andares < 5) r.push('Adicione mais um andar'); r.push(pi ? 'Aumente a piscina' : 'Coloque uma piscina na frente'); if (!m && P.depth < 50) r.push('Construa uma montanha atrás'); if (c) r.push(c.tema === 'gotico' ? 'Deixe em estilo moderno' : 'Deixe em estilo gótico'); const falta = ['rua', 'estatua', 'praca', 'padaria', 'igreja'].find((k) => E.OBRAS[k] && !P.parts.some((p) => p.tipo === k)); if (falta) r.splice(1, 0, 'Coloque uma ' + E.OBRAS[falta].nome.toLowerCase()); r.push('Coloque 6 pinheiros em volta'); return r.slice(0, 4); }
     function desenhaFalas() { const l = C.falas.slice(-60).map((f, i, t) => { const n = el('li', f.de === 'voce' ? 'voce' : f.nao ? 'nao' : '', f.texto); void i; void t; return n; }); R.falas.replaceChildren(...l); R.dicas.replaceChildren(...dicas().map((t) => { const b = el('button', '', t); b.type = 'button'; b.dataset.dica = t; return b; })); const f = R.falas.parentElement; f.scrollTop = f.scrollHeight; }
     function medidas(p) { if (p.tipo === 'casa') return p.andares + (p.andares === 1 ? ' andar, ' : ' andares, ') + p.w + ' × ' + E.profundidade(p); if (p.tipo === 'montanha') return 'altura ' + p.altura + ', ' + p.w + ' × ' + p.d; return p.w && p.d ? p.w + ' × ' + p.d : ''; }
-    function desenhaPecas() { const P = C.projeto; R.pecas.replaceChildren(...(P ? P.parts : []).map((p) => { const li = el('li'), t = el('div', 'cresce'), n = (M && M.partes[p.id]) || 0; if (visto === p.id) li.setAttribute('aria-current', 'true'); t.append(el('b', '', E.nome(p)), el('span', 'suave', [medidas(p), nf(n) + ' mobis'].filter(Boolean).join(', '))); const a = el('button', '', 'Mudar'), b = el('button', '', 'Tirar'); a.type = b.type = 'button'; a.dataset.mudar = p.id; b.dataset.tirar = p.id; a.setAttribute('aria-label', 'Mudar ' + E.nome(p)); b.setAttribute('aria-label', 'Tirar ' + E.nome(p)); li.append(t, a, b); return li; })); if (!P) R.pecas.append(el('li', 'suave', 'Nenhum projeto aberto.')); }
+    function desenhaPecas() { const P = C.projeto; R.pecas.replaceChildren(...(P ? P.parts : []).map((p) => { const li = el('li'), t = el('div', 'cresce'), n = (M && M.partes[p.id]) || 0; if (visto === p.id) li.setAttribute('aria-current', 'true'); t.append(el('b', '', E.nome(p)), el('span', 'suave', [medidas(p), nf(n) + ' mobis'].filter(Boolean).join(', '))); const a = el('button', '', 'Mudar'), b = el('button', '', 'Tirar'); a.type = b.type = 'button'; a.dataset.mudar = p.id; b.dataset.tirar = p.id; a.setAttribute('aria-label', 'Mudar ' + E.nome(p)); b.setAttribute('aria-label', 'Tirar ' + E.nome(p)); li.append(t, a, b); return li; })); if (!P) R.pecas.append(el('li', 'suave', 'Nenhum projeto aberto.')); if (!R.obras.childElementCount) R.obras.append(...[['casa', 'Casa'], ['piscina', 'Piscina', 'a'], ['jardim', 'Jardim', 'o']].map(([, n, g]) => ['Coloque ' + (g === 'o' ? 'um ' : 'uma ') + n.toLowerCase(), n]).concat(Object.values(E.OBRAS).map((o) => ['Coloque ' + (o.genero === 'a' ? 'uma ' : 'um ') + o.nome.toLowerCase(), o.nome])).map(([d, n]) => { const b = el('button', '', n); b.type = 'button'; b.dataset.dica = d; return b; })); }
     function desenhaMobis() {
       leCatalogo(); const q = R.busca.value.trim().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(), l = []; let total = 0; for (const f of lista) { if (q && !(f.name + ' ' + f.classname + ' ' + f.id).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(q)) continue; total++; if (l.length < 40) l.push(f); } R.achados.textContent = (q ? nf(total) + ' encontrados' : nf(lista.length) + ' mobis no catálogo') + (total > 40 ? '. Mostrando 40; escreva mais para achar o certo.' : '.');
       R.mobis.replaceChildren(...l.map((f) => { const li = el('li'), c = el('canvas'), t = el('div', 'cresce'), b = el('button', '', 'Colocar'), o = ofertas['floor:' + f.id]; c.setAttribute('aria-hidden', 'true'); t.append(el('b', '', f.name || f.classname), el('span', 'suave', f.xdim + ' × ' + f.ydim + ', nº ' + f.id + (o ? ', ' + nf(o.credits || 0) + ' moedas' + (o.points ? ' + ' + nf(o.points) + ' pontos' : '') : ''))); b.type = 'button'; b.dataset.por = f.classname; b.disabled = !C.projeto; b.setAttribute('aria-label', 'Colocar ' + (f.name || f.classname)); li.append(c, t, b); li._f = f; return li; })); fotografa();
@@ -13407,10 +14142,10 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     const pulsa = (b, k) => { if (some.has(k)) some.delete(k); else some.add(k); b.setAttribute('aria-pressed', String(!some.has(k))); arrumaVista(); pede(); };
     const acoes = {
       voltar: () => { C.voltar(); tudo(true); }, refazer: () => { C.refazer(); tudo(true); }, importar: () => R.arquivo.click(), exportar: () => { baixa('cobra-' + arquivo(C.projeto.title) + '.json', JSON.stringify(copiaDe())); recado('Arquivo salvo. Ele abre aqui e na aba Colar.'); }, 'so-projeto': () => baixa('cobra-projeto-' + arquivo(C.projeto.title) + '.json', JSON.stringify(C.projeto, null, 1)),
-      usar: async () => { if (ultimo.v.erros.length) { abre('montar'); recado('Corrija os erros da conferência antes.', true); return; } await H.usar(copiaDe()); }, menu: () => menu(R.menu.hidden), novo: () => { C.carregar({ version: 2, title: 'vazio', theme: 'moderno', width: 8, depth: 8, door: { x: 4, y: 7, dir: 0 }, parts: [] }); C.falas.length = 0; C.vazio(); soltaAlvo(); abre('conversa'); tudo(); R.texto.focus(); }, exemplo: () => { C.carregar(E.exemplo(), 'Abri a mansão na montanha. Peça as mudanças que quiser.'); abre('conversa'); tudo(); },
+      usar: async () => { if (ultimo.v.erros.length) { abre('montar'); recado('Corrija os erros da conferência antes.', true); return; } await H.usar(copiaDe()); }, menu: () => menu(R.menu.hidden), novo: () => { C.carregar({ version: 2, title: 'vazio', theme: 'moderno', width: 8, depth: 8, door: { x: 4, y: 7, dir: 0 }, parts: [] }); C.falas.length = 0; C.vazio(); soltaAlvo(); abre('conversa'); tudo(); R.texto.focus(); }, cidade: () => { C.carregar(E.exemploCidade(), 'Abri a cidade. Peça outras construções, por exemplo "coloque um hospital".'); abre('conversa'); tudo(); }, exemplo: () => { C.carregar(E.exemplo(), 'Abri a mansão na montanha. Peça as mudanças que quiser.'); abre('conversa'); tudo(); },
       'da-copia': () => { const c = H.copia && H.copia(); if (!c) throw Error('A aba Colar está vazia. Copie um quarto primeiro.'); abreTexto(JSON.stringify(c)); },
       foto: () => { tela.toBlob((b) => (b ? baixa('cobra-' + arquivo(C.projeto.title) + '.png', b) : recado('O navegador não deixou salvar a imagem.', true)), 'image/png'); }, gerador: () => op.gerador && op.gerador(), classico: () => op.classico && op.classico(), fechar: () => op.fechar && op.fechar(), solta: () => { soltaAlvo(); if (aba === 'pecas') desenhaPecas(); },
-      menos: () => zoom(0.78), mais: () => zoom(1.28), cabe, gira: () => { giro = (giro + 1) % 4; arrumaVista(); dx = dy = 0; pede(); }, telhado: (b) => pulsa(b, 'telhado'), plantas: (b) => pulsa(b, 'planta'), fotos: (b) => { fotos = !fotos; b.setAttribute('aria-pressed', String(fotos)); pede(); },
+      mover: (b) => { moverLig = !moverLig; b.setAttribute('aria-pressed', String(moverLig)); recado(moverLig ? 'Arraste uma construção para mudar de lugar.' : 'Agora o mouse só anda pela vista.'); }, menos: () => zoom(0.78), mais: () => zoom(1.28), cabe, gira: () => { giro = (giro + 1) % 4; arrumaVista(); dx = dy = 0; pede(); }, telhado: (b) => pulsa(b, 'telhado'), plantas: (b) => pulsa(b, 'planta'), fotos: (b) => { fotos = !fotos; b.setAttribute('aria-pressed', String(fotos)); pede(); },
       'copiar-ia': () => copiar(E.instrucoesIA(R.pedido.value.trim(), R.junto.checked ? C.projeto : null), 'Instruções copiadas. Cole no ChatGPT ou Claude e anexe o catálogo.'), 'baixar-ia': () => baixa('cobra-instrucoes-ia.txt', E.instrucoesIA(R.pedido.value.trim(), R.junto.checked ? C.projeto : null), 'text/plain'),
       catalogo: () => { leCatalogo(); const c = E.catalogoIA({ ofertas, existe: H ? (id, c) => porClasse.has(c) : null, imagem: H && H.imagem }); baixa('cobra-catalogo-ia.json', JSON.stringify(c)); recado('Catálogo salvo. Anexe o arquivo na conversa com a IA.'); }, 'importar-ia': () => { try { abreTexto(R.json.value); R.json.value = ''; R['erro-ia'].hidden = true; } catch (e) { R['erro-ia'].textContent = e.message; R['erro-ia'].hidden = false; } },
       corrigir: () => { const r = E.corrigir(C.projeto); if (r && r.projeto) { C.carregar(r.projeto, 'Corrigi o que dava para corrigir sozinho.'); tudo(true); } }, 'copiar-floor': () => copiar(R.floor.textContent, 'Código do floor copiado.'),
