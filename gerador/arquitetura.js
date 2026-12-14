@@ -5,7 +5,7 @@
   const K = G.chave;
   // área livre desejada e altura preferida (0 = térreo, 1 = andar de cima)
   const COM = {
-    sala: [56, 0], quarto: [42, 1], quartoInfantil: [36, 1], cozinha: [36, 0], jantar: [40, 0], banheiro: [20, 1], escritorio: [30, 1], biblioteca: [42, 1], closet: [20, 1], corredor: [16, 0],
+    cinema: [64, 1], sala: [56, 0], quarto: [42, 1], quartoInfantil: [36, 1], cozinha: [36, 0], jantar: [40, 0], banheiro: [20, 1], escritorio: [30, 1], biblioteca: [42, 1], closet: [20, 1], corredor: [16, 0],
     varanda: [28, 2], salaTrono: [90, 0], salao: [90, 0], taverna: [70, 0], masmorra: [40, 0], arsenal: [36, 0], laboratorio: [40, 1], loja: [60, 0], cafe: [60, 0], bar: [48, 0], palco: [70, 0],
     academia: [48, 1], jogos: [48, 1], recepcao: [42, 0], capela: [72, 0], deposito: [20, 0], spa: [42, 1],
   };
@@ -17,6 +17,26 @@
   // Pools de geometria por programa arquitetônico; os temas não substituem o tipo.
   G.candidatosTipo = function(spec) {
     const pools = {
+      palacio: ["palaciano", "multipatio", "alas"],
+      universidade: ["campus", "E", "H"],
+      hospital: ["E", "H", "cruz"],
+      igreja: ["cruz", "T", "octogonal"],
+      shopping: ["C", "multipatio", "E"],
+      museu: ["octogonal", "circular", "patio"],
+      teatro: ["T", "circular", "octogonal"],
+      estadio: ["patio", "U", "circular"],
+      parque: ["campus", "pavilhoes"],
+      praca: ["patio", "C"],
+      zoo: ["vilarejo", "campus"],
+      aquario: ["circular", "S"],
+      fazenda: ["vilarejo", "pavilhoes", "L"],
+      aldeia: ["vilarejo", "campus"],
+      estacao: ["F", "diagonal"],
+      aeroporto: ["alas", "E", "F"],
+      vertical: ["degraus", "torres"],
+      futuro: ["modular", "diagonal", "S"],
+      halloween: ["Z", "H", "torres"],
+
       casa:['L','T','U','retangulo','degraus'], mansao:['U','patio','pavilhoes','L','degraus','Z'],
       castelo:['torres','patio','U'], apartamento:['retangulo','degraus','mezanino'],
       cabana:['retangulo','L','T'], taverna:['T','L','retangulo'], templo:['T','patio','torres','cruz'],
@@ -34,6 +54,11 @@
     }
     const complexos=G.candidatosComplexidade ? G.candidatosComplexidade(spec) : [];
     if(complexos.length){const inter=pool.filter(a=>complexos.includes(a));pool=inter.length?inter:complexos;}
+    if(!complexos.length && temas.length<=1){
+      if(spec.criatividade==='conservador')pool=pool.slice(0,2);
+      if(spec.criatividade==='criativo')pool.push('modular','alas','diagonal','octogonal');
+      if(spec.criatividade==='experimental')pool.push(...perfis);
+    }
     return [...new Set(pool)];
   };
 
@@ -50,10 +75,11 @@
   // Facade rhythm uses the existing catalog pieces, without changing their footprints.
   G.perfilFachada = function(spec, rng) {
     const tipo=spec.tipo;
-    const nome=['castelo','templo','bibliotecaCasa'].includes(tipo)?'monumental':
+    const perfisTipo={"palacio": "monumental", "universidade": "regular", "hospital": "regular", "igreja": "monumental", "shopping": "ampla", "museu": "monumental", "teatro": "monumental", "estadio": "regular", "parque": "rustica", "praca": "ampla", "zoo": "rustica", "aquario": "ampla", "fazenda": "rustica", "aldeia": "rustica", "estacao": "regular", "aeroporto": "regular", "vertical": "regular", "futuro": "ampla", "halloween": "monumental"};
+    const nome=perfisTipo[tipo] || (['castelo','templo','bibliotecaCasa'].includes(tipo)?'monumental':
       ['hotel','apartamento','escritorioPredio','loja'].includes(tipo)?'regular':
       ['cabana','taverna'].includes(tipo)?'rustica':
-      ['mansao','spaCasa','restaurante'].includes(tipo)?'ampla':'residencial';
+      ['mansao','spaCasa','restaurante'].includes(tipo)?'ampla':'residencial');
     const espaco={monumental:4,regular:1,rustica:3,ampla:2,residencial:2}[nome];
     return {nome,espaco,alternar:nome==='rustica'||nome==='residencial',deslocamento:rng.int(-1,1)};
   };
@@ -661,7 +687,8 @@
       zona(a.x,a.y,a.w,a.h,tipo);
       if(zonas.length===n) return;
       const z=zonas[n]; z.local=a.local;
-      if(tipo==='jardim') z.paisagem = a.local==='patio' && arq==='pavilhoes' ? 'conexao' : a.local==='patio'||a.local==='reentrancia' ? 'patio' : a.local==='lateral' ? 'linear' : 'frontal';
+      if(tipo==='jardim'&&spec.paisagem)z.paisagem=spec.paisagem;
+      else if(tipo==='jardim') z.paisagem = a.local==='patio' && arq==='pavilhoes' ? 'conexao' : a.local==='patio'||a.local==='reentrancia' ? 'patio' : a.local==='lateral' ? 'linear' : 'frontal';
     };
     tiposExt.sort((a,b)=>Number(!!(spec.posicoesExterior||{})[b])-Number(!!(spec.posicoesExterior||{})[a]));
     for(const tipo of tiposExt){

@@ -51,3 +51,18 @@ for(const forma of plantasNovas){
   }
 }
 assert.equal(contornos.size,plantasNovas.length);
+const exemplo='Mansão contemporânea de três andares com duas alas assimétricas, fachada de vidro, garagem subterrânea se suportada, piscina lateral, jardim japonês, quatro suítes, cinema, academia e iluminação indireta';
+const pedido=G.interpretar(exemplo);
+assert.equal(pedido.modo,'aberta');
+assert.equal(pedido.materiais.parede,'vidro');
+assert.equal(pedido.andares,3);
+assert.equal(pedido.paisagem,'japones');
+assert.equal(pedido.arquetipo,'alas');
+assert.equal(pedido.posicoesExterior.piscina,'lateral');
+assert.equal(pedido.comodos.find(c=>c.tipo==='quarto').qtd,4);
+assert(pedido.comodos.some(c=>c.tipo==='cinema'));
+assert(pedido.ignorado.some(t=>t.includes('subterrânea')));
+for(const t of ['E-shaped school with two floors','Escuela en forma de E con dos pisos']){
+ const s=G.interpretar(t);
+ assert.equal(s.arquetipo,'E');assert.equal(s.andares,2);assert.equal(s.tipo,'escola');
+}

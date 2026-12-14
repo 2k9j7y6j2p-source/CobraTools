@@ -601,6 +601,7 @@
   // ---------- receitas: p = principais (nesta ordem), c = complementares "nome*máximo" ou "nome/áreaPorUnidade", ">" = área mínima ----------
   const R = (p, c, alvo) => ({ p: p.split(' '), c: (c || '').split(' ').filter(Boolean).map((t) => { const m = t.match(/^(\w+)(?:\*(\d+))?(?:\/(\d+))?(?:>(\d+))?$/); return { g: m[1], max: m[2] ? +m[2] : null, por: m[3] ? +m[3] : null, min: m[4] ? +m[4] : 0 }; }), alvo: alvo || [0.38, 0.48] });
   const RECEITAS = {
+    cinema: R('tv estar', 'sofaEspera*2>36 mesinha/50 abajur*1'),
     sala: R('estar tv', 'lareira*1>30 estantes*1>24 planta*2/30 leitura/50>30 aparador/40 estar/70>80 mesaJantar*1>90 conversa/60>50 plantaFrente/30 abajur*1'),
     quarto: R('cama guardaRoupa', 'mesaTrabalho*1>24 leitura*1>30 planta/24 estantes*1>30 bau*1>20 tv*1>40 penteadeira*1>20 conversa*1>60 guardaRoupa/60 tapetao*1>50 aparador/40 plantaFrente/40 cama/90>100'),
     quartoInfantil: R('camasGemeas brinquedos', 'guardaRoupa*1 mesaTrabalho*1>20 estantes*1>24 brinquedos/30 tapetao*1>24 planta/30 leitura*1>40 camaSolteiro/60>60 plantaFrente/40'),
@@ -637,6 +638,11 @@
   };
   // A composição muda com a posição do jardim, mantendo o verificador de circulação existente.
   const JARDINS = {
+    japones: R('arvoreSolta fonteGrande bancoPoste', 'beiraCaminho flor/60 canteiro/60', [0.18,0.24]),
+    frances: R('fonteGrande cercaViva canteiro', 'estatua*2>50 canteiro/30 bancoPoste/65', [0.28,0.36]),
+    tropical: R('bosque arvoreSolta canteiro', 'flor/20 mesaFora*1>65 bancoPoste/60', [0.30,0.38]),
+    medieval: R('estatua bancoPoste cercaViva', 'bosque/60 fonteGrande*1>60', [0.24,0.30]),
+    moderno: R('beiraCaminho bancoPoste', 'arvoreSolta/60 mesaFora*1>80', [0.16,0.22]),
     patio: R('fonteGrande canteiro beiraCaminho bancoPoste', 'canteiro/35 bancoPoste/55 mesaFora*1>60 arvoreSolta/65 cercaViva*1 estatua*1>80', [0.26,0.32]),
     conexao: R('beiraCaminho bancoPoste bosque fonteGrande', 'canteiro/35 arvoreSolta/55 bancoPoste/70 flor/25', [0.20,0.27]),
     linear: R('bosque beiraCaminho bancoPoste fonteGrande', 'cercaViva*1 canteiro/30 arvoreSolta/45 bancoPoste/65 flor/25', [0.24,0.30]),

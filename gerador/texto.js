@@ -7,17 +7,36 @@
   const tem = (t, l) => l.split('|').find((p) => (' ' + t + ' ').includes(' ' + p + ' '));
   // [nome, palavras, tema sugerido, cômodos de fábrica]
   const TP = {
-    casa: ['Casa', 'casa|casinha|sobrado|lar|residencia|moradia|vivenda|villa|vila residencial', null, 'sala cozinha quarto banheiro'], mansao: ['Mansão', 'mansao|palacete|casa de luxo|residencia de luxo', 'luxo', 'sala cozinha jantar quarto quarto banheiro escritorio'],
-    castelo: ['Castelo', 'castelo|fortaleza|palacio', 'medieval', 'salaTrono salao quarto arsenal'], apartamento: ['Apartamento', 'apartamento|ape|loft|kitnet|flat', 'moderno', 'sala cozinha quarto banheiro'],
+    halloween: ["Halloween", "halloween|dia das bruxas", "gotico", "masmorra salao biblioteca"],
+    futuro: ["Base futurista", "base futurista|construcao futurista|futuristic base", "industrial", "laboratorio salao jogos quarto"],
+    vertical: ["Arranha-céu", "arranha ceu|skyscraper|rascacielos", "industrial", "recepcao escritorio quarto varanda"],
+    aeroporto: ["Aeroporto", "aeroporto|airport|aeropuerto", "moderno", "recepcao salao loja cafe deposito"],
+    estacao: ["Estação ferroviária", "estacao ferroviaria|train station|estacion de tren", "industrial", "recepcao cafe deposito salao"],
+    aldeia: ["Vilarejo", "vilarejo|aldeia|village|aldea", "medieval", "cozinha quarto quarto taverna deposito"],
+    fazenda: ["Fazenda", "fazenda|granja|farm", "rustico", "cozinha deposito quarto varanda"],
+    aquario: ["Aquário", "aquario|aquarium|acuario", "praia", "recepcao laboratorio salao"],
+    zoo: ["Zoológico", "zoologico|zoo", "floresta", "recepcao varanda laboratorio deposito"],
+    praca: ["Praça", "praca|plaza|town square", "grego", "varanda cafe palco"],
+    parque: ["Parque", "parque|park", "floresta", "cafe varanda jogos"],
+    estadio: ["Estádio", "estadio|stadium", "moderno", "salao academia bar banheiro"],
+    teatro: ["Teatro", "teatro|theater|theatre", "luxo", "recepcao palco salao bar"],
+    museu: ["Museu", "museu|museo|museum", "grego", "recepcao salao biblioteca deposito"],
+    shopping: ["Shopping", "shopping|mall|centro comercial", "moderno", "loja loja loja cafe salao"],
+    igreja: ["Igreja", "igreja|iglesia|church", "gotico", "capela salao palco"],
+    hospital: ["Hospital", "hospital|clinica", "moderno", "recepcao laboratorio quarto quarto banheiro escritorio"],
+    universidade: ["Universidade", "universidade|universidad|university", "moderno", "biblioteca laboratorio salao escritorio cafe"],
+    palacio: ["Palácio", "palacio|palace", "luxo", "salaTrono salao jantar biblioteca quarto"],
+    casa: ['Casa', 'casa|casinha|sobrado|lar|residencia|moradia|vivenda|villa|vila residencial', null, 'sala cozinha quarto banheiro'], mansao: ['Mansão', 'mansao|mansion|palacete|casa de luxo|residencia de luxo', 'luxo', 'sala cozinha jantar quarto quarto banheiro escritorio'],
+    castelo: ['Castelo', 'castelo|fortaleza|castle|castillo', 'medieval', 'salaTrono salao quarto arsenal'], apartamento: ['Apartamento', 'apartamento|ape|loft|kitnet|flat', 'moderno', 'sala cozinha quarto banheiro'],
     cabana: ['Cabana', 'cabana|chale|rancho|bungalo|cottage', 'rustico', 'sala cozinha quarto'], taverna: ['Taverna', 'taverna|estalagem|hospedaria|pub', 'pirata', 'taverna cozinha quarto deposito'],
     templo: ['Templo', 'templo|santuario|dojo', 'grego', 'capela salao biblioteca'], hotel: ['Hotel', 'hotel|pousada|resort', 'luxo', 'recepcao quarto quarto quarto banheiro'],
     restaurante: ['Restaurante', 'restaurante|lanchonete|pizzaria|diner|boteco|bistro', 'retro', 'jantar cozinha bar'], cafe: ['Café', 'cafeteria|cafe tema|cafe grande|cafe pequeno|cafe', 'retro', 'cafe cozinha'],
-    loja: ['Loja', 'loja tema|loja grande|loja pequeno|loja pequena|loja de|shopping|mercado|boutique', 'moderno', 'loja deposito recepcao'], escola: ['Escola', 'escola|academia de magia|faculdade', 'magia', 'biblioteca laboratorio salao quarto'],
+    loja: ['Loja', 'loja tema|loja grande|loja pequeno|loja pequena|loja de|mercado|boutique', 'moderno', 'loja deposito recepcao'], escola: ['Escola', 'escola|academia de magia|faculdade', 'magia', 'biblioteca laboratorio salao quarto'],
     boate: ['Boate', 'boate|balada|discoteca|casa de shows|clube noturno', 'retro', 'palco bar salao'], escritorioPredio: ['Empresa', 'empresa|predio comercial|agencia', 'moderno', 'recepcao escritorio escritorio salao'],
     spaCasa: ['Spa', 'spa tema|spa grande|spa pequeno|casa de banho|centro de bem estar', 'oriental', 'recepcao spa banheiro'], bibliotecaCasa: ['Biblioteca', 'biblioteca publica|grande biblioteca|biblioteca tema|biblioteca grande|biblioteca pequeno', 'gotico', 'biblioteca escritorio salao'],
   };
   G.TIPOS = Object.fromEntries(Object.keys(TP).map((k) => [k, TP[k][0]]));
-  const COM = { salaTrono: 'sala do trono|sala de trono|salas do trono|trono', quartoInfantil: 'quarto infantil|quartos infantis|quarto de crianca|quarto das criancas|quarto de bebe', sala: 'sala de estar|salas de estar|sala de tv|living|estar social|sala principal', jantar: 'sala de jantar|salas de jantar|jantar', jogos: 'sala de jogos|salas de jogos|fliperama|sala gamer|game room', recepcao: 'recepcao|lobby', quarto: 'suites master|suite master|quartos de hospedes|quarto de hospedes|quartos|quarto|suites|suite|dormitorio|dormitorios|alcova', cozinha: 'cozinha integrada|cozinha americana|cozinha aberta|cozinhas|cozinha', banheiro: 'banheiros|banheiro|lavabo', escritorio: 'escritorios|escritorio|home office', biblioteca: 'bibliotecas|biblioteca', closet: 'closets|closet', salao: 'salao de festas|saloes|salao', masmorra: 'masmorras|masmorra|calabouco|prisao', arsenal: 'arsenal|sala de armas', laboratorio: 'laboratorio|sala de pocoes', academia: 'academia', capela: 'capela|altar', deposito: 'deposito|porao|adega', palco: 'palco|pista de danca', bar: 'bar|bares', taverna: 'taverna', cafe: 'cafeteria', loja: 'loja|lojas', spa: 'spa|ofuro', sala2: 'salas|sala' };
+  const COM = { cinema:'sala de cinema|cinema|home theater', salaTrono: 'sala do trono|sala de trono|salas do trono|trono', quartoInfantil: 'quarto infantil|quartos infantis|quarto de crianca|quarto das criancas|quarto de bebe', sala: 'sala de estar|salas de estar|sala de tv|living|estar social|sala principal', jantar: 'sala de jantar|salas de jantar|jantar', jogos: 'sala de jogos|salas de jogos|fliperama|sala gamer|game room', recepcao: 'recepcao|lobby', quarto: 'suites master|suite master|quartos de hospedes|quarto de hospedes|quartos|quarto|suites|suite|dormitorio|dormitorios|alcova', cozinha: 'cozinha integrada|cozinha americana|cozinha aberta|cozinhas|cozinha', banheiro: 'banheiros|banheiro|lavabo', escritorio: 'escritorios|escritorio|home office', biblioteca: 'bibliotecas|biblioteca', closet: 'closets|closet', salao: 'salao de festas|saloes|salao', masmorra: 'masmorras|masmorra|calabouco|prisao', arsenal: 'arsenal|sala de armas', laboratorio: 'laboratorio|sala de pocoes', academia: 'academia', capela: 'capela|altar', deposito: 'deposito|porao|adega', palco: 'palco|pista de danca', bar: 'bar|bares', taverna: 'taverna', cafe: 'cafeteria', loja: 'loja|lojas', spa: 'spa|ofuro', sala2: 'salas|sala' };
   const EXT = { jardim: 'jardim zen|jardim japones|jardim interno|jardim|jardins|quintal|paisagismo', piscina: 'piscina de borda infinita|piscina lateral|piscina central|piscina|piscinas', praia: 'na praia|beira mar|mar|areia', garagem: 'garagem|carro|carros', churrasqueira: 'churrasqueira|churrasco|area gourmet', varanda: 'varanda|varandas|sacada', fonte: 'fonte|chafariz' };
   const COR = { 'azul-claro': 'azul claro|azuis claros', azul: 'azul|azuis', vermelho: 'vermelho|vermelha|vermelhos|vermelhas', verde: 'verde|verdes', amarelo: 'amarelo|amarela|amarelos|amarelas', laranja: 'laranja', roxo: 'roxo|roxa|roxos|roxas', rosa: 'rosa|rosas', branco: 'branco|branca|brancos|brancas', preto: 'preto|preta|pretos|pretas', cinza: 'cinza', marrom: 'marrom|marrons', bege: 'bege', dourado: 'dourado|dourada|dourados|douradas', turquesa: 'turquesa' };
   const MATERIAIS = { madeira:'madeira|carvalho|nogueira|wood|oak', marmore:'marmore|marble', pedra:'pedra|stone|granito', tijolo:'tijolo|tijolos|brick', concreto:'concreto|cimento|concrete', vidro:'vidro|glass', metal:'metal|aco|ferro|steel', tecido:'tecido|linho|veludo|fabric' };
@@ -73,6 +92,29 @@
   // um pedido por linha (ou numerado, ou separado por ;)
   G.separarPedidos = (t) => String(t || '').split(/\n+/).flatMap(l => /;\s*(?:(?:no|na) )?(?:t[eé]rre[oa]|(?:primeiro|segundo|terceiro|quarto|[1-4][º°o]?) (?:andar|pavimento))\s*:/i.test(l) ? [l] : l.split(';')).map((l) => l.replace(/^\s*(?:\d+\s*[.)-]|[-*•])\s*/, '').trim()).filter((l) => norm(l).length > 2);
 
+  const vocabulario = {
+    house:'casa',school:'escola',escuela:'escola',restaurant:'restaurante',library:'biblioteca publica',
+    apartment:'apartamento',cabin:'cabana',temple:'templo',store:'loja tema',modern:'moderno',
+    contemporary:'contemporanea',small:'pequena',large:'grande',
+    with:'com',con:'com',and:'e',y:'e',without:'sem',sin:'sem',one:'um',two:'dois',
+    three:'tres',four:'quatro',cuatro:'quatro',floors:'andares',stories:'andares',storeys:'andares',
+    bedrooms:'quartos',bedroom:'quarto',habitaciones:'quartos',habitacion:'quarto',kitchen:'cozinha',
+    cocina:'cozinha',bathroom:'banheiro',bathrooms:'banheiros',bano:'banheiro',banos:'banheiros',
+    garden:'jardim',jardin:'jardim',pool:'piscina',garage:'garagem',garaje:'garagem',gym:'academia',
+    balcony:'varanda',balcon:'varanda',stairs:'escada',escalera:'escada',roof:'telhado',walls:'paredes',
+    white:'branco',blanco:'branco',black:'preto',negro:'preto',blue:'azul',red:'vermelho',rojo:'vermelho',
+    green:'verde',madera:'madeira',cristal:'vidro',piscin:'piscina',piscna:'piscina',mancao:'mansao'
+  };
+  function traduzir(t){
+    return t.replace(/\b(dos|tres|cuatro|[1-4]) plantas\b/g,'$1 pisos').replace(/\bdos (pisos|habitaciones|banos)\b/g,'dois $1').replace(/\b([sefcuzhlt]) shaped\b|\ben forma de ([sefcuzhlt])\b/g,(_,a,b)=>'planta em '+(a||b))
+      .replace(/\b(?:glass facade|fachada de cristal)\b/g,'fachada de vidro')
+      .replace(/\b(?:flat roof|techo plano)\b/g,'telhado plano')
+      .replace(/\b(?:japanese garden|jardin japones)\b/g,'jardim japones')
+      .replace(/\b(?:living room|sala de estar)\b/g,'sala de estar')
+      .replace(/\b(?:side pool|piscina al lado)\b/g,'piscina lateral')
+      .replace(/\b(?:one|two|three|four|[1-4]) floor\b/g,m=>m+'s')
+      .replace(/\b[a-z]+\b/g,k=>Object.hasOwn(vocabulario,k)?vocabulario[k]:k);
+  }
   G.interpretar = function (texto, op) {
     op = op || {}; const andaresPedidos = lerAndares(texto), limitePedido = lerLimite(texto);
     // Referências são traduzidas para temas existentes, sem criar materiais fictícios.
@@ -84,12 +126,18 @@
       ['victoriano|victoriana|neogotico|neogotica','gotico'],
       ['loft industrial|estilo fabril','industrial']
     ];
-    const todo = norm(texto); let t = todo; const ent = [], ign = [], sem = [], S = { texto, tema: null, tipo: null, tamanho: 'm', andares: 0, comodos: [], exterior: {}, cores: { parede: null, telhado: null, moveis: null }, telhado: 'detalhado', modo: 'aberta', arquetipo: null, limite: 4000, extras: [], sem, entendido: ent, ignorado: ign };
+    const todo = traduzir(norm(texto)); let t = todo; const ent = [], ign = [], sem = [], S = { texto, tema: null, tipo: null, tamanho: 'm', andares: 0, comodos: [], exterior: {}, cores: { parede: null, telhado: null, moveis: null }, telhado: 'detalhado', modo: 'aberta', arquetipo: null, limite: 4000, extras: [], sem, entendido: ent, ignorado: ign };
     t = (' ' + t + ' ').replace(/ (?:sem|nao quero|nada de) (?:o |a |os |as |nenhum |nenhuma )?([a-z]+(?: (?:e|nem|ou)(?: sem)? [a-z]+)*)/g, (x, l) => { let r = ''; for (const p of l.split(/ (?:e|nem|ou)(?: sem)? /)) { const k = Object.keys(NEG).find((n) => tem(p, NEG[n])); if (k) { sem.push(k); ent.push('sem ' + p); } else r += ' ' + p; } return r; });
+    S.opcionais=[];
+    t=t.replace(/\bgaragem subterranea( se (?:suportada|possivel))?\b/g,(_,opcional)=>{
+      if(opcional)S.opcionais.push('garagem subterrânea');
+      ign.push('Garagem subterrânea'+(opcional?' (opcional)':'')+' indisponível neste modelo');
+      return ' ';
+    });
     const tira = (p) => { t = (' ' + t + ' ').split(' ' + p + ' ').join(' , '); };
     let p = t.match(new RegExp(' ' + RN + ' (?:andar|andares|pisos|pavimentos) ')); if (p) { S.andares = Math.max(1, Math.min(4, val(p[1]))); t = t.replace(p[0], ' '); } else if (/ (terreo|terrea) /.test(t)) S.andares = 1; else if (/ sobrado /.test(t)) S.andares = 2;
     if (p = tem(t, 'pequeno|pequena|mini|compacto|compacta|aconchegante')) { S.tamanho = 'p'; tira(p); } else if (p = tem(t, 'enorme|gigante|grande|imenso|imensa|espacoso|espacosa|amplo|ampla')) { S.tamanho = 'g'; tira(p); } else if (p = tem(t, 'medio|media')) tira(p);
-    if (p = tem(t, 'fachada|por fora|vista de fora|fechada')) { S.modo = 'fechada'; tira(p); ent.push('só a fachada'); }
+    if ((p = tem(t,'so a fachada|apenas a fachada|por fora|vista de fora|fechada')) || (!/\bfachada (de|em|com|assimetrica|monumental)\b/.test(todo) && (p=tem(t,'fachada')))) { S.modo = 'fechada'; tira(p); ent.push('só a fachada'); }
     if (sem.includes('telhado')) S.telhado = 'nenhum'; else if (p = tem(t, 'telhado plano|laje')) { S.telhado = 'plano'; tira(p); ent.push('telhado plano'); }
     // Reconhece a escada antes da planta em L/U: conceitos independentes.
     const pedidoEscada=t.match(/ escadas? (?:em l|em u|curvas?|em curva|retas?) /);
@@ -103,6 +151,7 @@
       S.terracos=pedidoTerraco[1]?val(pedidoTerraco[1]):pedidoTerraco[2]==='terracos'?2:1;
       tira(pedidoTerraco[0].trim());ent.push(S.terracos+' terraço(s)');S.arquetipo='degraus';
     }
+    if(/\bem e$/.test(todo))t+=' planta em e ';
     for (const k in ARQ) if (p = tem(t, ARQ[k])) { S.arquetipo = k; tira(p); ent.push(G.nomeArquetipo ? G.nomeArquetipo[k] : k); break; }
     for (const [campo, pal] of [['parede', 'paredes|parede'], ['telhado', 'telhado|teto'], ['moveis', 'moveis|movel|mobilia']]) for (const c in COR) { const r = t.match(new RegExp(' (?:' + pal + ') (?:de cor |na cor |em )?(?:' + COR[c] + ') ')); if (r) { S.cores[campo] = c; t = t.replace(r[0], ' , '); ent.push(campo + ': ' + c); break; } }
     S.materiais={};
@@ -139,8 +188,16 @@
     }
     if(mistura.length>1){S.temas=mistura;S.tema=mistura[0];for(const h of hits)if(mistura.includes(h.k))tira(h.n);ent.push('arquitetura híbrida: '+mistura.map(k=>G.TEMAS[k].nome).join(' + '));delete S._t;}
     if (S._t) { if (!/^(praia|mar|beira mar)$/.test(S._t)) tira(S._t); delete S._t; }
+    const temaPedido=Object.keys(G.TEMAS).find(k=>tem(todo,'tema '+norm(G.TEMAS[k].nome)));
+    if(temaPedido&&!S.temas){S.tema=temaPedido;tira(norm(G.TEMAS[temaPedido].nome));}
     const vistos = {};
     for (const k in COM) { const tipo = k === 'sala2' ? 'sala' : k, r = new RegExp(' (?:' + RN + ' )?(?:' + COM[k] + ') '), m = (' ' + t + ' ').match(r); if (m) { t = (' ' + t + ' ').replace(m[0], ' , '); if (!sem.includes(tipo)) { vistos[tipo] = 1; S.comodos.push({ tipo, qtd: Math.min(6, val(m[1])) }); } } }
+    const jardim=todo.match(/\bjardim (japones|zen|frances|tropical|medieval|moderno)\b/);
+    if(jardim&&!sem.includes('jardim')){
+      S.paisagem=jardim[1]==='zen'?'japones':jardim[1];
+      ent.push('jardim '+S.paisagem);
+      tira(jardim[0]);S.exterior.jardim=true;
+    }
     for (const k in EXT) if (p = tem(t, EXT[k])) { S.exterior[k] = true; tira(p); }
     S.posicoesExterior = {};
     for (const [tipo, nomes] of [['piscina','piscinas?'],['jardim','jardins?'],['garagem','garagem'],['churrasco','churrasqueira|churrasco']]) {
@@ -153,6 +210,8 @@
     if (S.tema === 'praia' && S.exterior.jardim == null) S.exterior.praia = true;
     const referencia = referencias.find(([nomes,k]) => G.TEMAS[k] && new RegExp('(?:^| )(?:'+nomes+')(?: |$)').test(todo));
     if(referencia && !S.tema){ S.tema=referencia[1]; ent.push('referência arquitetônica: '+G.TEMAS[S.tema].nome); }
+    if(S.tipo==='vertical'&&!S.andares)S.andares=4;
+    if(S.tipo==='aldeia'&&!S.andares)S.andares=1;
     if (!S.tipo) S.tipo = 'casa'; if (!S.tema) S.tema = TP[S.tipo][2] || 'moderno';
     const fab = {}; for (const c of TP[S.tipo][3].split(' ')) fab[c] = (fab[c] || 0) + 1;
     const poucos = S.comodos.reduce((a, c) => a + c.qtd, 0) < 3; if (poucos) for (const c in fab) if (!vistos[c] && !sem.includes(c)) S.comodos.push({ tipo: c, qtd: fab[c] });
