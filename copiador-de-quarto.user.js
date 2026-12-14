@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.77
+// @version      3.2.78
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.77';
+  const VERSION = '3.2.78';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -7615,15 +7615,10 @@
   const MARCA = { on: true, ...(store.get(MARCA_KEY) || {}) };
   MARCA.nicks = [...new Set([...MARCA_PADRAO, ...(Array.isArray(MARCA.nicks) ? MARCA.nicks : [])])]; // os novos do padrão sempre entram
   const nickDe = (s) => String(s || '').replace(/^@/, '').trim().toLowerCase();
-  // o nome na barra de baixo (.friend-name) e, no console, o texto da linha que não é a cabeça nem um ícone
+  // Mantém a lista de amigos e seus menus nativos sem marcas que alterem o layout.
+  // O destaque continua apenas nos nomes da barra inferior e do mensageiro.
   function nomesDeAmigos() {
-    const out = [...document.querySelectorAll('.friend-bar-item .friend-name, .nitro-friends-messenger .messages-group-left > .fw-bold, .nitro-console .messages-group-left > .fw-bold, [data-cobra-console-native] .messages-group-left > .fw-bold')].filter(el => el.textContent.trim());
-    for (const row of document.querySelectorAll('.friend-row')) {
-      if (!row.querySelector('.friend-head')) continue; // cabeçalho de categoria
-      const el = [...row.querySelectorAll('div')].find((d) => !d.children.length && d.textContent.trim() && !d.closest('.friend-head'));
-      if (el) out.push(el);
-    }
-    return out;
+    return [...document.querySelectorAll('.friend-bar-item .friend-name, .nitro-friends-messenger .messages-group-left > .fw-bold, .nitro-console .messages-group-left > .fw-bold, [data-cobra-console-native] .messages-group-left > .fw-bold')].filter(el => el.textContent.trim() && !el.closest(COBRA_FRIENDS_NATIVE));
   }
   const cobraUsersCache = new Map();
   let cobraUsersBusy = false, cobraUsersNext = 0;
@@ -7664,6 +7659,8 @@
   function pintaAmigos() {
     if (typeof document === 'undefined') return;
     cobraConsoleNative();
+    // Limpa inclusive marcas antigas em listas que já estavam abertas.
+    for(const el of document.querySelectorAll('[data-cobra-verde]'))if(el.closest(COBRA_FRIENDS_NATIVE))delete el.dataset.cobraVerde;
     let lookup = '';
     for (const el of nomesDeAmigos()) {
       const n = el.textContent.trim();
@@ -9635,7 +9632,7 @@
       --ct-gel:linear-gradient(#c7ff94,#a9f378 43%,#8fe163 46%,#79cd53);
     }
     :root[data-cobra-native="on"][data-cobra-lite="on"] {--ct-gel:#a6f173;--ct-button:#1b3529;--ct-head:#173325;}
-    :root[data-cobra-native="on"] :is(.nitro-toolbar,.toolbar-navigation,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,.nitro-room-info,.nitro-room-tools-info,.nitro-friend-bar,.nitro-friends-bar,#toolbar-friend-bar-container) {
+    :root[data-cobra-native="on"] :is(.nitro-toolbar,.toolbar-navigation,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,.nitro-room-info,.nitro-room-tools-info) {
       color:var(--ct-light)!important;background-color:var(--ct-deep)!important;border-color:var(--ct-edge)!important;
     }
     :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container) :is(.navigation-item,.toolbar-item) {
@@ -9647,11 +9644,8 @@
     :root[data-cobra-native="on"] :is(.nitro-room-info,.nitro-room-tools-info) .room-name {
       color:var(--ct-lime)!important;background-color:var(--ct-deep)!important;text-shadow:none!important;-webkit-text-stroke:0!important;
     }
-    :root[data-cobra-native="on"] :is(.nitro-toolbar,#toolbar-friend-bar-container) .friend-bar-item {
-      background:var(--ct-button)!important;color:var(--ct-light)!important;border-color:var(--ct-edge)!important;text-shadow:none!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-toolbar,#toolbar-friend-bar-container) .friend-bar-item:is(.friend-bar-item-active,:hover) {border-color:var(--ct-lime)!important;background:#275437!important;}
-    :root[data-cobra-native="on"] .friend-bar-item .friend-name:not([data-cobra-verde]) {color:var(--ct-light)!important;text-shadow:none!important;}
+    /* Barra de amigos: o cliente controla o fundo, a expansão e os ícones.
+       Só os marcadores de nick, em stylesheet separado, continuam ativos. */
     /* O contêiner externo só posiciona o chat. Preservar a medida de data-value e os ícones. */
     :root[data-cobra-native="on"] #toolbar-chat-input-container {background:transparent!important;box-shadow:none!important;}
     :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container) {
@@ -9745,7 +9739,9 @@
 
 `;
   // O console nativo deve manter as cores originais do cliente, inclusive seus balões e inputs.
-  const COBRA_CONSOLE_SELECTOR = ':is(.nitro-friends-messenger,.nitro-console,[data-cobra-console-native])';
+  // As janelas sociais usam seus próprios sprites, abas e dimensões.
+  const COBRA_FRIENDS_NATIVE = '.nitro-friends,.nitro-friends-remove-confirmation,.nitro-friends-room-invite,.friends-container,.friends-search-container,.search-friends-container,.friend-row,.friend-search-container';
+  const COBRA_CONSOLE_SELECTOR = ':is(.nitro-friends-messenger,.nitro-console,[data-cobra-console-native],.friend-bar,.friend-bar-item,.nitro-friend-bar,.nitro-friends-bar,#toolbar-friend-bar-container,'+COBRA_FRIENDS_NATIVE+')';
   function cobraConsoleNative() {
     for (const card of document.querySelectorAll('.nitro-card')) {
       const title = card.querySelector('.nitro-card-header-text,.nitro-card-header,.card-header');
@@ -9753,7 +9749,8 @@
       const consoleTitle = /bate[- ]papos? ativos?|active chats?|conversas ativas/i.test(heading);
       const input = card.querySelector('input[placeholder],textarea[placeholder]');
       const consoleInput = input && /escrever para|write to|type.*message/i.test(input.getAttribute('placeholder') || '');
-      if (card.matches('.nitro-friends-messenger,.nitro-console') || card.querySelector('.nitro-friends-messenger,.nitro-console') || consoleTitle || (consoleInput && card.querySelector('.chat-messages,.message-avatar,[class*="messenger"],[class*="message-group"],[class*="messages-group"]'))) {
+      const friendsCard = card.matches(COBRA_FRIENDS_NATIVE) || !!card.querySelector(COBRA_FRIENDS_NATIVE);
+      if (friendsCard || card.matches('.nitro-friends-messenger,.nitro-console') || card.querySelector('.nitro-friends-messenger,.nitro-console') || consoleTitle || (consoleInput && card.querySelector('.chat-messages,.message-avatar,[class*="messenger"],[class*="message-group"],[class*="messages-group"]'))) {
         if (!card.hasAttribute('data-cobra-console-native')) card.setAttribute('data-cobra-console-native','');
       } else if (card.hasAttribute('data-cobra-console-native')) {
         card.removeAttribute('data-cobra-console-native');
@@ -9795,7 +9792,7 @@
       style=document.createElement('style');style.id=COBRA_NATIVE_STYLE;
       (document.head||document.documentElement).appendChild(style);
     }
-    if(style.dataset.cobraVersion!==VERSION){style.textContent=COBRA_NATIVE_SCOPED_CSS;style.dataset.cobraVersion=VERSION;}
+    if(style.dataset.cobraVersion!==VERSION||style.textContent!==COBRA_NATIVE_SCOPED_CSS){style.textContent=COBRA_NATIVE_SCOPED_CSS;style.dataset.cobraVersion=VERSION;}
     cobraConsoleNative();
     if(page.dataset.cobraNative!=='on')page.setAttribute('data-cobra-native','on');
   }
@@ -10532,7 +10529,7 @@
             <label class="acop"><input type="radio" name="acModo" value="bang"> 🎯 Bang Bang</label>
             <div class="ac-bang cncard" hidden>
               <div class="act">🎯 Bang Bang · tiro manual</div>
-              <div class="dim">Continua clicando no cursor. Você controla o tiro pelas teclas normais do jogo, mesmo fora do alinhamento. O CobraTools não simula nem bloqueia disparos. Use apenas em quartos que permitem automação.</div>
+              <div class="dim">Continua clicando no cursor. O tiro manual por Ctrl só passa quando o corpo está alinhado ao alvo atual, dentro do alcance escolhido. O CobraTools nunca dispara sozinho. Use apenas em quartos que permitem automação.</div>
               <div class="acrow">Intervalo dos cliques <select data-o="bbRepeat"><option value="30">30 ms</option><option value="50">50 ms</option><option value="100">100 ms</option><option value="150">150 ms</option><option value="200">200 ms</option><option value="300">300 ms</option><option value="500">500 ms</option></select></div>
               <div class="acrow"><label><input type="checkbox" data-o="bbRandom"> Jogadores aleatórios (todos os outros avatares)</label></div>
               <div class="acrow">Oponentes <input type="text" data-o="bbNames" placeholder="Nicks separados por vírgula"></div>
@@ -16855,7 +16852,7 @@
     r.querySelector('.ac-radar').hidden = !dv;
     r.querySelector('.ac-bang').hidden = modo !== 'bang';
     r.querySelector('.bbcalstatus').textContent = BB_CAL.status;
-    r.querySelector('.bbdiag').textContent = AC.bb ? `Avatares: ${AC.bb.seen||0} · alinhados: ${AC.bb.aligned||0}\nCorpo: ${AC.bb.direction??'—'} · mira: ${AC.bb.desiredDirection??'—'} · alvo: ${AC.bb.targetName||'—'}\nSeleção: ${AC.bb.selectionMode||'—'}\nDisparo: MANUAL · sem bloqueio\nPrevisão: ${AC.bb.prediction||'—'} · giros: ${AC.bb.turns||0}\nMira: ${AC.bb.status} · cliques: ${AC.bb.nearStatus||'—'}` : 'Inicie o Bang Bang para verificar.';
+    r.querySelector('.bbdiag').textContent = AC.bb ? `Avatares: ${AC.bb.seen||0} · alinhados: ${AC.bb.aligned||0}\nCorpo: ${AC.bb.direction??'—'} · mira: ${AC.bb.desiredDirection??'—'} · alvo: ${AC.bb.targetName||'—'}\nSeleção: ${AC.bb.selectionMode||'—'}\nDisparo: ${AC.bb.shotReady?'CTRL LIBERADO':'CTRL AGUARDANDO ALINHAMENTO'}\nPrevisão: ${AC.bb.prediction||'—'} · giros: ${AC.bb.turns||0}\nMira: ${AC.bb.status} · cliques: ${AC.bb.nearStatus||'—'}` : 'Inicie o Bang Bang para verificar.';
     r.querySelector('[data-a="bbCal"]').disabled = AC.on;
 
     for (const sel of ['.acint', '.acrep', '.actipo']) if(dv) r.querySelector(sel).hidden = true; else r.querySelector(sel).hidden = false;
@@ -17248,6 +17245,41 @@
     while(el?.shadowRoot?.activeElement)el=el.shadowRoot.activeElement;
     return !!(el&&(el.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]),textarea,select')||el.isContentEditable));
   }
+  // Validação ao pressionar Ctrl: posições atuais, direção do corpo e alvo
+  // selecionado, sem previsão, disparo simulado ou reenvio de tecla.
+  function bbManualReady(){
+    const bb=AC.bb,me=bbOwnUnit();
+    if(!bb||!me||bb.focusId==null)return false;
+    const target=S.floorObs.units.get(bb.focusId);
+    if(!target||target.type!==1||bbIsSelf(bb.focusId,target)||Math.abs((target.z||0)-(me.z||0))>.6||(!bb.random&&!bb.names.has(String(target.name||'').toLowerCase())))return false;
+    const ray=bbRay(me,target,(S.room.heightmap||'').split(/\r\n?|\n/),bb.range);
+    return bbAligned(me,ray,bb.turnPending);
+  }
+  const BB_MANUAL_KEYS=new Map();
+  function bbManualKey(e){
+    if(!e.isTrusted||e.key!=='Control')return;
+    const id=e.code||String(e.location||0);
+    const block=()=>{e.preventDefault();e.stopImmediatePropagation();};
+    if(e.type==='keyup'){
+      const passed=BB_MANUAL_KEYS.get(id);BB_MANUAL_KEYS.delete(id);
+      // Se o jogo recebeu keydown, nunca suprima seu keyup.
+      if(passed===false)block();
+      return;
+    }
+    const active=AC.on&&AC.modo==='bang'&&AC.bb&&S.room.id===AC.room&&S.liberado&&!S.bloqueado&&!document.hidden&&connected()&&Date.now()>=AC.comecaEm;
+    if(e.repeat){
+      if(BB_MANUAL_KEYS.get(id)===false||(active&&BB_MANUAL_KEYS.has(id)&&!bbTyping()&&!bbManualReady()))block();
+      return;
+    }
+    const allowed=!active||bbTyping()||bbManualReady();
+    BB_MANUAL_KEYS.set(id,allowed);
+    if(!allowed)block();
+  }
+  if(typeof W.addEventListener==='function'){
+    W.addEventListener('keydown',bbManualKey,true);
+    W.addEventListener('keyup',bbManualKey,true);
+    W.addEventListener('blur',()=>BB_MANUAL_KEYS.clear(),true);
+  }
   async function bbLoop(gen){
     let lastRender=0;
     while(AC.on&&AC.gen===gen){
@@ -17260,7 +17292,7 @@
     if(!AC.on||AC.modo!=='bang'||!AC.bb||Date.now()<AC.comecaEm||document.hidden||S.room.id!==AC.room||!S.liberado||S.bloqueado||!connected())return;
     const me=bbOwnUnit(),bb=AC.bb;
     bb.seen=me?[...S.floorObs.units].filter(([id,u])=>{const d=Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y));return !bbIsSelf(id,u)&&u.type===1&&Number.isInteger(d)&&d>0&&d<=bb.range;}).length:0;
-    bb.aligned=0;bb.direction=me?.dir;bb.headDirection=me?.headDir;bb.targetName='';bb.desiredDirection=null;bb.manualShot=true;
+    bb.aligned=0;bb.direction=me?.dir;bb.headDirection=me?.headDir;bb.targetName='';bb.desiredDirection=null;bb.shotReady=false;
     if(!me||bbTyping()){bb.status=!me?'Avatar próprio não identificado':'Campo de texto em foco';return;}
     if(bb.turnPending&&me.bodySeq>bb.turnPending.seq&&me.dir===bb.turnPending.dir)bb.turnPending=null;
     const rows=(S.room.heightmap||'').split(/\r\n?|\n/),now=Date.now();
@@ -17291,7 +17323,7 @@
     bb.desiredDirection=desired?.dir??null;
     bb.prediction=ray?'posição atual':pred?p?.source:'fora da linha reta';
     // Ground clicks run independently; alignment only controls optional aim.
-    // No keyboard events or shot-packet filtering in this mode.
+    // O Ctrl manual é validado separadamente no evento real de teclado.
     if(!bbAligned(me,ray,bb.turnPending)){
       bb.target=null;
       bb.status=desired?'Corpo não confirmado na direção '+desired.dir:'Alvo fora da linha reta';
@@ -17306,7 +17338,7 @@
       }
       return;
     }
-    bb.aimUntil=now+80;bb.turnPending=null;
+    bb.aimUntil=now+80;bb.turnPending=null;bb.shotReady=true;
     bb.status='Corpo alinhado'+(dist<=3?' · perto':'')+' · tiro manual';
   }
   async function acLoop(gen) {
