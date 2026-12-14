@@ -14339,7 +14339,7 @@
   // aparece na tela (escala + posição). Aprende com o chão: quando você anda (ou coloca mobi de chão),
   // o quadrado exato é conhecido e o mouse estava em cima dele → par perfeito. Exige pontos ESPALHADOS
   // (3+); em linha reta a conta não fecha e ele avisa para andar em outro ponto.
-  const PLWS = 64; // escala usada na conta (a mesma na calibração e na correção)
+  const PLWS = 32; // geometria de parede do Nitro: DEFAULT_SCALE=32; não confundir com zoom da tela.
   // A primeira soltura abre a prévia móvel. Um clique fixa a posição.
   // Depois de fixar, somente Reposicionar reativa o acompanhamento.
   function plwReposition(){
