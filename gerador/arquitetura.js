@@ -459,7 +459,7 @@
       pendentes.sort((a,b)=>pontos(b,tipo)+b.desempate-pontos(a,tipo)-a.desempate);
       alocar(pendentes.shift(),tipo);
     }
-    for(const a of pendentes) if(ext.jardim!==false) alocar(a,'jardim');
+    for(const a of pendentes) alocar(a,'jardim');
     for(const [tipo,local] of Object.entries(spec.posicoesExterior||{})){
       if(tiposExt.includes(tipo)&&!zonas.some(z=>z.tipo===tipo&&(z.local===local||(local==='patio'&&z.local==='reentrancia')))) avisosVerticais.push('Não foi possível posicionar '+tipo+' em '+local+'.');
     }
