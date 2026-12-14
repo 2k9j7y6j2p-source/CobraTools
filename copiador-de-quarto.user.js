@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.91
+// @version      3.2.92
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.91';
+  const VERSION = '3.2.92';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1767,6 +1767,7 @@
       derivePlan.timer = setTimeout(() => { derivePlan(); scheduleRender(); }, 250);
     }
     notify(kind, out);
+    try{decorObserve(kind,out);}catch(e){console.warn(TAG,'Decor Collector:',e.message);}
     if (RITMO_LENTO.has(kind)) renderEm(Math.max(500, Math.min(3000, renderCusto * 30))); else scheduleRender();
   }
 
@@ -2018,6 +2019,7 @@
     if (added) {
       S.furni.sources.push(url);
       console.info(TAG, `furnidata carregada (${added} tipos) de ${url}`);
+      try{decorSchedule();}catch(_){}
       scheduleRender();
     }
     return added;
@@ -6733,6 +6735,144 @@
     return b;
   }
 
+  // Cobra Decor Collector: local, somente quartos e mobis próprios; nenhuma mensagem ao servidor.
+  const DECOR_COLLECTOR = (function createDecorCollector(){
+  'use strict';
+  const MAX_ROOM=6000,MAX_MODULES=8,MAX_ITEMS=400,MAX_SIDE=24,MAX_SAVED=160;
+  const round=n=>Math.round(n*100)/100;
+  const num=(n,a,b)=>typeof n==='number'&&Number.isFinite(n)&&n>=a&&n<=b;
+  const integer=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
+  const cmp=(a,b)=>a<b?-1:a>b?1:0;
+  const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const technical=/\b(?:wired|stack helper|stack tile|piso magico|lajota magica)\b|(?:^|_)(?:wf|wired|stackhelper|stack_helper|magic_tile)(?:_|$)/i;
+  const flat=/\b(?:floor|tile|piso|lajota|pavimento|ground|chao)\b|(?:^|_)(?:floor|tile|piso|ground)(?:_|$)/i;
+  const accents=/\b(?:statue|estatua|fountain|fonte|chafariz|sculpture|escultura|monument|monumento|tree|arvore|palmeira|altar|archway|portal)\b/i;
+  function signature(items){
+    if(!Array.isArray(items)||!items.length)return '';
+    const x=Math.min(...items.map(o=>o.dx)),y=Math.min(...items.map(o=>o.dy)),z=Math.min(...items.map(o=>o.rz));
+    const rows=items.map(o=>JSON.stringify([o.spriteId,o.dx-x,o.dy-y,round(o.rz-z),o.rot,String(o.state??''),o.height??null])).sort(cmp);
+    return JSON.stringify(rows);
+  }
+  function bounds(rows){let x=Infinity,y=Infinity,x2=-Infinity,y2=-Infinity;for(const o of rows){x=Math.min(x,o.x);y=Math.min(y,o.y);x2=Math.max(x2,o.x+o.w);y2=Math.max(y2,o.y+o.d);}return{x,y,w:x2-x,d:y2-y};}
+  function extract(input){
+    if(!input||!Array.isArray(input.items)||!integer(input.owner,1,2147483647))throw Error('Identidade ou lista de mobis inválida.');
+    if(input.items.length>MAX_ROOM)throw Error('Quarto com mais de '+MAX_ROOM+' mobis. Divida a leitura por áreas antes de tentar novamente.');
+    let excluded=0,unknown=0,invalid=0;const rows=[],freq=new Map(),seen=new Set();
+    for(const i of input.items){
+      if(!i||i.ownerId!==input.owner)continue;
+      if(!integer(i.id,1,2147483647)||seen.has(i.id)||!integer(i.spriteId,1,2147483647)||!integer(i.x,0,127)||!integer(i.y,0,127)||!num(i.z,-25,100)||!integer(i.rot,0,7)||!num(i.ground,-25,63)){invalid++;continue;}
+      seen.add(i.id);
+      if(!integer(i.w,1,64)||!integer(i.d,1,64)){unknown++;continue;}
+      const text=fold(i.name+' '+i.classname);if(i.technical||technical.test(text)){excluded++;continue;}
+      const [w,d]=i.rot===2||i.rot===6?[i.d,i.w]:[i.w,i.d];if(i.x+w>128||i.y+d>128){invalid++;continue;}
+      const o={id:i.id,spriteId:i.spriteId,name:String(i.name||i.classname||'Mobi '+i.spriteId).slice(0,100),classname:String(i.classname||'').slice(0,100),x:i.x,y:i.y,z:round(i.z),ground:round(i.ground),rot:i.rot,state:String(i.state??'').slice(0,250),height:num(i.height,0,63)?i.height:null,w,d,text};
+      rows.push(o);if(Math.abs(o.z-o.ground)<.12&&o.height!==null&&o.height<=.2&&flat.test(text))freq.set(o.spriteId,(freq.get(o.spriteId)||0)+1);
+    }
+    const items=rows.filter(o=>{const skip=(freq.get(o.spriteId)||0)>=12&&o.height!==null&&o.height<=.2&&Math.abs(o.z-o.ground)<.12&&flat.test(o.text);if(skip)excluded++;return !skip;});
+    if(!items.length)return {modules:[],excluded,unknown,invalid,eligible:0};
+    // Index occupied squares; group neighboring decorations, including all vertical stacks.
+    const parent=items.map((_,i)=>i),rank=items.map(()=>0),grid=new Map();
+    function root(i){while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;}
+    function union(a,b){a=root(a);b=root(b);if(a===b)return;if(rank[a]<rank[b])[a,b]=[b,a];parent[b]=a;if(rank[a]===rank[b])rank[a]++;}
+    let work=0;
+    for(const [i,o] of items.entries()){
+      work+=o.w*o.d;if(work>300000)throw Error('Geometria muito grande para leitura segura.');
+      for(let x=o.x;x<o.x+o.w;x++)for(let y=o.y;y<o.y+o.d;y++){
+        const key=x+','+y,old=grid.get(key);if(old!==undefined)union(i,old);else grid.set(key,i);
+      }
+    }
+    // Orthogonal or diagonal adjacency, with one empty square allowed along a straight line.
+    for(const [key,i] of grid){const [x,y]=key.split(',').map(Number);for(const [dx,dy] of [[1,0],[0,1],[1,1],[-1,1],[2,0],[0,2]]){const j=grid.get((x+dx)+','+(y+dy));if(j!==undefined)union(i,j);}}
+    const groups=new Map();
+    items.forEach((o,i)=>{const k=root(i);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o);});
+    // A dense whole room may be one component. Prefer cuts through empty space; keep intersecting items together.
+    function split(group,depth=0){
+      const b=bounds(group);if(group.length<=MAX_ITEMS&&b.w<=MAX_SIDE&&b.d<=MAX_SIDE)return[group];
+      if(depth>=12||group.length<2)return[];
+      let best=null;for(const axis of ['x','y']){
+        const start=b[axis],span=axis==='x'?b.w:b.d,dim=axis==='x'?'w':'d';for(let cut=start+1;cut<start+span;cut++){
+          let left=0,right=0,cross=0;for(const o of group){if(o[axis]+o[dim]<=cut)left++;else if(o[axis]>=cut)right++;else cross++;}
+          if(!left||!right)continue;
+          // Crossings are penalized; do not sever a tall stack at the same coordinates.
+          const score=cross*8+Math.abs(left-right)*.18;
+          if(!best||score<best.score)best={axis,cut,score};
+        }
+      }
+      if(!best)return[];
+      const a=[],b2=[];for(const o of group){(o[best.axis]<best.cut?a:b2).push(o);}
+      if(!a.length||!b2.length)return[];
+      return [...split(a,depth+1),...split(b2,depth+1)];
+    }
+    const candidates=[];
+    for(const g of groups.values())for(const part of split(g)){
+      const b=bounds(part),base=Math.min(...part.map(o=>o.ground)),types=new Map(),stacks=new Map();
+      for(const o of part){types.set(o.spriteId,(types.get(o.spriteId)||0)+1);const k=o.x+','+o.y;stacks.set(k,(stacks.get(k)||0)+1);}
+      const elevated=part.filter(o=>o.z-o.ground>.25).length,stacked=[...stacks.values()].filter(n=>n>1).length;
+      const feature=part.filter(o=>accents.test(o.text)).length;
+      if(part.length<2&&!(feature||b.w*b.d>=4||part[0].height>=2))continue;
+      const output=part.map(o=>({name:o.name,classname:o.classname,spriteId:o.spriteId,dx:o.x-b.x,dy:o.y-b.y,rz:round(o.z-base),rot:o.rot,state:o.state,height:o.height})).sort((a,b)=>a.rz-b.rz||a.dy-b.dy||a.dx-b.dx||a.spriteId-b.spriteId||cmp(a.state,b.state));
+      if(output.some(o=>o.rz< -25||o.rz>63||o.rz+(o.height??1)>63))continue;
+      const score=round(Math.min(part.length,100)*.65+types.size*3+Math.min(elevated,35)*1.5+Math.min(stacked,15)*3+Math.min(feature,8)*4+Math.min(b.w*b.d,64)*.08);
+      const top=[...types].sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0][0],main=part.find(o=>o.spriteId===top);
+      const kind=stacked||elevated>=3?'Estrutura':feature?'Destaque':'Decoração';
+      candidates.push({name:(kind+' · '+main.name).slice(0,40),items:output,w:b.w,h:b.d,score,kind,sourceX:b.x,sourceY:b.y,signature:signature(output)});
+    }
+    candidates.sort((a,b)=>b.score-a.score||b.items.length-a.items.length||cmp(a.signature,b.signature));
+    const unique=[],sigs=new Set();for(const c of candidates){if(sigs.has(c.signature))continue;sigs.add(c.signature);unique.push(c);if(unique.length>=MAX_MODULES)break;}
+    return{modules:unique,excluded,unknown,invalid,eligible:items.length};
+  }
+  function available(candidates,projects,owner){const sigs=new Set();let saved=0;for(const p of projects||[]){if(p.decorSource&&p.decorSource.owner!==owner)continue;if(p.decorSource)saved++;if(Array.isArray(p.items)&&p.items.length&&p.items.length<=MAX_ITEMS)sigs.add(signature(p.items));}return{modules:candidates.filter(c=>!sigs.has(c.signature)).slice(0,Math.max(0,MAX_SAVED-saved)),duplicates:candidates.filter(c=>sigs.has(c.signature)).length,remaining:Math.max(0,MAX_SAVED-saved)};}
+  return{extract,signature,available,MAX_SAVED};
+})();
+  const DECOR={room:null,owner:null,fresh:false,scan:null,stamp:0,timer:null,done:false,attempts:0,status:'Entre em um quarto seu.',selected:new Set()};
+  function decorAccess(){return !!(connected()&&sessionIdentitySeen&&S.me?.id>0&&S.liberado&&!S.bloqueado&&['total','construcao'].includes(S.nivel));}
+  function decorAutoKey(){return 'copiadorDeQuarto.decorCollector.auto.v1.'+S.me?.id;}
+  function decorAuto(){return decorAccess()&&store.get(decorAutoKey())===true;}
+  function decorReady(){return decorAccess()&&DECOR.fresh&&DECOR.room===S.room.id&&DECOR.owner===S.me.id&&ownsRoom(roomInfoNow())&&S.seen.floorList&&!!S.room.heightmap&&!S.room.planDerived&&S.furni.floor.size>0&&!buildStorage.loading&&!buildStorage.failed;}
+  function decorOwnBuild(b){return !b.decorSource||sessionIdentitySeen&&b.decorSource.owner===S.me?.id;}
+  function decorReset(room){clearTimeout(DECOR.timer);DECOR.timer=null;DECOR.room=room;DECOR.owner=null;DECOR.fresh=false;DECOR.done=false;DECOR.attempts=0;DECOR.scan=null;DECOR.selected.clear();DECOR.stamp++;DECOR.status='Aguardando identificação e leitura do quarto.';}
+  function decorSchedule(){
+    if(!decorAuto()||DECOR.done||DECOR.room!==S.room.id||DECOR.attempts>=5)return;
+    clearTimeout(DECOR.timer);const stamp=DECOR.stamp;DECOR.timer=setTimeout(async()=>{DECOR.timer=null;if(stamp!==DECOR.stamp||!decorAuto()||DECOR.done)return;
+      if(!decorReady()){DECOR.attempts++;if(DECOR.fresh&&!ownsRoom(roomInfoNow())){DECOR.done=true;return;}decorSchedule();return;}
+      try{decorScan();if(DECOR.scan?.unknown>0&&DECOR.attempts<4){DECOR.attempts++;decorSchedule();return;}DECOR.done=true;await decorSave(true);}catch(e){DECOR.done=true;DECOR.status=e.message;scheduleRender();}
+    },2500);
+  }
+  function decorObserve(kind,out){
+    if(kind==='roomReady'){decorReset(out.id);return;}
+    if(kind==='userInfo'&&DECOR.owner!=null&&DECOR.owner!==S.me?.id){decorReset(S.room.id);return;}
+    if(kind==='roomInfo'&&out.id===S.room.id&&DECOR.room===out.id){DECOR.owner=S.me?.id??null;DECOR.fresh=true;if(!ownsRoom(out)){DECOR.scan=null;DECOR.selected.clear();DECOR.done=true;DECOR.status='Apenas quartos da sua conta são analisados.';return;}}
+    if(['roomInfo','heightmap','floorList','userInfo'].includes(kind))decorSchedule();
+  }
+  function decorScan(){
+    if(!decorReady())throw Error('Entre no seu próprio quarto e aguarde identificação, lista de mobis, planta e biblioteca. Se necessário, saia e entre novamente.');
+    const info=roomInfoNow(),rows=planRows(S.room.heightmap),ground=(x,y)=>{const c=rows[y]?.[x];if(!c||c==='x')return null;const n=decodeChar(c);return Number.isFinite(n)?n:null;};
+    const items=[];for(const it of S.floor.values()){
+      if(it.ownerId!==S.me.id)continue;const f=S.furni.floor.get(it.spriteId);
+      items.push({id:it.id,ownerId:it.ownerId,spriteId:it.spriteId,name:f?.name||it.name,classname:f?.classname||it.classname,x:it.x,y:it.y,z:it.z,ground:ground(it.x,it.y),rot:it.rot,state:it.state,height:it.height,w:f?.xdim,d:f?.ydim,technical:!!f&&isWiredCls(f.classname)});
+    }
+    const result=DECOR_COLLECTOR.extract({owner:S.me.id,items}),avail=DECOR_COLLECTOR.available(result.modules,BUILDS.list,S.me.id);
+    DECOR.scan={...result,modules:avail.modules,duplicates:avail.duplicates,remaining:avail.remaining,room:S.room.id,owner:S.me.id,name:String(info.name||'Quarto').slice(0,80)};
+    DECOR.selected=new Set(avail.modules.map((_,i)=>i));
+    DECOR.status=avail.modules.length+' sugestões novas · '+avail.duplicates+' repetidas · '+result.excluded+' técnicos/pisos ignorados'+(result.unknown?' · '+result.unknown+' aguardando dimensões':'')+(result.invalid?' · '+result.invalid+' sem posição/piso válido':'');
+    scheduleRender();return DECOR.scan;
+  }
+  async function decorSave(all=false){
+    if(!decorReady()||!DECOR.scan||DECOR.scan.room!==S.room.id||DECOR.scan.owner!==S.me.id)throw Error('Analise o quarto atual primeiro.');
+    const scan=DECOR.scan,candidates=scan.modules.filter((_,i)=>all||DECOR.selected.has(i)),avail=DECOR_COLLECTOR.available(candidates,BUILDS.list,S.me.id);
+    if(!avail.modules.length){DECOR.status=avail.remaining?'Nenhuma decoração nova para salvar.':'Limite de '+DECOR_COLLECTOR.MAX_SAVED+' decorações automáticas atingido. Nenhum projeto foi removido.';scheduleRender();return;}
+    let id=Math.max(Date.now(),...BUILDS.list.map(b=>Number(b.id)+1||0));const count=avail.modules.length;
+    for(const c of avail.modules){const project={id:id++,name:c.name,items:c.items.map(o=>({...o})),w:c.w,h:c.h,at:new Date().toISOString(),decorSource:{owner:scan.owner,room:scan.room,name:scan.name,kind:c.kind,score:c.score}};BUILDS.list.push(project);buildStorage.pending.set(project.id,{...project});}
+    DECOR.scan=null;DECOR.selected.clear();DECOR.status=count+' decorações encaminhadas para armazenamento. Confira a confirmação do navegador.';
+    await saveBuilds();if(buildStorage.failed)DECOR.status='Falha no armazenamento. Use Tentar novamente; os projetos continuam nesta aba.';
+    else if(!buildStorage.busy&&!buildStorage.pending.size)DECOR.status=count+' decorações novas salvas em Construções. Use também no Architect Fusion.';
+    scheduleRender();
+  }
+  function decorHtml(){
+    const saved=BUILDS.list.filter(b=>b.decorSource&&decorOwnBuild(b)),rooms=new Set(saved.map(b=>b.decorSource.room));
+    const scan=DECOR.scan&&DECOR.scan.owner===S.me?.id&&DECOR.scan.room===S.room.id?DECOR.scan:null;
+    return '<div class="cnr-point"><b>🏛 Cobra Decor Collector</b><div class="dim">Visite seus quartos. Detecto conjuntos, pilhas e destaques de decoração de chão, preservando IDs, alturas e estados. Até 8 sugestões por leitura; não movo, compro ou copio mobis de terceiros.</div><div class="opts"><button data-a="cnDecorScan"'+(decorReady()?'':' disabled')+'>Analisar este quarto</button><button data-a="cnDecorAuto" aria-pressed="'+decorAuto()+'">'+(decorAuto()?'Coleta automática: ON':'Coleta automática: OFF')+'</button></div><div class="dim">'+saved.length+' decorações guardadas · '+rooms.size+' quartos com decorações salvas</div><div class="dim">'+esc(DECOR.status)+'</div>'+(!scan?'':scan.modules.map((c,i)=>'<div class="bi"><button data-a="cnDecorToggle" data-index="'+i+'" aria-pressed="'+DECOR.selected.has(i)+'">'+(DECOR.selected.has(i)?'✓':'○')+'</button><b>'+esc(c.name)+'</b><span class="dim">'+c.items.length+' mobis · '+c.w+'×'+c.h+' · Z '+esc(Math.min(...c.items.map(o=>o.rz)))+' a '+esc(Math.max(...c.items.map(o=>o.rz)))+'</span></div>').join('')+'<button class="primary" data-a="cnDecorSave"'+(DECOR.selected.size?'':' disabled')+'>Salvar selecionadas ('+DECOR.selected.size+')</button>')+'</div>';
+  }
   // Item e quantidade de uma construção.
   function buildCounts(b) {
     const m = new Map();
@@ -10216,6 +10356,7 @@
             <b>Parar</b>: eu guardo cada mobi seu que apareceu (item, quantidade, posição, giro e altura).</span></div>
           <div class="actions"><button class="primary" data-a="bRec">● Iniciar</button><span class="brec"></span></div>
           <div class="bstorage lvpad" role="status" hidden></div>
+          <div class="bdecor lvpad"></div>
           <div class="blist lvpad"></div>
           <div class="bsel lvbox"></div>
         </div>
@@ -11920,7 +12061,7 @@
 })();
   function nativeArchitectRead() {
     const ids=new Map(), stockKnown=CNC.carregado&&CNC.dono===S.me?.id;
-    const projects=BUILDS.list.map(b=>({name:b.name,pruned:b.pruned,items:Array.isArray(b.items)?b.items.map(i=>({...i})):[]}));
+    const projects=BUILDS.list.filter(decorOwnBuild).map(b=>({name:b.name,pruned:b.pruned,items:Array.isArray(b.items)?b.items.map(i=>({...i})):[]}));
     for(const b of projects)for(const i of b.items)if(i&&Number.isInteger(i.spriteId))ids.set(i.spriteId,i);
     if(stockKnown)for(const id of CNC.conta.keys())if(!ids.has(id))ids.set(id,{spriteId:id});
     const materials=[];
@@ -12024,6 +12165,7 @@
     const fail = (e) => { S.authMsg = `<span class="bad">✗ ${esc(e.message)}</span>`; };
     if (a === 'cnArchitectOpen') { nativeArchitectOpen(); return; }
     if (a === 'cnExperienceOpen') { cobraExperienceOpen(); return; }
+    if(a.startsWith('cnDecor')){if(!decorAccess())throw Error('Acesso ao construtor indisponível.');if(a==='cnDecorScan'){decorScan();}else if(a==='cnDecorAuto'){const on=!decorAuto();store.set(decorAutoKey(),on);if(on){DECOR.done=false;DECOR.attempts=0;decorSchedule();toast('Coleta automática ligada: visite seus quartos.');}else{clearTimeout(DECOR.timer);DECOR.timer=null;toast('Coleta automática desligada.');}}else if(a==='cnDecorToggle'){const i=Number(el.dataset.index);if(DECOR.scan?.modules[i]){if(DECOR.selected.has(i))DECOR.selected.delete(i);else DECOR.selected.add(i);}}else if(a==='cnDecorSave'){await decorSave();}renderBuild();return;}
     if(a.startsWith('bPx'))return pxAction(a,el);
     if(WM.mode==='visual'&&/^(wm|apr)/.test(a)&&!['wmCancel','wmUndo','wmDone','wmFechar'].includes(a))throw Error('Conclua ou cancele a montagem do fluxo atual.');
     if(a.startsWith('wmVis'))return wvAction(a,el);
@@ -13116,12 +13258,14 @@
     if(!notice.hidden)notice.innerHTML=state.failed
       ? '<span class="warn">'+(state.pending.size?'Alterações só nesta aba. Baixe uma cópia antes de sair.':'Não foi possível ler todos os projetos deste navegador.')+'</span> <button data-a="bRetry">Tentar novamente</button>'
       : state.loading?'Lendo projetos…':'Salvando alterações…';
-    $('.blist').innerHTML = !BUILDS.list.length ? '<span class="dim">nenhuma construção ainda</span>'
-      : BUILDS.list.map((b) => `<div class="bi${b.id === BUILDS.sel ? ' on' : ''}"><b>${esc(b.name)}</b>` +
-        `<span class="dim">${pl(b.items.length, 'mobi', 'mobis')} · ${b.w}×${b.h}</span><span class="sp"></span>` +
+    const decorBox=$('.bdecor'),decorContent=decorHtml();if(decorBox&&decorBox.__last!==decorContent){decorBox.__last=decorContent;decorBox.innerHTML=decorContent;}
+    const visibleBuilds=BUILDS.list.filter(decorOwnBuild);
+    $('.blist').innerHTML = !visibleBuilds.length ? '<span class="dim">nenhuma construção ainda</span>'
+      : visibleBuilds.map((b) => `<div class="bi${b.id === BUILDS.sel ? ' on' : ''}"><b>${esc(b.name)}</b>` +
+        `<span class="dim">${pl(b.items.length, 'mobi', 'mobis')} · ${b.w}×${b.h}${b.decorSource?' · '+esc(b.decorSource.name):''}</span><span class="sp"></span>` +
         `<button data-a="bSel" data-id="${b.id}">[abrir]</button><button data-a="bRen" data-id="${b.id}">[nome]</button>` +
         `<button data-a="bDel" data-id="${b.id}">[apagar]</button></div>`).join('');
-    const b = BUILDS.list.find((k) => k.id === BUILDS.sel);
+    const b = visibleBuilds.find((k) => k.id === BUILDS.sel);
     const sel = $('.bsel');
     sel.hidden = !b;
     if (!b) return;
