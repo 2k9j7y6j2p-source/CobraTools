@@ -13,6 +13,23 @@
   const pref = (t) => (COM[t] || [36, 0])[1];
   G.ARQUETIPOS = ['retangulo', 'L', 'abraco', 'degraus', 'U', 'patio', 'torres', 'T', 'mezanino', 'pavilhoes'];
 
+  // Pools de geometria por programa arquitetônico; os temas não substituem o tipo.
+  G.candidatosTipo = function(spec) {
+    const pools = {
+      casa:['L','T','U','retangulo','degraus'], mansao:['U','patio','pavilhoes','L','degraus'],
+      castelo:['torres','patio','U'], apartamento:['retangulo','degraus','mezanino'],
+      cabana:['retangulo','L','T'], taverna:['T','L','retangulo'], templo:['T','patio','torres'],
+      hotel:['U','patio','degraus','pavilhoes'], restaurante:['L','T','U','patio'],
+      cafe:['L','T','retangulo'], loja:['retangulo','T','L'], escola:['U','patio','pavilhoes'],
+      boate:['T','retangulo','mezanino'], escritorioPredio:['retangulo','degraus','U'],
+      spaCasa:['patio','pavilhoes','U'], bibliotecaCasa:['T','U','mezanino']
+    };
+    let pool=(pools[spec.tipo]||G.ARQUETIPOS).filter(a=>(spec.andares||1)>1||!['abraco','mezanino'].includes(a));
+    const complexos=G.candidatosComplexidade ? G.candidatosComplexidade(spec) : [];
+    if(complexos.length){const inter=pool.filter(a=>complexos.includes(a));pool=inter.length?inter:complexos;}
+    return [...new Set(pool)];
+  };
+
   // ---------- cômodos por andar ----------
   function distribuir(spec, rng) {
     const n = Math.max(1, Math.min(4, spec.andares || 1)), por = Array.from({ length: n }, () => []), livres = [];
@@ -155,7 +172,14 @@
 
   // ---------- planta ----------
   G.planta = function (spec, rng) {
-    let p = null; for (let i = 0; i < 7; i++) { p = planta(i < 5 ? { ...spec, folga: Math.max(0.9,Math.min(1.2,Number(spec.folga)||1)) + i * 0.08 } : { ...spec, arquetipo: 'retangulo', folga: 1.1 }, rng); if (p.fechada || p.escadas >= p.andares - 1) return p; }
+    const explicito=G.ARQUETIPOS.includes(spec.arquetipo);
+    const pool=rng.baralha(G.candidatosTipo(spec));
+    let p=null;
+    for(let i=0;i<7;i++){
+      const arquetipo=explicito?spec.arquetipo:pool[Math.floor(i/2)%pool.length];
+      p=planta({...spec,arquetipo,folga:Math.max(0.9,Math.min(1.2,Number(spec.folga)||1))+(i%3)*0.08},rng);
+      if(p.fechada||p.escadas>=p.andares-1)return p;
+    }
     return p;
   };
   // fachada fechada: volumes com todos os andares empilhados, telhado inteiro
