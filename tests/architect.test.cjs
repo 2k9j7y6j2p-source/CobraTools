@@ -37,4 +37,9 @@ assert.equal(a.toRoomCopy(real,new Map([[322,{classname:'gothic_pool',name:'Pisc
 assert.throws(()=>a.toRoomCopy(real,new Map([[322,{classname:'different',xdim:2,ydim:3}]])));
 assert.ok(main.includes('return architectRoomCopy(raw.source'));
 assert.ok(main.includes('if(!ok||ctx.aborted())return false;'));
+for(const id of ['roomInventory','roomBuy','roomFloor','roomPlace','roomAll'])assert.ok(mod.includes('id="'+id+'"'));
+assert.ok(mod.includes("roomInventory:'plan',roomBuy:'buy',roomFloor:'applyPlan',roomPlace:'place',roomAll:'pasteAll'"));
+assert.ok(main.includes('function architectAction(project,action)'));
+assert.ok(main.includes("if(action==='pasteAll'&&buyMode)buyMode.value='always';"));
+assert.ok(main.includes('runJob(action);'));
 console.log('Architect: 100 projetos, prompt, importação estrita, bundle e rejeições OK.');
