@@ -10,7 +10,7 @@ floor.set(3000,{classname:'piso_azul',name:'Piso Azul',xdim:1,ydim:1});
 function make(offers={},conta=new Map(),carregado=false,STATES={},room=[]){
   const S={furni:{floor},catalog:{offers},floor:new Map(room.map((spriteId,i)=>[i,{spriteId}]))},CNC={conta,carregado},BUILDS={list:[]};
   return new Function('ui','S','CNC','BUILDS','wmNorm','isWiredCls','itemKey','STATES','PX_DRAWINGS','nativeFetch','W','zlibStream',
-    src.slice(a,b)+'\nreturn {PIXEL,PX_MAX,CNC,S,pxSuggest,pxSize,pxQuantize,pxBlocks,pxFitBlocks,pxMaterials,pxPlan,pxCost,pxPool,pxFitStock,pxCutBackground,pxVoxels,pxMeasure,pxLayers,pxLab};')
+    src.slice(a,b)+'\nreturn {PIXEL,PX_MAX,CNC,S,pxSuggest,pxSize,pxQuantize,pxBlocks,pxFitBlocks,pxMaterials,pxPlan,pxCost,pxPool,pxFitStock,pxCutBackground,pxVoxels,pxMeasure,pxLayers,pxLab,pxStatueBudget};')
     ({},S,CNC,BUILDS,s=>String(s).toLowerCase(),c=>/^wf_/.test(c),(k,id)=>k+':'+id,STATES,new Map(),null,{},null);
 }
 const img=(...rows)=>({w:rows[0].length,h:rows.length,data:Uint8ClampedArray.from(rows.flat().flat())});
@@ -176,4 +176,26 @@ test('falha ao recalcular Pixel Art invalida a prévia antiga e permite recupera
   assert.ok(p.grid);assert.deepEqual(p.choices,['1']);
   assert.equal(box('.pxout').hidden,false);assert.equal(box(save).disabled,false);
   assert.equal(box('.pxbad').textContent,'');
+});
+
+test('estátua arredonda secções, mantém silhueta e preserva todas as faces da casca',()=>{
+  const p=make(),g={w:9,h:9},solid=tudo(81),opts={shape:'estatua',depth:8};
+  const full=p.pxVoxels(g,solid,'esq',{...opts,prune:false}),shell=p.pxVoxels(g,solid,'esq',opts);
+  assert.ok(shell.length<full.length);
+  assert.equal(new Set(shell.map(v=>v.i)).size,81);
+  const key=v=>[v.dx,v.dy,v.rz].join(','),all=new Set(full.map(key)),keep=new Set(shell.map(key));
+  for(const {dx:x,dy:y,rz:z} of full){
+    const inside=[[x+1,y,z],[x-1,y,z],[x,y+1,z],[x,y-1,z],[x,y,z+1],[x,y,z-1]].every(q=>all.has(q.join(',')));
+    assert.equal(keep.has([x,y,z].join(',')),!inside);
+  }
+  const thick=x=>full.filter(v=>v.dx===x&&v.rz===4).length;
+  assert.ok(thick(0)<thick(4));assert.equal(thick(0),thick(8));
+});
+test('estátua respeita foto lateral, buracos e limite de mobis',()=>{
+  const p=make(),g={w:9,h:9,profile:{w:8,mask:Array.from({length:72},(_,i)=>i%8>=2&&i%8<=5)}},solid=tudo(81);
+  solid[40]=false;
+  const vox=p.pxVoxels(g,solid,'esq',{shape:'estatua',depth:8,prune:false});
+  assert.ok(vox.length);assert.ok(vox.every(v=>v.dy>=2&&v.dy<=5&&v.i!==40));
+  const budget=p.pxStatueBudget({w:60,h:60},tudo(3600),'esq',{shape:'estatua',depth:16,prune:false});
+  assert.ok(budget.count<=6000&&budget.depth<16);
 });
