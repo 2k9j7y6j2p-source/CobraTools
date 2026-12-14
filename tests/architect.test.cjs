@@ -91,3 +91,22 @@ for(const p of owned){
 assert.throws(()=>a.generateRooms('Restaurante',{real:true,stock:new Map(),onlyOwned:true}));
 assert.ok(a.generateRooms('Castelo 18x18 até 30 mobis',{real:true})[0].items.length<=30);
 console.log('Recortes, pilhas, rotação e estoque OK');
+const collectionDB=new Map(),catalogNames=new Set(Object.values(fusion.collection).flatMap(c=>c[1]));
+let itemId=5000;
+for(const code of catalogNames)collectionDB.set(typeof code==='number'?code:++itemId,{name:String(code),classname:String(code),xdim:1,ydim:1});
+assert.equal(fusion.readScene({floor:[{spriteId:null,classname:'table',x:1,y:1,z:0,rot:0}]},'a.json',db).items[0].spriteId,71);
+const {parts,unavailable}=fusion.loadVini(collectionDB);
+assert.equal(parts.size,42);assert.equal(unavailable.size,0);
+const designsLib=fusion.snapshot({projects:[],materials:[]});designsLib.refs.push(...parts.values());
+assert.equal(fusion.designsVini.length,30);
+const lengths=[];
+for(const [i,[title]] of fusion.designsVini.entries()){
+ for(let n=0;n<3;n++){
+   const r=fusion.viniPlan(designsLib,parts,i,n);
+   assert.equal(r.plan.title,title);assert.ok(r.items.length<=6000);
+   assert.ok(r.items.every(o=>o.dy+o.d<r.plan.depth&&o.dx+o.w<=r.plan.width));
+   if(!n)lengths.push(r.items.length);
+ }
+}
+collectionDB.delete(5001);assert.ok(fusion.loadVini(collectionDB).unavailable.size>0);
+console.log('Coleção Vini OK',lengths.length,Math.min(...lengths),Math.max(...lengths));
