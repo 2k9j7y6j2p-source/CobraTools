@@ -44,6 +44,16 @@ jobs:
         if: always()
       - run: node gerador/testes/vertical.test.js
         if: always()
+      - name: Auditoria profissional (32 projetos)
+        if: always() && github.ref == 'refs/heads/architect-professional'
+        run: node gerador/testes/auditoria.test.js
+      - name: Guardar galeria e relatório da auditoria
+        if: always() && github.ref == 'refs/heads/architect-professional'
+        uses: actions/upload-artifact@v6
+        with:
+          name: cobra-architect-auditoria
+          path: gerador/saida/auditoria/
+          retention-days: 14
       - name: Guardar distribuições validadas
         if: success() && github.ref == 'refs/heads/architect-professional'
         uses: actions/upload-artifact@v6
