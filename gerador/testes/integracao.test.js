@@ -158,3 +158,46 @@ check(qtd===12,'terraços incompletos');
 console.log('Escadas procedurais: '+JSON.stringify(cont)+'; terraços multinível: '+qtd+'/12');
 
 }
+
+// A prévia gira em uma cópia e mantém intactos os dados enviados para Colar.
+{
+ const original=JSON.stringify(q.copia);
+ const c=g.importarVista(original);
+ let vista=g.previa.ler(c);
+ for(let i=0;i<4;i++)vista=g.girarVista(vista);
+ assert.deepEqual(vista,g.previa.ler(c));
+ assert.equal(JSON.stringify(c),original);
+ assert.throws(()=>g.importarVista(JSON.stringify({...c,floor:[{...c.floor[0],x:64}]})),/inválida/);
+ assert.throws(()=>ctx.validar(c,new Map(),g),/não encontrados/);
+ const incompleto=new Map(floor);incompleto.delete(c.floor[0].spriteId);
+ assert.throws(()=>ctx.validar(c,incompleto,g),/não encontrados/);
+ incompleto.set(c.floor[0].spriteId,{...correct,xdim:0});
+ assert.throws(()=>ctx.validar(c,incompleto,g),/medidas/);
+ const corrigir=g.corrigir;
+ try{
+   g.corrigir=(plano)=>({plano,relatorio:{ok:true,nota:99,avisos:[],depois:{salaSemCaminho:1}}});
+   assert.throws(()=>g.gerar('Casa',{tentativas:1,semente:42}),e=>e.code==='GQ_ESTRUTURA');
+ }finally{g.corrigir=corrigir;}
+}
+{
+ const html=fs.readFileSync(path.resolve(__dirname,'../saida/gerador-de-quartos.html'),'utf8');
+ const fonte=html.split('<script>')[1].split('</script>')[0];
+ const catalogo=JSON.parse(fonte.split('fonte:()=>modulosGQ+";GQ.trabalhar(self);", catalogo: ')[1].split(' });')[0]);
+ for(const codigo of [fonte.split(';const modulosGQ=')[0]+';GQ.trabalhar(self);',
+    vm.runInContext('cobraGQCriar.toString()',ctx)+';cobraGQCriar().trabalhar(self);']){
+   let resposta;
+   const self={postMessage:r=>resposta=r};
+   vm.runInNewContext(codigo,{self,TextEncoder,TextDecoder});
+   self.onmessage({data:{catalogo}});
+   assert(resposta.pronto);
+   self.onmessage({data:{id:1,pedido:{texto:'Casa moderna',opcoes:{arquetipo:'Z',andares:2,perfil:'minimal',criatividade:'criativo',semente:117}}}});
+   assert(!resposta.erro,resposta.erro);
+   const projeto=resposta.ok[0];
+   assert.equal(projeto.arquetipo,'Z');
+   assert.equal(projeto.andares,2);
+   assert.equal(projeto.relatorio.detalhamento.perfil,'minimal');
+   assert.equal(projeto.relatorio.autoavaliacao.sementeInicial,117);
+   assert.equal(projeto.relatorio.ok,true);
+ }
+ console.log('Workers, catálogo embarcado, prévia, rotação e bloqueio de sala isolada OK.');
+}

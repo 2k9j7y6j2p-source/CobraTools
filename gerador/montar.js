@@ -5,7 +5,7 @@ const js = MOD.map((m) => L(m + '.js')).join('\n;\n').replace(/<\/script/gi, '<\
 // catálogo do hotel (opcional): FurnitureData-habblet.json na pasta de cima ou nesta
 const cat = ['../FurnitureData-habblet.json', 'FurnitureData-habblet.json'].map((f) => path.join(__dirname, f)).find(fs.existsSync);
 const G = require('./interface.js'), texto = cat ? G.compactarCatalogo(JSON.parse(fs.readFileSync(cat, 'utf8'))) : '';
-const fim = '\n;GQ.iniciar(document, { semWorker: true, catalogo: ' + JSON.stringify(texto).replace(/<\//g, '<\\/') + ' });';
+const fim = '\n;const modulosGQ=document.currentScript.textContent.split(";const modulosGQ=")[0];GQ.iniciar(document, { fonte:()=>modulosGQ+";GQ.trabalhar(self);", catalogo: ' + JSON.stringify(texto).replace(/<\//g, '<\\/') + ' });';
 fs.mkdirSync(path.join(__dirname, 'saida'), { recursive: true });
 const h = L('pagina.modelo.html').replace('/*GQ:SCRIPT*/', () => js + fim);
 fs.writeFileSync(path.join(__dirname, 'saida/gerador-de-quartos.html'), h); console.log('saida/gerador-de-quartos.html', (h.length / 1024 | 0) + ' KB');

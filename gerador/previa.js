@@ -199,6 +199,15 @@
     const itens = (copia.floor || []).map((f, i) => ({ c: f.classname, x: f.x, y: f.y, z: f.z, rot: f.rot, st: f.state, grupo: g ? g[i] : undefined }));
     return { alt, itens, porta: room.door || null };
   }
+  // Rotação apenas da cena, preservando a cópia e o pivô das peças retangulares.
+  G.girarVista = function(alvo){
+    const {alt,itens,porta}=ler(alvo), h=alt.length;
+    return {
+      alt:alt[0].map((_,x)=>alt.map(l=>l[x]).reverse()),
+      porta:porta?{...porta,x:h-1-porta.y,y:porta.x,dir:((porta.dir||0)+2)%8}:null,
+      itens:itens.map(i=>({...i,x:h-i.y-G.pegada(i.c,i.rot)[1],y:i.x,rot:(i.rot+2)%8}))
+    };
+  };
   const grupoDe = (it) => it.grupo || FORMA_GRUPO[formaDe(it.c, G.mobi ? G.mobi(it.c) : null)] || 'movel';
   const ALTO = () => G.ALT_ANDAR || 4;
   const andarDe = (it, alt) => { const l = alt[it.y], chao = l && l[it.x] > 0 ? l[it.x] : 0; return Math.max(0, Math.floor((Math.max(chao, it.z || 0) + 0.05) / ALTO())); };

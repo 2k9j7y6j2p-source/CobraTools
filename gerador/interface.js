@@ -55,6 +55,22 @@
     return G.zip([guia].concat(arq), quando);
   };
 
+  // A importação para inspeção não dá autorização para colar no quarto.
+  G.importarVista=function(texto){
+    const c=JSON.parse(texto), linhas=String(c?.room?.heightmap||'').split(/\r\n|\r|\n/);
+    const w=linhas[0].length;
+    if(c?.format!=='copiador-de-quarto'||c.version!==1||!Array.isArray(c.floor)||!c.floor.length||
+        c.floor.length>4000||!w||w>64||linhas.length>64||linhas.some(l=>l.length!==w||!/^[a-z0-9]+$/.test(l))||
+        !Array.isArray(c.wall)||c.wall.length)throw Error('Projeto de piso inválido ou acima dos limites.');
+    for(const f of c.floor){
+      if(!f||typeof f.classname!=='string'||!Object.hasOwn(G.MOBIS,f.classname)||
+        !Number.isInteger(f.x)||!Number.isInteger(f.y)||!Number.isFinite(f.z)||f.z< -25||f.z>63||
+        ![0,2,4,6].includes(f.rot)||G.celulas({...f,c:f.classname}).some(([x,y])=>!linhas[y]?.[x]||linhas[y][x]==='x'))
+        throw Error('Mobi indisponível ou posição inválida na prévia.');
+    }
+    return c;
+  };
+
   // ---------- montar (roda no ajudante em segundo plano ou aqui mesmo)
   const copiaSimples = (o) => { try { return o === undefined ? null : JSON.parse(JSON.stringify(o)); } catch (_) { return null; } };
   G.enxugar = function (r) {
@@ -85,12 +101,14 @@
   // oficina: faz um pedido por vez. Usa Worker por Blob; se o navegador ou o hotel não deixar, trabalha aqui em fatias
   G.criarOficina = function (op) {
     const ESPERA = op.espera || 90000; let w = null, url = null, modo = op.semWorker ? 'aqui' : null, seq = 0, atual = null;
-    const fecha = () => { if (w) { try { w.terminate(); } catch (_) { /* já fechou */ } w = null; } if (url) { try { URL.revokeObjectURL(url); } catch (_) { /* tanto faz */ } url = null; } };
+    let abortarAbertura=null;
+    const fecha = () => { abortarAbertura?.(); if (w) { try { w.terminate(); } catch (_) { /* já fechou */ } w = null; } if (url) { try { URL.revokeObjectURL(url); } catch (_) { /* tanto faz */ } url = null; } };
     const abre = () => new Promise((ok) => {
       if (modo === 'aqui') return ok(false);
       if (w) return ok(true);
-      let feito = false; const sai = (v) => { if (feito) return; feito = true; clearTimeout(t); if (!v) { fecha(); modo = 'aqui'; } else modo = 'fundo'; ok(v); };
+      let feito = false; const sai = (v) => { if (feito) return; feito = true; abortarAbertura=null; clearTimeout(t); if (!v) { fecha(); modo = 'aqui'; } else modo = 'fundo'; ok(v); };
       const t = setTimeout(() => sai(false), 15000);
+      abortarAbertura=()=>{feito=true;clearTimeout(t);abortarAbertura=null;ok(false);};
       try { url = URL.createObjectURL(new Blob([op.fonte()], { type: 'text/javascript' })); w = new Worker(url); w.onerror = (e) => { if (e && e.preventDefault) e.preventDefault(); sai(false); }; w.onmessage = (e) => { if (e.data && e.data.pronto) sai(true); }; w.postMessage({ catalogo: op.catalogo() }); } catch (_) { sai(false); }
     });
     const aqui = (pedido, id) => new Promise((ok, ruim) => setTimeout(() => { if (!atual || atual.id !== id) return; try { ok(G.executar(pedido, op.lista())); } catch (e) { ruim(e); } }, 30));
@@ -272,6 +290,29 @@
 
     // ---------- meu texto
     const caixa = $('caixa'); let entendeT = null;
+    const controles = {};
+    const grade=E('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;padding:10px 0'});
+    function campo(chave,nome,opcoes,min,max){
+      const estilo='width:100%;min-width:0;padding:7px;border-radius:8px;color:inherit;background:var(--alto);border:1px solid var(--forte)';
+      const el=opcoes?E('select',{style:estilo},E('option',{value:'',texto:'Pelo texto'}),
+        Object.entries(opcoes).map(([value,texto])=>E('option',{value,texto}))):
+        E('input',{type:'number',min,max,step:1,placeholder:'Automático',style:estilo});
+      controles[chave]=el;
+      el.addEventListener('change',entender);
+      grade.append(E('label',{},nome,el));
+    }
+    campo('tema','Estilo',Object.fromEntries(Object.keys(G.TEMAS).map(k=>[k,nomeTema(k)])));
+    campo('arquetipo','Planta',G.nomeArquetipo);
+    campo('criatividade','Criatividade',{conservador:'Conservador',equilibrado:'Equilibrado',criativo:'Criativo',experimental:'Experimental'});
+    campo('perfil','Detalhamento',{minimal:'Minimalista',equilibrado:'Normal',detalhado:'Detalhado',ultra:'Ultra detalhado'});
+    campo('tamanho','Tamanho',{p:'Pequeno',m:'Médio',g:'Grande'});
+    campo('andares','Andares',{1:'1',2:'2',3:'3',4:'4'});
+    campo('limite','Limite de mobis',null,1,4000);
+    campo('semente','Semente',null,0,4294967295);
+    caixa.after(E('details',{},E('summary',{texto:'Ajustes opcionais do projeto'}),grade,
+      bt('Usar só o texto',()=>{Object.values(controles).forEach(el=>el.value='');entender();})));
+    const configuracao=()=>Object.fromEntries(Object.entries(controles).filter(([,el])=>el.value!=='').map(([k,el])=>
+      [k,el.type==='number'?Math.min(+el.max,Math.max(+el.min,Math.floor(+el.value))):k==='andares'?+el.value:el.value]));
     const pedidos = () => { const t = caixa.value.trim(); if (!t) return []; try { const l = G.separarPedidos(t); if (l && l.length) return l.map(String).filter((x) => x.trim()); } catch (_) { /* cai para linha por linha */ } return t.split(/\n+/).map((x) => x.trim()).filter(Boolean); };
     function entender() {
       const l = pedidos(), o = []; const m = raiz.querySelector('[data-a="montar-texto"]'), q = raiz.querySelector('[data-a="quatro"]'); m.disabled = q.disabled = !l.length; m.textContent = l.length > 1 ? 'Montar ' + l.length + ' quartos' : 'Montar'; q.textContent = l.length > 1 ? 'Comparar 4 versões de cada' : 'Comparar 4 projetos';
@@ -280,26 +321,37 @@
         let s = null; try { s = G.interpretar(t, { catalogo: lista() }); } catch (_) { s = null; }
         if (!s) { o.push(E('div', { classe: 'pedido' }, E('b', { texto: t }), E('p', { classe: 'suave', texto: 'Não consegui ler este pedido. Tente com frases mais curtas.' }))); continue; }
         const sim = (s.entendido || []).map(frase).filter(Boolean), nao = (s.ignorado || []).map(frase).filter(Boolean), tem = sim.length ? sim : [nomeTema(s.tema), nomeTipo(s.tipo), s.tamanho ? 'tamanho ' + (TAMANHOS[s.tamanho] || s.tamanho) : '', s.andares ? pl(s.andares, 'andar', 'andares') : ''].filter(Boolean);
+        for(const [k,el] of Object.entries(controles))if(el.value!=='')tem.push(k+' escolhido · '+(el.selectedOptions?.[0]?.textContent||el.value));
         o.push(E('div', { classe: 'pedido' }, l.length > 1 ? E('b', { texto: t }) : null, E('div', {}, E('p', { classe: 'mini suave', texto: 'Entendi' }), E('div', { classe: 'chips' }, tem.map((x) => E('span', { classe: 'chip', texto: x })))), nao.length ? E('div', {}, E('p', { classe: 'mini suave', texto: 'Não entendi, vou deixar de fora' }), E('div', { classe: 'chips' }, nao.map((x) => E('span', { classe: 'chip nao', texto: x })))) : null));
       }
       if (l.length > 12) o.push(E('p', { classe: 'suave', texto: 'E mais ' + (l.length - 12) + '. Todos entram na fila.' }));
       $('entendi').replaceChildren(...o);
     }
     caixa.addEventListener('input', () => { clearTimeout(entendeT); entendeT = setTimeout(() => { gaveta.por('texto', caixa.value); entender(); }, 180); });
-    const itensDoTexto = (n) => pedidos().map((t) => { const semente = sementeNova(); return { titulo: t.length > 60 ? t.slice(0, 57) + '…' : t, texto: t, semente, pedido: { texto: t, n, opcoes: { semente } } }; });
+    const itensDoTexto = (n) => pedidos().map((t) => { const ajustes=configuracao(), semente = ajustes.semente ?? sementeNova(); return { titulo: t.length > 60 ? t.slice(0, 57) + '…' : t, texto: t, semente, pedido: { texto: t, n, opcoes: { ...ajustes,semente } } }; });
 
     // ---------- prontos
     let prontos = [], ordem = 0; const cartoes = new Map(), alvo = (q) => q._alvo || (Object.defineProperty(q, '_alvo', { value: { copia: q.copia, grupos: q.grupos } }), q._alvo);
     function guardaPronto(r, item) {
       const conf = (catNovo || op.hotel) ? G.acertarNumeros(r.copia, lista()) : null;
-      const q = Object.assign({}, r, { id: 'q' + Date.now().toString(36) + '-' + (++ordem), quando: Date.now(), ordem, texto: item.texto, semente: r.semente === undefined ? item.semente : r.semente, sumiram: conf ? conf.sumiram.length : 0 });
+      const q = Object.assign({}, r, { id: 'q' + Date.now().toString(36) + '-' + (++ordem), quando: Date.now(), ordem, ajustes:item.pedido?.opcoes, texto: item.texto, semente: r.semente === undefined ? item.semente : r.semente, sumiram: conf ? conf.sumiram.length : 0 });
       const iguais = prontos.filter((x) => x.base === q.titulo).length; q.base = q.titulo; if (iguais) q.titulo += ' ' + (iguais + 1);
       q.copia.exportedAt = new Date(q.quando).toISOString(); q.copia.title = q.titulo;
       prontos.unshift(q); gaveta.guardar(q).catch(() => avisaGaveta());
-      for (const velho of prontos.splice(LIMITE_QUARTOS)) { cartoes.delete(velho.id); gaveta.tirar(velho.id).catch(() => {}); }
+      for (const velho of prontos.filter(q=>!q.favorito).slice(LIMITE_QUARTOS)) { prontos.splice(prontos.indexOf(velho),1);cartoes.delete(velho.id); gaveta.tirar(velho.id).catch(() => {}); }
       desenhaProntos(); return q;
     }
     let avisou = false; function avisaGaveta() { if (avisou) return; avisou = true; avisar('O navegador não deixou guardar os quartos. Baixe os que quiser antes de fechar.'); }
+    const importar=E('input',{type:'file',accept:'.json,application/json',hidden:true,aochange:async()=>{
+      const arq=importar.files[0];importar.value='';
+      if(!arq)return;
+      try{
+        if(arq.size>5000000)throw Error('Arquivo acima de 5 MB.');
+        const copia=G.importarVista(await arq.text());
+        verGrande({titulo:'Prévia importada · '+arq.name,copia});
+      }catch(e){avisar(e.message);}
+    }});
+    caixa.before(importar,bt('Visualizar projeto JSON',()=>importar.click()));
     const json = (q) => JSON.stringify(q.copia);
     const vista = typeof IntersectionObserver === 'function' ? new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) pintaFoto(e.target); }, { rootMargin: '300px' }) : null;
     function pintaFoto(c) { const q = prontos.find((x) => x.id === c.dataset.id); if (!q || !c.clientWidth) return; const k = c.clientWidth + 'x' + c.clientHeight; if (c._feito === k) return; c._feito = k; try { G.previa(c, alvo(q), { margem: 14, dpr: Math.min(2, devicePixelRatio || 1) }); } catch (_) { /* sem desenho, o resto do cartão continua valendo */ } }
@@ -312,20 +364,26 @@
       const li = E('li', { classe: 'cartao' },
         E('button', { type: 'button', classe: 'foto', 'aria-label': 'Ver grande: ' + q.titulo, aoclick: () => verGrande(q) }, tela, rel.nota !== null ? E('span', { classe: 'nota' + (rel.boa ? '' : ' media'), texto: 'Nota ' + rel.nota.toLocaleString('pt-BR') }) : null),
         E('h3', { texto: q.titulo }),
+        E('p',{classe:'mini suave',texto:(G.nomeArquetipo[q.arquetipo]||'Projeto')+' · Semente '+(q.relatorio?.autoavaliacao?.sementeInicial??q.semente)}),
         E('p', { classe: 'fatos' }, E('span', {}, E('b', { texto: q.total.toLocaleString('pt-BR') }), ' mobis'), E('span', {}, E('b', { texto: q.andares }), q.andares === 1 ? ' andar' : ' andares'), q.comodos ? E('span', {}, E('b', { texto: q.comodos }), q.comodos === 1 ? ' cômodo' : ' cômodos') : null),
         q.sumiram ? E('p', { classe: 'chip nao', texto: pl(q.sumiram, 'tipo de mobi não está', 'tipos de mobi não estão') + ' no seu catálogo' }) : null,
         rel.itens.length ? E('details', {}, E('summary', { texto: rel.resumo }), E('ul', {}, rel.itens.map((t) => E('li', { texto: t })))) : E('p', { classe: 'suave mini', texto: rel.resumo }),
         troca,
+        bt(q.favorito?'★ Remover dos favoritos':'☆ Favoritar',()=>{
+          q.favorito=!q.favorito;
+          gaveta.guardar(q).catch(()=>avisaGaveta());
+          cartoes.delete(q.id);desenhaProntos();
+        }),
         E('div', { classe: 'pe' }, op.hotel ? bt('Usar na aba Colar', () => noCobra(q, troca), { classe: 'bt cheio' }) : null,
           bt('Baixar JSON', () => { baixar(G.nomeArquivo(q.titulo) + '.json', json(q), 'application/json'); }, { classe: op.hotel ? 'bt' : 'bt cheio' }),
           bt('Copiar JSON', async () => { avisar(await copiar(json(q)) ? 'Copiado. Agora é só colar no CobraTools.' : 'O navegador não deixou copiar. Use "Baixar JSON".'); }),
-          bt('Outra versão', () => { const semente = sementeNova(); montar([{ titulo: q.base || q.titulo, texto: q.texto, semente, pedido: { texto: q.texto, opcoes: { semente } } }]); }),
+          bt('Outra versão', () => { const semente = sementeNova(); montar([{ titulo: q.base || q.titulo, texto: q.texto, semente, pedido: { texto: q.texto, opcoes: { ...q.ajustes,semente } } }]); }),
           bt('Ver grande', () => verGrande(q)), bt('Apagar', () => apagar(q), { classe: 'bt leve', 'aria-label': 'Apagar ' + q.titulo })));
       cartoes.set(q.id, li); return li;
     }
     function desenhaProntos() {
       const n = prontos.length; $('n-prontos').textContent = n; $('prontos-titulo').textContent = n ? pl(n, 'quarto pronto', 'quartos prontos') : 'Seus quartos'; $('prontos-acoes').hidden = !n; $('como-usar').hidden = !n; if (!n) $('limpar-certeza').hidden = true;
-      const casa = $('prontos'), l = n ? prontos.map(cartaoPronto) : [E('li', { classe: 'vazio' }, E('p', { texto: 'Os quartos que você montar aparecem aqui, com desenho e arquivo para baixar.' }), bt('Gerar ideias', () => abre('ideias', true), { classe: 'bt cheio' }))];
+      const casa = $('prontos'), l = n ? [...prontos].sort((a,b)=>Number(!!b.favorito)-Number(!!a.favorito)).map(cartaoPronto) : [E('li', { classe: 'vazio' }, E('p', { texto: 'Os quartos que você montar aparecem aqui, com desenho e arquivo para baixar.' }), bt('Gerar ideias', () => abre('ideias', true), { classe: 'bt cheio' }))];
       const atuais = [...casa.children], fica = new Set(l); for (const c of atuais) if (!fica.has(c)) c.remove(); l.forEach((c, i) => { if (casa.children[i] !== c) casa.insertBefore(c, casa.children[i] || null); });
       if (aba === 'prontos' && !vista) redesenha();
     }
@@ -358,16 +416,20 @@
     const janela = $('janela'), palco = $('palco'), tela = $('ver-canvas'); let ver = null, quadro = 0;
     function pintaVer(rapido) {
       if (!ver) return; const L = palco.clientWidth, A = palco.clientHeight; if (!L || !A) return;
-      const r = G.previa(tela, alvo(ver.q), { largura: L, altura: A, escala: ver.escala || undefined, dx: ver.dx, dy: ver.dy, esconder: [...ver.some], margem: 24, dpr: rapido ? 1 : undefined }); ver.cabe = r.cabe; ver.atual = r.escala; ver.lim = r.limites; return r;
+      const r = G.previa(tela, ver.vista, { largura: L, altura: A, escala: ver.escala || undefined, dx: ver.dx, dy: ver.dy, esconder: [...ver.some], margem: 24, dpr: rapido ? 1 : undefined }); ver.cabe = r.cabe; ver.atual = r.escala; ver.lim = r.limites; return r;
     }
     let nitidoT = null; const pede = () => { if (!quadro) quadro = requestAnimationFrame(() => { quadro = 0; const r = pintaVer(ver && ver.lento); if (r && ver) { ver.lento = ver.lento || r.ms > 22; clearTimeout(nitidoT); if (ver.lento) nitidoT = setTimeout(() => pintaVer(), 140); } }); };
     function zoom(f, px, py) { if (!ver) return; const de = ver.atual || 1, para = Math.max(Math.min(0.15, ver.cabe), Math.min(4, de * f)), L = palco.clientWidth / 2, A = palco.clientHeight / 2, x = (px === undefined ? L : px) - L, y = (py === undefined ? A : py) - A, k = para / de; ver.dx = x - (x - ver.dx) * k; ver.dy = y - (y - ver.dy) * k; ver.escala = para; ver.atual = para; prende(); pede(); }
     function prende() { if (!ver.lim) return; const s = ver.atual, mx = ((ver.lim.x1 - ver.lim.x0) * s + palco.clientWidth) / 2 - 60, my = ((ver.lim.y1 - ver.lim.y0) * s + palco.clientHeight) / 2 - 60; ver.dx = Math.max(-mx, Math.min(mx, ver.dx)); ver.dy = Math.max(-my, Math.min(my, ver.dy)); }
     function verGrande(q) {
-      ver = { q, dx: 0, dy: 0, escala: 0, some: new Set() }; $('ver-titulo').textContent = q.titulo;
+      ver = { q, vista:alvo(q), dx: 0, dy: 0, escala: 0, some: new Set() }; $('ver-titulo').textContent = q.titulo;
       const g = new Set(G.previa.grupos(alvo(q))), n = G.previa.andares(alvo(q)), c = [];
       const camada = (nome, grupos) => c.push(E('label', {}, E('input', { type: 'checkbox', checked: true, aochange: (e) => { for (const x of grupos) if (e.target.checked) ver.some.delete(x); else ver.some.add(x); pede(); } }), nome));
       if (g.has('telhado')) camada('Telhado', ['telhado']); if (g.has('parede')) camada('Paredes', ['parede', 'janela', 'porta', 'guarda']); for (let a = 1; a < n; a++) camada((a + 1) + 'º andar', ['andar' + a]); camada('Móveis', ['movel', 'luz', 'tapete', 'enfeite']); camada('Plantas e jardim', ['planta', 'externo']);
+      c.unshift(bt('Girar 90°',()=>{
+        ver.vista=G.girarVista(ver.vista);
+        ver.escala=ver.dx=ver.dy=0;pede();
+      }));
       $('camadas').replaceChildren(...c); if (janela.showModal) janela.showModal(); else janela.setAttribute('open', ''); palco.focus(); pintaVer();
     }
     const fechaVer = () => { if (janela.close && janela.open) janela.close(); else janela.removeAttribute('open'); ver = null; };
@@ -400,7 +462,7 @@
     $('como-usar').textContent = op.hotel ? 'Escolha um quarto e clique em "Usar na aba Colar". Depois, no CobraTools, aba Colar, clique em "Colar tudo". É ele quem constrói.' : 'Para construir no hotel: baixe o JSON, abra na aba Colar do CobraTools e clique em "Colar tudo". É ele quem constrói.';
     caixa.value = String(gaveta.ler('texto', '') || ''); const u = gaveta.ler('ultimas', []); if (Array.isArray(u)) novas = u.filter((i) => i && i.texto);
     mostraCatalogo(); desenhaIdeias(); desenhaProntos(); abre(['ideias', 'texto', 'prontos'].includes(gaveta.ler('aba', 'ideias')) ? gaveta.ler('aba', 'ideias') : 'ideias'); setTimeout(entender, 0);
-    gaveta.quartos().then((l) => { const tem = new Set(prontos.map((q) => q.id)); prontos = prontos.concat(l.filter((q) => q && q.copia && !tem.has(q.id))).slice(0, LIMITE_QUARTOS); desenhaProntos(); }).catch(() => {});
+    gaveta.quartos().then((l) => { const tem = new Set(prontos.map((q) => q.id)); prontos = prontos.concat(l.filter((q) => q && q.copia && !tem.has(q.id))); desenhaProntos(); }).catch(() => {});
     if (!op.hotel) gaveta.lerCoisa('catalogo').then((c) => { if (c && c.texto && !fila.ativa) usaCatalogo(c); }).catch(() => {});
     if (op.hotel) {
       const cat = $('cat');
