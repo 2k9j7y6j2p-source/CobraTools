@@ -15,6 +15,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
+      - name: Reconstruir distribuições de desenvolvimento
+        if: github.ref == 'refs/heads/architect-professional'
+        run: node scripts/sync-gerador.js
       - run: npm run build
       - run: node gerador/testes/integracao.test.js
         if: always()
@@ -31,3 +34,12 @@ jobs:
         if: always()
       - run: node gerador/testes/vertical.test.js
         if: always()
+      - name: Guardar distribuições validadas
+        if: success() && github.ref == 'refs/heads/architect-professional'
+        uses: actions/upload-artifact@v6
+        with:
+          name: cobra-architect-development
+          path: |
+            copiador-de-quarto.user.js
+            gerador/saida/gerador-de-quartos.html
+          retention-days: 14
