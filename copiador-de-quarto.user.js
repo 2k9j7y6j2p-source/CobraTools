@@ -10433,7 +10433,7 @@
             <div class="cncard cnwallfree">
               <label class="chk verdinho"><input type="checkbox" data-o="cnWallFree"> <b>🖼 Parede livre</b></label>
               <div class="plwstatus dim">Movimente o mobi de parede e leve a prévia até o lugar desejado.</div>
-              <div class="cnrow"><button data-a="cnWallFree">ligar / desligar</button><button data-a="cnWallConfirm" class="primary" disabled>Confirmar posição</button><button data-a="cnWallCancel">cancelar prévia</button><button data-a="cnWallRecalibrate">Recalibrar câmera</button></div>
+              <div class="cnrow"><button data-a="cnWallFree">ligar / desligar</button><button data-a="cnWallConfirm" class="primary" disabled>Confirmar posição</button><button data-a="cnWallReposition" disabled>Reposicionar prévia</button><button data-a="cnWallCancel">cancelar prévia</button><button data-a="cnWallRecalibrate">Recalibrar câmera</button></div>
             </div>
 
             <div class="cncard">
@@ -12016,6 +12016,7 @@
     }
     if (a === 'cnWallFree') { plwTroca(); return; }
     if (a === 'cnWallConfirm') { plwOk(); return; }
+    if (a === 'cnWallReposition') { plwReposition(); return; }
     if (a === 'cnWallRecalibrate') { plwRecalibrate(); return; }
     if (a === 'cnWallCancel') { plwEsquece(); plwPinta(); toast('Prévia de parede cancelada'); return; }
     if (a === 'cnBackup') { cnCreativeBackup(); return; }
@@ -14270,8 +14271,9 @@
     box.classList.toggle('ligado', PLW.on);
     const status = box.querySelector('.plwstatus');
     const confirm=box.querySelector('[data-a="cnWallConfirm"]');if(confirm)confirm.disabled=!PLW.on||!PLW.at||PLW.at.sprite==null;
+    const move=box.querySelector('[data-a="cnWallReposition"]');if(move){move.disabled=!PLW.on||!PLW.at||PLW.at.sprite==null;move.textContent=PLW.at?.positioning?'Cancelar reposicionamento':'Reposicionar prévia';}
     if (status) status.textContent = PLW.on
-      ? (PLW.at ? (PLW.at.sprite==null?'Lendo inventário…':'Prévia ativa: mova no quarto e clique em Confirmar posição.') : PLW.cal[S.room.id]?.a?'Calibrado: mova um mobi de parede.':'Clique em três ou mais pontos separados do chão para calibrar.')
+      ? (PLW.at ? (PLW.at.sprite==null?'Lendo inventário…':PLW.at.positioning?'Clique no ponto desejado do quarto.':'Prévia fixa. Confirme a posição ou reposicione.') : PLW.cal[S.room.id]?.a?'Calibrado: mova um mobi de parede.':'Clique em três ou mais pontos separados do chão para calibrar.')
       : 'Movimente o mobi de parede e leve a prévia até o lugar desejado.';
   }
   function plwTroca() {
@@ -14282,7 +14284,7 @@
     plwPinta();
     try {
       const ja = PLW.cal[S.room.id] && PLW.cal[S.room.id].a;
-      toast(PLW.on ? '🖼 Parede livre: ON — mova a prévia e use Confirmar posição' : '🖼 Parede livre: desligado', false, 3500);
+      toast(PLW.on ? '🖼 Parede livre: ON — solte para fixar a prévia; confirme ou reposicione' : '🖼 Parede livre: desligado', false, 3500);
     } catch (_) {}
   }
   function plwLer(loc) {
@@ -14330,7 +14332,7 @@
     const agora = Date.now();
     if (PLW.dica && agora - PLW.dica < 8000) return;
     PLW.dica = agora;
-    try { toast('🖼 Solte o mobi de parede na parede para abrir a prévia, mova no quarto e use Confirmar posição', false, 5000); } catch (_) {}
+    try { toast('🖼 Solte o mobi para fixar a prévia. Use Reposicionar prévia se desejar outro ponto.', false, 5000); } catch (_) {}
   }
   // ---- 🎯 Parede LIVRE: câmera do quarto aprendida pelo CHÃO ----
   // Para soltar o mobi de parede em QUALQUER lugar (até no chão), o script precisa saber como o quarto
@@ -14338,23 +14340,38 @@
   // o quadrado exato é conhecido e o mouse estava em cima dele → par perfeito. Exige pontos ESPALHADOS
   // (3+); em linha reta a conta não fecha e ele avisa para andar em outro ponto.
   const PLWS = 64; // escala usada na conta (a mesma na calibração e na correção)
-  document.addEventListener('pointerdown', e=>{
-    if(PLW.on&&e.isTrusted&&e.button===0&&e.target===plwCanvas())PLW.pointer={x:e.clientX,y:e.clientY,t:Date.now(),room:S.room.id};
-  },true);
-  document.addEventListener('mousemove', function (e) {
-    if(!e.isTrusted)return;
-    PLW.mx = e.clientX; PLW.my = e.clientY;
-    if (!PLW.on || !PLW.at || document.elementFromPoint(e.clientX,e.clientY)!==plwCanvas()) return;
-    const at = PLW.at;
-    const cal = PLW.cal[S.room.id];
-    let eff = null;
-    if (cal && cal.a && at.rawLoc) eff = plwCorrige(S.room.id, at.rawLoc);
-    else if (at.baseLoc) {
-      const dx = e.clientX - at.mx, dy = e.clientY - at.my;
-      eff = { ...at.baseLoc, localX: at.baseLoc.localX + dx / 2, localY: at.baseLoc.localY + dy / 2 };
+  // A prévia nasce fixa; mover o cursor nunca altera sua posição.
+  // Reposicionar é uma ação explícita de um único clique no quarto.
+  function plwReposition(){
+    const at=PLW.at;if(!PLW.on||!at||at.sprite==null||at.room!==S.room.id)return;
+    at.positioning=!at.positioning;plwPinta();
+  }
+  function plwFixAt(x,y){
+    const at=PLW.at;
+    if(!PLW.on||!at?.positioning||at.sprite==null||at.room!==S.room.id)return false;
+    PLW.mx=x;PLW.my=y;
+    const eff=PLW.cal[S.room.id]?.a&&at.rawLoc?plwCorrige(S.room.id,at.rawLoc):at.baseLoc?{...at.baseLoc,localX:at.baseLoc.localX+(x-at.mx)/2,localY:at.baseLoc.localY+(y-at.my)/2}:null;
+    if(!eff)return false;
+    at.loc={...eff};at.positioning=false;plwDesenha();plwPinta();return true;
+  }
+  let plwClick=null;
+  document.addEventListener('pointerdown',e=>{
+    if(!PLW.on||!e.isTrusted||e.button!==0||e.target!==plwCanvas())return;
+    if(PLW.at?.positioning&&plwFixAt(e.clientX,e.clientY)){
+      plwClick={target:e.target,t:Date.now()};
+      PLW.pointer=null;e.preventDefault();e.stopImmediatePropagation();return;
     }
-    if (eff) { at.loc = eff; if(!PLW.timer)PLW.timer=setTimeout(()=>{PLW.timer=null;if(PLW.at===at)plwDesenha();},32); }
-  }, true);
+    PLW.pointer={x:e.clientX,y:e.clientY,t:Date.now(),room:S.room.id};
+  },true);
+  for(const type of ['mousedown','pointerup','mouseup','click'])document.addEventListener(type,e=>{
+    if(!plwClick||!e.isTrusted||e.target!==plwClick.target||Date.now()-plwClick.t>1000)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(type==='click')plwClick=null;
+  },true);
+  document.addEventListener('mousemove',e=>{
+    if(!e.isTrusted)return;
+    PLW.mx=e.clientX;PLW.my=e.clientY;
+  },true);
   function plwCanvas() {
     let best = null, ba = 0;
     const cs = document.querySelectorAll('canvas');
@@ -14506,17 +14523,14 @@
       ? (plwCorrige(S.room.id, loc) || loc)
       : loc;
     const at = PLW.at;
-    // soltou (quase) no MESMO ponto da tela onde a prévia está, com o mesmo mobi: confirma e coloca de verdade.
-    // Compara pelo MOUSE (não pelo :w=): soltando no chão, o jogo pode calcular paredes/alvos diferentes a
-    // cada soltura, e a comparação antiga pelo :w= nunca casava → o mobi voltava para o lugar de onde saiu.
-    if (at && at.sprite!=null && at.id === id && at.room===S.room.id && Math.abs(PLW.mx - at.mx) < 6 && Math.abs(PLW.my - at.my) < 6) {
-      plwOk(); return true;
-    }
+    // Uma nova soltura do mesmo item não confirma nem altera a prévia fixa.
+    // Só Confirmar posição envia a posição escolhida.
+    if(at&&at.id===id&&at.room===S.room.id)return true;
     plwEsquece();
     // o sprite vem do inventário de PAREDES (PLW_INV) ou, para um mobi já no quarto, do próprio S.wall
     let sprite = PLW_INV.get(id);
     if (sprite == null) { const it = S.wall.get(id); if (it) sprite = it.spriteId; }
-    const pending=PLW.at={id,loc:eff,rawLoc:loc,baseLoc:eff,ws,movendo,sprite,mx:PLW.mx,my:PLW.my,room:S.room.id,owner:S.me?.id,state:S.wall.get(id)?.state||'0'};
+    const pending=PLW.at={id,loc:{...eff},rawLoc:loc,baseLoc:eff,positioning:false,ws,movendo,sprite,mx:PLW.mx,my:PLW.my,room:S.room.id,owner:S.me?.id,state:S.wall.get(id)?.state||'0'};
     if(sprite==null){
       plwPinta();
       plwInvCarrega().then(()=>{
