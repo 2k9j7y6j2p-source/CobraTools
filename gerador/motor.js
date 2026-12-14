@@ -104,7 +104,50 @@
     const tempo = typeof performance !== 'undefined' && performance.now ? performance.now() : 0;
     return G.semente([texto || '', Date.now(), tempo, ++contadorSemente].join('|'));
   };
-  // um pedido -> um quarto. Monta até 3 vezes e fica com a melhor nota.
+  // Diagnose corrected plans without confusing appearance with technical validity.
+  G.diagnosticarProjeto = function(plano,spec,relatorio,estetica,espaco,limite){
+    const q=relatorio?.depois||{},total=plano.itens.length,problemas=[];
+    const add=(codigo,n)=>{if(n>0)problemas.push({codigo,quantidade:n});};
+    add('orcamento',Math.max(0,total-limite)+(total===0?1:0));
+    add('tecnica',relatorio&&relatorio.ok!==true?1:0);
+    if(!plano.fechada){
+      add('circulacao',(q.salaSemCaminho||0)+(q.salaBloqueada||0)+(q.passagemBloqueada||0)+(q.portaBloqueada||0));
+      add('comodos',q.faltaComodo||0);
+      add('vertical',Math.max(0,(spec.andares||1)-(plano.andares||1),(spec.andares||1)-1-(plano.escadas||0)));
+      add('ocupacao',q.salaEntulhada||0);
+      add('mobiliario',q.salaVazia||0);
+      add('proporcao',espaco.aplicavel&&espaco.proporcao<75?1:0);
+      add('integracao',espaco.aplicavel&&espaco.integracao<100?1:0);
+    }
+    add('estetica',estetica.nota<80?1:0);
+    const perdas=problemas.reduce((n,p)=>n+({circulacao:8,comodos:12,vertical:20,ocupacao:4,mobiliario:4,proporcao:5,integracao:8}[p.codigo]||0)*p.quantidade,0);
+    return {problemas,funcionalidade:Math.max(0,100-perdas)};
+  };
+  G.proporRedesenho = function(base,melhor,indice){
+    const spec=JSON.parse(JSON.stringify(base));
+    const causas=melhor.diagnostico.problemas.map(p=>p.codigo);
+    if(causas.includes('orcamento')){
+      spec.tamanho=base.tamanho==='g'?'m':'p';
+    }else{
+      if(causas.some(c=>['circulacao','comodos','vertical','proporcao','integracao'].includes(c))){
+        spec.folga=1.12;
+        if(!G.ARQUETIPOS.includes(base.arquetipo)&&!base.complexidade&&!(base.temas?.length>1)){
+          const pool=(base.andares||1)>1?['retangulo','L','degraus']:['retangulo','L','T'];
+          const alternativas=pool.filter(a=>a!==melhor.plano.arquetipo);
+          spec.arquetipo=alternativas[indice%alternativas.length];
+        }
+      }
+      if(!base.perfil){
+        if(causas.includes('ocupacao')||causas.includes('circulacao'))spec.perfil='minimal';
+        else if(causas.includes('mobiliario'))spec.perfil='detalhado';
+      }
+    }
+    return {spec,causas};
+  };
+  G.preferirProjeto = function(a,b){
+    return !b||(a.cabe!==b.cabe?a.cabe:a.cabe?(a.valido!==b.valido?a.valido:a.nota>b.nota):a.total<b.total||(a.total===b.total&&a.nota>b.nota));
+  };
+  // Bounded comparison; redesign reconstructs the plan, never trims structural pieces.
   G.gerar = function (texto, op) {
     op = op || {}; const base = op.spec ? JSON.parse(JSON.stringify(op.spec)) : G.interpretar(texto || '', { catalogo: op.catalogo });
     if (op.limite) base.limite = Math.min(Number(base.limite) || 4000, Number(op.limite) || 4000); if (op.arquetipo) base.arquetipo = op.arquetipo;
@@ -113,10 +156,17 @@
     const s0 = op.semente == null ? G.sementeNova(texto) : op.semente; let melhor = null, erro = null;
     const normais = Math.max(1,Math.min(8,Math.floor(Number(op.tentativas)||3)));
     const extras = op.tentativas == null ? (base.tamanho === 'p' ? 3 : 6) : 0;
-    for (let i = 0; i < normais + extras; i++) {
-      if(i >= normais && melhor && melhor.cabe) break;
-      const spec = JSON.parse(JSON.stringify(base)), semente = (s0 + i * 7919) >>> 0;
-      if(i >= normais){
+    const historico=[];
+    const revisoes=op.tentativas==null?1:0;
+    for (let i = 0; i < normais + Math.max(extras,revisoes); i++) {
+      if(i>=normais&&melhor?.cabe&&(i>=normais+revisoes||!melhor.diagnostico.problemas.length))break;
+      let spec = JSON.parse(JSON.stringify(base)); const semente = (s0 + i * 7919) >>> 0;
+      let estrategia='alternativa',causas=[];
+      if(i>=2&&melhor&&melhor.diagnostico.problemas.length&&melhor.cabe){
+        ({spec,causas}=G.proporRedesenho(base,melhor,i)); estrategia='redesenho';
+      }
+      if(i >= normais && !melhor?.cabe){
+        estrategia='escala reduzida'; causas=['orcamento'];
         // Rebuild at a smaller scale; never trim structural pieces from a completed plan.
         spec.tamanho = base.tamanho === 'g' && i < normais+3 ? 'm' : 'p';
       }
@@ -140,18 +190,25 @@
         }
         const espaco=G.avaliarEspaco(r.plano,spec,r.relatorio);
         if(r.relatorio)r.relatorio.espaco=espaco;
-        const nota=espaco.aplicavel?tecnica*.75+estetica.nota*.1+espaco.nota*.15:tecnica*.85+estetica.nota*.15;
+        const diagnostico=G.diagnosticarProjeto(r.plano,base,r.relatorio,estetica,espaco,limite);
+        const nota=espaco.aplicavel?tecnica*.65+estetica.nota*.10+espaco.nota*.15+diagnostico.funcionalidade*.10:tecnica*.85+estetica.nota*.15;
         const total = r.plano.itens.length, cabe = total > 0 && total <= limite;
+        historico.push({semente,estrategia,causas,arquetipo:r.plano.arquetipo,assinatura:r.plano.assinatura,tamanho:spec.tamanho,perfil:spec.perfil||'equilibrado',total,cabe,valido,nota:Math.round(nota*100)/100,tecnica,estetica:estetica.nota,espaco:espaco.aplicavel?espaco.nota:null,...diagnostico});
         // Entre opções válidas, preserva a qualidade; entre excedentes, procura a menor.
-        const melhorOpcao = !melhor || (cabe !== melhor.cabe ? cabe :
-          cabe ? (valido!==melhor.valido ? valido : nota > melhor.nota) : total < melhor.total || (total === melhor.total && nota > melhor.nota));
-        if (melhorOpcao) melhor = { nota, valido, total, cabe, semente, spec, plano: r.plano, relatorio: r.relatorio };
-        if (cabe && valido && tecnica >= 92 && estetica.nota >= 90 && (!espaco.aplicavel || espaco.nota>=90) && i >= Math.min(1,normais-1)) break;
-      } catch (e) { erro = e; }
+        const candidato={nota,valido,total,cabe,semente,spec,plano:r.plano,relatorio:r.relatorio,diagnostico};
+        if(G.preferirProjeto(candidato,melhor))melhor=candidato;
+        // Keep the existing fast path for clean projects.
+        if(cabe&&valido&&!diagnostico.problemas.length&&tecnica>=92&&estetica.nota>=90&&(!espaco.aplicavel||espaco.nota>=90)&&i>=Math.min(1,normais-1))break;
+      } catch (e) { erro = e; historico.push({semente,estrategia,causas,erro:String(e?.message||e)}); }
     }
     if (!melhor) throw erro || new Error('Não consegui montar esse pedido.');
     const erroLimite = () => Object.assign(new Error('Não foi possível montar uma construção completa dentro do limite de '+limite+' mobis. Reduza o tamanho, os andares ou os cômodos.'),{code:'GQ_LIMITE'});
     if(!melhor.cabe) throw erroLimite();
+    if(melhor.relatorio){
+      melhor.relatorio.autoavaliacao={metodo:'redesenho-v1',sementeInicial:s0,selecionada:melhor.semente,
+        nota:Math.round(melhor.nota*100)/100,alternativas:historico,problemas:melhor.diagnostico.problemas,
+        funcionalidade:melhor.diagnostico.funcionalidade,redesenhos:historico.filter(h=>h.estrategia==='redesenho'||h.estrategia==='escala reduzida').length};
+    }
     const t = op.titulo || titulo(melhor.spec), copia = G.exportar(melhor.plano, t);
     if(!copia || !Array.isArray(copia.floor) || copia.floor.length < 1 || copia.floor.length > limite) throw erroLimite();
     if(melhor.spec.tamanho !== base.tamanho && melhor.relatorio) melhor.relatorio.avisos.push('Escala reduzida para respeitar o limite de mobis.');

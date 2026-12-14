@@ -155,7 +155,7 @@
 
   // ---------- planta ----------
   G.planta = function (spec, rng) {
-    let p = null; for (let i = 0; i < 7; i++) { p = planta(i < 5 ? { ...spec, folga: 1 + i * 0.08 } : { ...spec, arquetipo: 'retangulo', folga: 1.1 }, rng); if (p.fechada || p.escadas >= p.andares - 1) return p; }
+    let p = null; for (let i = 0; i < 7; i++) { p = planta(i < 5 ? { ...spec, folga: Math.max(0.9,Math.min(1.2,Number(spec.folga)||1)) + i * 0.08 } : { ...spec, arquetipo: 'retangulo', folga: 1.1 }, rng); if (p.fechada || p.escadas >= p.andares - 1) return p; }
     return p;
   };
   // fachada fechada: volumes com todos os andares empilhados, telhado inteiro

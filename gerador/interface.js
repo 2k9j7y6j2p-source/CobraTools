@@ -146,6 +146,13 @@
     r = r || {}; const nota = Number.isFinite(r.nota) ? Math.round(r.nota) : null, itens = [], nomes = G.NOMES_PROBLEMAS || {};
     const nomeMobi = (c) => { const m = G.mobi && G.mobi(c); return m && m.n ? m.n : String(c || 'mobi'); };
     const conta = (l, f) => { const m = new Map(); for (const x of l || []) { const t = f(x); m.set(t, (m.get(t) || 0) + 1); } return [...m].map(([t, n]) => t + (n > 1 ? ' (' + n + ' vezes)' : '')); };
+    if(r.autoavaliacao){
+      const a=r.autoavaliacao;
+      itens.push('Autoavaliação: '+a.alternativas.length+' tentativas · '+a.redesenhos+' redesenhos · nota combinada '+a.nota+' · funcionalidade '+a.funcionalidade);
+      for(const h of a.alternativas){
+        itens.push((h.semente===a.selecionada?'Selecionado: ':'Alternativa: ')+h.estrategia+' · '+(h.arquetipo||'—')+(h.erro?' · falhou':' · '+h.total+' mobis · nota '+h.nota+(h.valido?'':' · problemas técnicos')+(h.cabe?'':' · fora do limite'))+(h.causas?.length?' · motivos: '+h.causas.join(', '):''));
+      }
+    }
     for (const a of r.avisos || []) { const f = frase(a); if (f) itens.push(f); }
     const falta = Object.keys(r.depois || {}).filter((k) => r.depois[k] > 0 && nomes[k]); if (falta.length) itens.push('Ainda dá para melhorar: ' + falta.map((k) => nomes[k] + ' (' + r.depois[k] + ')').join(', '));
     itens.push(...conta(r.trocas, (x) => 'Troquei ' + nomeMobi(x.de) + ' por ' + nomeMobi(x.para) + (x.motivo ? ': ' + x.motivo : '')), ...conta(r.movidos, (x) => 'Mudei de lugar ' + nomeMobi(x.c) + (x.motivo ? ': ' + x.motivo : '')), ...conta(r.removidos, (x) => 'Tirei ' + nomeMobi(x.c) + (x.motivo ? ': ' + x.motivo : '')));
