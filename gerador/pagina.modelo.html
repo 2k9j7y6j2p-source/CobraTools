@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Gerador de Quartos</title>
+<style>html,body{margin:0;background:#070d08}</style>
+<!-- montar.js copia o estilo e o corpo abaixo para a página e também para o userscript -->
+<style id="gq-estilo">
+.gq{--fundo:#070d08;--painel:#0c160f;--cartao:#101d14;--alto:#16281b;--linha:#23402b;--forte:#3b6a45;--texto:#e8f6e5;--suave:#a5c3a5;--verde:#7CFF4F;--noverde:#0a2006;--aviso:#ffd36b;--ruim:#ff9b86;
+  container:gq/inline-size;position:relative;box-sizing:border-box;min-height:100%;background:var(--fundo);color:var(--texto);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;text-align:left;-webkit-text-size-adjust:100%}
+.gq *,.gq *::before,.gq *::after{box-sizing:border-box}
+.gq [hidden]{display:none!important}
+.gq h1,.gq h2,.gq h3,.gq p,.gq ul,.gq fieldset{margin:0;padding:0;border:0}
+.gq h1,.gq h2,.gq h3,.gq .titulo{font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",Nunito,"Trebuchet MS",system-ui,sans-serif;line-height:1.2;text-wrap:balance}
+.gq ul{list-style:none}
+.gq button,.gq select,.gq textarea,.gq input{font:inherit;color:inherit}
+.gq :focus{outline:none}
+.gq :focus-visible{outline:3px solid var(--verde);outline-offset:2px;border-radius:8px}
+
+.gq .miolo{max-width:1440px;margin:0 auto;padding:0 16px 120px}
+.gq .topo{position:sticky;top:0;z-index:5;background:var(--fundo);border-bottom:1px solid var(--linha)}
+.gq .topo-in{max-width:1440px;margin:0 auto;padding:12px 16px 0;display:grid;grid-template-columns:1fr auto;gap:10px 16px;align-items:center}
+.gq .marca{display:flex;align-items:center;gap:10px;min-width:0}
+.gq .marca svg{width:38px;height:38px;flex:none}
+.gq h1{font-size:20px;font-weight:800;letter-spacing:-.01em}
+.gq .abas{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.gq .abas button{background:none;border:0;border-bottom:3px solid transparent;padding:9px 6px 8px;font-weight:700;color:var(--suave);cursor:pointer;border-radius:8px 8px 0 0;white-space:nowrap}
+.gq .abas button:hover{color:var(--texto);background:var(--painel)}
+.gq .abas button[aria-selected=true]{color:var(--verde);border-bottom-color:var(--verde)}
+.gq .conta{display:inline-block;min-width:22px;padding:0 6px;margin-left:4px;border-radius:11px;background:var(--alto);color:var(--texto);font-size:13px;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+
+.gq .bt{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:7px 14px;border:1px solid var(--forte);border-radius:10px;background:var(--alto);font-weight:650;cursor:pointer;text-align:center;line-height:1.25}
+.gq .bt:hover{border-color:var(--verde)}
+.gq .bt:active{transform:translateY(1px)}
+.gq .bt.cheio{background:var(--verde);border-color:var(--verde);color:var(--noverde)}
+.gq .bt.cheio:hover{background:#9bff78}
+.gq .bt.leve{background:none;border-color:transparent;color:var(--suave);padding-inline:8px}
+.gq .bt.leve:hover{color:var(--texto);border-color:var(--linha)}
+.gq .bt[aria-pressed=true]{border-color:var(--verde);color:var(--verde)}
+.gq .bt:disabled{opacity:.5;cursor:not-allowed;border-color:var(--linha)}
+.gq .linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gq .acoes{margin-top:12px}
+.gq .suave{color:var(--suave)}
+.gq .mini{font-size:13px}
+
+.gq .aba{padding-top:20px}
+.gq .intro{max-width:62ch;margin-bottom:16px}
+.gq .intro h2{font-size:24px;font-weight:800;margin-bottom:4px}
+.gq .duas{display:grid;gap:20px}
+.gq .filtros{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;padding:16px;border-radius:14px;background:var(--painel);border:1px solid var(--linha)}
+.gq .filtros .larga{grid-column:1/-1}
+.gq .campo{display:grid;gap:4px;min-width:0}
+.gq .campo>span,.gq legend{font-size:13px;font-weight:650;color:var(--suave);padding:0}
+.gq select{width:100%;min-height:40px;padding:6px 10px;border:1px solid var(--forte);border-radius:10px;background:var(--fundo)}
+.gq .quantos{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:4px}
+.gq .quantos label{position:relative;display:block;cursor:pointer}
+.gq .quantos input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.gq .quantos span{display:block;padding:8px 0;border:1px solid var(--forte);border-radius:10px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.gq .quantos input:checked+span{border-color:var(--verde);color:var(--verde);background:var(--alto)}
+.gq .quantos input:focus-visible+span{outline:3px solid var(--verde);outline-offset:2px}
+.gq .barra{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+
+.gq .grade{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.gq .cartao{display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px;border:1px solid var(--linha);border-radius:14px;background:var(--cartao)}
+.gq .cartao h3{font-size:17px;font-weight:750;overflow-wrap:anywhere}
+.gq .cartao p{overflow-wrap:anywhere}
+.gq .cartao .pe{margin-top:auto;display:flex;flex-wrap:wrap;gap:8px}
+.gq .chips{display:flex;flex-wrap:wrap;gap:6px}
+.gq .chip{padding:2px 9px;border-radius:999px;background:var(--alto);color:var(--texto);font-size:13px;overflow-wrap:anywhere;max-width:100%}
+.gq .chip.nao{background:none;border:1px dashed var(--aviso);color:var(--aviso);padding:1px 8px}
+.gq .vazio{padding:34px 20px;border:1px dashed var(--forte);border-radius:14px;text-align:center;display:grid;gap:12px;justify-items:center}
+.gq .vazio p{max-width:44ch;color:var(--suave)}
+
+.gq textarea{display:block;width:100%;min-height:190px;padding:14px;border:1px solid var(--forte);border-radius:14px;background:var(--painel);font-size:16px;line-height:1.55;resize:vertical}
+.gq textarea::placeholder{color:#86a388;opacity:1}
+.gq .entendi{display:grid;gap:10px;align-content:start}
+.gq .pedido{padding:12px 14px;border-radius:12px;background:var(--painel);border:1px solid var(--linha);display:grid;gap:8px}
+.gq .pedido b{overflow-wrap:anywhere}
+
+.gq .foto{position:relative;margin:-14px -14px 0;border:0;padding:0;background:#0a140d;border-radius:13px 13px 0 0;overflow:hidden;cursor:zoom-in;display:block;width:calc(100% + 28px);aspect-ratio:16/11}
+.gq .foto canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gq .foto:focus-visible{outline-offset:-4px;border-radius:13px 13px 0 0}
+.gq .nota{position:absolute;top:10px;right:10px;padding:2px 10px;border-radius:999px;background:var(--fundo);border:1px solid var(--verde);color:var(--verde);font-weight:750;font-size:13px;font-variant-numeric:tabular-nums}
+.gq .nota.media{border-color:var(--aviso);color:var(--aviso)}
+.gq .fatos{display:flex;flex-wrap:wrap;gap:2px 14px;font-variant-numeric:tabular-nums;font-size:14px;color:var(--suave)}
+.gq .fatos b{color:var(--texto)}
+.gq details summary{cursor:pointer;color:var(--suave);font-size:14px}
+.gq details summary:hover{color:var(--texto)}
+.gq details ul{margin:6px 0 0;display:grid;gap:4px;font-size:14px;color:var(--suave);max-height:220px;overflow:auto}
+.gq details li{padding-left:12px;position:relative;overflow-wrap:anywhere}
+.gq details li::before{content:"";position:absolute;left:0;top:.6em;width:5px;height:5px;background:var(--forte);border-radius:2px}
+.gq .troca{padding:12px;border-radius:10px;border:1px solid var(--aviso);display:grid;gap:8px;font-size:14px}
+.gq .dica{padding:12px 14px;border-radius:12px;background:var(--painel);border:1px solid var(--linha);margin-bottom:14px;max-width:78ch}
+
+/* fila: uma casinha de chão por quarto, que acende quando fica pronta */
+.gq .fila{position:sticky;bottom:0;z-index:6;background:var(--alto);border-top:2px solid var(--verde)}
+.gq .fila-in{max-width:1440px;margin:0 auto;padding:10px 16px 12px;display:grid;gap:8px;grid-template-columns:1fr auto;align-items:center}
+.gq .casas{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:3px 2px}
+.gq .casas i{width:22px;height:13px;clip-path:polygon(50% 0,100% 42%,100% 58%,50% 100%,0 58%,0 42%);background:var(--forte)}
+.gq .casas i.montando{background:var(--texto);animation:gq-pisca 1s ease-in-out infinite alternate}
+.gq .casas i.pronto{background:var(--verde)}
+.gq .casas i.erro{background:var(--ruim)}
+@keyframes gq-pisca{to{opacity:.35}}
+.gq .fila .titulo{font-weight:700;overflow-wrap:anywhere}
+.gq .fila details{grid-column:1/-1}
+
+.gq dialog{width:min(1280px,calc(100vw - 24px));height:min(900px,calc(100dvh - 24px));max-width:none;max-height:none;padding:0;border:1px solid var(--forte);border-radius:16px;background:var(--fundo);color:var(--texto);overflow:hidden}
+.gq dialog::backdrop{background:rgba(2,6,3,.8)}
+.gq .ver{display:grid;grid-template-rows:auto 1fr auto;height:100%}
+.gq .ver>header{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px 10px 16px;border-bottom:1px solid var(--linha)}
+.gq .ver h2{font-size:18px;overflow-wrap:anywhere}
+.gq .palco{position:relative;min-height:0;touch-action:none;cursor:grab;background:#0a140d}
+.gq .palco.pegou{cursor:grabbing}
+.gq .palco canvas{position:absolute;inset:0;width:100%;height:100%}
+.gq .ver>footer{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px 16px;border-top:1px solid var(--linha)}
+.gq .camadas{display:flex;flex-wrap:wrap;gap:4px 14px}
+.gq .camadas label{display:flex;gap:7px;align-items:center;min-height:32px;cursor:pointer}
+.gq .camadas input{width:18px;height:18px;accent-color:var(--verde);margin:0}
+.gq .avisos{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:9;width:max-content;max-width:min(92%,520px);padding:10px 16px;border-radius:12px;background:var(--texto);color:#0d1a10;font-weight:650;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.gq .avisos:empty{display:none}
+.gq .avisos .bt{background:none;border-color:#0d1a10;min-height:30px;padding:2px 10px;margin-left:10px}
+.gq .cat{position:relative}
+.gq .cat[open] summary{color:var(--texto)}
+.gq .cat summary{list-style:none;padding:8px 10px;border-radius:10px;font-weight:650}
+.gq .cat summary::-webkit-details-marker{display:none}
+.gq .cat .caixa{position:absolute;right:0;top:calc(100% + 6px);z-index:8;width:min(320px,calc(100cqw - 32px));padding:14px;border-radius:14px;background:var(--alto);border:1px solid var(--forte);display:grid;gap:10px;font-size:14px;box-shadow:0 14px 40px rgba(0,0,0,.55)}
+.gq .so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+@container gq (min-width:900px){
+  .gq .topo-in{grid-template-columns:auto 1fr auto;padding-top:0}
+  .gq .abas{grid-column:auto;grid-row:1;grid-column-start:2;display:flex;justify-content:center;gap:8px}
+  .gq .abas button{padding:18px 16px 15px}
+  .gq .marca{padding:10px 0}
+  .gq .duas.ideias{grid-template-columns:270px 1fr}
+  .gq .filtros{position:sticky;top:78px;grid-template-columns:1fr;align-self:start}
+  .gq .duas.texto{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+  .gq textarea{min-height:300px}
+  .gq .grade.prontos{grid-template-columns:repeat(auto-fill,minmax(min(100%,370px),1fr))}
+}
+@container gq (max-width:560px){
+  .gq .fila-in{grid-template-columns:1fr}
+  .gq .fila-in .linha .bt{flex:1}
+  .gq .pe .bt{flex:1 1 auto}
+  .gq .intro h2{font-size:21px}
+  .gq h1{font-size:18px}
+}
+@media (prefers-reduced-motion:reduce){.gq *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<!--GQ:INICIO-->
+<div class="gq" lang="pt-BR">
+  <header class="topo"><div class="topo-in">
+    <div class="marca">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#7CFF4F" d="M20 4 38 13 20 22 2 13z"/><path fill="#4fc22c" d="M2 13l18 9v10c-2 0-2.600-2-2.600-4s-3-2-3 .5-3.400 2.500-3.400-.5.200-4-2.300-4.500S6 26 4.500 25 2 21 2 19z"/><path fill="#34901b" d="M38 13 20 22v10c2 0 2.600-1.500 2.600-3.500s2.800-2 2.800 1 .2 5.500 2 5.500 2-3 2-6 1.600-3.500 3.600-4S38 22 38 19z"/></svg>
+      <h1>Gerador de Quartos</h1>
+    </div>
+    <details class="cat" data-el="cat"><summary>Catálogo</summary>
+      <div class="caixa">
+        <p data-el="cat-info"></p>
+        <p class="suave">Tem um FurnitureData mais novo do hotel? Abra o arquivo aqui e os mobis novos passam a valer.</p>
+        <button type="button" class="bt" data-a="cat-abrir">Abrir arquivo do catálogo</button>
+        <button type="button" class="bt leve" data-a="cat-volta" hidden>Voltar ao catálogo original</button>
+        <input type="file" accept=".json,.txt,application/json" data-el="cat-arquivo" hidden>
+      </div>
+    </details>
+    <div class="abas" role="tablist" aria-label="Partes do gerador">
+      <button type="button" role="tab" id="gq-t-ideias" data-aba="ideias" aria-controls="gq-p-ideias">Ideias</button>
+      <button type="button" role="tab" id="gq-t-texto" data-aba="texto" aria-controls="gq-p-texto">Meu texto</button>
+      <button type="button" role="tab" id="gq-t-prontos" data-aba="prontos" aria-controls="gq-p-prontos">Prontos<span class="conta" data-el="n-prontos">0</span></button>
+    </div>
+  </div></header>
+
+  <main class="miolo">
+    <section class="aba" role="tabpanel" id="gq-p-ideias" data-painel="ideias" aria-labelledby="gq-t-ideias" tabindex="-1">
+      <div class="intro"><h2>Que quarto vamos montar?</h2><p class="suave" data-el="possiveis"></p></div>
+      <div class="duas ideias">
+        <form class="filtros" data-el="filtros">
+          <label class="campo"><span>Tema</span><select data-f="tema"></select></label>
+          <label class="campo"><span>Construção</span><select data-f="tipo"></select></label>
+          <label class="campo"><span>Tamanho</span><select data-f="tamanho"><option value="">Qualquer</option><option value="p">Pequeno</option><option value="m">Médio</option><option value="g">Grande</option></select></label>
+          <label class="campo"><span>Andares</span><select data-f="andares"><option value="">Qualquer</option><option value="1">1 andar</option><option value="2">2 andares</option><option value="3">3 andares</option><option value="4">4 andares</option></select></label>
+          <fieldset class="larga"><legend>Quantas ideias</legend><div class="quantos">
+            <label><input type="radio" name="gq-quantos" value="5"><span>5</span></label><label><input type="radio" name="gq-quantos" value="10" checked><span>10</span></label><label><input type="radio" name="gq-quantos" value="20"><span>20</span></label><label><input type="radio" name="gq-quantos" value="50"><span>50</span></label>
+          </div></fieldset>
+          <button type="submit" class="bt cheio larga">Gerar ideias</button>
+        </form>
+        <div>
+          <div class="barra"><div class="linha" role="group" aria-label="Quais ideias mostrar"><button type="button" class="bt leve" data-a="ver-novas" aria-pressed="true">Novas</button><button type="button" class="bt leve" data-a="ver-guardadas" aria-pressed="false">Guardadas<span class="conta" data-el="n-guardadas">0</span></button></div>
+            <button type="button" class="bt" data-a="montar-todas">Montar todas</button></div>
+          <ul class="grade" data-el="ideias" aria-live="polite"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="aba" role="tabpanel" id="gq-p-texto" data-painel="texto" aria-labelledby="gq-t-texto" tabindex="-1" hidden>
+      <div class="intro"><h2>Conte como é o quarto</h2><p class="suave">Escreva do seu jeito. Para pedir vários quartos, coloque um em cada linha.</p></div>
+      <div class="duas texto">
+        <div>
+          <label class="so-leitor" for="gq-caixa">Seu pedido</label>
+          <textarea id="gq-caixa" data-el="caixa" spellcheck="true" placeholder="Casa de praia com 2 quartos, cozinha e piscina&#10;Castelo medieval de 3 andares com sala do trono"></textarea>
+          <div class="linha acoes">
+            <button type="button" class="bt cheio" data-a="montar-texto">Montar</button>
+            <button type="button" class="bt" data-a="quatro">4 versões diferentes</button>
+            <button type="button" class="bt leve" data-a="exemplo">Usar um exemplo</button>
+          </div>
+        </div>
+        <div class="entendi" data-el="entendi" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="aba" role="tabpanel" id="gq-p-prontos" data-painel="prontos" aria-labelledby="gq-t-prontos" tabindex="-1" hidden>
+      <div class="barra"><h2 class="titulo" data-el="prontos-titulo">Seus quartos</h2>
+        <div class="linha" data-el="prontos-acoes"><button type="button" class="bt" data-a="baixar-todos">Baixar todos</button><button type="button" class="bt leve" data-a="limpar">Apagar todos</button></div></div>
+      <p class="dica" data-el="como-usar"></p>
+      <div class="troca" data-el="limpar-certeza" hidden><span>Apagar todos os quartos desta lista? Os arquivos que você já baixou continuam com você.</span><div class="linha"><button type="button" class="bt" data-a="limpar-sim">Apagar todos</button><button type="button" class="bt leve" data-a="limpar-nao">Deixar como está</button></div></div>
+      <ul class="grade prontos" data-el="prontos"></ul>
+    </section>
+  </main>
+
+  <section class="fila" data-el="fila" aria-label="Montagem" hidden><div class="fila-in">
+    <div class="casas" data-el="casas" aria-hidden="true"></div>
+    <div><p class="titulo" data-el="fila-titulo" role="status"></p><p class="mini suave" data-el="fila-sub"></p></div>
+    <div class="linha"><button type="button" class="bt" data-a="pausar">Pausar</button><button type="button" class="bt" data-a="cancelar">Cancelar</button><button type="button" class="bt cheio" data-a="ver-prontos">Ver prontos</button><button type="button" class="bt leve" data-a="fechar-fila">Fechar</button></div>
+    <details data-el="erros" hidden><summary data-el="erros-titulo"></summary><ul data-el="erros-lista"></ul></details>
+  </div></section>
+
+  <dialog data-el="janela" aria-labelledby="gq-ver-titulo"><div class="ver">
+    <header><h2 id="gq-ver-titulo" data-el="ver-titulo"></h2><button type="button" class="bt" data-a="ver-fechar">Fechar</button></header>
+    <div class="palco" data-el="palco" tabindex="0" role="img" aria-label="Desenho do quarto. Use as setas para mover e os sinais de mais e menos para o zoom."><canvas data-el="ver-canvas"></canvas></div>
+    <footer><div class="camadas" data-el="camadas" role="group" aria-label="O que mostrar"></div>
+      <div class="linha"><button type="button" class="bt" data-a="zoom-menos" aria-label="Diminuir o zoom">−</button><button type="button" class="bt" data-a="zoom-mais" aria-label="Aumentar o zoom">+</button><button type="button" class="bt" data-a="zoom-cabe">Ver tudo</button></div></footer>
+  </div></dialog>
+  <div class="avisos" data-el="avisos" role="status"></div>
+</div>
+<!--GQ:FIM-->
+<script>/*GQ:SCRIPT*/</script>
+</body>
+</html>

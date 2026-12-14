@@ -1,0 +1,26 @@
+name: Validar gerador de quartos
+on:
+  push:
+    branches: [gerador-de-quartos]
+  pull_request:
+    paths:
+      - 'gerador/**'
+      - 'copiador-de-quarto.user.js'
+      - 'index.html'
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm run build
+      - run: node gerador/testes/integracao.test.js
+        if: always()
+      - run: node gerador/testes/tudo.test.js 7 300
+        if: always()
+      - run: node gerador/testes/arquitetura.test.js
+        if: always()
+      - run: node gerador/testes/correcao.test.js
+        if: always()

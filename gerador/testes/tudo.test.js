@@ -1,0 +1,5 @@
+const G=require('../base.js');for(const f of ['kit','arquitetura','decoracao','correcao','texto','motor'])require('../'+f+'.js');
+let ok=0,ruim=[],pior=100;const v=new Set();for(const i of G.sugerirPedidos(+process.argv[2]||7,+process.argv[3]||150)){const s=G.interpretar(i.texto);if(s.tema!==i.tema||s.tipo!==i.tipo)ruim.push(['li errado',i.texto,s.tema,s.tipo]);if(s.ignorado.length)ruim.push(['ignorou',i.texto,s.ignorado]);
+try{const r=G.gerar(i.texto,{semente:i.semente});ok++;v.add(r.plano.assinatura);pior=Math.min(pior,r.relatorio.nota);if(r.total>1500||r.relatorio.nota<70)ruim.push([r.total,r.relatorio.nota,i.texto])}catch(e){ruim.push(['ERRO',i.texto,e.message])}}
+console.log(ok,'quartos montados,',v.size,'arquiteturas, pior nota',pior,'| problemas:',ruim.length);ruim.slice(0,12).forEach(x=>console.log(x.join(' | ')));process.exitCode=ruim.some(x=>x[0]==='ERRO')?1:0;
+const vazio=G.gerar('Casa de praia',{semente:1,catalogo:[]});if(vazio.total<100){console.log('FALHOU: catálogo vazio apaga tudo');process.exitCode=1}
