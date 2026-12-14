@@ -167,3 +167,5 @@ assert.ok(!distinct.items.some(o=>o.type==='furni:210000'));
 assert.equal(a.toRoomCopy(distinct,uniqueDB).floor.length,distinct.items.length);
 assert.equal(a.unique64(uniqueDB,new Map([[200001,22],[210001,3]])).items.length,1);
 console.log('Sem repetidos OK',distinct.items.length);
+const audit=a.reviewBuild([...Array(12).fill({spriteId:3,name:'Tapete'}),{spriteId:7,name:'WIRED',classname:'cnd_not_stuff_is'}],new Map([[3,5]]),{'floor:3':{count:3,credits:4,points:2,pointsType:5}});
+assert.equal(audit.credits,12);assert.equal(audit.unknown,1);assert.equal(audit.missing,8);assert.ok(audit.rows[0].repeat&&audit.rows[1].technical);assert.equal(audit.rows[0].points,6);
