@@ -2,6 +2,6 @@
 chrome.runtime.onInstalled.addListener((details) => {
   chrome.storage.local.set({ versao: chrome.runtime.getManifest().version });
   if (details.reason === 'install') {
-    chrome.tabs.create({ url: 'https://cobratools.shardweb.app/' });
+    chrome.tabs.create({ url: 'https://cobratools.shardweb.app/#galeria' });
   }
 });

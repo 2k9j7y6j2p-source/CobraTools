@@ -21,6 +21,9 @@
   ul{margin:8px 0 0;padding-left:18px}
   li{margin:6px 0}
   .hint{color:var(--muted);font-size:13px;margin:8px 0 0}
+  .pictures{display:flex;gap:6px;margin:0 0 7px}
+  .pictures img{width:calc((100% - 12px)/3);height:84px;object-fit:cover;object-position:top;border-radius:6px;border:1px solid var(--line)}
+  .gallery{display:block;color:var(--accent);font-weight:700}
 </style>
 </head>
 <body>
@@ -40,13 +43,16 @@
     </div>
 
     <div class="card">
-      <p class="row"><b>Atalhos</b></p>
+      <a class="gallery" href="https://cobratools.shardweb.app/#galeria" target="_blank" rel="noreferrer">
+        <span class="pictures"><img src="assets/menu.webp" alt="Menu"><img src="assets/ajudante.webp" alt="Construção"><img src="assets/wired.webp" alt="Wired"></span>
+        Ver galeria e tutorial
+      </a>
       <ul>
         <li><a href="https://cobratools.shardweb.app/#architect" target="_blank" rel="noreferrer">Tutorial do Cobra Architect</a></li>
-        <li><a href="https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/copiador-de-quarto.user.js" target="_blank" rel="noreferrer">Versão atual para Tampermonkey</a></li>
+        <li><a href="https://chromewebstore.google.com/detail/cobratools/kgckbjgeaakgbcpbcipkoppbfefmcafg?hl=pt-br" target="_blank" rel="noreferrer">CobraTools na Chrome Web Store</a></li>
         <li><a href="https://github.com/2k9j7y6j2p-source/copiador-de-quarto" target="_blank" rel="noreferrer">Código no GitHub</a></li>
       </ul>
-      <p class="hint">Instalou como pasta? Para atualizar, baixe o repositório de novo, troque a pasta e recarregue em chrome://extensions.</p>
+
     </div>
 
     <p class="hint">Ferramenta independente — sem ligação com o Habblet oficial. Usar por conta e risco.</p>
