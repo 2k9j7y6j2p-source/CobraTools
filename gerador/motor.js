@@ -32,13 +32,20 @@
   }
   // um pedido -> um quarto. Monta até 3 vezes e fica com a melhor nota.
   G.gerar = function (texto, op) {
-    op = op || {}; const base = op.spec ? JSON.parse(JSON.stringify(op.spec)) : G.interpretar(texto || '');
-    if (op.limite) base.limite = op.limite; if (op.arquetipo) base.arquetipo = op.arquetipo;
+    op = op || {}; const base = op.spec ? JSON.parse(JSON.stringify(op.spec)) : G.interpretar(texto || '', { catalogo: op.catalogo });
+    if (op.limite) base.limite = Math.min(Number(base.limite) || 1500, Number(op.limite) || 1500); if (op.arquetipo) base.arquetipo = op.arquetipo;
     // O jogo aceita no máximo 1500 mobis. A nota não pode escolher uma opção que não cabe.
     const limite = Math.max(1, Math.min(1500, Math.floor(Number(base.limite) || 1500))); base.limite = limite;
     const s0 = op.semente == null ? G.semente(texto) : op.semente; let melhor = null, erro = null;
-    for (let i = 0; i < (op.tentativas || 3); i++) {
+    const normais = Math.max(1,Math.min(8,Math.floor(Number(op.tentativas)||3)));
+    const extras = op.tentativas == null ? (base.tamanho === 'p' ? 3 : 6) : 0;
+    for (let i = 0; i < normais + extras; i++) {
+      if(i >= normais && melhor && melhor.cabe) break;
       const spec = JSON.parse(JSON.stringify(base)), semente = (s0 + i * 7919) >>> 0;
+      if(i >= normais){
+        // Rebuild at a smaller scale; never trim structural pieces from a completed plan.
+        spec.tamanho = base.tamanho === 'g' && i < normais+3 ? 'm' : 'p';
+      }
       try {
         const r = montar(spec, semente, op), nota = r.relatorio ? r.relatorio.nota : 50;
         const total = r.plano.itens.length, cabe = total > 0 && total <= limite;
@@ -50,16 +57,25 @@
       } catch (e) { erro = e; }
     }
     if (!melhor) throw erro || new Error('Não consegui montar esse pedido.');
+    const erroLimite = () => Object.assign(new Error('Não foi possível montar uma construção completa dentro do limite de '+limite+' mobis. Reduza o tamanho, os andares ou os cômodos.'),{code:'GQ_LIMITE'});
+    if(!melhor.cabe) throw erroLimite();
     const t = op.titulo || titulo(melhor.spec), copia = G.exportar(melhor.plano, t);
+    if(!copia || !Array.isArray(copia.floor) || copia.floor.length < 1 || copia.floor.length > limite) throw erroLimite();
+    if(melhor.spec.tamanho !== base.tamanho && melhor.relatorio) melhor.relatorio.avisos.push('Escala reduzida para respeitar o limite de mobis.');
     return { titulo: t, texto, semente: melhor.semente, spec: melhor.spec, plano: melhor.plano, relatorio: melhor.relatorio, copia, total: copia.floor.length, arquitetura: G.nomeArquetipo[melhor.plano.arquetipo] || melhor.plano.arquetipo };
   };
   // o mesmo pedido em n arquiteturas diferentes
   G.variantes = function (texto, n, op) {
-    op = op || {}; const base = op.spec || G.interpretar(texto || ''), s = op.semente == null ? G.semente(texto) : op.semente, rng = G.sorteio(s + 77);
+    op = op || {}; const base = op.spec || G.interpretar(texto || '', { catalogo: op.catalogo }), s = op.semente == null ? G.semente(texto) : op.semente, rng = G.sorteio(s + 77);
     let arq = rng.baralha(G.ARQUETIPOS.filter((a) => (base.andares || 1) > 1 || (a !== 'mezanino' && a !== 'abraco')));
     if (base.arquetipo) arq = [base.arquetipo].concat(arq.filter((a) => a !== base.arquetipo));
-    const saida = [], vistas = new Set();
-    for (let i = 0; saida.length < n && i < n * 4; i++) { const r = G.gerar(texto, { ...op, spec: base, arquetipo: arq[i % arq.length], semente: s + i * 101 }); if (vistas.has(r.plano.assinatura)) continue; vistas.add(r.plano.assinatura); saida.push(r); }
+    const saida = [], vistas = new Set(); let falha = null;
+    for (let i = 0; saida.length < n && i < n * 4; i++) {
+      let r; try { r = G.gerar(texto, { ...op, spec: base, arquetipo: arq[i % arq.length], semente: s + i * 101 }); }
+      catch(e) { if(e.code !== 'GQ_LIMITE') throw e; falha=e; continue; }
+      if(vistas.has(r.plano.assinatura)) continue; vistas.add(r.plano.assinatura); saida.push(r);
+    }
+    if(!saida.length && falha) throw falha;
     return saida;
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = G;
