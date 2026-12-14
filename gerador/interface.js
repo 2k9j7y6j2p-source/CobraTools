@@ -64,6 +64,7 @@
     return {
       titulo: String(r.titulo || r.copia.title || 'Quarto'), copia: copiaSimples(r.copia), total: r.total || r.copia.floor.length, relatorio: copiaSimples(r.relatorio) || {},
       grupos: it.length === r.copia.floor.length ? it.map((i) => i.grupo || '') : null, andares: p.andares || s.andares || 1, comodos: (p.salas || []).filter((x) => !x.externo).length, areas: (p.salas || []).filter((x) => x.externo).length,
+      semente: r.semente, assinatura: p.assinatura || null, largura: p.W || null, profundidade: p.H || null, temas: copiaSimples(p.temas || s.temas) || [],
       arquetipo: p.arquetipo || s.arquetipo || null, tema: p.tema || s.tema || null, tipo: s.tipo || null, entendido: copiaSimples(s.entendido) || [], ignorado: copiaSimples(s.ignorado) || [],
     };
   };
@@ -213,7 +214,7 @@
     const oficina = G.criarOficina({ fonte: op.fonte, catalogo: () => catTexto, lista, semWorker: op.semWorker || !op.fonte, espera: op.espera });
     const fila = G.criarFila(oficina, {
       mudou: () => { desenhaFila(); },
-      pronto: (item, r) => { for (const q of r) guardaPronto(q, item); },
+      pronto: (item, r) => { const quartos = r.map(q => guardaPronto(q, item)); if (item.pedido.n > 1) comparar(quartos, item); },
       fim: () => { const e = fila.conta('erro'); if (!e && fila.itens.length) avisar(fila.itens.length === 1 ? 'Quarto pronto.' : 'Tudo pronto.'); },
     });
     function montar(itens) { if (!itens.length) return; fila.por(itens); }
@@ -266,7 +267,7 @@
     const caixa = $('caixa'); let entendeT = null;
     const pedidos = () => { const t = caixa.value.trim(); if (!t) return []; try { const l = G.separarPedidos(t); if (l && l.length) return l.map(String).filter((x) => x.trim()); } catch (_) { /* cai para linha por linha */ } return t.split(/\n+/).map((x) => x.trim()).filter(Boolean); };
     function entender() {
-      const l = pedidos(), o = []; const m = raiz.querySelector('[data-a="montar-texto"]'), q = raiz.querySelector('[data-a="quatro"]'); m.disabled = q.disabled = !l.length; m.textContent = l.length > 1 ? 'Montar ' + l.length + ' quartos' : 'Montar'; q.textContent = l.length > 1 ? '4 versões de cada' : '4 versões diferentes';
+      const l = pedidos(), o = []; const m = raiz.querySelector('[data-a="montar-texto"]'), q = raiz.querySelector('[data-a="quatro"]'); m.disabled = q.disabled = !l.length; m.textContent = l.length > 1 ? 'Montar ' + l.length + ' quartos' : 'Montar'; q.textContent = l.length > 1 ? 'Comparar 4 versões de cada' : 'Comparar 4 projetos';
       if (!l.length) { $('entendi').replaceChildren(E('div', { classe: 'pedido' }, E('p', { classe: 'suave', texto: 'Aqui aparece, enquanto você escreve, o que eu entendi do seu pedido.' }))); return; }
       for (const t of l.slice(0, 12)) {
         let s = null; try { s = G.interpretar(t, { catalogo: lista() }); } catch (_) { s = null; }
@@ -289,7 +290,7 @@
       q.copia.exportedAt = new Date(q.quando).toISOString(); q.copia.title = q.titulo;
       prontos.unshift(q); gaveta.guardar(q).catch(() => avisaGaveta());
       for (const velho of prontos.splice(LIMITE_QUARTOS)) { cartoes.delete(velho.id); gaveta.tirar(velho.id).catch(() => {}); }
-      desenhaProntos();
+      desenhaProntos(); return q;
     }
     let avisou = false; function avisaGaveta() { if (avisou) return; avisou = true; avisar('O navegador não deixou guardar os quartos. Baixe os que quiser antes de fechar.'); }
     const json = (q) => JSON.stringify(q.copia);
@@ -322,6 +323,17 @@
       if (aba === 'prontos' && !vista) redesenha();
     }
     function apagar(q) { const i = prontos.indexOf(q); if (i < 0) return; prontos.splice(i, 1); desenhaProntos(); gaveta.tirar(q.id).catch(() => {}); avisar('Quarto apagado.', 'Desfazer', () => { prontos.splice(Math.min(i, prontos.length), 0, q); gaveta.guardar(q).catch(() => avisaGaveta()); desenhaProntos(); }); }
+
+    function comparar(quartos, item) {
+      const anterior = $('comparacao'); if (anterior) anterior.remove();
+      const grade = E('div', { style: 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px' });
+      const painel = E('section', { 'data-el': 'comparacao', style: 'margin:12px 0' }, E('h3', { texto: 'Comparar projetos' }), E('p', { texto: item.texto }), E('p', { classe: 'suave', texto: quartos.length + ' de 4 projetos distintos disponíveis. Nota é uma avaliação do motor, não validação no hotel.' }), grade);
+      quartos.forEach((q,i) => { const rel = G.resumoRelatorio(q.relatorio), canvas = E('canvas', { style: 'width:100%;height:160px;display:block', 'aria-hidden': 'true' }), troca = E('div');
+        const card = E('article', { classe: 'cartao', style: 'min-width:0;overflow-wrap:anywhere;padding:8px' }, E('h3', { texto: String.fromCharCode(65+i) + ' — ' + ((G.nomeArquetipo || {})[q.arquetipo] || q.titulo) }), canvas, E('p', { texto: q.total + ' mobis · ' + (q.largura || '?') + ' × ' + (q.profundidade || '?') + ' · Nota ' + (rel.nota ?? '—') }), E('p', { classe: 'mini suave', texto: 'Semente: ' + q.semente + ' · ' + q.temas.map(nomeTema).join(' + ') }), bt('Ver grande', () => verGrande(q)), op.hotel ? bt('Usar na aba Colar', () => noCobra(q,troca)) : null, bt('Baixar JSON', () => baixar(G.nomeArquivo(q.titulo)+'.json',json(q),'application/json')), troca);
+        grade.append(card); requestAnimationFrame(() => { try { G.previa(canvas, alvo(q), { largura: canvas.clientWidth || 180, altura: 160, margem: 10, dpr: 1 }); } catch (_) { canvas.replaceWith(E('p', { texto: 'Prévia indisponível' })); } });
+      });
+      painel.append(bt('Fechar comparação', () => painel.remove())); $('prontos').before(painel); abre('prontos'); painel.scrollIntoView({block:'nearest'});
+    }
 
     // ---------- levar para o CobraTools (só carrega a cópia: quem constrói é a pessoa, no botão dele)
     function noCobra(q, lugar) {
