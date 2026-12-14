@@ -6,12 +6,13 @@ assert.ok(a>0&&b>a);
 const floor=new Map();
 for(let n=1;n<=69;n++)floor.set(1000+n,{classname:'bc_block_1*'+n,name:'Blocão '+n,xdim:1,ydim:1});
 floor.set(2000,{classname:'bc_block_n',name:'Blocão Preto',xdim:1,ydim:1});
+for(const [id,c] of [[4001,'hp_granite'],[4002,'greek_seat_realm'],[4003,'chair_plasto*1'],[4004,'sem_desenho']])floor.set(id,{classname:c,name:c,xdim:1,ydim:1});
 floor.set(3000,{classname:'piso_azul',name:'Piso Azul',xdim:1,ydim:1});
-function make(offers={},conta=new Map(),carregado=false,STATES={},room=[]){
+function make(offers={},conta=new Map(),carregado=false,STATES={},room=[],idb={}){
   const S={furni:{floor},catalog:{offers},floor:new Map(room.map((spriteId,i)=>[i,{spriteId}]))},CNC={conta,carregado},BUILDS={list:[]};
-  return new Function('ui','S','CNC','BUILDS','wmNorm','isWiredCls','itemKey','STATES','PX_DRAWINGS','nativeFetch','W','zlibStream',
-    src.slice(a,b)+'\nreturn {PIXEL,PX_MAX,CNC,S,pxSuggest,pxSize,pxQuantize,pxBlocks,pxFitBlocks,pxMaterials,pxPlan,pxCost,pxPool,pxFitStock,pxCutBackground,pxVoxels,pxMeasure,pxLayers,pxLab,pxStatueBudget};')
-    ({},S,CNC,BUILDS,s=>String(s).toLowerCase(),c=>/^wf_/.test(c),(k,id)=>k+':'+id,STATES,new Map(),null,{},null);
+  return new Function('ui','S','CNC','BUILDS','wmNorm','isWiredCls','itemKey','STATES','PX_DRAWINGS','nativeFetch','W','zlibStream','idbGet','idbPut',
+    src.slice(a,b)+'\nreturn {PIXEL,PX_MAX,CNC,S,pxSuggest,pxLookOf,pxRemember,pxFits,PX_PRONTOS,pxSize,pxQuantize,pxBlocks,pxFitBlocks,pxMaterials,pxPlan,pxCost,pxPool,pxFitStock,pxCutBackground,pxVoxels,pxMeasure,pxLayers,pxLab,pxStatueBudget};')
+    ({},S,CNC,BUILDS,s=>String(s).toLowerCase(),c=>/^wf_/.test(c),(k,id)=>k+':'+id,STATES,new Map(),null,{},null,async k=>idb[k],async(k,v)=>{idb[k]=v;});
 }
 const img=(...rows)=>({w:rows[0].length,h:rows.length,data:Uint8ClampedArray.from(rows.flat().flat())});
 const R=[225,66,24,255],W=[255,255,254,255],K=[4,4,4,255],V=[0,0,0,0];
@@ -121,7 +122,7 @@ test('tirar o fundo apaga a borda e preserva a mesma cor no meio',()=>{
 test('medir: cubo cheio passa, tapete e meio bloco não',()=>{
   const p=make(),w=160,h=192,cx=80,cy=128,pinta=f=>{const d=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const c=f(x+.5-cx,y+.5-cy);if(c)d.set([...c,255],(y*w+x)*4);}return d;};
   const bloco=z=>(x,y)=>{const s=Math.abs(x)/2;if(Math.abs(x)>32||y<-16-32*z+s||y>16-s)return null;return y<=16-32*z-s?[200,100,50]:[90,40,20];};
-  assert.deepEqual(p.pxMeasure(pinta(bloco(1)),w,h,cx,cy,1,true),{rgb:[200,100,50],cube:true});
+  assert.deepEqual(p.pxMeasure(pinta(bloco(1)),w,h,cx,cy,1,true),{rgb:[200,100,50],cube:true,tile:true});
   assert.equal(p.pxMeasure(pinta(bloco(0.02)),w,h,cx,cy,1,true).cube,false);
   assert.equal(p.pxMeasure(pinta(bloco(0.5)),w,h,cx,cy,0.5,true).cube,false);
   assert.equal(p.pxMeasure(pinta(bloco(1)),w,h,cx,cy,1,false).cube,false,'transparente ou com brilho não serve');
@@ -152,8 +153,41 @@ test('1.600 pixels com 24 cores cabem no limite e não travam',()=>{
   assert.equal(g.colors.length,24);assert.ok(Date.now()-t<1500);
   assert.equal(p.pxQuantize(d,40,40,24).colors.length,24);
 });
-
-
+const arco=n=>{const d=new Uint8ClampedArray(n*4);for(let k=0;k<n;k++)d.set([(k*37)%256,(k*91)%256,(k*13+k/7)%256,255],k*4);return d;};
+test('mais cores: 64, 128 e sem limite passam, e mais cor nunca piora a imagem',()=>{
+  const p=make(),d=arco(3600),l=p.pxBlocks(),dif=g=>g.cells.reduce((n,k,i)=>{const a=p.pxLab([...d.slice(i*4,i*4+3)]),b=p.pxLab(g.colors[k].rgb);return n+(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;},0);
+  const gs=[6,24,64,256].map(n=>p.pxFitBlocks(d,60,60,n,l));
+  gs.forEach((g,i)=>{assert.ok(g.colors.length<=[6,24,64,70][i]);if(i)assert.ok(dif(g)<=dif(gs[i-1])+1e-9);});
+  assert.ok(gs[2].colors.length>24);assert.equal(p.pxQuantize(d,60,60,128).colors.length,128);
+  assert.throws(()=>p.pxFitBlocks(d,60,60,257,l),/inválida/);
+});
+test('mobi do inventário tem cor mesmo sem o jogo ter mostrado o desenho',()=>{
+  const p=make({},new Map([[4001,9],[4002,8],[4003,7],[4004,6]]),true),m=p.pxMaterials(),ids=(f,s)=>p.pxPool(m,f,s).map(x=>x.id).sort();
+  assert.ok(m.find(x=>x.id===4001).exact);
+  assert.deepEqual(ids('tenho',true),[4001],'em 3D, só cubo');
+  assert.deepEqual(ids('tenho',false),[4001,4002],'no chão, cubo e piso');
+  assert.deepEqual(ids('tudo',false),[4001,4002,4003],'enfeite só quando pede; sem desenho não entra');
+});
+test('cubo que a loja lida vende entra na paleta de cubos',()=>{
+  const v={credits:1,points:0,count:1},p=make({'floor:4001':v,'floor:4003':v,'floor:1005':v});
+  assert.deepEqual(p.pxPool(p.pxMaterials(),'cubos',true).map(m=>m.id).sort(),[1005,4001]);
+});
+test('tabela pronta: registros válidos, e o que o jogo mostrou vale mais',()=>{
+  const p=make();assert.ok(p.PX_PRONTOS.split(';').every(r=>/^[^,;]+,[012],[\d.]+,[0-7],(\d*[0-9a-f]{6})(\.\d*[0-9a-f]{6})*$/.test(r)));
+  assert.equal(p.pxLookOf('nao_existe'),null);
+  p.PIXEL.looks.set('hp_granite',{rgb:[1,2,3],cube:false});assert.deepEqual(p.pxLookOf('hp_granite').rgb,[1,2,3]);
+});
+test('cor aprendida no jogo fica guardada para a próxima visita',async()=>{
+  const idb={},p=make({},new Map(),false,{},[],idb),q=make({},new Map(),false,{},[],idb);
+  p.PIXEL.looks.set('sem_desenho',{rgb:[9,8,7],cube:true,tile:true,z:1,rot:0});p.PIXEL.looks.set('ruim',null);
+  await p.pxRemember(true);assert.equal(await q.pxRemember(false),true);assert.equal(await q.pxRemember(false),false);
+  assert.deepEqual(q.pxLookOf('sem_desenho').rgb,[9,8,7]);assert.equal(q.PIXEL.looks.has('ruim'),false);
+});
+test('3.600 quadrados com 1.000 tipos no estoque não travam',()=>{
+  const p=make(),d=arco(3600),pool=Array.from({length:1000},(_,i)=>({id:i+1,rgb:[(i*53)%256,(i*17)%256,(i*101)%256],qty:4,cube:true}));
+  const t=Date.now(),g=p.pxFitStock(d,60,60,pool,Array(3600).fill(1));
+  assert.ok(Date.now()-t<4000,'levou '+(Date.now()-t)+' ms');assert.ok(g.colors.every(c=>c.n<=4));
+});
 test('falha ao recalcular Pixel Art invalida a prévia antiga e permite recuperar',()=>{
   const a=src.indexOf('  function pxSample(){'),b=src.indexOf('  // Estoque ou desenhos novos:',a);
   assert.ok(a>0&&b>a);
@@ -162,9 +196,9 @@ test('falha ao recalcular Pixel Art invalida a prévia antiga e permite recupera
   const p={image:{width:1,height:1},grid:{old:true},choices:['old'],touched:true};
   const save='[data-a="bPxSave"]';
   let fail=true;
-  const sample=new Function('PIXEL','pxSolid','pxBox','pxSource','pxSize','document','pxView','pxLab','pxMaterials','pxFitBlocks','pxPool','pxPick','pxRows',
+  const sample=new Function('PIXEL','pxSolid','pxBox','pxSource','pxOwnOnly','pxSize','document','pxView','pxLab','pxMaterials','pxFitBlocks','pxPool','pxPick','pxRows',
     src.slice(a,b)+'\nreturn pxSample;')(
-    p,()=>false,box,()=>'blocos',()=>[1,1],
+    p,()=>false,box,()=>'blocos',()=>false,()=>[1,1],
     {createElement:()=>({getContext:()=>({drawImage(){},getImageData(){return {data:[1,2,3,255]};}})})},
     ()=>'chao',()=>[0],()=>[],()=>{if(fail)throw Error('paleta vazia');return {cells:[0],colors:[{id:1}]};},
     ()=>[],()=>['1'],()=>{box(save).disabled=false;});
