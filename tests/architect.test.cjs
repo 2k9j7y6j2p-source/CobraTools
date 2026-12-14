@@ -155,3 +155,15 @@ assert.ok(cafe.items.every(o=>o.dy<35));
  for(const p of plans){assert.ok(p.items.some(o=>o.type==='furni:1356476929'));assert.ok(p.items.every(o=>shop.has(+o.type.slice(6))));}
  console.log('Catálogo e supermercado OK');
 })().catch(e=>{console.error(e.message);process.exitCode=1;});
+const uniqueDB=new Map(Array.from({length:3500},(_,i)=>[200000+i,{classname:'decor_'+i,name:'Peça '+i,xdim:1,ydim:1}]));
+uniqueDB.set(210000,{classname:'cnd_not_stuff_is',name:'WIRED',xdim:1,ydim:1});
+uniqueDB.set(210001,{classname:'decor_1*3',name:'Variante',xdim:1,ydim:1});
+a.loadCatalog([...uniqueDB].map(([id,f])=>({id,...f})));
+const distinct=a.unique64(uniqueDB);
+assert.equal(distinct.width,64);assert.equal(distinct.depth,64);
+assert.equal(new Set(distinct.items.map(o=>o.type)).size,distinct.items.length);
+assert.equal(a.reachable(distinct).ratio,1);
+assert.ok(!distinct.items.some(o=>o.type==='furni:210000'));
+assert.equal(a.toRoomCopy(distinct,uniqueDB).floor.length,distinct.items.length);
+assert.equal(a.unique64(uniqueDB,new Map([[200001,22],[210001,3]])).items.length,1);
+console.log('Sem repetidos OK',distinct.items.length);
