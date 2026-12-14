@@ -14,8 +14,10 @@ from urllib import error, request
 BASE = "https://shardcloud.app/api"
 PORTAL = "https://cobratools.shardweb.app"
 FILES = (
-    "index.js", "index.html", "package.json", ".shardcloud",
+    "index.js", "index.html", "architect.html", "cobra-architect.user.js",
+    "package.json", "package-lock.json", ".shardcloud",
     "copiador-de-quarto.user.js", "copiador-claude.user.js",
+    "scripts/check-release.js", "tests/architect.test.cjs",
 )
 
 def api(key, app_id, method, suffix, body=None, content_type=None):
@@ -136,7 +138,15 @@ def health(expected, expected_html=None):
             if read_route("/copiador-de-quarto.user.js") != expected:
                 raise RuntimeError("Userscript publicado não corresponde ao commit")
             verify_portal_html(expected_html, read_route("/"))
-            print("Portal respondeu; versão do rodapé, texto, links, seções e userscript conferidos.", flush=True)
+            architect_source = Path("architect.html").read_bytes()
+            architect_published = read_route("/architect.html")
+            verify_portal_html(architect_source, architect_published)
+            module = Path("cobra-architect.user.js").read_bytes()
+            if module not in architect_published:
+                raise RuntimeError("Editor Architect publicado não contém o módulo aprovado")
+            if read_route("/cobra-architect.user.js") != module:
+                raise RuntimeError("Módulo Architect publicado diverge do commit")
+            print("Portal, Architect, versão do rodapé, texto, links, seções e userscripts conferidos.", flush=True)
             return
         except (error.URLError, TimeoutError, RuntimeError) as ex:
             print(f"Verificação {attempt + 1}/18: {ex}", flush=True)

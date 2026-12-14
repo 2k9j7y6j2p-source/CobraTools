@@ -1,36 +1,20 @@
 'use strict';
-const fs=require('node:fs');const assert=require('node:assert/strict');const {test}=require('node:test');
-const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
-const a=src.indexOf('  function buildCells('),b=src.indexOf('  function buildSaveVariant(',a);
-const S={furni:{floor:new Map([[1,{xdim:2,ydim:1}],[2,{xdim:1,ydim:1}]])}};
-const f0=src.indexOf('  function footprintOf('),f1=src.indexOf('  // ---- planta do quarto',f0);
-const api=new Function('S',src.slice(f0,f1)+src.slice(a,b)+'\nreturn {buildTransform,buildGenerate,buildDimensions};')(S);
-test('rotação de retângulo usa o contorno inteiro e preserva original',()=>{
- const original={items:[{spriteId:1,dx:0,dy:0,rot:0,rz:1,state:'2'},{spriteId:2,dx:2,dy:1,rot:0,rz:0}]};
- const result=api.buildTransform(original,'r90');
- assert.equal(result.w,2);assert.equal(result.h,3);
- assert.deepEqual(result.items[0],{spriteId:1,dx:1,dy:0,rot:2,rz:1,state:'2'});
- assert.equal(original.items[0].rot,0);
- let cur=original;for(let i=0;i<4;i++)cur=api.buildTransform(cur,'r90');
- assert.deepEqual(cur.items,original.items);
-});
-test('espelho mantém direção e usa largura inteira do mobi',()=>{
- const b={items:[{spriteId:1,dx:0,dy:0,rot:0,rz:0},{spriteId:2,dx:3,dy:0,rot:0,rz:0}]};
- const c=api.buildTransform(b,'mx');assert.equal(c.items[0].dx,2);assert.equal(c.items[1].dx,0);
- assert.deepEqual(api.buildTransform(c,'mx').items,b.items);
-});
-test('gerador produz escada, plataforma, contorno, parede e pilar',()=>{
- const mat={spriteId:2,rot:0,state:'1'};
- const stair=api.buildGenerate(mat,'stairs',3,4,.5,2);
- assert.equal(stair.items.length,12);assert.equal(stair.items[11].rz,1.5);
- assert.equal(api.buildGenerate(mat,'platform',3,4,.5,2).items.length,12);
- assert.equal(api.buildGenerate(mat,'outline',4,4,.5,2).items.length,12);
- assert.equal(api.buildGenerate(mat,'wall',4,2,.5,3).items.length,12);
- assert.equal(api.buildGenerate(mat,'pillar',4,2,.5,3).items[2].rz,1);
-});
-test('gerador rejeita dimensões e materiais fora dos limites',()=>{
- assert.throws(()=>api.buildGenerate({spriteId:1,rot:0},'stairs',3,4,.5,2));
- assert.throws(()=>api.buildGenerate({spriteId:2,rot:0},'platform',30,30,.5,2));
- assert.throws(()=>api.buildGenerate({spriteId:2,rot:0},'stairs',1,30,10,2));
- assert.throws(()=>api.buildTransform({items:[{spriteId:99,dx:0,dy:0,rot:0}]},'r90'));
-});
+const assert=require('node:assert/strict');
+const fs=require('node:fs');const path=require('node:path');
+const a=require('../cobra-architect.user.js');
+const root=path.join(__dirname,'..');
+const mod=fs.readFileSync(path.join(root,'cobra-architect.user.js'),'utf8');
+const html=fs.readFileSync(path.join(root,'architect.html'),'utf8');
+assert.equal(html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>')),mod);
+const main=fs.readFileSync(path.join(root,'copiador-de-quarto.user.js'),'utf8');
+assert.ok(main.includes('data-a="cnArchitectOpen"'));
+assert.ok(main.includes("W.CobraArchitect.open();"));
+const bare=mod.slice(mod.indexOf('(function(root){'),mod.indexOf("function init(){const target=document.getElementById('cobra-architect-root')"))+'\n})(typeof unsafeWindow!==\'undefined\'?unsafeWindow:globalThis);\n';
+assert.ok(main.endsWith(bare),'bundle do Architect divergente');
+const geometry=p=>({...p,items:p.items.map(({id,...item})=>item)});
+const descriptions=['Castelo medieval 20x18 com jardim, lago, torres e trono','Jardim 8x8 com fonte e sem árvores','Restaurante 18x12','Boate futurista 22x16','Praia 16x16 com piscina','Casa moderna 30x20','Biblioteca 12x12 com estátua','Castelo 40x40','garden 10x12','quarto 7x8'];
+for(const description of descriptions)for(let seed=0;seed<10;seed++){const p=a.generate(description,{seed});const imported=a.parseExternal(JSON.stringify(p));assert.deepEqual(geometry(imported),geometry(p));assert.equal(new Set(imported.items.map(o=>o.id)).size,imported.items.length);assert.equal(a.reachable(p).ratio,1);assert.ok(p.items.length<=400);assert.equal(a.suggestions(p).reduce((n,m)=>n+m.count,0),p.items.length);assert.deepEqual(a.generate(description,{seed}),p);}
+const p=a.generate(descriptions[0]);assert.deepEqual(geometry(a.parseExternal('\x60\x60\x60json\n'+JSON.stringify(p)+'\n\x60\x60\x60')),geometry(p));assert.ok(a.externalPrompt('castelo').includes('tower: Torre de pedra (2x2)'));
+const item={type:'tree',x:0,y:0,rot:0,z:0,color:'#ffffff'};for(const invalid of [{...p,width:41},{...p,version:2},{...p,items:[{...item,rot:6}]},{...p,items:[item,item]},{...p,items:[{...item,x:10,y:17}]},{...p,items:[{...item,type:'toString'}]},{...p,items:[{...item,color:'<script>'}]}])assert.throws(()=>a.parseExternal(JSON.stringify(invalid)));
+assert.throws(()=>a.parseExternal('não é JSON'));
+console.log('Architect: 100 projetos, prompt, importação estrita, bundle e rejeições OK.');

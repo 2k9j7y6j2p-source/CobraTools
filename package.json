@@ -7,8 +7,9 @@
   "scripts": {
     "start": "node index.js",
     "check": "node --check index.js && node --check copiador-de-quarto.user.js && node --check copiador-claude.user.js && node --check chat-vinipetter.user.js",
-    "build": "node --check index.js",
-    "check:release": "node scripts/check-release.js"
+    "build": "node --check index.js && node --check copiador-de-quarto.user.js && node --check cobra-architect.user.js && node scripts/check-release.js && npm run test:architect",
+    "check:release": "node scripts/check-release.js",
+    "test:architect": "node tests/architect.test.cjs"
   },
   "engines": {
     "node": ">=18"

@@ -5,6 +5,11 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'architect.html'
+      - 'cobra-architect.user.js'
+      - 'index.js'
+      - 'package.json'
+      - '.github/scripts/publicar_shardcloud.py'
       - '.github/workflows/publicar-shardcloud.yml'
   workflow_dispatch:
     inputs:
@@ -89,7 +94,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .portal-deploy
-          cp index.js index.html package.json package-lock.json .shardcloud copiador-de-quarto.user.js copiador-claude.user.js .portal-deploy/
+          cp index.js index.html architect.html cobra-architect.user.js package.json package-lock.json .shardcloud copiador-de-quarto.user.js copiador-claude.user.js .portal-deploy/
+          mkdir -p .portal-deploy/scripts .portal-deploy/tests
+          cp scripts/check-release.js .portal-deploy/scripts/
+          cp tests/architect.test.cjs .portal-deploy/tests/
+          cmp architect.html .portal-deploy/architect.html
+          cmp cobra-architect.user.js .portal-deploy/cobra-architect.user.js
+          (cd .portal-deploy && npm run build)
           cp -R assets .portal-deploy/assets
           cmp index.html .portal-deploy/index.html
 
@@ -177,5 +188,5 @@ jobs:
         run: |
           echo "### CobraTools publicado no Shard Cloud" >> "$GITHUB_STEP_SUMMARY"
           echo "Artefato: \`${{ steps.pacote.outputs.filename }}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo 'HTML do portal e userscript verificados por HTTP.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'HTML do portal, editor Architect e userscripts verificados por HTTP.' >> "$GITHUB_STEP_SUMMARY"
           echo "Destino: cobratools.shardweb.app (validado)" >> "$GITHUB_STEP_SUMMARY"

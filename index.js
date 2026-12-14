@@ -5,6 +5,8 @@ const path = require('node:path');
 const routes = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
+  ['/architect.html', ['architect.html', 'text/html; charset=utf-8']],
+  ['/cobra-architect.user.js', ['cobra-architect.user.js', 'application/javascript; charset=utf-8']],
   ['/copiador-de-quarto.user.js', ['copiador-de-quarto.user.js', 'application/javascript; charset=utf-8']],
   ['/copiador-claude.user.js', ['copiador-claude.user.js', 'application/javascript; charset=utf-8']]
 ]);
