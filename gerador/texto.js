@@ -123,6 +123,14 @@
     const vistos = {};
     for (const k in COM) { const tipo = k === 'sala2' ? 'sala' : k, r = new RegExp(' (?:' + RN + ' )?(?:' + COM[k] + ') '), m = (' ' + t + ' ').match(r); if (m) { t = (' ' + t + ' ').replace(m[0], ' , '); if (!sem.includes(tipo)) { vistos[tipo] = 1; S.comodos.push({ tipo, qtd: Math.min(6, val(m[1])) }); } } }
     for (const k in EXT) if (p = tem(t, EXT[k])) { S.exterior[k] = true; tira(p); }
+    S.posicoesExterior = {};
+    for (const [tipo, nomes] of [['piscina','piscinas?'],['jardim','jardins?'],['garagem','garagem'],['churrasco','churrasqueira|churrasco']]) {
+      const m = todo.match(new RegExp('\\b(?:'+nomes+') (?:na |no |ao |em |de |do |da )?(lateral|lado|frente|frontal|centro|central|patio interno|patio)\\b'));
+      if(m) {
+        const local = /lateral|lado/.test(m[1])?'lateral':/frente|frontal/.test(m[1])?'frente':'patio';
+        S.posicoesExterior[tipo]=local; ent.push(tipo+' · '+local);
+      }
+    }
     if (S.tema === 'praia' && S.exterior.jardim == null) S.exterior.praia = true;
     const referencia = referencias.find(([nomes,k]) => G.TEMAS[k] && new RegExp('(?:^| )(?:'+nomes+')(?: |$)').test(todo));
     if(referencia && !S.tema){ S.tema=referencia[1]; ent.push('referência arquitetônica: '+G.TEMAS[S.tema].nome); }

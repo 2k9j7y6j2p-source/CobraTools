@@ -187,6 +187,7 @@
     const frente = nExt ? Math.min(13, 8 + Math.round(rng() * 2) + (nExt > 2 ? 2 : 0)) : 3;
     let dir = nExt > 1 && F.W < 34 ? rng.int(7, 10) : (nExt && rng.sim(0.4) ? rng.int(5, 7) : 2);
     const X0 = 0, Y0 = R ? R : 0;
+    if(Object.values(spec.posicoesExterior || {}).includes('lateral')) dir=Math.max(dir,7);
     let W = Math.min(64, F.W + dir), H = Math.min(64, Y0 + F.D + frente);
     dir = W - F.W;
     const alt = [], S = [], dono = [];                                                          // S = altura cheia (chão ou topo do corpo fechado)
@@ -431,13 +432,18 @@
       const b = emX ? { ...a, x:a.x+m, w:a.w-m } : { ...a, y:a.y+m, h:a.h-m };
       gr.splice(gr.indexOf(a), 1, emX ? { ...a,w:m } : { ...a,h:m }, b);
     }
-    const pontos = (a,tipo) => {
+    const pontosBase = (a,tipo) => {
       const menor=Math.min(a.w,a.h), area=a.w*a.h, patio=a.local==='patio'||a.local==='reentrancia';
       if(tipo==='piscina') return area + 12*menor + (patio && menor>=5 && arq!=='pavilhoes' ? 350 : 0) - (menor<4 ? 400 : 0);
       if(tipo==='jardim') return area + 8*menor + (patio ? 300 : 0) + (arq==='pavilhoes'&&patio ? 200 : 0);
       if(tipo==='garagem') return area + 10*menor + (a.local==='frente'||a.local==='lateral'?200:-200);
       if(tipo==='praia') return area + 8*menor + (a.local==='frente'?180:0);
       return area + 10*menor + (a.local==='frente'||a.local==='lateral'?120:0);
+    };
+    const pontos = (a,tipo) => {
+      const desejado=(spec.posicoesExterior||{})[tipo];
+      const local=a.local==='reentrancia'?'patio':a.local;
+      return pontosBase(a,tipo)+(desejado===local&&Math.min(a.w,a.h)>=(tipo==='piscina'?4:2)?100000:0);
     };
     const pendentes = gr.map(a=>({...a, desempate:rng()*8}));
     const alocar=(a,tipo)=>{
@@ -447,12 +453,16 @@
       const z=zonas[n]; z.local=a.local;
       if(tipo==='jardim') z.paisagem = a.local==='patio' && arq==='pavilhoes' ? 'conexao' : a.local==='patio'||a.local==='reentrancia' ? 'patio' : a.local==='lateral' ? 'linear' : 'frontal';
     };
+    tiposExt.sort((a,b)=>Number(!!(spec.posicoesExterior||{})[b])-Number(!!(spec.posicoesExterior||{})[a]));
     for(const tipo of tiposExt){
       if(!pendentes.length) break;
       pendentes.sort((a,b)=>pontos(b,tipo)+b.desempate-pontos(a,tipo)-a.desempate);
       alocar(pendentes.shift(),tipo);
     }
-    for(const a of pendentes) alocar(a,'jardim');
+    for(const a of pendentes) if(ext.jardim!==false) alocar(a,'jardim');
+    for(const [tipo,local] of Object.entries(spec.posicoesExterior||{})){
+      if(tiposExt.includes(tipo)&&!zonas.some(z=>z.tipo===tipo&&(z.local===local||(local==='patio'&&z.local==='reentrancia')))) avisosVerticais.push('Não foi possível posicionar '+tipo+' em '+local+'.');
+    }
     if (frente <= 4) zona(0, yCasa, W, frente, 'entrada');
 
     // pisos: peças 2x2 com a última sobreposta, 1x1 nas sobras
