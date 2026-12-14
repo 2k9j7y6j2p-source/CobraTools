@@ -146,6 +146,14 @@
     }
     if(limitePedido !== null){S.limite=limitePedido; ent.push('limite de '+S.limite+' mobis');}
     if (!S.comodos.length) S.comodos.push({ tipo: 'sala', qtd: 1 });
+    S.relacoesInteriores = [];
+    if(/\bcozinha (?:integrada|americana|aberta|conectada)(?:\b)/.test(todo)&&!/\b(?:sem|nao quero) cozinha\b/.test(todo)){
+      const destino=/cozinha (?:integrada|aberta|conectada) (?:a |ao |com a |com o )?sala de jantar/.test(todo)?'jantar':'sala';
+      if(S.comodos.some(c=>c.tipo==='cozinha')&&S.comodos.some(c=>c.tipo===destino)){
+        S.relacoesInteriores.push({a:'cozinha',b:destino,tipo:'integrada'});
+        ent.push('cozinha integrada · '+destino);
+      }
+    }
     const total = S.comodos.reduce((a, c) => a + c.qtd, 0); if (!S.andares) S.andares = total > 7 ? 3 : total > 2 ? 2 : 1;
     if (sem.includes('jardim')) S.exterior.jardim = false; else if (S.exterior.jardim == null) S.exterior.jardim = true; if (sem.includes('piscina')) S.exterior.piscina = false;
     // o que sobrou depois de "com": mobi pedido pelo nome

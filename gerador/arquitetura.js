@@ -28,6 +28,13 @@
       if (a < n - 1 && por[a].length && (cheio + area(t) / 2 > alvo[a] || faltam <= vazios)) a++;
       por[a].push(t);
     });
+    // Aproxima ambientes relacionados sem mover os que receberam andar explícito.
+    for(const rel of spec.relacoesInteriores||[]){
+      const fixos=tipo=>(spec.comodos||[]).filter(c=>c.tipo===tipo&&c.andar!=null);
+      if(fixos(rel.a).length||fixos(rel.b).length) continue;
+      const i=por.findIndex(p=>p.includes(rel.a)),j=por.findIndex(p=>p.includes(rel.b));
+      if(i>=0&&j>=0&&i!==j&&por[i].length>1){por[i].splice(por[i].indexOf(rel.a),1);por[j].push(rel.a);}
+    }
     const extra = { casa: ['varanda', 'escritorio', 'biblioteca', 'jogos'] }, pool = rng.baralha(extra.casa);
     for (let i = 0; i < n; i++) if (!por[i].length) por[i].push(i === n - 1 ? 'varanda' : pool.pop());
     // Terraços são cômodos abertos em patamares reais do mapa.
@@ -239,15 +246,22 @@
       if (a.bruto.x + a.bruto.w === b.bruto.x) for (let y = b.ret.y; y < b.ret.y + b.ret.h; y++) if (livreIn(a, b.bruto.x - 1, y)) c.push([b.bruto.x, y]);
       if (c.length) lig.push({ a, b, c });
     }
-    for (const l of rng.baralha(lig)) {
+    const integrada=l=>(spec.relacoesInteriores||[]).some(r=>r.tipo==='integrada'&&((r.a===l.a.tipo&&r.b===l.b.tipo)||(r.b===l.a.tipo&&r.a===l.b.tipo)));
+    const ligOrdenadas=rng.baralha(lig);
+    if((spec.relacoesInteriores||[]).length)ligOrdenadas.sort((a,b)=>Number(integrada(b))-Number(integrada(a)));
+    const integracoes=[];
+    for (const l of ligOrdenadas) {
       const ra = raiz(l.a.id), rb = raiz(l.b.id); if (ra === rb && !rng.sim(0.25)) continue; pai[ra] = rb;
-      const v = l.c.length >= 4 ? 2 : 1, emX = l.c[0][1] === l.c[l.c.length - 1][1] && l.c.length > 1 ? true : l.b.bruto.y === l.c[0][1];
+      const v = integrada(l) ? Math.min(5,l.c.length) : l.c.length >= 4 ? 2 : 1, emX = l.c[0][1] === l.c[l.c.length - 1][1] && l.c.length > 1 ? true : l.b.bruto.y === l.c[0][1];
       // porta perto da frente quando é parede lateral: assim o fundo fica livre para os móveis
       let i = emX ? Math.floor((l.c.length - v) / 2) + (l.c.length > 6 ? rng.int(-1, 1) : 0) : l.c.length - v; i = Math.max(0, i);
+      if(integrada(l)&&v>=3)integracoes.push([l.a.tipo,l.b.tipo]);
+      i=Math.min(i,l.c.length-v);
       for (let k = 0; k < v; k++) { const [x, y] = l.c[i + k]; abertas[K(x, y)] = l.b; delete ocupado[K(x, y)]; reservado[K(x, y)] = true; const q = emX ? [[x, y - 1, l.a], [x, y + 1, l.b]] : [[x - 1, y, l.a], [x + 1, y, l.b]]; for (const [px, py, sl] of q) { reservado[K(px, py)] = true; sl.passagens.push([px, py]); } }
     }
     // escadas
     const escadas=[], avisosVerticais=[];
+    for(const r of spec.relacoesInteriores||[])if(!integracoes.some(p=>p.includes(r.a)&&p.includes(r.b)))avisosVerticais.push('Integração '+r.a+' / '+r.b+' não coube na planta.');
     const tipoEscada=spec.escada||(spec.terracos?'auto':'reta');
     const materialDegrau=G.mobi(P.degrau);
     const degrauValido=materialDegrau&&materialDegrau.pisa&&materialDegrau.w===1&&materialDegrau.d===1&&Math.abs(materialDegrau.z-1)<0.001;
