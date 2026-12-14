@@ -26,23 +26,29 @@ console.log('Gerador integrado: escopo privado, catálogo, importação, posiç�
  const saved={planta:g.planta,decorar:g.decorar,corrigir:g.corrigir,exportar:g.exportar};
  try {
    let attempts=0;
-   g.planta=()=>({itens:Array(++attempts===1?1501:1400).fill({}),avisos:[]});
+   g.planta=()=>({itens:Array(++attempts===1?4001:3900).fill({}),avisos:[]});
    g.decorar=()=>{};
    g.corrigir=p=>({plano:p,relatorio:{nota:attempts===1?100:91,avisos:[]}});
    g.exportar=p=>({floor:p.itens});
    const spa=g.gerar('spa',{spec:{tipo:'spaCasa',tema:'oriental',andares:1},semente:7,tentativas:2});
    assert.equal(attempts,2);
-   assert.equal(spa.total,1400);
+   assert.equal(spa.total,3900);
    assert.match(spa.titulo,/^Spa · /);
    attempts=1;
    const empresa=g.gerar('empresa',{spec:{tipo:'escritorioPredio',tema:'moderno',andares:1},semente:7,tentativas:1});
    assert.match(empresa.titulo,/^Empresa · /);
-   assert.throws(()=>ctx.validar({...q.copia,floor:Array(1501).fill(q.copia.floor[0])},floor,g),/1\.500/);
+   assert.throws(()=>ctx.validar({...q.copia,floor:Array(4001).fill(q.copia.floor[0])},floor,g),/4\.000/);
  } finally { Object.assign(g,saved); }
  console.log('Regressão: títulos e prioridade ao limite de mobis OK.');
 
 const detalhado=g.interpretar('Casa moderna de 2 andares; térreo: sala e cozinha; segundo andar: dois quartos e banheiro; até 1.200 mobis');
 assert.equal(detalhado.limite,1200);
+assert.equal(g.interpretar('Casa com até 4.000 mobis').limite,4000);
+assert.equal(g.interpretar('Casa com até 9.000 mobis').limite,4000);
+assert.equal(ctx.validar({...q.copia,floor:Array(4000).fill(q.copia.floor[0])},floor,g).floor.length,4000);
+const estetica=g.avaliarEstetica(q.plano,q.spec);
+for(const k of ['nota','proporcao','ocupacao','variedade','paleta'])assert(Number.isFinite(estetica[k])&&estetica[k]>=0&&estetica[k]<=100);
+assert.deepEqual(estetica,g.avaliarEstetica(q.plano,q.spec));
 assert.deepEqual(JSON.parse(JSON.stringify(detalhado.comodos.filter(c=>c.andar!=null))),[
  {tipo:'sala',qtd:1,andar:0},{tipo:'cozinha',qtd:1,andar:0},{tipo:'quarto',qtd:2,andar:1},{tipo:'banheiro',qtd:1,andar:1}
 ]);
@@ -53,12 +59,12 @@ assert.equal(g.interpretar('Spa moderno').tipo,'spaCasa');
 assert.equal(g.interpretar('Residência moderna com sala').tipo,'casa');
 const guard={planta:g.planta,decorar:g.decorar,corrigir:g.corrigir,exportar:g.exportar};
 try{
- g.planta=()=>({itens:Array(1501).fill({}),avisos:[]});g.decorar=()=>{};
+ g.planta=()=>({itens:Array(4001).fill({}),avisos:[]});g.decorar=()=>{};
  g.corrigir=p=>({plano:p,relatorio:{nota:100,avisos:[]}});g.exportar=p=>({floor:p.itens});
  assert.throws(()=>g.gerar('Casa',{tentativas:1}),e=>e.code==='GQ_LIMITE');
- g.planta=s=>({itens:Array(s.tamanho==='p'?800:1600).fill({}),avisos:[]});
+ g.planta=s=>({itens:Array(s.tamanho==='p'?800:4100).fill({}),avisos:[]});
  const menor=g.gerar('Casa grande',{semente:7});assert.equal(menor.total,800);assert.equal(menor.spec.tamanho,'p');
- g.exportar=()=>({floor:Array(1501).fill({})});assert.throws(()=>g.gerar('Casa pequena',{tentativas:1}),e=>e.code==='GQ_LIMITE');
+ g.exportar=()=>({floor:Array(4001).fill({})});assert.throws(()=>g.gerar('Casa pequena',{tentativas:1}),e=>e.code==='GQ_LIMITE');
 }finally{Object.assign(g,guard);}
 console.log('Professional: pedidos por andar, orçamento textual e bloqueio no motor OK.');
 

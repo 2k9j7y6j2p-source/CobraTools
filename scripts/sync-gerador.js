@@ -20,5 +20,10 @@ const outputs=[
   rebuild('copiador-de-quarto.user.js','})(GQ);',priv),
   rebuild('gerador/saida/gerador-de-quartos.html','})(globalThis.GQ = globalThis.GQ || {});',html)
 ];
+// Keep the game adapter in step with the generator budget; unrelated timers are untouched.
+const old="if(raw.floor.length>1500)throw Error('Este projeto ultrapassa 1.500 mobis. Gere uma construção menor.');";
+const novo="if(raw.floor.length>4000)throw Error('Este projeto ultrapassa 4.000 mobis. Gere uma construção menor.');";
+assert(outputs[0][1].includes(old)||outputs[0][1].includes(novo),'Validador de orçamento ausente');
+outputs[0][1]=outputs[0][1].replace(old,novo);
 for(const [file,content] of outputs) fs.writeFileSync(path.join(root,file),content);
 console.log('Distribuições reconstruídas.');

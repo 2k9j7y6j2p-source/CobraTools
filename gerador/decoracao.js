@@ -698,7 +698,7 @@
     }
     const familias = {}; let prontas = false;
     const glob = {
-      bloq, tap, janela, sem: negados(spec.sem), gasto: {}, num: {}, limite: spec.limite || 1500, cor: CORES[norm((spec.cores || {}).moveis)] || null,
+      bloq, tap, janela, sem: negados(spec.sem), gasto: {}, num: {}, limite: spec.limite || 4000, cor: CORES[norm((spec.cores || {}).moveis)] || null,
       irmaos(c) { if (!prontas) { prontas = true; for (const k in G.MOBIS) if (k.includes('*')) (familias[k.split('*')[0]] = familias[k.split('*')[0]] || []).push(k); } const m = G.mobi(c); return !m || !c.includes('*') ? [] : (familias[c.split('*')[0]] || []).filter((k) => { const q = G.mobi(k); return q.w === m.w && q.d === m.d && q.senta === m.senta; }); },
       tapaCasa(x, y, top) { for (let k = 1; k <= Math.floor(top - 0.4); k++) if (dentro[K(x - k, y - k)] || plano.ocupado[K(x - k, y - k)]) return true; return false; },
     };
