@@ -21926,6 +21926,7 @@
     ].join('|');
     return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, temas, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, desenhoEscadas, terracos, avisos: (fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : []).concat(avisosVerticais), pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
   }
+
 })(GQ);
 
 ;
@@ -22658,6 +22659,7 @@
     plano.decor = cantos.map((S) => ({ sala: S.sala.id, tipo: S.sala.tipo, ...S.cobre(), grupos: S.feitos.map((f) => f.id) }));
     return plano;
   };
+
 })(GQ);
 
 ;
@@ -23545,6 +23547,7 @@
   };
   // temas × construções × andares × tamanhos × formatos × cores × pares de cômodos extras × áreas de fora
   G.totalPossibilidades = () => Object.keys(G.TEMAS).length * Object.keys(TP).length * 4 * 3 * G.ARQUETIPOS.length * (CP.length + 1) * 46 * 16;
+
 })(GQ);
 
 ;
@@ -23638,6 +23641,7 @@
     if(!saida.length && falha) throw falha;
     return saida;
   };
+
 })(GQ);
 
 ;
@@ -24352,6 +24356,7 @@
       atualizarCatalogo(texto) { if (texto === op.catalogo) return; if (fila.ativa) throw Error('Aguarde ou cancele a fila antes de atualizar o catálogo.'); op.catalogo = texto; usaCatalogo(null); }
     };
   };
+
 })(GQ);
 
 
