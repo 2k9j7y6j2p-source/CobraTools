@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.79
+// @version      3.2.80
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.79';
+  const VERSION = '3.2.80';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -10529,14 +10529,14 @@
             <label class="acop"><input type="radio" name="acModo" value="bang"> 🎯 Bang Bang</label>
             <div class="ac-bang cncard" hidden>
               <div class="act">🎯 Bang Bang · tiro manual</div>
-              <div class="dim">Continua clicando no cursor. O tiro manual por Ctrl só passa quando o corpo está alinhado ao alvo atual, dentro do alcance escolhido. O CobraTools nunca dispara sozinho. Use apenas em quartos que permitem automação.</div>
+              <div class="dim">Passe o mouse sobre um adversário para fixar a mira. O personagem circula pelos blocos livres, para e mira. Cada clique no alvo ou clique manual dá uma pausa de 350 ms. Ctrl continua manual. Use apenas em quartos que permitem automação.</div>
               <div class="acrow">Intervalo dos cliques <select data-o="bbRepeat"><option value="30">30 ms</option><option value="50">50 ms</option><option value="100">100 ms</option><option value="150">150 ms</option><option value="200">200 ms</option><option value="300">300 ms</option><option value="500">500 ms</option></select></div>
               <div class="acrow"><label><input type="checkbox" data-o="bbRandom"> Jogadores aleatórios (todos os outros avatares)</label></div>
               <div class="acrow">Oponentes <input type="text" data-o="bbNames" placeholder="Nicks separados por vírgula"></div>
               <div class="dim">Somente alvos próximos (1 a 3 quadrados), sem radar de 15. Jogadores aleatórios inclui aliados. Desmarque para usar apenas os nicks escolhidos.</div>
               <div class="acrow"><label><input type="checkbox" data-o="bbAim"> Mirar e prever movimentos nas 8 direções</label></div>
               <div class="act">Clique de proximidade</div>
-              <div class="acrow" hidden><input type="checkbox" data-o="bbNear" checked></div><div class="dim">Autoclick no chão e no adversário + sensor dos 8 blocos vizinhos.</div>
+              <div class="acrow" hidden><input type="checkbox" data-o="bbNear" checked></div><div class="dim">Sem alvo: autoclick no chão. Com alvo: órbita pelos 8 blocos vizinhos e mira com pausa de 350 ms.</div>
               <div class="acrow">Distância <select data-o="bbRange"><option value="1">1 quadrado</option><option value="2">2 quadrados</option><option value="3">3 quadrados</option></select></div>
               <div class="acrow" hidden><input data-o="bbCalNick" placeholder="Nick do jogador para calibrar"><button data-a="bbCal">Aprender clique</button></div>
               <div class="dim bbcalstatus" hidden>O clique tenta usar o renderizador. Se indisponível, calibre com dois jogadores diferentes.</div>
@@ -14342,7 +14342,7 @@
   }
   function plwCapture(e) {
     PLW.mx = e.clientX; PLW.my = e.clientY;
-    if (!PLW.on || S.room.id == null || !plwGameEvent(e) || PLW.capture || plwEngine()) return;
+    if (!(PLW.on || (AC.on && AC.modo==='bang')) || S.room.id == null || !plwGameEvent(e) || PLW.capture || plwEngine()) return;
     try {
       const proto = W.Map.prototype, old = proto.get;
       const restore = () => {
@@ -17040,7 +17040,7 @@
     AC.msg = '';
     AC.bb = { nearClicks:0, nearLast:-Infinity, nearTarget:null, near:AC_CFG.bbNear!==false, range:[1,2,3].includes(+AC_CFG.bbRange)?+AC_CFG.bbRange:2, target: null, last: -Infinity, status: 'Tiro manual',
       repeat: [30,50,100,150,200,300,500].includes(+AC_CFG.bbRepeat)?+AC_CFG.bbRepeat:30,
-      random: AC_CFG.bbRandom!==false, aim:AC_CFG.bbAim!==false, aimLast:-Infinity, aimKey:null, aimUntil:0, turnPending:null, prediction:'—', turns:0, focusId:null, nearAttempt:-Infinity,
+      random: AC_CFG.bbRandom!==false, aim:AC_CFG.bbAim!==false, aimLast:-Infinity, aimKey:null, aimUntil:0, turnPending:null, prediction:'—', turns:0, focusId:null, nearAttempt:-Infinity, holdUntil:0, hoverSeen:-1, orbitPending:null, orbitDir:1, orbitClicked:null, orbitArrived:0, orbitRetry:null,
       names: new Set(String(AC_CFG.bbNames||'').split(',').map(n=>n.trim().toLowerCase()).filter(Boolean)) };
     const gen = ++AC.gen;
     if (AC.modo === 'mobi') {
@@ -17170,7 +17170,7 @@
   }
   // Nitro's ordinary avatar-click handler calls selectRoomObject with UNIT=100.
   // Only use a renderer exposed by the current page; never invent packet headers.
-  function bbEngines(){return [W.Nitro?.instance?.roomEngine,W.Nitro?.roomEngine,W.nitro?.roomEngine,W.nitro?.instance?.roomEngine,W.roomEngine].filter(Boolean);}
+  function bbEngines(){return [PLW.engine,W.Nitro?.instance?.roomEngine,W.Nitro?.roomEngine,W.nitro?.roomEngine,W.nitro?.instance?.roomEngine,W.roomEngine].filter(Boolean);}
   // Renderer-space rectangles already include room camera offset and zoom.
   function bbHoverPick(candidates,point,boxes){
     let best=null,score=Infinity;
@@ -17184,7 +17184,7 @@
     return best;
   }
   function bbMouseTarget(candidates){
-    if(candidates.length<2)return null;
+    if(!candidates.length)return null;
     const canvas=document.elementFromPoint(MOUSE.x??-1,MOUSE.y??-1);
     if(canvas?.tagName!=='CANVAS')return null;
     const rect=canvas.getBoundingClientRect();
@@ -17280,43 +17280,93 @@
       return !!v&&v.toLowerCase()!=='x'&&(q.x!==me.x||q.y!==me.y)&&!blocked.has(q.x+','+q.y);
     });
   }
-  function bbSensorStep(bb,me,target,now){
-    if(!me||!target||bbKeepWalking(bb,me,now))return false;
-    const rows=(S.room.heightmap||'').split(/\r\n?|\n/);
-    const tiles=bbSensorTiles(me,target.u,rows,dvBloqueado());
-    if(!tiles.length){bb.sensorDest=null;return false;}
-    if(now-(bb.sensorLast??-Infinity)<Math.max(120,bb.repeat))return false;
-    const prev=bb.sensorDest;
-    const same=(a,b)=>a&&b&&a.x===b.x&&a.y===b.y;
-    const keep=prev&&prev.id===target.id&&tiles.find(q=>same(q,prev));
-    const q=keep||tiles.sort((a,b)=>Math.max(Math.abs(a.x-me.x),Math.abs(a.y-me.y))-Math.max(Math.abs(b.x-me.x),Math.abs(b.y-me.y)))[0];
-    send(OUT.WALK,w=>w.int(q.x).int(q.y));
-    bb.sensorDest={...q,id:target.id};bb.sensorLast=now;
-    bb.sensorClicks=(bb.sensorClicks||0)+1;AC.feitos++;
-    return true;
+  const BB_CLICK_HOLD=350;
+  function bbHold(bb,now){
+    bb.holdUntil=Math.max(bb.holdUntil||0,now+BB_CLICK_HOLD);
+  }
+  function bbMoving(me){return /\bmv\s+-?\d+,-?\d+,/.test(me?.st||'');}
+  // Ring order follows the native eight directions. Never select an occupied
+  // tile or walk through the target. Approach the ring before circling.
+  function bbOrbitChoice(me,u,tiles,direction,avoid){
+    if(!me||!u||!tiles.length)return null;
+    const dx=me.x-u.x,dy=me.y-u.y;
+    const d=Math.max(Math.abs(dx),Math.abs(dy));
+    const i=BB_DIRS.findIndex(([x,y])=>x===Math.sign(dx)&&y===Math.sign(dy));
+    const start=i<0?0:i;
+    const dist=q=>Math.max(Math.abs(q.x-me.x),Math.abs(q.y-me.y));
+    const valid=q=>!(avoid&&q.x===avoid.x&&q.y===avoid.y)&&dist(q)>0;
+    if(d===1){
+      for(const dir of [direction,-direction]){
+        for(let step=1;step<=2;step++){
+          const [x,y]=BB_DIRS[(start+dir*step+8)%8];
+          const q=tiles.find(p=>p.x===u.x+x&&p.y===u.y+y&&valid(p)&&dist(p)===1);
+          if(q)return {...q,direction:dir};
+        }
+      }
+      return null;
+    }
+    const nearest=tiles.filter(valid).sort((a,b)=>dist(a)-dist(b))[0];
+    return nearest?{...nearest,direction}:null;
   }
   function bbMouseClickTick(bb,now){
+    if(!bb||bbTyping()||document.hidden||S.room.id!==AC.room||!S.liberado||S.bloqueado||!connected())return;
+    if(now<(bb.holdUntil||0)){
+      bb.nearStatus='Trava de clique · '+Math.ceil(bb.holdUntil-now)+' ms';
+      return;
+    }
     if(now-(bb.freeClickLast??-Infinity)<bb.repeat)return;
     bb.freeClickLast=now;
-    const me=bbOwnUnit(),target=bbGroundTarget(me,bb);
-    const canvas=bbCanvas(),pt=target&&bbAvatarPoint(canvas,target.id);
-    const priorWalkSeq=bb.groundWalkSeq||0;
-    let avatarClicked=false,groundClicked=false;
-    // Avatar first, ground last: the walking input must not be overwritten.
-    if(pt)avatarClicked=bbDispatchClick(bb,pt,'avatar');
-    const samePoint=pt&&Math.abs(pt.x-MOUSE.x)<2&&Math.abs(pt.y-MOUSE.y)<2;
-    if(!samePoint||!avatarClicked)groundClicked=bbDispatchClick(bb,MOUSE,'ground');
-    if(avatarClicked){AC.feitos++;bb.nearClicks++;bb.nearTarget=target.id;}
-    if(groundClicked){AC.feitos++;bb.groundClicks=(bb.groundClicks||0)+1;}
-    if(!avatarClicked&&!groundClicked)AC.fora++;
-    // If the avatar interaction canceled movement and the ground click did
-    // not produce a new WALK, restore only the user's existing destination.
-    const dest=bbKeepWalking(bb,bbOwnUnit(),now);
-    if(avatarClicked&&dest&&(bb.groundWalkSeq||0)===priorWalkSeq){
-      send(OUT.WALK,w=>w.int(dest.x).int(dest.y));
+    const me=bbOwnUnit(),u=bb.focusId==null?null:S.floorObs.units.get(bb.focusId);
+    const target=u&&me&&u.type===1&&!bbIsSelf(bb.focusId,u)&&Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y))<=bb.range?{id:bb.focusId,u}:null;
+    if(!target||!bb.aim){
+      bb.orbitPending=null;bb.orbitClicked=null;
+      if(bbDispatchClick(bb,MOUSE,'ground')){AC.feitos++;bb.groundClicks=(bb.groundClicks||0)+1;bb.nearStatus='Autoclick no chão';}
+      else {AC.fora++;bb.nearStatus='Passe o mouse sobre um adversário';}
+      return;
     }
-    const sensed=bbSensorStep(bb,bbOwnUnit(),target,now);
-    bb.nearStatus=sensed?'Sensor: bloco '+bb.sensorDest.x+','+bb.sensorDest.y:avatarClicked?'Avatar + autoclick no chão':groundClicked?'Autoclick no chão':'Mouse fora do canvas';
+    // A real ground click remains in charge until its destination is reached.
+    if(bbKeepWalking(bb,me,now)){
+      bb.orbitPending=null;bb.nearStatus='Movimento manual';return;
+    }
+    const pending=bb.orbitPending;
+    if(pending){
+      if(me.x===pending.x&&me.y===pending.y&&!bbMoving(me)){
+        bb.orbitPending=null;bb.orbitArrived=now;bb.orbitRetry=null;
+      }else if(now-pending.t<1000||bbMoving(me)){
+        bb.nearStatus='Circulando · aguardando passo';return;
+      }else{
+        bb.orbitRetry={x:pending.x,y:pending.y,until:now+700};
+        bb.orbitPending=null;
+      }
+    }
+    if(bbMoving(me)){bb.nearStatus='Aguardando corpo parar';return;}
+    const rows=(S.room.heightmap||'').split(/\r\n?|\n/);
+    const ray=bbRay(me,u,rows,bb.range);
+    const key=target.id+':'+me.x+','+me.y+':'+u.x+','+u.y;
+    // Once per position: align, click the avatar, freeze 350 ms, then orbit.
+    if(bb.orbitClicked!==key&&ray){
+      const ready=bbAligned(me,ray,bb.turnPending);
+      if(!ready&&now-(bb.orbitArrived||0)<700){bb.nearStatus='Aguardando confirmação da mira';return;}
+      if(ready){
+        const point=bbAvatarPoint(bbCanvas(),target.id);
+        if(point&&bbDispatchClick(bb,point,'avatar')){
+          bb.orbitClicked=key;bbHold(bb,now);
+          bb.nearClicks++;bb.nearTarget=target.id;AC.feitos++;
+          bb.nearStatus='Mira fixada · pausa de 350 ms';return;
+        }
+      }
+      bb.orbitClicked=key;
+    }
+    if(now-(bb.sensorLast??-Infinity)<120)return;
+    const tiles=bbSensorTiles(me,u,rows,dvBloqueado());
+    const avoid=bb.orbitRetry?.until>now?bb.orbitRetry:null;
+    const q=bbOrbitChoice(me,u,tiles,bb.orbitDir||1,avoid);
+    if(!q){bb.nearStatus='Sem quadrado livre para circular';return;}
+    send(OUT.WALK,w=>w.int(q.x).int(q.y));
+    bb.orbitDir=q.direction;bb.orbitPending={x:q.x,y:q.y,t:now};
+    bb.sensorDest={x:q.x,y:q.y,id:target.id};bb.sensorLast=now;
+    bb.sensorClicks=(bb.sensorClicks||0)+1;AC.feitos++;
+    bb.nearStatus='Circulando '+(u.name||'alvo');
   }
   function bbNearClick(me,bb,selectedId){
     if(!bb.near){bb.nearStatus='Desativado';return;}
@@ -17369,6 +17419,12 @@
     const ray=bbRay(me,target,(S.room.heightmap||'').split(/\r\n?|\n/),bb.range);
     return bbAligned(me,ray,bb.turnPending);
   }
+  // Trusted inputs only: synthetic avatar clicks must not extend the pause
+  // indefinitely. A real click is never swallowed by this handler.
+  document.addEventListener('pointerdown',e=>{
+    if(!e.isTrusted||e.button!==0||e.target?.tagName!=='CANVAS'||!AC.on||AC.modo!=='bang'||!AC.bb||S.room.id!==AC.room)return;
+    bbHold(AC.bb,Date.now());
+  },true);
   const BB_MANUAL_KEYS=new Map();
   function bbManualKey(e){
     if(!e.isTrusted||e.key!=='Control')return;
@@ -17388,6 +17444,7 @@
     const allowed=!active||bbTyping()||bbManualReady();
     BB_MANUAL_KEYS.set(id,allowed);
     if(!allowed)block();
+    else if(active&&!bbTyping())bbHold(AC.bb,Date.now());
   }
   if(typeof W.addEventListener==='function'){
     W.addEventListener('keydown',bbManualKey,true);
@@ -17410,8 +17467,8 @@
     if(!me||bbTyping()){bb.status=!me?'Avatar próprio não identificado':'Campo de texto em foco';return;}
     if(bb.turnPending&&me.bodySeq>bb.turnPending.seq&&me.dir===bb.turnPending.dir)bb.turnPending=null;
     const rows=(S.room.heightmap||'').split(/\r\n?|\n/),now=Date.now();
-    let choice=null,score=Infinity,locked=null;
-    const nearby=[];bb.selectionMode='Mais próximo';
+    let choice=null,locked=null;
+    const nearby=[];bb.selectionMode='Passe o mouse sobre um adversário';
     bb.prediction='—';
     for(const [id,u] of S.floorObs.units){
       if(bbIsSelf(id,u)||u.type!==1||Math.abs((u.z||0)-(me.z||0))>.6||(!bb.random&&!bb.names.has(String(u.name||'').toLowerCase())))continue;
@@ -17419,20 +17476,25 @@
       if(!Number.isInteger(d)||!d||d>bb.range)continue;
       const ray=bbRay(me,u,rows,bb.range),p=bbPredict(u,now),pred=p&&bbRay(me,p,rows,bb.range);
       if(bbAligned(me,ray,bb.turnPending))bb.aligned++;
-      const rank=d+(ray?0:.25)+(bb.nearTarget===id?-.1:0);
       const candidate={id,u,d,ray,pred,p};
       nearby.push(candidate);if(id===bb.focusId)locked=candidate;
-      if(rank<score){score=rank;choice=candidate;}
     }
-    const hovered=bbMouseTarget(nearby);
+    // Only deliberate mouse movement can change a locked target. In the
+    // click hold window, preserve the current target until the hold expires.
+    const hoverChanged=MOUSE.t!==bb.hoverSeen;
+    let hovered=null;
+    if((now>=bb.holdUntil||!locked)&&(hoverChanged||!locked)){
+      hovered=bbMouseTarget(nearby);
+      bb.hoverSeen=MOUSE.t;
+    }
     if(hovered){choice=hovered;bb.selectionMode='Prioridade do mouse';}
     else if(locked){choice=locked;bb.selectionMode='Mira fixada';}
     if(!choice){
-      bb.target=null;bb.focusId=null;bb.turnPending=null;bb.aimUntil=0;bb.status='Nenhum alvo';return;
+      bb.target=null;bb.focusId=null;bb.turnPending=null;bb.aimUntil=0;bb.orbitPending=null;bb.orbitClicked=null;bb.status='Passe o mouse sobre um adversário';return;
     }
     const {id:target,u,d:dist,ray,pred,p}=choice;
     bb.targetName=u.name||String(target);
-    if(bb.focusId!==target){bb.target=null;bb.turnPending=null;bb.focusId=target;bb.nearTarget=null;bb.nearAttempt=-Infinity;}
+    if(bb.focusId!==target){bb.target=null;bb.turnPending=null;bb.focusId=target;bb.nearTarget=null;bb.nearAttempt=-Infinity;bb.orbitPending=null;bb.orbitClicked=null;bb.orbitArrived=now;bb.orbitRetry=null;}
     const desired=ray||pred;
     bb.desiredDirection=desired?.dir??null;
     bb.prediction=ray?'posição atual':pred?p?.source:'fora da linha reta';
@@ -17442,7 +17504,7 @@
       bb.target=null;
       bb.status=desired?'Corpo não confirmado na direção '+desired.dir:'Alvo fora da linha reta';
       bb.aimUntil=now+100;
-      if(bb.aim&&desired&&me.dir!==desired.dir){
+      if(bb.aim&&desired&&me.dir!==desired.dir&&now>=bb.holdUntil&&!bbMoving(me)&&!bbKeepWalking(bb,me,now)){
         const key=target+':'+desired.dir;
         if(now-bb.aimLast>=50&&(key!==bb.aimKey||now-bb.aimLast>=180)){
           bb.turnPending={dir:desired.dir,seq:me.bodySeq||0};
