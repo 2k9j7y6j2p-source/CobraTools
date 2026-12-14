@@ -27,7 +27,17 @@ assert.throws(()=>a.compose({...p,groups:[{...p.groups[0],ref:'inventado'}]},lib
 assert.throws(()=>a.compose({...p,groups:[{...p.groups[1],repeat:{nx:2,stepX:0}}]},lib),/repetição/);
 assert.throws(()=>a.compose({...p,groups:[{...p.groups[1],repeat:{nx:64,ny:64,nz:2,stepX:1,stepY:1,stepZ:1}}]},lib));
 assert.equal(a.snapshot({...fixture,projects:[{name:'inválido',items:[{spriteId:999,dx:0,dy:0,rz:0,rot:0}]}]}).templates.length,0);
+// Public catalog mode exposes only public names, ranks thematic items and keeps references importable.
+const catalogMaterials=Array.from({length:400},(_,i)=>({spriteId:10000+i,name:'Bloco comum '+i,classname:'common_'+i,w:1,d:1,height:1,stock:0}));
+catalogMaterials.push({spriteId:99999,name:'Abóbora Halloween',classname:'halloween_pumpkin',w:1,d:1,height:null,stock:7},{spriteId:99998,name:'Piscina gótica',classname:'gothic_pool',w:2,d:2,height:.1,stock:0});
+const full=a.snapshot({catalogMode:true,stockKnown:true,materials:catalogMaterials,projects:[]});
+const publicPrompt=a.prompt(full,'Castelo Halloween com piscina');
+assert.match(publicPrompt,/Abóbora Halloween/);assert.match(publicPrompt,/Piscina gótica/);assert.match(publicPrompt,/estimada/);
+assert.doesNotMatch(publicPrompt,/\b99999\b|\b99998\b|estoque/);
+const pumpkin=full.singles.find(s=>s.items[0].spriteId===99999);
+assert.equal(a.compose({version:2,library:full.libraryId,title:'Halloween',width:10,depth:10,groups:[{ref:pumpkin.ref,x:2,y:2,z:0,rot:0}]},full).native[0].spriteId,99999);
+assert.equal((publicPrompt.match(/^M\d+ \|/gm)||[]).length,320);
 const src=fs.readFileSync(path.join(__dirname,'../cobra-architect-native.js'),'utf8').replace(/^'use strict';\n/,'').replace(/\nmodule.exports=createNativeArchitect\(\);\n$/,'');
 const main=fs.readFileSync(path.join(__dirname,'../copiador-de-quarto.user.js'),'utf8');
-assert.ok(main.includes('const NATIVE_ARCHITECT = ('+src+')();'));assert.ok(main.includes("if (a === 'cnArchitectOpen') { nativeArchitectOpen(); return; }"));
+assert.ok(main.includes('const NATIVE_ARCHITECT = ('+src+')();'));assert.ok(main.includes("if (a === 'cnArchitectOpen') { nativeArchitectOpen(); return; }"));assert.ok(main.includes("if(catalogMode)for(const id of S.furni.floor.keys())"));
 console.log('Architect Fusion: referências reais, rotação, alturas, estado, composição, estoque, validação, prompt e bundle OK.');
