@@ -104,7 +104,16 @@
     const n = A.length, T = A.reduce((a, b) => a + b, 0), r = [], patios = [], lim = (v, a, b) => Math.max(a, Math.min(b, Math.round(v)));
     let W = lim(Math.sqrt(T) * (1.25 + rng() * 0.5), 14, 44), y = 0, torres = [], alas = null;
     const faixas = (w, de) => { for (let k = n - 1; k >= (de || 0); k--) { const h = lim(A[k] / w, 7, 18); r.push({ x: 0, y, w, h, andar: k }); y += h; } };
-    if (tipo === 'T' && n === 1) {
+    if (tipo === 'T' && n > 1) {
+      // Upper floors recede behind a genuine transverse ground-floor plan.
+      W=Math.max(22,W);
+      faixas(W,1);
+      const h1=lim(A[0]*0.55/W,6,12), w2=lim(W*(0.32+rng()*0.16),7,W-8);
+      const h2=lim(A[0]*0.45/w2,6,14), x=lim((W-w2)*(0.35+rng()*0.30),3,W-w2-3);
+      r.push({x:0,y,w:W,h:h1,andar:0},{x,y:y+h1,w:w2,h:h2,andar:0});
+      patios.push({x:0,y:y+h1,w:x,h:h2},{x:x+w2,y:y+h1,w:W-x-w2,h:h2});
+      y+=h1+h2; alas={x,w:w2};
+    } else if (tipo === 'T' && n === 1) {
       // Corpo transversal e avanço frontal real; o eixo pode ficar deslocado.
       W = Math.max(18, W);
       const h1 = lim(A[0] * 0.62 / W, 7, 15), w2 = lim(W * (0.36 + rng() * 0.14), 7, W - 8), h2 = lim(A[0] * 0.38 / w2, 6, 14);
@@ -193,7 +202,12 @@
     const lim = (v, a, b) => Math.max(a, Math.min(b, Math.round(v))), W = lim(Math.sqrt(total / n) * (1.5 + rng() * 0.4), 14, 34), D = lim(W * 0.42, 7, 11), v = [{ x: 0, y: 0, w: W, h: D, n }], m = Math.max(1, n - 1); let h = D;
     const aw = lim(W * (0.26 + rng() * 0.12), 5, 10), ah = lim(D * (0.55 + rng() * 0.35), 4, 7);
     if (arq === 'L') { v.push({ x: rng.sim(0.5) ? 0 : W - aw, y: D, w: aw, h: ah, n: m }); h += ah; }
-    else if (arq === 'U' || arq === 'patio' || arq === 'abraco') { const bw = lim(aw + rng.int(-2, 2), 5, Math.min(12, W - aw - 3)), bh = lim(ah + rng.int(-2, 2), 4, 8); v.push({ x: 0, y: D, w: aw, h: ah, n: m }, { x: W - bw, y: D, w: bw, h: bh, n: m }); h += Math.max(ah, bh); }
+    else if (arq === 'patio') {
+      const bw=lim(aw,5,Math.min(10,Math.floor((W-5)/2))), bh=Math.max(6,ah);
+      v.push({x:0,y:D,w:bw,h:bh,n:m},{x:W-bw,y:D,w:bw,h:bh,n:m},{x:0,y:D+bh,w:W,h:4,n:1});
+      h+=bh+4;
+    }
+    else if (arq === 'U' || arq === 'abraco') { const bw = lim(aw + rng.int(-2, 2), 5, Math.min(12, W - aw - 3)), bh = lim(ah + rng.int(-2, 2), 4, 8); v.push({ x: 0, y: D, w: aw, h: ah, n: m }, { x: W - bw, y: D, w: bw, h: bh, n: m }); h += Math.max(ah, bh); }
     else if (arq === 'T') { const c = lim(W * 0.36, 6, 11), y = lim(D * 0.4, 3, 4); v.push({ x: (W - c) >> 1, y: D, w: c, h: y, n }); h += y; }
     else if (arq === 'torres') { v.push({ x: 0, y: D - 4, w: 5, h: 6, n: n + 1 }, { x: W - 5, y: D - 4, w: 5, h: 6, n: n + 1 }); h += 2; }
     else if (arq === 'degraus' || arq === 'mezanino') { const c = lim(W * 0.6, 8, 20); v.push({ x: rng.sim(0.5) ? 0 : W - c, y: D, w: c, h: 5, n: 1 }); h += 5; }
