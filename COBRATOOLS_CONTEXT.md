@@ -30,3 +30,7 @@ Leia este arquivo e os últimos commits e CI da branch antes de editar. Atualize
 - 6b5fa942: scripts/sync-gerador.js injeta nas três distribuições botões para baixar catálogo real completo carregado (IDs, classname, medidas, altura conhecida ou null, passagem e cor aproximada) e instruções TXT separadas. A exportação ignora registros sem classname e não compra nada. Os arquivos raw ainda não foram reconstruídos no GitHub; usar artefato do CI.
 - CI: https://github.com/2k9j7y6j2p-source/copiador-de-quarto/actions/runs/49318864654 em execução na última consulta. Teste real pendente. O formato atual ainda aceita até 4095 e bloqueia sobreposição; o adaptador integrado ainda limita 4000, portanto não anunciar suporte acima desse valor até alinhar os validadores e testar no jogo.
 - Próxima tarefa: validar exportação e importação real, depois adicionar relevo e empilhamento com verificação de colisões e sustentação. Não publicar.
+
+## Entrega 3 — recuperação do menu dentro do jogo
+- ba69a337: reconstrução do userscript passa a recolocar o host existente do menu em transições de DOM, retorno à aba e fullscreen em contêiner HTML; preserva o estado das ferramentas e as permissões VIP. Não altera a captura de pacotes nem autenticação.
+- Relato do proprietário: bot aparece no login mas não dentro do jogo. Causa real ainda não reproduzida; verificar também domínio do cliente, execução do Tampermonkey no documento do jogo e erros do console. Fullscreen direto em canvas/iframe pode exigir sair da tela cheia ou outra integração. Nenhuma publicação na main.
