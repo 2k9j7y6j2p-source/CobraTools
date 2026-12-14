@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.91
+// @version      3.2.92
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.91';
+  const VERSION = '3.2.92';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -14892,7 +14892,7 @@
   // Nitro: o canvas tem o próprio geometry, zoom e deslocamento da câmera.
   // O cliente atual não publica Nitro no window. Durante UM evento real de
   // mouse, podemos reconhecer o canvas retornado pelo Map.get do renderizador.
-  // A referência é local e o método original é restaurado no mesmo turno.
+  // A referência é local e o método original volta assim que o evento termina.
   function plwEngine() {
     const candidates = [PLW.engine, W.Nitro?.instance?.roomEngine, W.Nitro?.roomEngine,
       W.nitro?.instance?.roomEngine, W.nitro?.roomEngine, W.roomEngine];
@@ -14911,6 +14911,9 @@
     if (!e.isTrusted) return; // cliques do autoclick não movem a referência da parede
     PLW.mx = e.clientX; PLW.my = e.clientY;
     if (!(PLW.on || (AC.on && AC.modo==='bang')) || S.room.id == null || !plwGameEvent(e) || PLW.capture || plwEngine()) return;
+    const agora = Date.now();
+    if (e.type === 'mousemove' && agora - (PLW.tentou || 0) < 250) return; // parado de achar: não insiste a cada movimento
+    PLW.tentou = agora;
     try {
       const proto = W.Map.prototype, old = proto.get;
       const restore = () => {
@@ -14933,7 +14936,8 @@
       }
       proto.get = wrapped;
       PLW.capture = proto.get === wrapped;
-      if (PLW.capture) queueMicrotask(restore);
+      // Microtarefa rodaria antes de o jogo receber este mesmo evento (entre um ouvinte e outro) e a captura nunca via nada.
+      if (PLW.capture) setTimeout(restore, 0);
     } catch (_) { PLW.capture = false; }
   }
   document.addEventListener('mousemove', plwCapture, true);
@@ -14971,6 +14975,14 @@
       const check=project(localX,localY);
       if (!check || Math.hypot(check.x-mouse.x,check.y-mouse.y)>Math.max(3,rc.scale*2)) return null;
       return {...anchor,localX,localY};
+    } catch (_) { return null; }
+  }
+  // Mouse na escala do desenho do jogo (zoom do navegador, Retina ou canvas fora do canto mudam a conta).
+  function plwMouseNativo(engine) {
+    try {
+      const m = plwMouse(), q = plwCanvas()?.getBoundingClientRect(), rc = engine?.getActiveRoomInstanceRenderingCanvas();
+      if (!m || !(q?.width > 0 && q.height > 0) || !(rc?.width > 0 && rc.height > 0)) return null;
+      return { x: m.mx * rc.width / q.width, y: m.my * rc.height / q.height };
     } catch (_) { return null; }
   }
   function plwNativeAnchor(engine, sel, mouse) {
@@ -15100,7 +15112,7 @@
         if(!job)wallMark(marking);
         return true;
       }
-      if (!(PLW.on || bang) || S.room.id == null || plwEngine()) return false;
+      if (!(PLW.on || bang) || S.room.id == null) return false; // aprende sempre: é a reserva se o motor do jogo falhar
       const tag = Object.prototype.toString.call(data);
       const u8 = tag === '[object ArrayBuffer]' ? new Uint8Array(data) : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
       if (!u8 || u8.length < 8) return false;
@@ -15169,7 +15181,7 @@
     if (!Number.isFinite(id) || !loc) return false;
     const room=S.room.id;
     if(PLW.at||wallPick.pending)return true;
-    const eff=plwNativeAt(plwEngine(),loc,{x:PLW.mx,y:PLW.my})||plwCorrige(room,loc)||loc;
+    const motor=plwEngine(),eff=plwNativeAt(motor,loc,plwMouseNativo(motor))||plwCorrige(room,loc)||loc;
     const at=PLW.at={id,room,ws,movendo,account:S.me?.id,side:eff.side,loading:true};
     wallPick.message='';
     function resolveItem(){
