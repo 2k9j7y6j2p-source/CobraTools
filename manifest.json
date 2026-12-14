@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CobraTools",
-  "version": "3.2.120",
+  "version": "3.2.121",
   "description": "Assistente de construção, entre outras 30 ferramentas para habblet.",
   "permissions": [
     "storage"
@@ -46,5 +46,6 @@
     "32": "icons/cobra-32.png",
     "48": "icons/cobra-48.png",
     "128": "icons/cobra-128.png"
-  }
+  },
+  "homepage_url": "https://cobratools.shardweb.app/"
 }

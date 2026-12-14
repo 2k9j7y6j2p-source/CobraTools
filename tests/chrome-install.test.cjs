@@ -15,3 +15,4 @@ for(const [size,name] of Object.entries(m.icons)){
 }
 for(const [,img] of popup.matchAll(/<img [^>]*src="([^"]+)"/g))assert(fs.existsSync(img));
 console.log('Instalação, atualização, galeria e ícones OK.');
+assert.equal(m.homepage_url,'https://cobratools.shardweb.app/');

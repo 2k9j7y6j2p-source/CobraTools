@@ -29,6 +29,9 @@ jobs:
         run: |
           set -euo pipefail
           for f in loader.js background.js popup.js copiador-de-quarto.user.js; do node --check "$f"; done
+          node tests/clan.test.cjs
+          node tests/chrome-install.test.cjs
+          node tests/clean-menu.test.cjs
           version="$(node -p "require('./manifest.json').version")"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           zip "CobraTools-Chrome-$version.zip" manifest.json loader.js background.js popup.html popup.js copiador-de-quarto.user.js icons/cobra-*.png assets/menu.webp assets/ajudante.webp assets/wired.webp

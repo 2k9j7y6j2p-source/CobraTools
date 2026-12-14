@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.120
+// @version      3.2.121
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -35,7 +35,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.120';
+  const VERSION = '3.2.121';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1645,7 +1645,12 @@
     if (S.bloqueado) return;
     if (ws === S.ws && (header === 762 || header === 1180)) {
       const trace = cobraGroupTrace.get(ws);
-      if (trace && S.me && trace.account === S.me.id && Date.now()-trace.at < 8000) { trace.message = header === 762 ? 'Hotel enviou um evento de falha de adesão; confira o grupo.' : 'Hotel enviou um evento de solicitação de grupo; confira a associação.'; cobraGroupSync(); }
+      if (trace && S.me && trace.account === S.me.id && Date.now()-trace.at < 8000) {
+        // Os eventos de grupo não comprovam que esta conta entrou no clã.
+        trace.hold = true;
+        trace.message = header === 762 ? 'O hotel sinalizou uma falha. Confira a associação no jogo.' : 'Pedido em análise. Confira a associação no jogo.';
+        cobraGroupSync();
+      }
     }
     S.stats.packets++;
     S.recent.push([header, body.length]); // só número e tamanho, para o diagnóstico
@@ -9428,6 +9433,10 @@
     .cobra-dock-footer .cd-settings button {min-height:32px;padding:5px 8px;margin:3px 0;font-size:var(--cb-small);}
     .cobra-dock .cd-settings label {line-height:1.45;}
     .cobra-dock .cd-settings select {min-width:0;max-width:60%;}
+    .cd-group-invite { margin:8px 12px 12px; padding:10px 12px; border:1px solid var(--cb-line); border-radius:12px; background:var(--cb-surface); font-size:var(--cb-small); line-height:1.45; }
+    .cd-group-invite strong { display:block; font-size:var(--cb-font); margin-bottom:3px; }
+    .cobra-dock .cd-group-invite .cd-actions button { flex:auto; }
+    .cobra-dock .cd-group-invite .cd-group-both { background:#92f050!important; color:#10260e!important; font-weight:750; }
     .cd-group-status,.ct-fps-status {font-size:var(--cb-small);line-height:1.45;overflow-wrap:anywhere;}
     :host([data-cobra-theme="classic"]) .cd-group .cobra-dock-label {color:#25422b;}
     @media(max-width:355px) {.cd-mini-tabs {grid-template-columns:repeat(2,minmax(0,1fr));}.cobra-dock .cobra-dock-head {flex-wrap:wrap;}}
@@ -10266,12 +10275,40 @@
   const COBRA_GROUP_ID = 585560;
   const COBRA_GROUP_REQUEST = 998;
   const COBRA_GROUP_FAVORITE = 3549;
-  const cobraFavoriteAttempts = new WeakMap();
+  const cobraFavoriteTime = new WeakMap();
   const cobraGroupPending = new WeakMap();
   const cobraGroupAttempts = new WeakMap();
   const cobraGroupTrace = new WeakMap();
   function cobraGroupKey() {
     return S.me && Number.isInteger(S.me.id) && S.me.id > 0 ? 'copiadorDeQuarto.group585560.optin.' + S.me.id : null;
+  }
+  function cobraGroupReady(key, socket) {
+    return !!(key && key === cobraGroupKey() && S.ws === socket && connected() &&
+      S.liberado && !S.bloqueado && sessionIdentitySeen && entryIntroReady && !document.hidden);
+  }
+  function cobraFavoriteRequest(key, socket) {
+    if (!cobraGroupReady(key, socket)) return;
+    const last = cobraFavoriteTime.get(socket);
+    if (last && last.key === key && Date.now()-last.at < 10000) {
+      toast('Aguarde a resposta do hotel antes de tentar novamente.');
+      return;
+    }
+    try {
+      send(COBRA_GROUP_FAVORITE, w => w.int(COBRA_GROUP_ID));
+    } catch (_) {
+      toast('Falha ao solicitar o favorito. Confira a conexão e tente novamente.', true);
+      return;
+    }
+    cobraFavoriteTime.set(socket,{key,at:Date.now()});
+    store.set(key+'.favoriteSent',true);
+    cobraGroupSync();
+    toast('Pedido de favorito enviado. Confira o resultado no perfil do Habblet.');
+  }
+  function cobraFavoriteNow() {
+    const key=cobraGroupKey(), socket=S.ws;
+    if (!cobraGroupReady(key,socket)) return;
+    if (!W.confirm('Já é membro do clã CobraTools (585560)? Confirmar solicita a troca do seu grupo favorito atual pelo CobraTools.')) return;
+    cobraFavoriteRequest(key,socket);
   }
   function cobraGroupSync(immediate = false) {
     const key = cobraGroupKey();
@@ -10279,9 +10316,11 @@
     const ready = !!(key && S.liberado && !S.bloqueado && connected() && entryIntroReady && sessionIdentitySeen);
     const sent = !!(key && store.get(key + '.sent'));
     const invite = ui && ui.root.querySelector('.cd-group-invite');
-    if (invite) invite.hidden = !ready || enabled || sent || store.get(key) === false;
+    if (invite) invite.hidden = !ready || enabled || sent || store.get(key) === false || store.get(key+'.favoriteSent') === true;
     const checkbox = ui && ui.root.querySelector('.cd-group-auto');
     const status = ui && ui.root.querySelector('.cd-group-status');
+    const now = ui && ui.root.querySelector('.cd-group-now');
+    if (now) now.disabled = !ready;
     if (checkbox) { checkbox.checked = enabled; checkbox.disabled = !ready; }
     let attempted = ready && (cobraGroupAttempts.get(S.ws) || new Set()).has(S.me.id);
     if (enabled && ready && !sent && !document.hidden && !attempted) {
@@ -10298,36 +10337,50 @@
       accounts.add(account); cobraGroupAttempts.set(socket, accounts);
       attempted = true;
       const trace = {account, at:Date.now(), message:'Solicitação enviada; associação não confirmada.'}; cobraGroupTrace.set(socket,trace);
-      try { send(COBRA_GROUP_REQUEST, w => w.int(COBRA_GROUP_ID)); store.set(key + '.sent', true); }
+      try {
+        send(COBRA_GROUP_REQUEST, w => w.int(COBRA_GROUP_ID));
+        store.set(key + '.sent', true);
+        if (store.get(key+'.favorite')===true && !store.get(key+'.favoriteSent')) {
+          // Um único pedido, vinculado à sessão em que foi solicitado.
+          setTimeout(() => {
+            if (cobraGroupTrace.get(socket)!==trace || !cobraGroupReady(key,socket) ||
+                store.get(key)!==true || store.get(key+'.favorite')!==true || store.get(key+'.favoriteSent')) return;
+            if (trace.hold) {
+              toast('Confira sua entrada no clã. Depois use Ajustes → Grupo CobraTools → Favoritar agora.');
+              return;
+            }
+            cobraFavoriteRequest(key,socket);
+          }, 1800);
+        }
+      }
       catch (_) { trace.message = 'Falha ao enviar. Use Tentar entrar de novo.'; }
       setTimeout(() => { if (cobraGroupTrace.get(socket) === trace && trace.message === 'Solicitação enviada; associação não confirmada.') { trace.message = 'Sem confirmação do hotel. Verifique o grupo no jogo.'; cobraGroupSync(); } }, 8000);
     }
     const favorite = ui && ui.root.querySelector('.cd-group-favorite');
     const favoriteEnabled = !!(key && store.get(key + '.favorite') === true);
     if (favorite) {favorite.checked = favoriteEnabled; favorite.disabled = !ready || !enabled;}
-    if (ready && enabled && favoriteEnabled && sessionIdentitySeen && !document.hidden && store.get(key + '.sent') && !store.get(key + '.favoriteSent')) {
-      const account = S.me.id, socket = S.ws;
-      const accounts = cobraFavoriteAttempts.get(socket) || new Set();
-      if (!accounts.has(account)) {
-        accounts.add(account); cobraFavoriteAttempts.set(socket, accounts);
-        setTimeout(() => {
-          if (S.ws !== socket || !S.me || S.me.id !== account || !connected() || !S.liberado || S.bloqueado || document.hidden || store.get(key)!==true || store.get(key+'.favorite')!==true) {accounts.delete(account);return;}
-          try {send(COBRA_GROUP_FAVORITE, w => w.int(COBRA_GROUP_ID)); store.set(key+'.favoriteSent',true); toast('Solicitação para favoritar CobraTools enviada. Confira no perfil.');}
-          catch (_) {toast('Não foi possível solicitar favorito.',true);}
-        }, 1800);
-      }
-    }
     const trace = ready && cobraGroupTrace.get(S.ws);
     const label = !enabled ? 'Adesão automática desligada' : attempted && trace && trace.account === S.me.id ? trace.message : sent ? 'Pedido já enviado. Confira a associação no Habblet.' : 'Aguardando login';
-    if (status && status.textContent !== label) status.textContent = label;
+    const note = key && store.get(key+'.favoriteSent') ? ' Pedido de favorito enviado. Verifique o perfil.' :
+      favoriteEnabled && sent && trace && trace.hold ? ' Se já foi aprovado, use Favoritar agora.' : '';
+    if (status && status.textContent !== label+note) status.textContent = label+note;
   }
-  function cobraGroupChoice(join) {
-    const key = cobraGroupKey();
-    if (!key || !sessionIdentitySeen || !entryIntroReady || !S.liberado || S.bloqueado || !connected() || document.hidden) return;
-    if (!store.set(key,join)) { toast('Não foi possível salvar a escolha neste navegador.',true); return; }
-    if (!join) store.set(key+'.favorite',false);
+  function cobraGroupChoice(join, alsoFavorite=false) {
+    const key = cobraGroupKey(), socket = S.ws;
+    if (!cobraGroupReady(key,socket)) return;
+    if (alsoFavorite && (!join || !W.confirm('Solicitar entrada no clã CobraTools (585560) e defini-lo como favorito? Isso substitui o seu favorito atual. O Habblet pode exigir aprovação.'))) return;
+    if (!cobraGroupReady(key,socket)) return;
+    const previousFavorite=store.get(key+'.favorite')===true;
+    if (!store.set(key+'.favorite',alsoFavorite) || !store.set(key,join)) {
+      store.set(key+'.favorite',previousFavorite);
+      toast('Não foi possível salvar a escolha neste navegador.',true);
+      return;
+    }
     cobraGroupSync(true);
-    if (join) toast(store.get(key+'.sent') ? 'Pedido registrado. Confira o clã 585560 no Habblet.' : 'Confira a solicitação em Grupo CobraTools.');
+    if (join) {
+      const trace=cobraGroupTrace.get(socket);
+      toast(trace && trace.account===S.me.id ? trace.message : store.get(key+'.sent') ? 'Confira o pedido anterior no Habblet.' : 'Confira a solicitação em Grupo CobraTools.');
+    }
   }
   function cobraIntro(replay=false) {
     if(cobraIntroBusy||(!replay&&cobraIntroPlayed)||!ui||!S.liberado||S.bloqueado||!S.me||!S.me.name||document.hidden)return;
@@ -11610,10 +11663,14 @@
         </div>
         <div class="cd-scroll">
           <div class="cd-tools">
-            <section class="cd-group-invite" hidden style="margin:8px 12px">
+            <section class="cd-group-invite" hidden aria-label="Convite opcional para o clã CobraTools">
               <strong>Clã CobraTools · 585560</strong>
-              <div class="dim">O Habblet pode exigir aprovação.</div>
-              <div class="cd-actions"><button type="button" class="cd-group-join">Entrar no clã</button><button type="button" class="cd-group-dismiss">Não mostrar mais</button></div>
+              <div class="dim">Favoritar substitui o grupo favorito atual. O Habblet pode exigir aprovação.</div>
+              <div class="cd-actions">
+                <button type="button" class="cd-group-both">Entrar e favoritar</button>
+                <button type="button" class="cd-group-join">Só entrar</button>
+                <button type="button" class="cd-group-dismiss">Não mostrar mais</button>
+              </div>
             </section>
             <div class="cd-recent" hidden><div class="cd-recent-title">Recentes</div></div>
             <div class="cd-items"></div>
@@ -11634,14 +11691,14 @@
             </section>
             <section class="cd-block"><h3>Grupo CobraTools</h3>
               <label><input type="checkbox" class="cd-group-auto"> Entrar automaticamente no grupo (585560)</label>
-              <label><input type="checkbox" class="cd-group-favorite"> Favoritar o grupo automaticamente (substitui o favorito atual)</label>
+              <label><input type="checkbox" class="cd-group-favorite"> Favoritar no próximo pedido de entrada (substitui o favorito atual)</label>
               <div class="cd-group-status dim" role="status">Adesão automática desligada</div>
-              <div class="cd-actions"><button type="button" class="cd-group-copy">Copiar ID do grupo</button><button type="button" class="cd-group-retry">Tentar entrar de novo</button></div>
+              <div class="cd-actions"><button type="button" class="cd-group-now">Favoritar agora</button><button type="button" class="cd-group-copy">Copiar ID do grupo</button><button type="button" class="cd-group-retry">Tentar entrar de novo</button></div>
             </section>
             <section class="cd-block"><h3>Manutenção</h3>
               <div class="cd-actions"><button type="button" class="cd-restart" title="Parar atividades e recarregar o jogo">Reiniciar o jogo</button><button type="button" class="cd-replay">Repetir entrada da cobra</button><button type="button" class="cd-native-report">Copiar diagnóstico visual</button><button type="button" class="cd-reset">Restaurar visual padrão</button></div>
             </section>
-            <a class="cd-portal" href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a>
+            <a class="cd-portal" href="https://cobratools.shardweb.app/#galeria" target="_blank" rel="noopener noreferrer">Galeria e tutorial ↗</a>
           </div>
         </div>
         <div class="cd-nav"><button type="button" class="cd-nav-tools">${cobraIcon('tools')}Ferramentas</button><button type="button" class="cd-experience">${cobraIcon('look')}Visual</button><button type="button" class="cd-nav-prefs">${cobraIcon('prefs')}Ajustes</button></div>`;
@@ -11809,6 +11866,8 @@
       const nativeCheck=dock.querySelector('.cd-native');
       nativeCheck.checked=cobraNativeOn;
       nativeCheck.addEventListener('change',()=>cobraNativeSet(nativeCheck.checked));
+      dock.querySelector('.cd-group-both').addEventListener('click', () => cobraGroupChoice(true,true));
+      dock.querySelector('.cd-group-now').addEventListener('click', () => cobraFavoriteNow());
       dock.querySelector('.cd-group-join').addEventListener('click', () => cobraGroupChoice(true));
       dock.querySelector('.cd-group-dismiss').addEventListener('click', () => cobraGroupChoice(false));
       dock.querySelector('.cd-group-copy').addEventListener('click', async () => { if(await copy(String(COBRA_GROUP_ID))) toast('ID do grupo copiado'); });
@@ -11820,9 +11879,9 @@
       });
       dock.querySelector('.cd-group-favorite').addEventListener('change', e => {
         const key = cobraGroupKey(); if (!key || !connected() || !S.liberado || S.bloqueado || store.get(key)!==true) {e.target.checked=false;return;}
-        if (e.target.checked && !W.confirm('Definir CobraTools 585560 como seu grupo favorito automaticamente, substituindo o atual?')) {e.target.checked=false;return;}
+        if (e.target.checked && !W.confirm('No próximo pedido de entrada, solicitar a troca do seu favorito atual pelo clã CobraTools (585560)?')) {e.target.checked=false;return;}
         store.set(key+'.favorite',e.target.checked===true);
-        if (e.target.checked) {store.set(key+'.favoriteSent',false);const accounts=cobraFavoriteAttempts.get(S.ws);if(accounts)accounts.delete(S.me.id);}
+        if (e.target.checked) store.set(key+'.favoriteSent',false);
         cobraGroupSync(true);
       });
       dock.querySelector('.cd-group-auto').addEventListener('change', e => {

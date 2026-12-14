@@ -18,7 +18,7 @@ class El {
     // The test only needs elements queried by the isolated menu, not the game.
     this.children=[];
     if(this.tagName==='select') return;
-    for(const name of ['cd-items','cd-clean','cd-search','cd-density','cd-theme','cd-display','cd-empty','cd-close','cd-replay','cd-native','cd-native-report','cd-ops-state','cd-stop-ops','cd-reset','cd-lite','cd-mini-tabs','cd-restart','cd-group-join','cd-group-dismiss','cd-group-copy','cd-group-retry','cd-group-favorite','cd-group-auto','cd-recent','cd-experience','cd-scroll','cd-nav-tools','cd-nav-prefs']) {
+    for(const name of ['cd-items','cd-clean','cd-search','cd-density','cd-theme','cd-display','cd-empty','cd-close','cd-replay','cd-native','cd-native-report','cd-ops-state','cd-stop-ops','cd-reset','cd-lite','cd-mini-tabs','cd-restart','cd-group-both','cd-group-join','cd-group-dismiss','cd-group-now','cd-group-copy','cd-group-retry','cd-group-favorite','cd-group-auto','cd-recent','cd-experience','cd-scroll','cd-nav-tools','cd-nav-prefs']) {
       assert.ok(html.includes('class="'+name+'"'),name);
       const child=new El(); child.className=name; this.appendChild(child);
     }
