@@ -47,6 +47,13 @@ h1,h2,h3{letter-spacing:-.015em;text-wrap:balance}.hero h1{font-size:clamp(2.4re
 .guide h3{margin:26px 0 14px}.guide .scene{max-width:490px;margin:auto}
 #chrome,#tutorial,#ia,#montar{scroll-margin-top:120px}
 @media(max-width:850px){.hero,.quick{grid-template-columns:1fr}.scene{max-width:510px;margin:auto}.hero{padding:30px 0 18px;gap:6px}.quick{gap:16px}.guide ol{padding-left:22px}}
+#galeria{scroll-margin-top:100px}.fotos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
+.foto-util{display:block;color:var(--muted);font-size:.94rem;text-decoration:none}
+.foto-util strong{display:block;color:var(--white);font-size:1.04rem;margin:10px 0 3px}
+.foto-util img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;object-position:top;border-radius:12px;border:1px solid var(--line);cursor:zoom-in}
+.foto-util:hover img{border-color:var(--accent)}.fotos-titulo{margin:32px 0 16px}.studio-fotos{grid-template-columns:repeat(2,minmax(0,1fr))}.studio-fotos img{aspect-ratio:1160/716}
+#ampliar{padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:14px;max-width:96vw;max-height:96dvh}#ampliar::backdrop{background:#010a06de}#ampliar form{text-align:right;margin-bottom:8px}#ampliar img{display:block;max-width:88vw;max-height:76dvh;object-fit:contain}
+@media(max-width:800px){.fotos{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.studio-fotos{grid-template-columns:1fr}}
 </style>
 </head>
 <body><main class="wrap">
@@ -63,8 +70,21 @@ h1,h2,h3{letter-spacing:-.015em;text-wrap:balance}.hero h1{font-size:clamp(2.4re
 <div class="quick">
 <a href="#tutorial"><strong>50 construções</strong>Abra uma cidade pronta ou comece com uma casa, uma escola ou um castelo.</a>
 <a href="#ia"><strong>Projeto com IA</strong>Leve o catálogo ao ChatGPT ou Claude e confira o resultado no visor.</a>
-<a href="#central"><strong>Menus do jogo</strong>Veja onde ficam Floor, Wired, comandos, raros e as ferramentas de construção.</a>
+<a href="#galeria"><strong>Menus do jogo</strong>Veja onde ficam Floor, Wired, comandos, raros e as ferramentas de construção.</a>
 </div>
+<section class="section" id="galeria">
+<div class="section-head"><h2>Conheça as ferramentas</h2><p>Abra o menu CobraTools no Habblet. Clique em uma imagem para ampliar ou <a href="#architect">abra o tutorial passo a passo</a>.</p></div>
+<div class="fotos"><a href="./assets/menu.webp" class="foto-util"><img loading="lazy" src="./assets/menu.webp" alt="Ampliar captura de Menu principal"><strong>Menu principal</strong>Pesquise ferramentas e marque as favoritas com a estrela.</a>
+<a href="./assets/ajudante.webp" class="foto-util"><img loading="lazy" src="./assets/ajudante.webp" alt="Ampliar captura de Ajudante de construção"><strong>Ajudante de construção</strong>Ajuste altura, estado e rotação dos mobis.</a>
+<a href="./assets/wired.webp" class="foto-util"><img loading="lazy" src="./assets/wired.webp" alt="Ampliar captura de Wired"><strong>Wired</strong>Encontre efeitos, condições e ativadores no guia.</a>
+<a href="./assets/autoclick.webp" class="foto-util"><img loading="lazy" src="./assets/autoclick.webp" alt="Ampliar captura de Autoclick"><strong>Autoclick</strong>Escolha o ponto, o intervalo e o número de cliques.</a>
+</div><h3 class="fotos-titulo">Dentro do Cobra Architect</h3><div class="fotos studio-fotos"><a href="./assets/pecas.webp" class="foto-util"><img loading="lazy" src="./assets/pecas.webp" alt="Ampliar captura de Peças"><strong>Peças</strong>Selecione uma construção da cidade para mover ou tirar.</a>
+<a href="./assets/ia.webp" class="foto-util"><img loading="lazy" src="./assets/ia.webp" alt="Ampliar captura de Projeto com IA"><strong>Projeto com IA</strong>Copie as instruções, baixe o catálogo e traga a resposta em JSON.</a>
+<a href="./assets/mobis.webp" class="foto-util"><img loading="lazy" src="./assets/mobis.webp" alt="Ampliar captura de Busca de mobis"><strong>Busca de mobis</strong>Pesquise pelo nome e escolha o que colocar na construção.</a>
+<a href="./assets/montar.webp" class="foto-util"><img loading="lazy" src="./assets/montar.webp" alt="Ampliar captura de Montar"><strong>Montar</strong>Confira os itens, a planta e os avisos antes de exportar.</a>
+</div><div class="actions"><a class="btn primary" href="#architect">Seguir o tutorial</a><a class="btn" href="#central">Ver todos os menus</a></div>
+<dialog id="ampliar" aria-label="Imagem da ferramenta"><form method="dialog"><button class="btn">Fechar</button></form><img alt=""></dialog>
+</section>
 <section class="section" id="chrome"><div class="section-head"><h2>Instalar pela Chrome Web Store</h2></div>
 <article class="card feature"><h3>Extensão para Chrome no computador</h3><p>Abra a página do CobraTools na loja, clique em <b>Usar no Chrome</b> e confirme em <b>Adicionar extensão</b>. Se já usa o script CobraTools no Tampermonkey, desative esse script para evitar dois menus. Abra o Habblet ou recarregue a página e entre em um quarto.</p>
 <div class="actions"><a class="btn primary" href="https://chromewebstore.google.com/detail/cobratools/kgckbjgeaakgbcpbcipkoppbfefmcafg?hl=pt-br" target="_blank" rel="noopener noreferrer">Abrir Chrome Web Store</a><a class="btn" href="#central">Conhecer os menus</a></div></article></section>
@@ -171,7 +191,7 @@ h1,h2,h3{letter-spacing:-.015em;text-wrap:balance}.hero h1{font-size:clamp(2.4re
 <details><summary>O ajudante de Wired por IA é obrigatório?</summary><p>Não. A integração opcional do Claude necessita de uma chave da API Anthropic e pode gerar cobrança. Nunca envie sua chave em mensagens nem a coloque no script público. <a href="https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-claude.user.js">Instalar ajudante opcional do Claude</a>.</p></details>
 </div><div class="notice"><strong>Uso responsável.</strong> O CobraTools é uma ferramenta independente, sem vínculo oficial com o Habblet. Scripts e automações podem contrariar as regras do hotel e resultar em sanções. Use somente onde permitido e respeite os direitos dos criadores; quartos protegidos com © ou #autoral não devem ser copiados.</div></section>
 </div>
-<footer><span>🐍 CobraTools · DC Vinipetter</span><span>Ferramenta independente • Suporte: vinipetter no Discord</span><span id="portal-build">Versão do portal: 2026.12.14-r39</span></footer>
+<footer><span>🐍 CobraTools · DC Vinipetter</span><span>Ferramenta independente • Suporte: vinipetter no Discord</span><span id="portal-build">Versão do portal: 2026.12.14-r40</span></footer>
 </main><script id="portal-navigation">(function(){
 'use strict';
 const links=Array.from(document.querySelectorAll('[data-portal-tab]'));
@@ -189,4 +209,17 @@ function route(){
 }
 window.addEventListener('hashchange',route);
 route();
-})();</script></body></html>
+})();</script><script>
+const zoom=document.getElementById('ampliar');
+if(zoom.showModal)for(const foto of document.querySelectorAll('.foto-util')){
+  foto.addEventListener('click',e=>{
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+    e.preventDefault();
+    const img=zoom.querySelector('img');
+    img.src=foto.href;
+    img.alt=foto.querySelector('strong').textContent;
+    zoom.showModal();
+  });
+}
+zoom.addEventListener('click',e=>{if(e.target===zoom)zoom.close()});
+</script></body></html>
