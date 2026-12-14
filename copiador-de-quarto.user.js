@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.85
+// @version      3.2.86
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.85';
+  const VERSION = '3.2.86';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -10284,7 +10284,7 @@
       <button class="fab fabw" title="Wired (arraste para mudar de lugar)">⚡ Wired</button>
       <div class="panel wpanel" hidden>
         <header class="whead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">⚡ Wired</span><span class="sp"></span><button class="x" data-a="wmFechar" title="Fechar">[x]</button></header>
-        <div class="lvpad wmtabs wtabs"><button data-a="wmSub" data-s="guia">📖 Guia</button> <button data-a="wmSub" data-s="visual">Wired Visual</button> <button data-a="wmSub" data-s="montar">🧱 Pedir e montar</button>
+        <div class="lvpad wmtabs wtabs"><button data-a="wmSub" data-s="guia">📖 Guia</button> <button data-a="wmSub" data-s="visual">Wired Visual</button> <button data-a="wmSub" data-s="montar">🧱 Pedir e montar</button> <button data-a="wmReady">⚡ Avançados prontos</button>
           <button data-a="wmSub" data-s="ler">🔎 Ler wired do quarto</button> <button data-a="wmSub" data-s="aprender">🎓 Aprender</button>
           <button data-a="wmSub" data-s="perg">❓ Perguntar</button></div>
         <div class="wmprompt" hidden></div>
@@ -11961,6 +11961,10 @@
       render();
       return;
     }
+    if(a==='wmReady'){
+      ui.wsub='montar';ui.wmg=READY_GROUP;ui.wmAsk='';$('[data-o="wmAsk"]').value='';renderW();
+      $('.wmres').scrollIntoView({block:'nearest'});return;
+    }
     if (a === 'wmSub') { ui.wsub = el.dataset.s; WV.dirty=true; renderW(); return; }
     if (a === 'wmFechar') { if(WM.mode==='visual'&&WM.step!=='busy')wmReset('Montagem cancelada'); ui.wpanel.hidden = true; return; }
     if (a === 'iaEnviar') { iaEnviar(ui.iain ? ui.iain.value : ''); return; }
@@ -12868,7 +12872,27 @@
   const showMsg = (k = 'msg', extra = {}) => ({ c: 'wf_act_show_message', s: `{${k}}`, i: ['{ver}', '{estilo}'], ...extra });
   const allMsg = (k = 'msg', extra = {}) => ({ c: 'wf_act_alll_message', s: `{${k}}`, i: [0, '{estilo}'], ...extra });
   const SAYS = (k = 'senha') => ({ c: 'wf_trg_says_something', s: `{${k}}` });
+  const READY_GROUP='⚡ Avançados prontos';
   const SISTEMAS = [
+    {id:'pr-largada',ready:true,g:READY_GROUP,t:'Largada com contagem regressiva',tags:'tempo partida corrida',
+      d:'Diga :largada para anunciar 3, 2, 1 e Já! para o quarto. Não exige outros mobis.',papeis:[],
+      pilhas:[[{c:'wf_trg_says_something',s:':largada'},...['3','2','1','Já!'].map((s,k)=>({c:'wf_act_alll_message',s,i:[0,k===3?88:85],ds:k}))]]},
+    {id:'pr-arena',ready:true,g:READY_GROUP,t:'Arena de duas equipes',tags:'times vermelho azul partida',
+      d:'Cada piso coloca o jogador em um time. A alavanca leva cada equipe à sua base. O piso de saída remove o time.',
+      papeis:[['red','o piso vermelho',1],['blue','o piso azul',1],['out','o piso de saída',1],['start','a alavanca de partida',1],['r','a base vermelha',1],['b','a base azul',1]],
+      pilhas:[...['red','blue'].map((ids,k)=>[{c:'wf_trg_walks_on_furni',ids},{c:'wf_act_join_team',i:[k?3:1]}]),
+        [{c:'wf_trg_walks_on_furni',ids:'out'},{c:'wf_act_leave_team'}],
+        ...['r','b'].map((ids,k)=>[{c:'wf_trg_click_furni',ids:'start'},{c:'wf_slc_users_team',i:[k?3:1]},{c:'wf_act_teleport_to',ids,us:[200]}])]},
+    {id:'pr-sala',ready:true,g:READY_GROUP,t:'Sala de espera e retorno',tags:'teleporte seletor area lobby fila',
+      d:'Uma alavanca envia os usuários da fila à arena. A outra traz os jogadores da arena de volta.',
+      papeis:[['go','a alavanca de entrada',1],['fila','dois cantos da fila','area'],['arena','o destino na arena',1],['back','a alavanca de retorno',1],['jogo','dois cantos da arena','area'],['volta','o destino na fila',1]],
+      pilhas:[['go','fila','arena'],['back','jogo','volta']].map(([key,area,ids])=>[{c:'wf_trg_click_furni',ids:key},{c:'wf_slc_users_area',i:'area:'+area},{c:'wf_act_teleport_to',ids,us:[200]}])},
+    {id:'pr-puzzle',ready:true,g:READY_GROUP,t:'Enigma com verificação e embaralhamento',tags:'puzzle senha estado snapshot',
+      d:'Deixe as peças na solução antes de colar. O botão confere os estados e libera a passagem ou avisa do erro. Diga :misturar para trocar os estados ao acaso.',
+      papeis:[['check','o botão de verificação',1],['pieces','as peças do enigma',0],['end','o destino ao acertar',1]],
+      pilhas:[...['wf_cnd_match_snapshot','wf_cnd_not_match_snap'].map((c,k)=>[{c:'wf_trg_click_furni',ids:'check'},{c,i:[1,0,0,0],ids:'pieces'},k?{c:'wf_act_show_message',s:'Tente outra combinação!',i:[0,86]}:{c:'wf_act_teleport_to',ids:'end'}]),
+        [{c:'wf_trg_says_something',s:':misturar'},{c:'wf_act_toggle_to_rnd',ids:'pieces'}]]},
+
     // ---- entrada
     { id: 'boas', g: '🚪 Entrada', t: 'Boas-vindas para quem entra', tags: 'boas vindas bem-vindo bemvindo entrar entra chegar mensagem saudacao',
       d: 'Mensagem para cada pessoa que entra.', campos: MSG('msg', 'Bem-vindo(a), %executor%!'),
@@ -13095,6 +13119,10 @@
       } },
   ];
   // Wired Visual. O diagrama usa os mesmos modelos da montagem guiada.
+  for(const id of ['cadeira','esfera','areacor']){
+    const base=SISTEMAS.find(x=>x.id===id);
+    SISTEMAS.unshift({...base,id:'pr-'+id,g:READY_GROUP,ready:true});
+  }
   const WV_MODEL=SISTEMAS.find(s=>s.id==='faca');
   const WV_TYPES={
     quando:['entrar','senha','pisar','clicar','batida'],
@@ -13281,15 +13309,16 @@
     wvReady(sys);
     if(!tile||isVoid(tile.x,tile.y)||furniOn(tile.x,tile.y))throw Error('Escolha um quadrado livre para uma nova pilha.');
     if(job||WREAD.run||APR.on||BUILDS.pick||BUILDS.queue.length)throw Error('Finalize a outra tarefa antes de montar.');
-    for(const [key] of sys.papeis)if(!picks[key]?.length||picks[key].some(id=>!S.floor.has(id)))throw Error('Escolha os alvos de novo. Um mobi saiu do quarto.');
+    for(let dx=1;dx<sys.pilhas.length;dx++)if(isVoid(tile.x+dx,tile.y)||furniOn(tile.x+dx,tile.y))throw Error('Deixe '+sys.pilhas.length+' quadrados livres em X+.');
+    for(const [key,,type] of sys.papeis)if(type==='area'?(picks[key]?.length!==2||picks[key].some(p=>isVoid(p.x,p.y))):(!picks[key]?.length||picks[key].some(id=>!S.floor.has(id))))throw Error('Escolha os alvos de novo. Um mobi saiu do quarto.');
   }
   async function wvBuild(sys,tile,vals,picks){
     wvCheckTile(sys,tile,picks);
-    const items=sys.pilhas[0].map((s,k)=>{
+    const items=sys.pilhas.flatMap((pile,dx)=>pile.map((s,k)=>{
       const spriteId=spriteOfClass(s.c),f=S.furni.floor.get(spriteId);
       if(!f)throw Error('Caixa indisponível — '+s.c);
-      return {spriteId,name:f.name,classname:s.c,dx:0,dy:0,rz:k*0.5,rot:0,height:null,state:'0'};
-    });
+      return {spriteId,name:f.name,classname:s.c,dx,dy:0,rz:k*0.5,rot:0,height:null,state:'0'};
+    }));
     const inv=await readInventory(8000);
     wvCheckTile(sys,tile,picks);cncGuarda(inv);
     const need=new Map(),missing=[];
@@ -13302,28 +13331,31 @@
     if(!W.confirm('Montar “'+sys.t+'” em ('+tile.x+', '+tile.y+') com '+items.length+' caixas do inventário? Nenhuma compra será feita.'))return false;
     wvCheckTile(sys,tile,picks);
     const existing=new Set(S.floor.keys());
-    const b={id:'wired:visual',name:sys.t,items,w:1,h:1};
+    const b={id:'wired:visual',name:sys.t,items,w:sys.pilhas.length,h:1};
     await buildJob('place',b,{anchors:[tile],buy:false,ctx:{forceUp:false,noUpRe:WIRED_CLS_RE,groupSame:false,adjustHeight:false,raiseDeep:false,applyPlan:false}});
     await sleep(800);
     wvReady(sys);
-    const placed=[...S.floor.values()].filter(o=>!existing.has(o.id)&&o.x===tile.x&&o.y===tile.y&&isMine(o)).sort((a,b)=>a.z-b.z);
+    const placed=[...S.floor.values()].filter(o=>!existing.has(o.id)&&o.x>=tile.x&&o.x<tile.x+sys.pilhas.length&&o.y===tile.y&&isMine(o)).sort((a,b)=>a.z-b.z);
     const ids=items.map(it=>{
-      const i=placed.findIndex(o=>o.spriteId===it.spriteId);
+      const i=placed.findIndex(o=>o.x===tile.x+it.dx&&o.spriteId===it.spriteId);
       if(i<0)throw Error('Pilha incompleta. Confira '+it.name+' e se os Wired estão visíveis.');
       return placed.splice(i,1)[0].id;
     });
+    const specs=sys.pilhas.flat();
+    const antennas=sys.pilhas.map((_,dx)=>ids[items.findIndex(o=>o.dx===dx&&/antenna/.test(o.classname))]);
     for(const [k,id] of ids.entries()){
-      const spec=sys.pilhas[0][k];
+      const spec=specs[k];
+      if(/antenna/.test(spec.c))continue;
       const check=()=>{
         wvReady(sys);
         const o=S.floor.get(id);
-        if(!o||!isMine(o)||o.x!==tile.x||o.y!==tile.y||o.spriteId!==items[k].spriteId||job||WREAD.run||APR.on||WM.sys!==sys)throw Error('A montagem mudou. Confira a pilha no quarto.');
+        if(!o||!isMine(o)||o.x!==tile.x+items[k].dx||o.y!==tile.y||o.spriteId!==items[k].spriteId||job||WREAD.run||APR.on||WM.sys!==sys)throw Error('A montagem mudou. Confira a pilha no quarto.');
       };
       check();
       const def=await openWired(id);check();
       if(!def||def.id!==id||!WIRED_SAVE[def.kind])throw Error('Não consegui abrir o bloco '+(k+1)+'. Confira a pilha.');
-      const params=wiredParams(def,spec,vals,picks,[]);
-      if(spec.ids&&(params.ids.length>def.limit||params.ids.some(i=>!S.floor.has(i))))throw Error('Confira os alvos do bloco '+(k+1)+' (máximo '+def.limit+').');
+      const params=wiredParams(def,spec,vals,picks,antennas);
+      if(spec.ids&&(!params.ids.length||params.ids.length>def.limit||params.ids.some(i=>!S.floor.has(i))))throw Error('Confira os alvos do bloco '+(k+1)+' (máximo '+def.limit+').');
       const done=waitFor(['wiredSaved'],null,2500);
       saveWired(def,params);
       if(!(await done))throw Error('O jogo não confirmou o bloco '+(k+1)+'. Confira a pilha antes de continuar.');
@@ -13877,6 +13909,13 @@
     let plan = sys;
     if (sys.gerar) plan = { ...sys, ...sys.gerar(vals) };
     plan = { ...plan, pilhas: plan.pilhas.map((p) => p.filter((spec) => !spec.ifv || String(vals[spec.ifv] || '').trim())) };
+    if(plan.ready){
+      if(WM.step||job||WREAD.run||APR.on||BUILDS.pick||BUILDS.queue.length||AC.pick||PLW.at)throw Error('Conclua a outra tarefa antes de colar.');
+      Object.assign(plan,{account:S.me?.id,room:S.room.id,generation:cobraStopGen});
+      wvReady(plan);
+      Object.assign(WM,{step:'tile',mode:'visual',sys:plan,vals,picks:{},role:-1,tile:null,max:0,lastTap:null});
+      gameNotice('Escolha o início de uma fileira livre de '+plan.pilhas.length+' quadrado(s) na direção X+.');renderW();return;
+    }
     Object.assign(WM, { step: 'tile', sys: plan, vals, picks: {}, role: -1, tile: null });
     gameNotice(`🧱 clique no quadrado onde vai a pilha de “${sys.t}”`);
     renderWm();
@@ -18311,7 +18350,7 @@
         return head + `<div class="wgc"><b>${esc(s.t)}</b> <span class="dim">${esc(s.d || '')}</span>${campos ? `<div class="wmf">${campos}</div>` : ''}` +
           (papeis ? `<div class="dim">no quarto você vai clicar em: ${papeis}</div>` : '') + `<ol>${pilhas}</ol>` +
           (s.copia && s.copia.conta ? `<div class="dim">vão junto: ${esc(Object.entries(s.copia.conta).map(([k, v]) => `${v} ${({ pilha: 'nas pilhas', usado: 'usados pelos wired', tipo: 'do mesmo tipo', area: 'nas áreas', jogo: 'de jogo' })[k] || k}`).join(' · '))}</div>` : '') +
-          `<button class="primary" data-a="wmGo" data-id="${esc(s.id)}">montar no quarto</button>` +
+          `<button class="primary" data-a="wmGo" data-id="${esc(s.id)}">${s.ready?'Colar configurado · '+s.pilhas.length+' pilha(s) · '+s.pilhas.flat().length+' caixas':'montar no quarto'}</button>` +
           (s.copia ? ` <button data-a="wmCfg" data-id="${esc(s.id)}">colar só as configurações</button> <button data-a="wmDelCopy" data-id="${esc(s.id)}">apagar</button>` : '') + '</div>';
       }).join('') || '<div class="dim">Não tenho esse pronto. Use “Monte do seu jeito” (apague o texto para ver) ou copie o pedido para o Claude e cole a resposta embaixo.</div>';
       const res = $('.wmres');
