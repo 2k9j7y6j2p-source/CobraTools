@@ -21,6 +21,43 @@
   }
   G.nomeArquetipo = { retangulo: 'casa comprida', L: 'planta em L', abraco: 'andar de cima abraça a frente', degraus: 'terraços em degraus', U: 'planta em U', patio: 'pátio no meio', torres: 'com torres', T: 'corpo central e alas', mezanino: 'mezanino', pavilhoes: 'anexos separados' };
 
+  // Heurísticas estéticas independentes da validação técnica. Sem alterar os mobis.
+  G.avaliarEstetica = function(plano,spec){
+    const clamp=n=>Math.max(0,Math.min(100,n)), media=a=>a.length?a.reduce((s,n)=>s+n,0)/a.length:75;
+    const salas=(plano.salas||[]).filter(s=>!s.externo&&s.ret&&s.ret.w>0&&s.ret.h>0);
+    const itens=plano.itens||[], por=new Map();
+    for(const i of itens){if(!i.sala)continue;if(!por.has(i.sala))por.set(i.sala,[]);por.get(i.sala).push(i);}
+    const estrutura=i=>/^(piso|parede|divisoria|janela|telhado|escada|pilar|guarda|corpo|porta)/i.test(i.grupo||'');
+    const proporcao=[], ocupacao=[], variedade=[], paleta=[];
+    for(const sala of salas){
+      const r=sala.ret, area=r.w*r.h, razao=Math.max(r.w,r.h)/Math.min(r.w,r.h);
+      proporcao.push(clamp(100-Math.max(0,razao-2)*18));
+      const decor=(por.get(sala.id)||[]).filter(i=>!estrutura(i));
+      const cel=new Set(), cores=new Map(), modelos=new Set();
+      for(const i of decor){
+        modelos.add(i.c);
+        const m=G.mobi(i.c)||{};
+        if(typeof m.cor==='string'&&/^[0-9a-f]{6}$/i.test(m.cor)){
+          const rgb=[0,2,4].map(p=>parseInt(m.cor.slice(p,p+2),16));
+          if(Math.max(...rgb)-Math.min(...rgb)>=35){
+            const k=rgb.map(v=>Math.floor(v/64)).join(',');
+            cores.set(k,(cores.get(k)||0)+1);
+          }
+        }
+        if(Math.abs((i.z||0)-(sala.nivel||0))<0.25)for(const [x,y] of G.celulas(i)){
+          if(x>=r.x&&y>=r.y&&x<r.x+r.w&&y<r.y+r.h)cel.add(G.chave(x,y));
+        }
+      }
+      const dens=cel.size/area;
+      ocupacao.push(clamp(100-Math.max(0,0.12-dens)*200-Math.max(0,dens-0.58)*180));
+      if(decor.length>=5)variedade.push(clamp(70+30*Math.min(1,modelos.size/Math.min(8,decor.length))));
+      if(cores.size){const total=[...cores.values()].reduce((a,b)=>a+b,0),top=[...cores.values()].sort((a,b)=>b-a).slice(0,3).reduce((a,b)=>a+b,0);paleta.push(65+35*top/total);}
+    }
+    const metricas={proporcao:Math.round(media(proporcao)),ocupacao:Math.round(media(ocupacao)),variedade:Math.round(media(variedade)),paleta:Math.round(media(paleta))};
+    const nota=Math.round(metricas.proporcao*.25+metricas.ocupacao*.35+metricas.variedade*.2+metricas.paleta*.2);
+    return {nota,...metricas,metodo:'heuristica-v1'};
+  };
+
   function montar(spec, semente, op) {
     const rng = G.sorteio(semente), avisos = resolverExtras(spec, op.catalogo, rng);
     const plano = G.planta(spec, rng); plano.avisos = avisos.concat(plano.avisos || []);
@@ -57,13 +94,17 @@
         spec.tamanho = base.tamanho === 'g' && i < normais+3 ? 'm' : 'p';
       }
       try {
-        const r = montar(spec, semente, op), nota = r.relatorio ? r.relatorio.nota : 50;
+        const r = montar(spec, semente, op), tecnica = r.relatorio ? r.relatorio.nota : 50;
+        const estetica=G.avaliarEstetica(r.plano,spec);
+        if(r.relatorio)r.relatorio.estetica=estetica;
+        const valido=r.relatorio ? r.relatorio.ok===true : true;
+        const nota=tecnica*.85+estetica.nota*.15;
         const total = r.plano.itens.length, cabe = total > 0 && total <= limite;
         // Entre opções válidas, preserva a qualidade; entre excedentes, procura a menor.
         const melhorOpcao = !melhor || (cabe !== melhor.cabe ? cabe :
-          cabe ? nota > melhor.nota : total < melhor.total || (total === melhor.total && nota > melhor.nota));
-        if (melhorOpcao) melhor = { nota, total, cabe, semente, spec, plano: r.plano, relatorio: r.relatorio };
-        if (cabe && nota >= 92) break;
+          cabe ? (valido!==melhor.valido ? valido : nota > melhor.nota) : total < melhor.total || (total === melhor.total && nota > melhor.nota));
+        if (melhorOpcao) melhor = { nota, valido, total, cabe, semente, spec, plano: r.plano, relatorio: r.relatorio };
+        if (cabe && valido && tecnica >= 92 && estetica.nota >= 90 && i >= Math.min(1,normais-1)) break;
       } catch (e) { erro = e; }
     }
     if (!melhor) throw erro || new Error('Não consegui montar esse pedido.');
