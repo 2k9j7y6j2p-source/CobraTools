@@ -24185,6 +24185,7 @@
     host.style.cssText='position:fixed;inset:12px;z-index:2147483647;display:block;pointer-events:auto;';
     const root=host.attachShadow({mode:'open'});
     root.innerHTML=COBRA_GQ_HTML;
+    for(const ev of ['keydown','keyup','keypress'])root.addEventListener(ev,e=>e.stopPropagation());
     const style=document.createElement('style');
     style.textContent=':host([hidden]){display:none!important}:host{font:15px system-ui;color:#e8f6e5} .gq-shell{height:100%;overflow:auto;background:#070d08;border:1px solid #3b6a45;border-radius:16px;box-shadow:0 12px 60px #000b;overscroll-behavior:contain}.gq-closebar{position:sticky;top:0;z-index:8;display:flex;justify-content:space-between;align-items:center;padding:8px 16px;background:#102315;color:#e8f6e5}.gq-closebar button{font:inherit;color:#e8f6e5;background:#1a3b24;border:1px solid #4f9954;border-radius:8px;padding:6px 12px;cursor:pointer}.gq .topo{top:48px}';
     root.prepend(style);

@@ -17,5 +17,8 @@ jobs:
       - uses: actions/checkout@v5
       - run: npm run build
       - run: node gerador/testes/integracao.test.js
+        if: always()
       - run: node gerador/testes/tudo.test.js 7 300
+        if: always()
       - run: node gerador/testes/arquitetura.test.js
+        if: always()
