@@ -58,6 +58,33 @@
     return {nota,...metricas,metodo:'heuristica-v1'};
   };
 
+  // Avaliação espacial: métricas separadas da segurança técnica.
+  G.avaliarEspaco = function(plano,spec,relatorio){
+    const clamp=n=>Math.max(0,Math.min(100,Math.round(n)));
+    const salas=(plano.salas||[]).filter(s=>!s.externo&&s.ret&&s.ret.w>0&&s.ret.h>0);
+    if(plano.fechada||!salas.length)return {nota:75,aplicavel:false};
+    const por=new Map(salas.map(s=>[s.id,s])), grafo=new Map(salas.map(s=>[s.id,[]]));
+    for(const c of plano.conexoes||[])if(por.has(c.a)&&por.has(c.b)){grafo.get(c.a).push(c.b);grafo.get(c.b).push(c.a);}
+    let isoladas=0, alcançadas=0;
+    for(const nivel of new Set(salas.map(s=>s.andar))){
+      const grupo=salas.filter(s=>s.andar===nivel), vistos=new Set();let maior=0;
+      for(const s of grupo){if(vistos.has(s.id))continue;const fila=[s.id];vistos.add(s.id);
+        for(let i=0;i<fila.length;i++)for(const id of grafo.get(fila[i]))if(!vistos.has(id)&&por.get(id).andar===nivel){vistos.add(id);fila.push(id);}
+        maior=Math.max(maior,fila.length);
+      }
+      alcançadas+=maior;
+      isoladas+=grupo.filter(s=>grupo.length>1&&!grafo.get(s.id).length).length;
+    }
+    const proporcao=clamp(salas.reduce((n,s)=>n+Math.min(100,100*Math.min(s.ret.w,s.ret.h)/Math.max(s.ret.w,s.ret.h)*1.8),0)/salas.length);
+    const circulacao=clamp(100*alcançadas/salas.length-10*(relatorio?.depois?.salaSemCaminho||0));
+    const vertical=clamp(100*Math.min(1,(plano.escadas||0)/Math.max(1,(spec.andares||1)-1)));
+    const pedidos=spec.relacoesInteriores||[], integracoes=plano.integracoes||[];
+    const integracao=pedidos.length?clamp(100*pedidos.filter(p=>integracoes.some(c=>c.includes(p.a)&&c.includes(p.b))).length/pedidos.length):100;
+    const cobertura=clamp(100* Math.min(1,salas.length/Math.max(1,(spec.comodos||[]).reduce((n,c)=>n+(c.qtd||1),0))));
+    const v=(spec.andares||1)<=1?100:vertical;
+    return {aplicavel:true,nota:clamp(proporcao*.2+circulacao*.35+v*.2+integracao*.15+cobertura*.1),proporcao,circulacao,vertical:v,integracao,cobertura,isoladas};
+  };
+
   function montar(spec, semente, op) {
     const rng = G.sorteio(semente), avisos = resolverExtras(spec, op.catalogo, rng);
     const plano = G.planta(spec, rng); plano.avisos = avisos.concat(plano.avisos || []);
@@ -98,13 +125,15 @@
         const estetica=G.avaliarEstetica(r.plano,spec);
         if(r.relatorio){r.relatorio.estetica=estetica;r.relatorio.detalhamento={perfil:spec.perfil||'equilibrado',total:r.plano.itens.length,limite,aproveitamento:Math.round(r.plano.itens.length/limite*100)};}
         const valido=r.relatorio ? r.relatorio.ok===true : true;
-        const nota=tecnica*.85+estetica.nota*.15;
+        const espaco=G.avaliarEspaco(r.plano,spec,r.relatorio);
+        if(r.relatorio)r.relatorio.espaco=espaco;
+        const nota=espaco.aplicavel?tecnica*.75+estetica.nota*.1+espaco.nota*.15:tecnica*.85+estetica.nota*.15;
         const total = r.plano.itens.length, cabe = total > 0 && total <= limite;
         // Entre opções válidas, preserva a qualidade; entre excedentes, procura a menor.
         const melhorOpcao = !melhor || (cabe !== melhor.cabe ? cabe :
           cabe ? (valido!==melhor.valido ? valido : nota > melhor.nota) : total < melhor.total || (total === melhor.total && nota > melhor.nota));
         if (melhorOpcao) melhor = { nota, valido, total, cabe, semente, spec, plano: r.plano, relatorio: r.relatorio };
-        if (cabe && valido && tecnica >= 92 && estetica.nota >= 90 && i >= Math.min(1,normais-1)) break;
+        if (cabe && valido && tecnica >= 92 && estetica.nota >= 90 && (!espaco.aplicavel || espaco.nota>=90) && i >= Math.min(1,normais-1)) break;
       } catch (e) { erro = e; }
     }
     if (!melhor) throw erro || new Error('Não consegui montar esse pedido.');

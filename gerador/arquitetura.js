@@ -253,12 +253,13 @@
     const integrada=l=>(spec.relacoesInteriores||[]).some(r=>r.tipo==='integrada'&&((r.a===l.a.tipo&&r.b===l.b.tipo)||(r.b===l.a.tipo&&r.a===l.b.tipo)));
     const ligOrdenadas=rng.baralha(lig);
     if((spec.relacoesInteriores||[]).length)ligOrdenadas.sort((a,b)=>Number(integrada(b))-Number(integrada(a)));
-    const integracoes=[];
+    const integracoes=[], conexoes=[];
     for (const l of ligOrdenadas) {
       const ra = raiz(l.a.id), rb = raiz(l.b.id); if (ra === rb && !rng.sim(0.25)) continue; pai[ra] = rb;
       const v = integrada(l) ? Math.min(5,l.c.length) : l.c.length >= 4 ? 2 : 1, emX = l.c[0][1] === l.c[l.c.length - 1][1] && l.c.length > 1 ? true : l.b.bruto.y === l.c[0][1];
       // porta perto da frente quando é parede lateral: assim o fundo fica livre para os móveis
       let i = emX ? Math.floor((l.c.length - v) / 2) + (l.c.length > 6 ? rng.int(-1, 1) : 0) : l.c.length - v; i = Math.max(0, i);
+      conexoes.push({a:l.a.id,b:l.b.id,largura:v});
       if(integrada(l)&&v>=3)integracoes.push([l.a.tipo,l.b.tipo]);
       i=Math.min(i,l.c.length-v);
       for (let k = 0; k < v; k++) { const [x, y] = l.c[i + k]; abertas[K(x, y)] = l.b; delete ocupado[K(x, y)]; reservado[K(x, y)] = true; const q = emX ? [[x, y - 1, l.a], [x, y + 1, l.b]] : [[x - 1, y, l.a], [x + 1, y, l.b]]; for (const [px, py, sl] of q) { reservado[K(px, py)] = true; sl.passagens.push([px, py]); } }
@@ -526,7 +527,7 @@
       ordenar(escadas.map((e) => [e.x, e.y, e.dx, e.dy, e.b.nivel,...(e.trajeto?[e.tipo,...e.trajeto.map(p=>[p.x,p.y,p.altura].join(':'))]:[])])),
       F.torres.slice().sort().join(','), F.alas ? F.alas.x + ',' + F.alas.w : ''
     ].join('|');
-    return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, temas, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, desenhoEscadas, terracos, avisos: (fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : []).concat(avisosVerticais), pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
+    return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, temas, conexoes, integracoes, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, desenhoEscadas, terracos, avisos: (fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : []).concat(avisosVerticais), pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = G;
 })(globalThis.GQ = globalThis.GQ || {});
