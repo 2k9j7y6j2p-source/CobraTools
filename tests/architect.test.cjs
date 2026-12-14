@@ -110,3 +110,37 @@ for(const [i,[title]] of fusion.designsVini.entries()){
 }
 collectionDB.delete(5001);assert.ok(fusion.loadVini(collectionDB).unavailable.size>0);
 console.log('Coleção Vini OK',lengths.length,Math.min(...lengths),Math.max(...lengths));
+assert.equal(fusion.samples.length,424);
+assert.equal(fusion.samples.reduce((sum,r)=>sum+r[6],0),24186);
+assert.equal(new Set(fusion.samples.map(r=>r[1]||r[2])).size,424);
+const floor424=new Map(fusion.samples.map(([name,code,id],i)=>[id||130000+i,{name,classname:code||'circulo14',xdim:i%9===1?3:1,ydim:i%7?1:2}]));
+const materials=fusion.matchSamples(floor424);
+assert.equal(materials.matches.size,424);
+const display=fusion.materialRoom(materials);
+const empty=fusion.snapshot({projects:[],materials:[]});
+const testPlan=layout=>fusion.convertSamplePlan(empty,layout).result;
+const show=testPlan(display);
+assert.equal(show.stock.length,424);
+assert.equal(show.items.length,424);
+assert.ok(show.items.every(o=>o.dy+(o.rot===2?o.w:o.d)<64));
+const subset=new Map(floor424);subset.delete([...subset.keys()][0]);
+assert.equal(fusion.matchSamples(subset).missing.length,1);
+const [firstId,first]=floor424.entries().next().value;
+const remap=new Map(subset);remap.set(190000,first);
+assert.equal(fusion.matchSamples(remap).matches.get(0).spriteId,190000);
+const variants=[];
+for(const desc of ['café','praia','castelo','palácio','festa','ruínas','halloween','galeria de luxo','coroa','vulcão']){
+ for(const v of [0,1,2,3]){
+  const layout=fusion.createFromSamples(materials,desc,v,36),out=testPlan(layout);
+  assert.ok(out.items.length>10&&out.stock.length>1);
+  assert.ok(out.items.every(o=>floor424.get(o.spriteId).classname===o.classname&&o.dx!==18&&o.dy<35));
+  variants.push(JSON.stringify(out.native));
+ }
+}
+assert.equal(new Set(variants).size,40);
+console.log('Mostruário, medidas variáveis, 10 temas e 40 plantas OK');
+const mats=fusion.matchSamples(new Map(fusion.samples.map(([name,code,id],i)=>[id||130000+i,{name,classname:code||'circulo14',xdim:1,ydim:1,canstandon:/^Piso/.test(name)}])));
+const cafe=testPlan(fusion.createFromSamples(mats,'Café 36x36',0,36));
+assert.ok(cafe.items.some(o=>o.name==='Xícaras Pavin Café'&&o.rz===1));
+assert.ok(cafe.items.filter(o=>o.dx===18).every(o=>/^Piso/.test(o.name)));
+assert.ok(cafe.items.every(o=>o.dy<35));
