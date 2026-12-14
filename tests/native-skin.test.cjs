@@ -32,7 +32,7 @@ test('barra de amigos e menus expandidos mantêm o CSS original do jogo',()=>{
   for(const name of ['.friend-bar','.friend-bar-item','#toolbar-friend-bar-container','.friend-search-container']){
     assert.ok(api.scoped.includes(name));
   }
-  assert.ok(src.includes('[data-cobra-verde="vip"]::after'));
+  assert.ok(!src.includes('data-cobra-verde="vip"'));assert.ok(src.includes('[data-cobra-verde="basico"]'));
 });
 
 test('menu de amigos, busca, convites e remoção usam aparência nativa',()=>{
@@ -43,4 +43,21 @@ test('menu de amigos, busca, convites e remoção usam aparência nativa',()=>{
   }
   t.card.friend=false;t.api.sync();assert.ok(!t.cardAttrs.has('data-cobra-console-native'));
   assert.ok(src.includes("if(el.closest(COBRA_FRIENDS_NATIVE))delete el.dataset.cobraVerde"));
+});
+
+test('painel de mobis (:furni) fica com as cores do jogo e nick em fundo claro usa verde escuro',()=>{
+  const {api}=setup();
+  assert.ok(src.includes('.nitro-chooser-widget'));
+  const a=src.indexOf('  const COBRA_PANEL_NATIVE ='),b=src.indexOf('  function cobraConsoleNative()',a);
+  assert.ok(a>0&&b>a);
+  const estilo=(color,backgroundColor)=>({color,backgroundColor,backgroundImage:'none'});
+  const no=(st,pai,texto)=>({st,parentElement:pai,dataset:{},childNodes:texto?[{nodeType:3,textContent:texto}]:[]});
+  const painel=(texto,fundo)=>{const card=no(estilo('rgb(0,0,0)',fundo),null),l=Array.from({length:10},(_,i)=>no(estilo(texto,'rgba(0, 0, 0, 0)'),card,'Mobi '+i));card.getElementsByTagName=()=>l;card.querySelectorAll=()=>l;return {card,l};};
+  const f=new Function('getComputedStyle','document',src.slice(a,b)+'\nreturn {ilegivel:cobraPainelIlegivel,fundo:cobraFundoClaro};')(e=>e.st,{documentElement:{getAttribute:()=>'on'}});
+  assert.equal(f.ilegivel(painel('rgb(20,20,20)','rgb(27,51,39)').card),true);
+  assert.equal(f.ilegivel(painel('rgb(244,252,242)','rgb(27,51,39)').card),false);
+  assert.equal(f.ilegivel(painel('rgb(0,0,0)','rgb(240,240,240)').card),false);
+  const claro=painel('rgb(0,0,0)','rgb(240,240,240)').l[0];f.fundo(claro,'basico');assert.equal(claro.dataset.cobraFundo,'claro');
+  const escuro=painel('rgb(0,0,0)','rgb(20,30,20)').l[0];f.fundo(escuro,'basico');assert.equal(escuro.dataset.cobraFundo,undefined);
+  assert.ok(!api.css.includes('chooser'));
 });

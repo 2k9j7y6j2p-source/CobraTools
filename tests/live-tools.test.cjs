@@ -99,9 +99,9 @@ test('backup precisa ser salvo antes de solicitar recolhimento',()=>{
   assert.match(src,/if \(!cnCreativeBackup\(\)\) return;\s*if \(await cnCreativeSend\(':pickall'/);
 });
 test('boas-vindas dependem de identidade confirmada e conexão observada',()=>{
-  const banner=range('  // Cobra Live:','  // Trava da versão');
+  const banner=range('  // Cobra Live:','  // Sem níveis de acesso');
   assert.match(banner,/sessionIdentitySeen && S\.me && S\.me\.name/);
   assert.match(banner,/S\.ws\.readyState === 1/);
-  assert.match(banner,/if \(ready && !checking\)/);
+  assert.match(banner,/if \(ready\)/);
   assert.match(banner,/prefers-reduced-motion/);
 });

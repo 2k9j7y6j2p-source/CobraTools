@@ -37,7 +37,7 @@ console.log('Gerador integrado: escopo privado, catálogo, importação, posiç�
    attempts=1;
    const empresa=g.gerar('empresa',{spec:{tipo:'escritorioPredio',tema:'moderno',andares:1},semente:7,tentativas:1});
    assert.match(empresa.titulo,/^Empresa · /);
-   assert.throws(()=>ctx.validar({...q.copia,floor:Array(4001).fill(q.copia.floor[0])},floor,g),/4\.000/);
+   assert.throws(()=>ctx.validar({...q.copia,floor:Array(12001).fill(q.copia.floor[0])},floor,g),/12\.000/);
  } finally { Object.assign(g,saved); }
  console.log('Regressão: títulos e prioridade ao limite de mobis OK.');
 

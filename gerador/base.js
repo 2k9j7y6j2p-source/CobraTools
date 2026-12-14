@@ -13,7 +13,8 @@
     r.baralha = (l) => { l = l.slice(); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
     return r;
   };
-  G.mobi = (c) => (G.MOBIS || {})[c] || null;
+  G.EXTRAS = G.EXTRAS || new Map();         // mobis do catálogo do hotel que o kit não mediu (altura desconhecida)
+  G.mobi = (c) => (G.MOBIS && Object.prototype.hasOwnProperty.call(G.MOBIS, c) ? G.MOBIS[c] : null) || G.EXTRAS.get(c) || null;
   // pegada já girada: em rot 2 e 6 largura e fundo trocam
   G.pegada = (c, rot) => { const m = G.mobi(c) || { w: 1, d: 1 }; return rot % 4 === 2 ? [m.d, m.w] : [m.w, m.d]; };
   G.celulas = (it) => { const [a, b] = G.pegada(it.c, it.rot), o = []; for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) o.push([it.x + i, it.y + j]); return o; };

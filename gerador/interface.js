@@ -48,7 +48,7 @@
     const tudo = partes.concat(indice, [fim]), o = new Uint8Array(pos + tamIndice + 22); let p = 0; for (const b of tudo) { o.set(b, p); p += b.length; } return o;
   };
   G.nomeArquivo = (t) => (String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '') || 'quarto');
-  const LEIAME = 'GERADOR DE QUARTOS\r\n\r\nCada arquivo .json desta pasta é um quarto.\r\n\r\nComo montar no hotel:\r\n1. Entre no seu quarto no Habblet, com o CobraTools ligado.\r\n2. Abra o painel V.I.P do CobraTools e vá na aba Colar.\r\n3. Abra o arquivo .json do quarto.\r\n4. Clique em "Colar tudo".\r\n\r\nQuem constrói é o CobraTools. Ele mostra o que falta e pede a sua confirmação antes de comprar.\r\n\r\nQuartos nesta pasta:\r\n';
+  const LEIAME = 'GERADOR DE QUARTOS\r\n\r\nCada arquivo .json desta pasta é um quarto.\r\n\r\nComo montar no hotel:\r\n1. Entre no seu quarto no Habblet, com o CobraTools ligado.\r\n2. Abra o painel Copiar quartos do CobraTools e vá na aba Colar.\r\n3. Abra o arquivo .json do quarto.\r\n4. Clique em "Colar tudo".\r\n\r\nQuem constrói é o CobraTools. Ele mostra o que falta e pede a sua confirmação antes de comprar.\r\n\r\nQuartos nesta pasta:\r\n';
   G.zipDosQuartos = function (lista, quando) {
     const n = String(lista.length).length, arq = lista.map((q, i) => ({ nome: String(i + 1).padStart(Math.max(2, n), '0') + '-' + G.nomeArquivo(q.titulo) + '.json', texto: JSON.stringify(q.copia) }));
     const guia = { nome: 'LEIA-ME.txt', texto: '﻿' + LEIAME + lista.map((q, i) => '- ' + arq[i].nome + ': ' + String(q.titulo).replace(/\s+/g, ' ') + ' (' + q.total + ' mobis)').join('\r\n') + '\r\n' };
@@ -369,11 +369,20 @@
 
     // ---------- meu texto
     const caixa = $('caixa'); let entendeT = null;
-    let biblioteca=gaveta.ler('referencias-v1',[]);
+    let biblioteca=gaveta.ler('referencias-v1',null);
+    if(!Array.isArray(biblioteca)){
+      biblioteca=[];
+      try{
+        const antigos=JSON.parse(localStorage.getItem('cobra-perfis-117'));
+        if(Array.isArray(antigos))biblioteca=antigos.filter(b=>b?.perfil?.pesos).slice(0,30)
+          .map(({perfil,nome},i)=>({...perfil,nome,chave:'anterior-'+i}));
+      }catch(_){}
+    }
     const ref=E('select',{'aria-label':'Referência arquitetônica',style:'width:100%'});
     const descricaoRef=E('p',{classe:'mini suave'});
     function exibirRef(){
       const r=biblioteca.find(b=>b.chave===ref.value);
+      if(r&&!r.materiais){descricaoRef.textContent=r.n+' mobis reconhecidos · perfil de afinidade';return;}
       descricaoRef.textContent=r?r.materiais.length+' materiais · '+r.pares.length+' combinações · '+r.empilhamentos+' sobreposições verticais · '+(r.usos.parede||0)+' painéis · '+(r.usos.telhado||0)+' peças de telhado · proporção '+r.proporcao.toFixed(2)+' · '+(r.escada||'escada não identificada'):'Use somente quartos próprios ou autorizados. Os padrões ficam neste navegador.';
     }
     function atualizarBiblioteca(id=''){
@@ -381,16 +390,24 @@
       ref.value=id;exibirRef();
     }
     ref.addEventListener('change',exibirRef);atualizarBiblioteca();
-    const arquivoRef=E('input',{type:'file',accept:'.json,application/json',hidden:true,aochange:async()=>{
-      const f=arquivoRef.files[0];arquivoRef.value='';if(!f)return;
-      try{
+    const arquivoRef=E('input',{type:'file',multiple:true,accept:'.json,application/json',hidden:true,aochange:async()=>{
+      const arquivos=[...arquivoRef.files], erros=[];arquivoRef.value='';
+      for(const f of arquivos)try{
         if(f.size>5000000)throw Error('Arquivo acima de 5 MB.');
-        const r=G.analisarReferencia(await f.text(),f.name);
+        const texto=await f.text();
+        let r;
+        try{r=G.analisarReferencia(texto,f.name);}
+        catch(e){
+          const c=JSON.parse(texto);
+          if(c?.format!=='copiador-de-quarto')throw e;
+          r={...G.perfilReferencia(c.floor),nome:f.name};
+        }
         r.chave=String(G.semente(JSON.stringify(r)));
         biblioteca=[r,...biblioteca.filter(b=>b.chave!==r.chave)].slice(0,40);
         atualizarBiblioteca(r.chave);
         if(!gaveta.por('referencias-v1',biblioteca))avisar('Biblioteca disponível apenas nesta sessão.');
-      }catch(e){avisar(e.message);}
+      }catch(e){erros.push(f.name+' · '+e.message);}
+      if(erros.length)avisar(erros.join(' / '));
     }});
     caixa.before(E('details',{},E('summary',{texto:'Biblioteca de referências'}),ref,descricaoRef,arquivoRef,
       bt('Aprender com JSON autorizado',()=>arquivoRef.click()),
@@ -655,7 +672,7 @@
     function noCobra(q, lugar,destino='paste') {
       const cobra = op.cobra ? op.cobra() : null, diz = (t, ...b) => lugar.replaceChildren(E('div', { classe: 'troca', role: 'status' }, E('span', { texto: t }), E('div', { classe: 'linha' }, b, bt('Fechar aviso', () => lugar.replaceChildren(), { classe: 'bt leve' }))));
       if (!cobra || !cobra.paste || typeof cobra.paste.setCopy !== 'function' || typeof cobra.paste.normalizeCopy !== 'function') return diz('Não achei o CobraTools nesta página. Ligue ele, recarregue o hotel e tente de novo. Se preferir, baixe o JSON.');
-      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q))),destino); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel V.I.P, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (e) { diz('Não foi possível carregar: ' + String(e && e.message || e)); } };
+      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q))),destino); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel Copiar quartos, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (e) { diz('Não foi possível carregar: ' + String(e && e.message || e)); } };
       let tem = null; try { tem = cobra.state && cobra.state.copy; } catch (_) { tem = null; }
       if (!tem) return poe();
       const n = ((tem.floor && tem.floor.length) || 0) + ((tem.wall && tem.wall.length) || 0);

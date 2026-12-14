@@ -1,3 +1,5 @@
+> **Desde a 3.2.119 não existe mais VIP.** Todas as contas usam todas as funções e o script não lê mais `vip-users.json`. O arquivo e a ação do GitHub continuam aqui só para quem ainda usa uma versão antiga. O texto abaixo é histórico.
+
 # Gerenciamento VIP do CobraTools
 
 O arquivo `vip-users.json` controla **novas concessões** de VIP sem republicar o userscript. Para conceder ou retirar VIP, abra **Actions → Gerenciar VIP CobraTools → Run workflow**.
