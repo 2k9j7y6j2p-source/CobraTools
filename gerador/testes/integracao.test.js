@@ -83,3 +83,25 @@ console.log('Professional: pedidos por andar, orçamento textual e bloqueio no m
  const sementes=new Set(Array.from({length:12},()=>g.sementeNova(pedidoCriativo)));
  assert(sementes.size>=11,'Cada solicitação deve ter uma nova semente');
  console.log('Fase 2: variedade geométrica, reprodução e respeito ao formato solicitado OK.');
+
+ // Fase 2.1: paisagismo determinístico, setores sem sobreposição e preferência por pátios.
+ const perfis = new Set();
+ for(const arq of ['L','U','patio','pavilhoes','T','retangulo']) for(let seed=1;seed<=12;seed++){
+   const sp={tema:'moderno',tipo:'casa',tamanho:'m',andares:1,comodos:[{tipo:'sala'},{tipo:'cozinha'},{tipo:'quarto'}],exterior:{jardim:true,piscina:true},cores:{},telhado:'plano',modo:'aberta',arquetipo:arq};
+   const p=g.planta(sp,g.sorteio(seed)), q=g.planta(sp,g.sorteio(seed)), ext=p.salas.filter(z=>z.externo);
+   assert.equal(p.assinatura,q.assinatura);
+   assert(ext.some(z=>z.tipo==='piscina')&&ext.some(z=>z.tipo==='jardim'),arq+' '+seed);
+   const visitadas=new Set();
+   for(const z of ext){
+     if(z.paisagem) perfis.add(z.paisagem);
+     for(let y=z.ret.y;y<z.ret.y+z.ret.h;y++)for(let x=z.ret.x;x<z.ret.x+z.ret.w;x++){
+       const k=x+','+y;
+       assert(x>=0&&y>=0&&x<p.W&&y<p.H);
+       assert(!visitadas.has(k),'setores externos sobrepostos: '+k); visitadas.add(k);
+     }
+   }
+   if(['U','patio'].includes(arq)&&ext.some(z=>z.local==='patio'&&Math.min(z.ret.w,z.ret.h)>=5))
+     assert(ext.some(z=>z.tipo==='piscina'&&z.local==='patio'));
+ }
+ assert.equal(perfis.size,4);
+ console.log('Fase 2.1: 72 plantas, 4 perfis paisagísticos e setores determinísticos OK.');

@@ -634,6 +634,14 @@
     churrasco: R('churrasco mesaChurrasco', 'planta/30 arvoreSolta/30 guardaSolSo/40 mesaChurrasco/50 mesaFora/40 canteiro/30 entulho*1 flor/24 cercaViva*1>40', [0.32, 0.42]),
     entrada: R('ladeia', 'bancoPoste/40 canteiro/20 arvoreSolta/30 cercaViva*1>30 canteiro/14 flor/16', [0.25, 0.35]),
   };
+  // A composição muda com a posição do jardim, mantendo o verificador de circulação existente.
+  const JARDINS = {
+    patio: R('fonteGrande canteiro beiraCaminho bancoPoste', 'canteiro/35 bancoPoste/55 mesaFora*1>60 arvoreSolta/65 cercaViva*1 estatua*1>80', [0.26,0.32]),
+    conexao: R('beiraCaminho bancoPoste bosque fonteGrande', 'canteiro/35 arvoreSolta/55 bancoPoste/70 flor/25', [0.20,0.27]),
+    linear: R('bosque beiraCaminho bancoPoste fonteGrande', 'cercaViva*1 canteiro/30 arvoreSolta/45 bancoPoste/65 flor/25', [0.24,0.30]),
+    frontal: R('fonteGrande beiraCaminho canteiro bancoPoste', 'canteiro/30 cercaViva*1 bancoPoste/60 mesaFora*1>90 arvoreSolta/55', [0.25,0.32]),
+  };
+  const receita = S => S.sala.tipo==='jardim' && JARDINS[S.sala.paisagem] || RECEITAS[S.sala.tipo];
   GR.fonteGrande = (S) => (S.area >= 60 || (S.spec.exterior || {}).fonte ? GR.fonte(S) : null);
   GR.estandartes = function (S) { const c = S.peca('estandarte', { maxW: 2, maxD: 2 }); if (!c) return null; const C = S.novo('estandartes'), [w] = pegada4(c); C.poe('estandarte', c, 0, 0, 4); return S.tenta(C, { onde: 'N O', pref: { longe: 0.5, contato: 0.8 } }); };
   GR.barrilDespensa = (S) => GR.entulho(S); GR.caixas = solto('caixaSom', ['caixaSom']); GR.poste = solto('poste', ['poste']);
@@ -704,11 +712,11 @@
     }
     for (const e of spec.extras || []) if (e && !(e.c && G.mobi(e.c))) plano.avisos.push(`não achei no catálogo: ${e.texto}`);
     const faz = (S, g) => { if (S.cheio || !GR[g]) return null; try { return GR[g](S); } catch (er) { if (G.DEPURA) throw er; return null; } };
-    for (const S of cantos) { const rc = RECEITAS[S.sala.tipo]; faz(S, rc.p[0]); }
+    for (const S of cantos) { const rc = receita(S); faz(S, rc.p[0]); }
     for (const e of pedidos) { const ja = plano.itens.filter((i) => i.c === e.c && i.conj).length, falta = (e.qtd || 1) - ja, n = falta > 0 ? poeExtra(cantos, { ...e, qtd: falta }, plano) : 0; if (n < falta) plano.avisos.push(`não coube: ${falta - n}x ${e.texto || G.mobi(e.c).n}`); }
-    for (const S of cantos) for (const g of RECEITAS[S.sala.tipo].p.slice(1)) faz(S, g);
+    for (const S of cantos) for (const g of receita(S).p.slice(1)) faz(S, g);
     // complementares em rodadas: uma peça por sala de cada vez, até encher na medida
-    let vivos = cantos.map((S) => { const rc = RECEITAS[S.sala.tipo], cs = rc.c.filter((q) => S.area >= q.min).map((q, i) => ({ ...q, k: i + rng() * 2.2, resta: (q.max || 0) || (q.por ? Math.max(1, Math.round(S.area / q.por)) : 1) })).sort((a, b) => a.k - b.k); return { S, cs, alvo: rc.alvo[0] + rng() * (rc.alvo[1] - rc.alvo[0]) }; });
+    let vivos = cantos.map((S) => { const rc = receita(S), cs = rc.c.filter((q) => S.area >= q.min).map((q, i) => ({ ...q, k: i + rng() * 2.2, resta: (q.max || 0) || (q.por ? Math.max(1, Math.round(S.area / q.por)) : 1) })).sort((a, b) => a.k - b.k); return { S, cs, alvo: rc.alvo[0] + rng() * (rc.alvo[1] - rc.alvo[0]) }; });
     while (vivos.length) {
       vivos = vivos.filter((v) => {
         const { S, cs, alvo } = v, t = S.cobre(); if (S.cheio || t.tudo >= alvo || t.movel >= alvo || !cs.length) return false;

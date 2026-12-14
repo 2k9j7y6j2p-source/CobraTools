@@ -348,10 +348,47 @@
     for (const p of F.patios) areas.push({ x: X0 + p.x, y: Y0 + p.y, w: p.w, h: p.h, patio: true });
     if (frente > 4) { areas.push({ x: 0, y: yCasa, w: entrada, h: frente }, { x: entrada + 2, y: yCasa, w: W - entrada - 2, h: frente }); }
     if (dir >= 2) areas.push({ x: F.W, y: 0, w: dir, h: yCasa });
-    // corta as áreas no caminho e reparte os tipos: os maiores pedidos nos maiores espaços
-    const pec = []; for (const a of areas) { if (a.w >= 5 && a.x < entrada && a.x + a.w > entrada + 2 && cam.some(([x, y]) => x === entrada && y >= a.y && y < a.y + a.h)) { pec.push({ ...a, w: entrada - a.x }, { ...a, x: entrada + 2, w: a.x + a.w - entrada - 2 }); } else pec.push(a); }
-    const gr = pec.filter((a) => a.w >= 2 && a.h >= 2).sort((a, b) => b.w * b.h - a.w * a.h); const fila = tiposExt.slice();
-    for (const a of gr) { if (fila.length > gr.length - gr.indexOf(a) && a.w >= 12) { const m = a.w >> 1; zona(a.x, a.y, m, a.h, fila.shift()); zona(a.x + m, a.y, a.w - m, a.h, fila.shift() || 'jardim'); } else zona(a.x, a.y, a.w, a.h, fila.shift() || 'jardim'); }
+    // Paisagismo procedural: conserva a origem de cada área e escolhe seu uso pela relação com a casa.
+    const pec = [];
+    for (const a of areas) {
+      const local = a.patio ? 'patio' : a.y >= yCasa ? 'frente' : a.x >= F.W ? 'lateral' : 'reentrancia';
+      const q = { ...a, local };
+      if (a.w >= 5 && a.x < entrada && a.x + a.w > entrada + 2 && cam.some(([x, y]) => x === entrada && y >= a.y && y < a.y + a.h)) {
+        pec.push({ ...q, w: entrada - a.x }, { ...q, x: entrada + 2, w: a.x + a.w - entrada - 2 });
+      } else pec.push(q);
+    }
+    const gr = pec.filter(a => a.w >= 2 && a.h >= 2);
+    // Se faltam setores, divide o espaço disponível no eixo longo.
+    while (gr.length < tiposExt.length) {
+      const candidatos = gr.filter(a => Math.max(a.w, a.h) >= 8 && Math.min(a.w, a.h) >= 4).sort((a,b) => b.w*b.h-a.w*a.h);
+      if (!candidatos.length) break;
+      const a = candidatos[0], emX = a.w >= a.h, lado = emX ? a.w : a.h;
+      const m = Math.max(4, Math.min(lado - 4, Math.round(lado * (0.42 + rng() * 0.16))));
+      const b = emX ? { ...a, x:a.x+m, w:a.w-m } : { ...a, y:a.y+m, h:a.h-m };
+      gr.splice(gr.indexOf(a), 1, emX ? { ...a,w:m } : { ...a,h:m }, b);
+    }
+    const pontos = (a,tipo) => {
+      const menor=Math.min(a.w,a.h), area=a.w*a.h, patio=a.local==='patio'||a.local==='reentrancia';
+      if(tipo==='piscina') return area + 12*menor + (patio && menor>=5 && arq!=='pavilhoes' ? 350 : 0) - (menor<4 ? 400 : 0);
+      if(tipo==='jardim') return area + 8*menor + (patio ? 300 : 0) + (arq==='pavilhoes'&&patio ? 200 : 0);
+      if(tipo==='garagem') return area + 10*menor + (a.local==='frente'||a.local==='lateral'?200:-200);
+      if(tipo==='praia') return area + 8*menor + (a.local==='frente'?180:0);
+      return area + 10*menor + (a.local==='frente'||a.local==='lateral'?120:0);
+    };
+    const pendentes = gr.map(a=>({...a, desempate:rng()*8}));
+    const alocar=(a,tipo)=>{
+      const n=zonas.length;
+      zona(a.x,a.y,a.w,a.h,tipo);
+      if(zonas.length===n) return;
+      const z=zonas[n]; z.local=a.local;
+      if(tipo==='jardim') z.paisagem = a.local==='patio' && arq==='pavilhoes' ? 'conexao' : a.local==='patio'||a.local==='reentrancia' ? 'patio' : a.local==='lateral' ? 'linear' : 'frontal';
+    };
+    for(const tipo of tiposExt){
+      if(!pendentes.length) break;
+      pendentes.sort((a,b)=>pontos(b,tipo)+b.desempate-pontos(a,tipo)-a.desempate);
+      alocar(pendentes.shift(),tipo);
+    }
+    for(const a of pendentes) alocar(a,'jardim');
     if (frente <= 4) zona(0, yCasa, W, frente, 'entrada');
 
     // pisos: peças 2x2 com a última sobreposta, 1x1 nas sobras
@@ -383,6 +420,7 @@
       ordenar(fechada ? F.vol.map((r) => [r.x, r.y, r.w, r.h, r.n]) : []),
       ordenar(salas.map((r) => [r.bruto.x, r.bruto.y, r.bruto.w, r.bruto.h, r.nivel])),
       ordenar(F.patios.map((r) => [r.x, r.y, r.w, r.h])),
+      ordenar(zonas.map((r) => [r.ret.x, r.ret.y, r.ret.w, r.ret.h, r.tipo])),
       ordenar(escadas.map((e) => [e.x, e.y, e.dx, e.dy, e.b.nivel])),
       F.torres.slice().sort().join(','), F.alas ? F.alas.x + ',' + F.alas.w : ''
     ].join('|');

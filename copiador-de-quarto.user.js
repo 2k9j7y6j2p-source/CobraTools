@@ -21782,10 +21782,47 @@
     for (const p of F.patios) areas.push({ x: X0 + p.x, y: Y0 + p.y, w: p.w, h: p.h, patio: true });
     if (frente > 4) { areas.push({ x: 0, y: yCasa, w: entrada, h: frente }, { x: entrada + 2, y: yCasa, w: W - entrada - 2, h: frente }); }
     if (dir >= 2) areas.push({ x: F.W, y: 0, w: dir, h: yCasa });
-    // corta as áreas no caminho e reparte os tipos: os maiores pedidos nos maiores espaços
-    const pec = []; for (const a of areas) { if (a.w >= 5 && a.x < entrada && a.x + a.w > entrada + 2 && cam.some(([x, y]) => x === entrada && y >= a.y && y < a.y + a.h)) { pec.push({ ...a, w: entrada - a.x }, { ...a, x: entrada + 2, w: a.x + a.w - entrada - 2 }); } else pec.push(a); }
-    const gr = pec.filter((a) => a.w >= 2 && a.h >= 2).sort((a, b) => b.w * b.h - a.w * a.h); const fila = tiposExt.slice();
-    for (const a of gr) { if (fila.length > gr.length - gr.indexOf(a) && a.w >= 12) { const m = a.w >> 1; zona(a.x, a.y, m, a.h, fila.shift()); zona(a.x + m, a.y, a.w - m, a.h, fila.shift() || 'jardim'); } else zona(a.x, a.y, a.w, a.h, fila.shift() || 'jardim'); }
+    // Paisagismo procedural: conserva a origem de cada área e escolhe seu uso pela relação com a casa.
+    const pec = [];
+    for (const a of areas) {
+      const local = a.patio ? 'patio' : a.y >= yCasa ? 'frente' : a.x >= F.W ? 'lateral' : 'reentrancia';
+      const q = { ...a, local };
+      if (a.w >= 5 && a.x < entrada && a.x + a.w > entrada + 2 && cam.some(([x, y]) => x === entrada && y >= a.y && y < a.y + a.h)) {
+        pec.push({ ...q, w: entrada - a.x }, { ...q, x: entrada + 2, w: a.x + a.w - entrada - 2 });
+      } else pec.push(q);
+    }
+    const gr = pec.filter(a => a.w >= 2 && a.h >= 2);
+    // Se faltam setores, divide o espaço disponível no eixo longo.
+    while (gr.length < tiposExt.length) {
+      const candidatos = gr.filter(a => Math.max(a.w, a.h) >= 8 && Math.min(a.w, a.h) >= 4).sort((a,b) => b.w*b.h-a.w*a.h);
+      if (!candidatos.length) break;
+      const a = candidatos[0], emX = a.w >= a.h, lado = emX ? a.w : a.h;
+      const m = Math.max(4, Math.min(lado - 4, Math.round(lado * (0.42 + rng() * 0.16))));
+      const b = emX ? { ...a, x:a.x+m, w:a.w-m } : { ...a, y:a.y+m, h:a.h-m };
+      gr.splice(gr.indexOf(a), 1, emX ? { ...a,w:m } : { ...a,h:m }, b);
+    }
+    const pontos = (a,tipo) => {
+      const menor=Math.min(a.w,a.h), area=a.w*a.h, patio=a.local==='patio'||a.local==='reentrancia';
+      if(tipo==='piscina') return area + 12*menor + (patio && menor>=5 && arq!=='pavilhoes' ? 350 : 0) - (menor<4 ? 400 : 0);
+      if(tipo==='jardim') return area + 8*menor + (patio ? 300 : 0) + (arq==='pavilhoes'&&patio ? 200 : 0);
+      if(tipo==='garagem') return area + 10*menor + (a.local==='frente'||a.local==='lateral'?200:-200);
+      if(tipo==='praia') return area + 8*menor + (a.local==='frente'?180:0);
+      return area + 10*menor + (a.local==='frente'||a.local==='lateral'?120:0);
+    };
+    const pendentes = gr.map(a=>({...a, desempate:rng()*8}));
+    const alocar=(a,tipo)=>{
+      const n=zonas.length;
+      zona(a.x,a.y,a.w,a.h,tipo);
+      if(zonas.length===n) return;
+      const z=zonas[n]; z.local=a.local;
+      if(tipo==='jardim') z.paisagem = a.local==='patio' && arq==='pavilhoes' ? 'conexao' : a.local==='patio'||a.local==='reentrancia' ? 'patio' : a.local==='lateral' ? 'linear' : 'frontal';
+    };
+    for(const tipo of tiposExt){
+      if(!pendentes.length) break;
+      pendentes.sort((a,b)=>pontos(b,tipo)+b.desempate-pontos(a,tipo)-a.desempate);
+      alocar(pendentes.shift(),tipo);
+    }
+    for(const a of pendentes) alocar(a,'jardim');
     if (frente <= 4) zona(0, yCasa, W, frente, 'entrada');
 
     // pisos: peças 2x2 com a última sobreposta, 1x1 nas sobras
@@ -21817,6 +21854,7 @@
       ordenar(fechada ? F.vol.map((r) => [r.x, r.y, r.w, r.h, r.n]) : []),
       ordenar(salas.map((r) => [r.bruto.x, r.bruto.y, r.bruto.w, r.bruto.h, r.nivel])),
       ordenar(F.patios.map((r) => [r.x, r.y, r.w, r.h])),
+      ordenar(zonas.map((r) => [r.ret.x, r.ret.y, r.ret.w, r.ret.h, r.tipo])),
       ordenar(escadas.map((e) => [e.x, e.y, e.dx, e.dy, e.b.nivel])),
       F.torres.slice().sort().join(','), F.alas ? F.alas.x + ',' + F.alas.w : ''
     ].join('|');
@@ -22462,6 +22500,14 @@
     churrasco: R('churrasco mesaChurrasco', 'planta/30 arvoreSolta/30 guardaSolSo/40 mesaChurrasco/50 mesaFora/40 canteiro/30 entulho*1 flor/24 cercaViva*1>40', [0.32, 0.42]),
     entrada: R('ladeia', 'bancoPoste/40 canteiro/20 arvoreSolta/30 cercaViva*1>30 canteiro/14 flor/16', [0.25, 0.35]),
   };
+  // A composição muda com a posição do jardim, mantendo o verificador de circulação existente.
+  const JARDINS = {
+    patio: R('fonteGrande canteiro beiraCaminho bancoPoste', 'canteiro/35 bancoPoste/55 mesaFora*1>60 arvoreSolta/65 cercaViva*1 estatua*1>80', [0.26,0.32]),
+    conexao: R('beiraCaminho bancoPoste bosque fonteGrande', 'canteiro/35 arvoreSolta/55 bancoPoste/70 flor/25', [0.20,0.27]),
+    linear: R('bosque beiraCaminho bancoPoste fonteGrande', 'cercaViva*1 canteiro/30 arvoreSolta/45 bancoPoste/65 flor/25', [0.24,0.30]),
+    frontal: R('fonteGrande beiraCaminho canteiro bancoPoste', 'canteiro/30 cercaViva*1 bancoPoste/60 mesaFora*1>90 arvoreSolta/55', [0.25,0.32]),
+  };
+  const receita = S => S.sala.tipo==='jardim' && JARDINS[S.sala.paisagem] || RECEITAS[S.sala.tipo];
   GR.fonteGrande = (S) => (S.area >= 60 || (S.spec.exterior || {}).fonte ? GR.fonte(S) : null);
   GR.estandartes = function (S) { const c = S.peca('estandarte', { maxW: 2, maxD: 2 }); if (!c) return null; const C = S.novo('estandartes'), [w] = pegada4(c); C.poe('estandarte', c, 0, 0, 4); return S.tenta(C, { onde: 'N O', pref: { longe: 0.5, contato: 0.8 } }); };
   GR.barrilDespensa = (S) => GR.entulho(S); GR.caixas = solto('caixaSom', ['caixaSom']); GR.poste = solto('poste', ['poste']);
@@ -22532,11 +22578,11 @@
     }
     for (const e of spec.extras || []) if (e && !(e.c && G.mobi(e.c))) plano.avisos.push(`não achei no catálogo: ${e.texto}`);
     const faz = (S, g) => { if (S.cheio || !GR[g]) return null; try { return GR[g](S); } catch (er) { if (G.DEPURA) throw er; return null; } };
-    for (const S of cantos) { const rc = RECEITAS[S.sala.tipo]; faz(S, rc.p[0]); }
+    for (const S of cantos) { const rc = receita(S); faz(S, rc.p[0]); }
     for (const e of pedidos) { const ja = plano.itens.filter((i) => i.c === e.c && i.conj).length, falta = (e.qtd || 1) - ja, n = falta > 0 ? poeExtra(cantos, { ...e, qtd: falta }, plano) : 0; if (n < falta) plano.avisos.push(`não coube: ${falta - n}x ${e.texto || G.mobi(e.c).n}`); }
-    for (const S of cantos) for (const g of RECEITAS[S.sala.tipo].p.slice(1)) faz(S, g);
+    for (const S of cantos) for (const g of receita(S).p.slice(1)) faz(S, g);
     // complementares em rodadas: uma peça por sala de cada vez, até encher na medida
-    let vivos = cantos.map((S) => { const rc = RECEITAS[S.sala.tipo], cs = rc.c.filter((q) => S.area >= q.min).map((q, i) => ({ ...q, k: i + rng() * 2.2, resta: (q.max || 0) || (q.por ? Math.max(1, Math.round(S.area / q.por)) : 1) })).sort((a, b) => a.k - b.k); return { S, cs, alvo: rc.alvo[0] + rng() * (rc.alvo[1] - rc.alvo[0]) }; });
+    let vivos = cantos.map((S) => { const rc = receita(S), cs = rc.c.filter((q) => S.area >= q.min).map((q, i) => ({ ...q, k: i + rng() * 2.2, resta: (q.max || 0) || (q.por ? Math.max(1, Math.round(S.area / q.por)) : 1) })).sort((a, b) => a.k - b.k); return { S, cs, alvo: rc.alvo[0] + rng() * (rc.alvo[1] - rc.alvo[0]) }; });
     while (vivos.length) {
       vivos = vivos.filter((v) => {
         const { S, cs, alvo } = v, t = S.cobre(); if (S.cheio || t.tudo >= alvo || t.movel >= alvo || !cs.length) return false;
