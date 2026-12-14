@@ -1863,11 +1863,6 @@
     ws.send = function (data) {
       
       // 👁 :up negativo: o colocar vira uma prévia só na sua tela, até confirmar
-      if(!ownSend&&AC.on&&AC.modo==='bang'&&AC.bb?.clickDispatch){
-        const bb=AC.bb,me=bbOwnUnit(),walk=walkOf(data),tap=walk||tapOf(data);
-        if(me&&tap&&tap.x===me.x&&tap.y===me.y)return undefined;
-        if(walk&&bb.clickDispatch==='avatar'&&bbKeepWalking(bb,me,Date.now()))return undefined;
-      }
       if (!ownSend && !npLivre && !S.bloqueado) { try { npSel(data); if (plwChao(data) || plPega(data, ws) || npPega(data, ws) || npClique(data) || npMexe(data, ws)) return undefined; } catch (e) { console.warn(TAG, e); } }
       if (S.rec) { try { recordOut(data); } catch (_) { /* ignorado */ } }
       if (!S.bloqueado) { try { aprOut(data); } catch (_) { /* ignorado */ } try { if (!ownSend) cncOut(data); } catch (_) { /* ignorado */ } try { if (!ownSend) cnaOut(data); } catch (_) { /* ignorado */ } }
@@ -10536,21 +10531,19 @@
             <div class="dim ac-radar">Radar de 15 quadrados · aprendizado de 3 minutos · previsão de 300 ms. Use apenas em quartos que permitem automação.</div>
             <label class="acop"><input type="radio" name="acModo" value="bang"> 🎯 Bang Bang</label>
             <div class="ac-bang cncard" hidden>
-              <div class="act">🎯 Bang Bang · teclas de disparo</div>
-              <div class="dim">Continua clicando no cursor. Dispara somente na direção em que seu avatar está mirando, com outro avatar alinhado dentro da distância de proximidade escolhida (1 a 3 quadrados). Use apenas em quartos que permitem automação.</div>
-              <div class="acrow"><label><input type="checkbox" name="bbKey" value="ctrl"> Ctrl</label><label><input type="checkbox" name="bbKey" value="alt"> Alt</label><label><input type="checkbox" name="bbKey" value="space"> Espaço</label><label><input type="checkbox" name="bbKey" value="shift"> Shift</label></div>
-              <div class="acrow">Repetir a cada <select data-o="bbRepeat"><option value="30">30 ms</option><option value="50">50 ms</option><option value="100">100 ms</option><option value="150">150 ms</option><option value="200">200 ms</option><option value="300">300 ms</option><option value="500">500 ms</option></select></div>
-              <div class="acrow">Duração da tecla <select data-o="bbHold"><option value="10">10 ms</option><option value="16">16 ms</option><option value="20">20 ms</option><option value="30">30 ms</option><option value="50">50 ms</option></select></div>
+              <div class="act">🎯 Bang Bang · tiro manual</div>
+              <div class="dim">Continua clicando no cursor. Você controla o tiro pelas teclas normais do jogo, mesmo fora do alinhamento. O CobraTools não simula nem bloqueia disparos. Use apenas em quartos que permitem automação.</div>
+              <div class="acrow">Intervalo dos cliques <select data-o="bbRepeat"><option value="30">30 ms</option><option value="50">50 ms</option><option value="100">100 ms</option><option value="150">150 ms</option><option value="200">200 ms</option><option value="300">300 ms</option><option value="500">500 ms</option></select></div>
               <div class="acrow"><label><input type="checkbox" data-o="bbRandom"> Jogadores aleatórios (todos os outros avatares)</label></div>
               <div class="acrow">Oponentes <input type="text" data-o="bbNames" placeholder="Nicks separados por vírgula"></div>
-              <div class="dim">Somente alvos próximos (1 a 3 quadrados), sem radar de 15. Disparo imediato ao adquirir uma nova mira; repetição configurável. Jogadores aleatórios inclui aliados. Desmarque para usar apenas os nicks escolhidos.</div>
+              <div class="dim">Somente alvos próximos (1 a 3 quadrados), sem radar de 15. Jogadores aleatórios inclui aliados. Desmarque para usar apenas os nicks escolhidos.</div>
               <div class="acrow"><label><input type="checkbox" data-o="bbAim"> Mirar e prever movimentos nas 8 direções</label></div>
               <div class="act">Clique de proximidade</div>
               <div class="acrow" hidden><input type="checkbox" data-o="bbNear" checked></div><div class="dim">Autoclick no chão e no adversário + sensor dos 8 blocos vizinhos.</div>
               <div class="acrow">Distância <select data-o="bbRange"><option value="1">1 quadrado</option><option value="2">2 quadrados</option><option value="3">3 quadrados</option></select></div>
               <div class="acrow" hidden><input data-o="bbCalNick" placeholder="Nick do jogador para calibrar"><button data-a="bbCal">Aprender clique</button></div>
               <div class="dim bbcalstatus" hidden>O clique tenta usar o renderizador. Se indisponível, calibre com dois jogadores diferentes.</div>
-              <div class="cncard"><div class="act">Diagnóstico ao vivo</div><div class="dim bbdiag" style="white-space:pre-line">Inicie o Bang Bang para verificar.</div><button data-a="bbTestCtrl" hidden>Testar Ctrl (uma vez)</button><div class="dim bbteststatus" hidden></div></div>
+              <div class="cncard"><div class="act">Diagnóstico ao vivo</div><div class="dim bbdiag" style="white-space:pre-line">Inicie o Bang Bang para verificar.</div></div>
             </div>
             <div class="actions acpts"><button data-a="autoMarcar">📍 marcar no jogo</button><button class="primary" data-a="autoPronto" hidden>✓ pronto</button><button data-a="autoLimpar">limpar pontos</button><span class="acptsinfo dim"></span></div>
           </div>
@@ -11793,7 +11786,6 @@
     if (a === 'colorStop') { if (AC.modo === 'colorindo') acPara('você mandou parar'); return; }
     if (a === 'autoFechar') { colorLearnStop('Janela fechada'); if (AC.modo === 'colorindo' && (AC.on || AC.pick)) acPara('janela fechada'); ui.acpanel.hidden = true; renderAc(); return; }
     if (a === 'bbCal') return;
-    if (a === 'bbTestCtrl') return;
     if (a === 'autoIniciar') { acLeCampos(); acIniciar(); return; }
     if (a === 'autoParar') { acPara('você mandou parar'); return; }
     if (a === 'autoMarcar') { acLeCampos(); acMarcar(); return; }
@@ -16649,10 +16641,10 @@
   const AC_TELA = (modo) => modo === 'mouse' || modo === 'ponto' || modo === 'seq' || modo === 'bang'; // cliques na tela (os outros vão como pacote)
   const acMin = (modo, duplo) => (AC_TELA(modo) ? (duplo ? 400 : 300) : 500);
   const AC_CFG_KEY = 'copiadorDeQuarto.autoclick.v1';
-  const AC_CFG = Object.assign({ modo: 'mouse', duplo: false, valor: 1, unidade: 's', vezes: 0, limite: 0, espera: 3, bbKeys: ['ctrl'], bbRepeat: 30, bbHold: 16, bbNames: '', bbNear: true, bbRange: 3, bbRandom: true, bbAim: true }, store.get(AC_CFG_KEY) || {});
-  if(!AC_CFG.bbTurboTest329){Object.assign(AC_CFG,{bbKeys:['ctrl'],bbRepeat:50,bbRandom:true,bbTurboTest329:true});store.set(AC_CFG_KEY,AC_CFG);}
+  const AC_CFG = Object.assign({ modo: 'mouse', duplo: false, valor: 1, unidade: 's', vezes: 0, limite: 0, espera: 3, bbRepeat: 30, bbNames: '', bbNear: true, bbRange: 3, bbRandom: true, bbAim: true }, store.get(AC_CFG_KEY) || {});
+  if(!AC_CFG.bbTurboTest329){Object.assign(AC_CFG,{bbRepeat:50,bbRandom:true,bbTurboTest329:true});store.set(AC_CFG_KEY,AC_CFG);}
   if(!AC_CFG.bbClose332){Object.assign(AC_CFG,{bbRange:3,bbAim:true,bbRandom:true,bbClose332:true});store.set(AC_CFG_KEY,AC_CFG);}
-  if(!AC_CFG.bbFast333){Object.assign(AC_CFG,{bbHold:16,bbRepeat:30,bbFast333:true});store.set(AC_CFG_KEY,AC_CFG);}
+  if(!AC_CFG.bbFast333){Object.assign(AC_CFG,{bbRepeat:30,bbFast333:true});store.set(AC_CFG_KEY,AC_CFG);}
   const acMsDoCfg = (c) => Math.round(Number(c.valor) * (c.unidade === 'ms' ? 1 : c.unidade === 'min' ? 60000 : 1000));
   const acMarcando = () => AC.pick === 'ponto' || AC.pick === 'marcar1' || AC.pick === 'marcarN';
   const acSeg = (ms) => (ms >= 60000 && ms % 60000 === 0 ? `${ms / 60000} min` : ms < 1000 ? `${ms} ms` : `${cnFmt(ms / 1000)} s`);
@@ -16723,7 +16715,6 @@
   function acConfigura(modo, ms, vezes, extra = {}) {
     if (!AC_MODOS[modo]) throw new Error('escolha onde clicar');
     if (!connected() || S.room.id == null || !S.liberado || S.bloqueado) throw new Error('entre num quarto primeiro');
-    if (modo === 'bang' && !(Array.isArray(AC_CFG.bbKeys)&&AC_CFG.bbKeys.some(k=>Object.hasOwn(BB_KEYS,k)))) throw new Error('selecione pelo menos uma tecla de disparo');
     if(modo==='bang'&&AC_CFG.bbRandom===false&&!String(AC_CFG.bbNames||'').split(',').some(n=>n.trim()))throw new Error('informe os nicks ou ative jogadores aleatórios');
     if (modo === 'seq' && !AC.pontos.length) throw new Error('marque os pontos da sequência primeiro (📍 marcar no jogo)');
     acPara(null);
@@ -16800,9 +16791,7 @@
     r.querySelector('[data-o="acVezes"]').value = c.vezes;
     r.querySelector('[data-o="acLimite"]').value = c.limite;
     r.querySelector('[data-o="acEspera"]').value = c.espera;
-    r.querySelectorAll('input[name="bbKey"]').forEach(i=>{i.checked=(Array.isArray(c.bbKeys)?c.bbKeys:['ctrl','alt']).includes(i.value);});
     r.querySelector('[data-o="bbRepeat"]').value = String([30,50,100,150,200,300,500].includes(+c.bbRepeat)?+c.bbRepeat:30);
-    r.querySelector('[data-o="bbHold"]').value=String([10,16,20,30,50].includes(+c.bbHold)?+c.bbHold:16);
     r.querySelector('[data-o="bbNames"]').value = String(c.bbNames||'');
     r.querySelector('[data-o="bbRandom"]').checked = c.bbRandom!==false;
     r.querySelector('[data-o="bbNear"]').checked = c.bbNear!==false;
@@ -16822,9 +16811,7 @@
       vezes: Math.round(num('[data-o="acVezes"]', 0, 0, 100000)),
       limite: num('[data-o="acLimite"]', 0, 0, 600),
       espera: num('[data-o="acEspera"]', 0, 0, 30),
-      bbKeys: Array.from(r.querySelectorAll('input[name="bbKey"]:checked'),i=>i.value),
       bbRepeat: +r.querySelector('[data-o="bbRepeat"]').value || 30,
-      bbHold: +r.querySelector('[data-o="bbHold"]').value || 16,
       bbNames: r.querySelector('[data-o="bbNames"]').value.trim(),
       bbRandom: r.querySelector('[data-o="bbRandom"]').checked,
       bbNear: r.querySelector('[data-o="bbNear"]').checked,
@@ -16868,9 +16855,7 @@
     r.querySelector('.ac-radar').hidden = !dv;
     r.querySelector('.ac-bang').hidden = modo !== 'bang';
     r.querySelector('.bbcalstatus').textContent = BB_CAL.status;
-    r.querySelector('.bbdiag').textContent = AC.bb ? `Avatares: ${AC.bb.seen||0} · alinhados: ${AC.bb.aligned||0}\nCorpo: ${AC.bb.direction??'—'} · mira: ${AC.bb.desiredDirection??'—'} · alvo: ${AC.bb.targetName||'—'}\nSeleção: ${AC.bb.selectionMode||'—'}\nDisparo: ${AC.bb.fireAllowed?'AUTORIZADO':'BLOQUEADO'}\nPrevisão: ${AC.bb.prediction||'—'} · giros: ${AC.bb.turns||0}\nCtrl: ${AC.bb.status} · cliques: ${AC.bb.nearStatus||'—'}` : 'Inicie o Bang Bang para verificar.';
-    r.querySelector('.bbteststatus').textContent = BB_INPUT.testStatus;
-    r.querySelector('[data-a="bbTestCtrl"]').disabled=AC.on;
+    r.querySelector('.bbdiag').textContent = AC.bb ? `Avatares: ${AC.bb.seen||0} · alinhados: ${AC.bb.aligned||0}\nCorpo: ${AC.bb.direction??'—'} · mira: ${AC.bb.desiredDirection??'—'} · alvo: ${AC.bb.targetName||'—'}\nSeleção: ${AC.bb.selectionMode||'—'}\nDisparo: MANUAL · sem bloqueio\nPrevisão: ${AC.bb.prediction||'—'} · giros: ${AC.bb.turns||0}\nMira: ${AC.bb.status} · cliques: ${AC.bb.nearStatus||'—'}` : 'Inicie o Bang Bang para verificar.';
     r.querySelector('[data-a="bbCal"]').disabled = AC.on;
 
     for (const sel of ['.acint', '.acrep', '.actipo']) if(dv) r.querySelector(sel).hidden = true; else r.querySelector(sel).hidden = false;
@@ -16942,10 +16927,8 @@
     AC.comecaEm = Date.now() + ((AC.modo === 'desviar' || AC.modo === 'bang') ? 0 : AC.espera * 1000);
     AC.inicio = AC.comecaEm;
     AC.msg = '';
-    AC.bb = { shots: 0, nearClicks:0, nearLast:-Infinity, nearTarget:null, near:AC_CFG.bbNear!==false, range:[1,2,3].includes(+AC_CFG.bbRange)?+AC_CFG.bbRange:2, target: null, last: -Infinity, status: 'Aguardando alinhamento',
-      keys: (Array.isArray(AC_CFG.bbKeys)?AC_CFG.bbKeys:['ctrl']).filter(k=>Object.hasOwn(BB_KEYS,k)).sort((a,b)=>(a==='ctrl'?-1:0)-(b==='ctrl'?-1:0)),
+    AC.bb = { nearClicks:0, nearLast:-Infinity, nearTarget:null, near:AC_CFG.bbNear!==false, range:[1,2,3].includes(+AC_CFG.bbRange)?+AC_CFG.bbRange:2, target: null, last: -Infinity, status: 'Tiro manual',
       repeat: [30,50,100,150,200,300,500].includes(+AC_CFG.bbRepeat)?+AC_CFG.bbRepeat:30,
-      hold:[10,16,20,30,50].includes(+AC_CFG.bbHold)?+AC_CFG.bbHold:16,
       random: AC_CFG.bbRandom!==false, aim:AC_CFG.bbAim!==false, aimLast:-Infinity, aimKey:null, aimUntil:0, turnPending:null, prediction:'—', turns:0, focusId:null, nearAttempt:-Infinity,
       names: new Set(String(AC_CFG.bbNames||'').split(',').map(n=>n.trim().toLowerCase()).filter(Boolean)) };
     const gen = ++AC.gen;
@@ -16964,7 +16947,6 @@
   }
   function acPara(motivo) {
     const estava = AC.on || AC.pick;
-    bbReleaseAll();
     AC.on = false;
     AC.pick = false;
     AC.gen++;
@@ -16995,7 +16977,7 @@
   // Bang Bang: reação ao pacote de posição, independente do intervalo dos cliques.
   // Direções Nitro: N, NE, E, SE, S, SW, W, NW.
   const BB_DIRS=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
-  // A previsão orienta o corpo, mas nunca autoriza um disparo sozinha.
+  // O alinhamento serve apenas para a mira e o diagnóstico; disparos são manuais.
   function bbRay(me,p,rows,range=3){
     const x=p.x-me.x,y=p.y-me.y,d=Math.max(Math.abs(x),Math.abs(y));
     if(!Number.isInteger(d)||!d||d>range)return null;
@@ -17009,7 +16991,7 @@
     return {dir,d,x:p.x,y:p.y,diagonal:dir%2===1,exact};
   }
   function bbBodyAligned(me,dir){return !!(me&&me.bodySeq>0&&me.dir===dir);}
-  function bbCanFire(me,ray,pending){return !!(ray&&bbBodyAligned(me,ray.dir)&&(!pending||(me.bodySeq>pending.seq&&ray.dir===pending.dir)));}
+  function bbAligned(me,ray,pending){return !!(ray&&bbBodyAligned(me,ray.dir)&&(!pending||(me.bodySeq>pending.seq&&ray.dir===pending.dir)));}
   function bbPredict(u,now){
     if(now-u.t>350)return null;
     const m=/\bmv\s+(-?\d+),(-?\d+),(-?[\d.]+)/.exec(u.st||'');
@@ -17252,7 +17234,7 @@
     if(!Number.isInteger(value)){bb.nearStatus='Identificador do alvo indisponível';return;}
     send(h,w=>w.int(value));bb.nearLast=now;bb.nearTarget=best.id;bb.nearClicks++;AC.feitos++;bb.nearStatus='Autoclick aprendido enviado (sem confirmação)';
   }
-  const BB_INPUT={canvas:null,held:new Map(),testStatus:'',pointerTest:-Infinity,timing:null};
+  const BB_INPUT={canvas:null};
   function bbCanvas(){
     const el=document.elementFromPoint(MOUSE.x??-1,MOUSE.y??-1);
     if(el?.tagName==='CANVAS'){BB_INPUT.canvas=el;return el;}
@@ -17266,44 +17248,6 @@
     while(el?.shadowRoot?.activeElement)el=el.shadowRoot.activeElement;
     return !!(el&&(el.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]),textarea,select')||el.isContentEditable));
   }
-  function bbKeyEvent(el,k,down){
-    const d=BB_KEYS[k],opts={key:d.key,code:d.code,keyCode:d.keyCode,which:d.keyCode,bubbles:true,cancelable:true,composed:true,location:d.location,...(d.modifier?{[d.modifier]:down}:{})};
-    const e=new W.KeyboardEvent(down?'keydown':'keyup',opts);
-    for(const prop of ['keyCode','which'])if(e[prop]!==d.keyCode)try{Object.defineProperty(e,prop,{get:()=>d.keyCode});}catch(_){}
-    el.dispatchEvent(e);
-  }
-  function bbObserveTiming(){
-    const t=BB_INPUT.timing;
-    if(t&&t.first==null&&performance.now()-t.start<=500)t.first=performance.now()-t.start;
-  }
-  function bbPulse(el,k,hold=16){
-    if(BB_INPUT.held.has(k))return false;
-    const token={el,timer:null};BB_INPUT.held.set(k,token);
-    try{bbKeyEvent(el,k,true);token.timer=setTimeout(()=>{if(BB_INPUT.held.get(k)!==token)return;BB_INPUT.held.delete(k);bbKeyEvent(el,k,false);},hold);return true;}
-    catch(e){BB_INPUT.held.delete(k);throw e;}
-  }
-  function bbReleaseAll(){
-    for(const [k,p] of BB_INPUT.held){clearTimeout(p.timer);try{bbKeyEvent(p.el,k,false);}catch(_){}}
-    BB_INPUT.held.clear();
-  }
-  function bbTestCtrl(){
-    if(AC.on||document.hidden||S.room.id==null)return;
-    const el=bbCanvas();
-    if(!el){BB_INPUT.testStatus='Canvas do quarto não encontrado.';renderAc();return;}
-    const hold=[10,16,20,30,50].includes(+AC_CFG.bbHold)?+AC_CFG.bbHold:16;
-    const t={start:performance.now(),first:null};BB_INPUT.timing=t;
-    const ok=bbPulse(el,'ctrl',hold);
-    const local=performance.now()-t.start;
-    BB_INPUT.testStatus=ok?'Ctrl enviado em '+local.toFixed(1)+' ms · duração '+hold+' ms.':'Ctrl ainda pressionado; tente novamente.';
-    renderAc();
-    if(ok)setTimeout(()=>{if(BB_INPUT.timing!==t)return;BB_INPUT.testStatus+=' '+(t.first==null?'Nenhum pacote observado em 500 ms.':'Primeiro pacote do jogo após '+t.first.toFixed(1)+' ms (não confirma tiro).');BB_INPUT.timing=null;renderAc();},510);
-  }
-  const BB_KEYS={
-    ctrl:{key:'Control',code:'ControlLeft',keyCode:17,modifier:'ctrlKey',location:1,label:'Ctrl'},
-    alt:{key:'Alt',code:'AltLeft',keyCode:18,modifier:'altKey',location:1,label:'Alt'},
-    space:{key:' ',code:'Space',keyCode:32,location:0,label:'Espaço'},
-    shift:{key:'Shift',code:'ShiftLeft',keyCode:16,modifier:'shiftKey',location:1,label:'Shift'}
-  };
   async function bbLoop(gen){
     let lastRender=0;
     while(AC.on&&AC.gen===gen){
@@ -17316,8 +17260,8 @@
     if(!AC.on||AC.modo!=='bang'||!AC.bb||Date.now()<AC.comecaEm||document.hidden||S.room.id!==AC.room||!S.liberado||S.bloqueado||!connected())return;
     const me=bbOwnUnit(),bb=AC.bb;
     bb.seen=me?[...S.floorObs.units].filter(([id,u])=>{const d=Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y));return !bbIsSelf(id,u)&&u.type===1&&Number.isInteger(d)&&d>0&&d<=bb.range;}).length:0;
-    bb.aligned=0;bb.direction=me?.dir;bb.headDirection=me?.headDir;bb.targetName='';bb.desiredDirection=null;bb.fireAllowed=false;
-    if(!me||bbTyping()){bbReleaseAll();bb.status=!me?'Avatar próprio não identificado':'Campo de texto em foco';return;}
+    bb.aligned=0;bb.direction=me?.dir;bb.headDirection=me?.headDir;bb.targetName='';bb.desiredDirection=null;bb.manualShot=true;
+    if(!me||bbTyping()){bb.status=!me?'Avatar próprio não identificado':'Campo de texto em foco';return;}
     if(bb.turnPending&&me.bodySeq>bb.turnPending.seq&&me.dir===bb.turnPending.dir)bb.turnPending=null;
     const rows=(S.room.heightmap||'').split(/\r\n?|\n/),now=Date.now();
     let choice=null,score=Infinity,locked=null;
@@ -17328,7 +17272,7 @@
       const d=Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y));
       if(!Number.isInteger(d)||!d||d>bb.range)continue;
       const ray=bbRay(me,u,rows,bb.range),p=bbPredict(u,now),pred=p&&bbRay(me,p,rows,bb.range);
-      if(bbCanFire(me,ray,bb.turnPending))bb.aligned++;
+      if(bbAligned(me,ray,bb.turnPending))bb.aligned++;
       const rank=d+(ray?0:.25)+(bb.nearTarget===id?-.1:0);
       const candidate={id,u,d,ray,pred,p};
       nearby.push(candidate);if(id===bb.focusId)locked=candidate;
@@ -17338,18 +17282,18 @@
     if(hovered){choice=hovered;bb.selectionMode='Prioridade do mouse';}
     else if(locked){choice=locked;bb.selectionMode='Mira fixada';}
     if(!choice){
-      bbReleaseAll();bb.target=null;bb.focusId=null;bb.turnPending=null;bb.aimUntil=0;bb.status='Nenhum alvo';return;
+      bb.target=null;bb.focusId=null;bb.turnPending=null;bb.aimUntil=0;bb.status='Nenhum alvo';return;
     }
     const {id:target,u,d:dist,ray,pred,p}=choice;
     bb.targetName=u.name||String(target);
-    if(bb.focusId!==target){bbReleaseAll();bb.target=null;bb.turnPending=null;bb.focusId=target;bb.nearTarget=null;bb.nearAttempt=-Infinity;}
+    if(bb.focusId!==target){bb.target=null;bb.turnPending=null;bb.focusId=target;bb.nearTarget=null;bb.nearAttempt=-Infinity;}
     const desired=ray||pred;
     bb.desiredDirection=desired?.dir??null;
     bb.prediction=ray?'posição atual':pred?p?.source:'fora da linha reta';
-    // Ground clicks run independently in acLoop, regardless of shot alignment.
-    // A predicted or approximate position may guide the turn, never the shot.
-    if(!bbCanFire(me,ray,bb.turnPending)){
-      bbReleaseAll();bb.target=null;
+    // Ground clicks run independently; alignment only controls optional aim.
+    // No keyboard events or shot-packet filtering in this mode.
+    if(!bbAligned(me,ray,bb.turnPending)){
+      bb.target=null;
       bb.status=desired?'Corpo não confirmado na direção '+desired.dir:'Alvo fora da linha reta';
       bb.aimUntil=now+100;
       if(bb.aim&&desired&&me.dir!==desired.dir){
@@ -17362,15 +17306,8 @@
       }
       return;
     }
-    bb.fireAllowed=true;bb.aimUntil=now+80;bb.turnPending=null;
-    bb.status='Corpo alinhado'+(dist<=3?' · perto':'');
-    const elapsed=now-bb.last;
-    if(elapsed<10||(bb.target===target&&elapsed<bb.repeat))return;
-    const el=bbCanvas();
-    if(!el){bb.status='Canvas não encontrado';return;}
-    const sent=[];
-    for(const k of bb.keys)if(bbPulse(el,k,bb.hold)){bb.shots++;sent.push(BB_KEYS[k].label);}
-    if(sent.length){bb.target=target;bb.last=Date.now();bb.status=sent.join(' + ')+' simulado por '+bb.hold+' ms';}
+    bb.aimUntil=now+80;bb.turnPending=null;
+    bb.status='Corpo alinhado'+(dist<=3?' · perto':'')+' · tiro manual';
   }
   async function acLoop(gen) {
     while (AC.on && AC.gen === gen && Date.now() < AC.comecaEm) { // "começar depois de X s"
