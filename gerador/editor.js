@@ -64,7 +64,7 @@
         else if(dz.includes(-1))curvas++;
       }
     }
-    return {nome:String(nome||c.title||'Referência').slice(0,80),proporcao:alt[0].length/alt.length,
+    return {...G.perfilReferencia(c.floor),nome:String(nome||c.title||'Referência').slice(0,80),proporcao:alt[0].length/alt.length,
       altura,ritmo:frequentes(intervalos,1)[0]||null,empilhamentos,pilhas:frequentes(pilhas,12).map(JSON.parse),usos:Object.fromEntries(usos),
       materiais:[...frequentes(materiais,24),...frequentes(decor,32)],pares:frequentes(pares,20).map(JSON.parse),
       escada:curvas>retos?'curva':retos?'reta':null};

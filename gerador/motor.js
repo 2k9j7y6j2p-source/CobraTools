@@ -31,6 +31,7 @@
     return tp[0].toUpperCase() + tp.slice(1)  + ' · ' + (Array.isArray(spec.temas)&&spec.temas.length>1?spec.temas.map(k=>G.TEMAS[k]?.nome||k).join(' + '):T.nome) + (spec.andares > 1 ? ' · ' + spec.andares + ' andares' : '');
   }
   G.nomeArquetipo = {
+    passarelas:'alas com ligação transversal',claustros:'pátios interligados',
     passarela:'torres independentes com passarelas',
     "S": "planta em S", "E": "planta em E", "F": "planta em F", "C": "planta em C", "octogonal": "octogonal", "circular": "circular", "diagonal": "diagonal escalonada", "modular": "modular assimetrica", "alas": "duas alas assimetricas", "palaciano": "complexo palaciano", "vilarejo": "vilarejo", "multipatio": "multiplos patios", "campus": "campus",
     retangulo: 'casa comprida', L: 'planta em L', abraco: 'andar de cima abraça a frente', degraus: 'terraços em degraus', U: 'planta em U', patio: 'pátio no meio', torres: 'com torres', T: 'corpo central e alas', mezanino: 'mezanino', pavilhoes: 'anexos separados', cruz: 'planta em cruz', H: 'planta em H', Z: 'planta em Z' };
@@ -186,7 +187,7 @@
   };
   function configurar(texto,op){
     const base=op.spec?JSON.parse(JSON.stringify(op.spec)):G.interpretar(texto||'',{catalogo:op.catalogo});
-    if(op.referencia){
+    if(op.referencia?.materiais){
       base.referencia=op.referencia;
       if(!base.escada&&op.referencia.escada)base.escada=op.referencia.escada;
     }
@@ -198,6 +199,42 @@
     return base;
   }
   // Bounded comparison; redesign reconstructs the plan, never trims structural pieces.
+  // Somente frequências, distâncias verticais e proporções. Nenhuma coordenada persistida.
+  G.perfilReferencia=function(itens){
+    if(!Array.isArray(itens)||!itens.length||itens.length>4000)throw Error('Referência fora do limite.');
+    const cont=new Map(),pilhas=new Map(),xs=[],ys=[];
+    const inc=k=>cont.set(k,(cont.get(k)||0)+1);
+    for(const f of itens){
+      const c=f.classname||f.c,m=Object.hasOwn(G.MOBIS,c)&&G.mobi(c);
+      if(!m||f.spriteId!=null&&f.spriteId!==m.id||![f.x,f.y].every(x=>Number.isInteger(x)&&x>=0&&x<64)||!Number.isFinite(f.z)||Math.abs(f.z)>63)continue;
+      xs.push(f.x);ys.push(f.y);
+      const k=f.x+','+f.y;
+      if(!pilhas.has(k))pilhas.set(k,[]);
+      pilhas.get(k).push({c,z:f.z});
+      inc('material/'+c);
+      for(const papel of m.p||[])inc('uso/'+papel);
+      inc('nivel/'+Math.floor(f.z/(G.ALT_ANDAR||4)));
+    }
+    if(!xs.length)throw Error('Nenhum mobi medido reconhecido.');
+    for(const [k,p] of pilhas){
+      p.sort((a,b)=>a.z-b.z);
+      const [x,y]=k.split(',').map(Number);
+      for(let i=1;i<p.length;i++)inc('pilha/'+p[i-1].c+'/'+p[i].c+'/'+Math.round(10*(p[i].z-p[i-1].z)));
+      for(const viz of [(x+1)+','+y,x+','+(y+1)]){
+        const q=pilhas.get(viz);
+        if(q)inc('par/'+[p[0].c,q.reduce((a,b)=>a.z<b.z?a:b).c].sort().join('/'));
+      }
+    }
+    const span=a=>Math.max(...a)-Math.min(...a)+1;
+    return {n:xs.length,aspecto:span(xs)/span(ys),densidade:xs.length/pilhas.size,
+      pesos:[...cont].sort((a,b)=>b[1]-a[1]).slice(0,256).map(([k,v])=>[k,v/xs.length])};
+  };
+  G.afinidade=function(a,b){
+    const t=new Map(b.pesos),ratio=(x,y)=>Math.min(x,y)/Math.max(x,y);
+    let soma=0,total=0;
+    for(const [k,v] of a.pesos){soma+=Math.min(v,t.get(k)||0);total+=v;}
+    return 100*(.7*soma/total+.15*ratio(a.aspecto,b.aspecto)+.15*ratio(a.densidade,b.densidade));
+  };
   G.gerar = function (texto, op) {
     op = op || {}; const base = configurar(texto,op);
     if (op.limite) base.limite = Math.min(Number(base.limite) || 4000, Number(op.limite) || 4000); if (op.arquetipo) base.arquetipo = op.arquetipo;
@@ -206,7 +243,7 @@
     const s0 = op.semente == null ? G.sementeNova(texto) : op.semente; let melhor = null, erro = null;
     const normais = Math.max(1,Math.min(8,Math.floor(Number(op.tentativas)||3)));
     const extras = op.tentativas == null ? (base.tamanho === 'p' ? 3 : 6) : 0;
-    const historico=[];
+    const historico=[],geometrias=[];
     const revisoes=op.tentativas==null?1:0;
     for (let i = 0; i < normais + Math.max(extras,revisoes); i++) {
       if(i>=normais&&melhor?.cabe&&(i>=normais+revisoes||!melhor.diagnostico.problemas.length))break;
@@ -246,14 +283,27 @@
         const criatividade=melhor?Math.round(100*(1-G.similaridade(mapa,G.mascaraPlanta(melhor.plano)))):null;
         if(r.relatorio)Object.assign(r.relatorio,{fidelidade,criatividade});
         const qualidade=espaco.aplicavel?tecnica*.65+estetica.nota*.10+espaco.nota*.15+diagnostico.funcionalidade*.10:tecnica*.85+estetica.nota*.15;
-        const nota=qualidade*.84+fidelidade.nota*.14+(criatividade??50)*.02;
+        const afinidade=op.referencia?.pesos&&r.plano.itens.length<=4000?G.afinidade(op.referencia,G.perfilReferencia(r.plano.itens)):null;
+        const mascara=G.mascaraPlanta(r.plano);
+        const novidade=geometrias.length?100*(1-Math.max(...geometrias.map(m=>G.similaridade(mascara,m)))):null;
+        if(valido)geometrias.push(mascara);
+        const salas=(r.plano.salas||[]).filter(s=>!s.externo);
+        const metas=(base.comodos||[]).flatMap(c=>Array(c.qtd||1).fill(c.tipo));
+        const tipos=salas.flatMap(s=>[s.tipo,...(s.junto||[])]);
+        const acertos=metas.filter(t=>{const i=tipos.indexOf(t);if(i<0)return false;tipos.splice(i,1);return true;});
+        const fidelidadeSalas=metas.length?100*acertos.length/metas.length:100;
+        const referencia=afinidade===null?qualidade:qualidade*.85+afinidade*.15;
+        const notaBase=base.criatividade==='experimental'?referencia*.90+fidelidadeSalas*.06+(novidade??50)*.04:referencia;
+        if(r.relatorio)r.relatorio.comparacao={novidade,fidelidade:fidelidadeSalas};
+        if(r.relatorio&&afinidade!==null)r.relatorio.afinidade=afinidade;
+        const nota=notaBase*.84+fidelidade.nota*.14+(criatividade??50)*.02;
         const total = r.plano.itens.length, cabe = total > 0 && total <= limite;
-        historico.push({semente,estrategia,causas,criatividade,fidelidade:fidelidade.nota,arquetipo:r.plano.arquetipo,assinatura:r.plano.assinatura,tamanho:spec.tamanho,perfil:spec.perfil||'equilibrado',total,cabe,valido,nota:Math.round(nota*100)/100,tecnica,estetica:estetica.nota,espaco:espaco.aplicavel?espaco.nota:null,...diagnostico});
+        historico.push({semente,estrategia,causas,afinidade,novidade,criatividade,fidelidade:fidelidade.nota,arquetipo:r.plano.arquetipo,assinatura:r.plano.assinatura,tamanho:spec.tamanho,perfil:spec.perfil||'equilibrado',total,cabe,valido,nota:Math.round(nota*100)/100,tecnica,estetica:estetica.nota,espaco:espaco.aplicavel?espaco.nota:null,...diagnostico});
         // Entre opções válidas, preserva a qualidade; entre excedentes, procura a menor.
         const candidato={nota,valido,total,cabe,semente,spec,plano:r.plano,relatorio:r.relatorio,diagnostico};
         if(G.preferirProjeto(candidato,melhor))melhor=candidato;
         // Keep the existing fast path for clean projects.
-        if(cabe&&valido&&!diagnostico.problemas.length&&tecnica>=92&&estetica.nota>=90&&(!espaco.aplicavel||espaco.nota>=90)&&i>=Math.min(1,normais-1))break;
+        if(!op.referencia&&cabe&&valido&&!diagnostico.problemas.length&&tecnica>=92&&estetica.nota>=90&&(!espaco.aplicavel||espaco.nota>=90)&&i>=Math.min(1,normais-1))break;
       } catch (e) { erro = e; historico.push({semente,estrategia,causas,erro:String(e?.message||e)}); }
     }
     if (!melhor) throw erro || new Error('Não consegui montar esse pedido.');

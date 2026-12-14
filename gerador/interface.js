@@ -73,12 +73,85 @@
 
   // ---------- montar (roda no ajudante em segundo plano ou aqui mesmo)
   const copiaSimples = (o) => { try { return o === undefined ? null : JSON.parse(JSON.stringify(o)); } catch (_) { return null; } };
+  G.reprogramar=function(modelo,tipo,remover,andar){
+    const spec=copiaSimples(modelo.spec);
+    const salas=modelo.plano.salas.filter(s=>!s.externo&&!s.ponte);
+    const comodos=salas.flatMap(s=>[s.tipo,...(s.junto||[])].map(t=>({tipo:t,qtd:1,andar:s.andar,id:s.id})));
+    if(remover){
+      const i=comodos.findIndex(c=>c.id===remover);
+      if(i<0||comodos.length===1)throw Error('Selecione um ambiente interno e mantenha ao menos um.');
+      comodos.splice(i,1);
+    }else comodos.push({tipo,qtd:1,andar});
+    spec.comodos=comodos.map(({tipo,qtd,andar})=>({tipo,qtd,andar}));
+    return spec;
+  };
+  G.edicao=function(q){
+    const {plano,spec}=q.modelo;
+    const antes=[],depois=[];
+    let itens=plano.itens,recorte=[];
+    function troca(nova){
+      if(!nova.length||nova.length>4000)throw Error('Use de 1 a 4.000 mobis.');
+      const p={...plano,itens:nova};
+      G.importarVista(JSON.stringify(G.exportar(p,q.titulo)));
+      antes.push(itens);if(antes.length>40)antes.shift();
+      itens=nova;depois.length=0;
+    }
+    function aplicar(indices,acao,d={}){
+      if(acao==='voltar'){if(antes.length){depois.push(itens);itens=antes.pop();}return;}
+      if(acao==='refazer'){if(depois.length){antes.push(itens);itens=depois.pop();}return;}
+      const ids=new Set(indices),sel=itens.filter((_,i)=>ids.has(i));
+      if(!sel.length&&acao!=='colar')throw Error('Selecione na planta ou na lista.');
+      if(acao==='copiar'){recorte=sel;return;}
+      if(acao==='excluir')return troca(itens.filter((_,i)=>!ids.has(i)));
+      const mover=f=>({...f,x:f.x+d.x,y:f.y+d.y,z:Math.round((f.z+d.z)*100)/100});
+      if(acao==='colar'||acao==='duplicar'){
+        const v=acao==='colar'?recorte:sel;
+        if(!v.length)throw Error('Copie primeiro.');
+        return troca(itens.concat(v.map(mover)));
+      }
+      if(acao==='girar'&&sel.length===1)return troca(itens.map(f=>f===sel[0]?{...f,rot:(f.rot+2)%8}:f));
+      const x=Math.min(...sel.map(f=>f.x)), y=Math.min(...sel.map(f=>f.y));
+      const ymax=sel.reduce((max,f)=>Math.max(max,...G.celulas(f).map(a=>a[1])),0);
+      troca(itens.map((f,i)=>{
+        if(!ids.has(i))return f;
+        if(acao==='girar'){
+          const fim=Math.max(...G.celulas(f).map(a=>a[1]));
+          return {...f,rot:(f.rot+2)%8,x:x+ymax-fim,y:y+f.x-x};
+        }
+        if(acao==='material'){
+          const m=Object.hasOwn(G.MOBIS,d.c)&&G.mobi(d.c);
+          if(!m)throw Error('Selecione um código medido.');
+          return {...f,c:d.c,id:m.id,st:0};
+        }
+        return mover(f);
+      }));
+    }
+    function regenerar(id,semente){
+      const sala=plano.salas.find(s=>s.id===id);
+      if(!sala)throw Error('Escolha o ambiente.');
+      const manter=itens.filter(f=>f.sala!==id||!/^(movel|tapete|luz|planta|enfeite)$/.test(f.grupo));
+      const alvo=copiaSimples({...plano,salas:[sala],itens:manter});
+      G.decorar(alvo,copiaSimples(spec),G.sorteio(semente));
+      const novos=alvo.itens.slice(manter.length).filter(f=>f.sala===id);
+      if(!novos.length)throw Error('Sem espaço para uma nova decoração.');
+      troca(manter.concat(novos));
+    }
+    function resultado(catalogo){
+      const p={...plano,itens},relatorio=G.conferir(p,spec,{catalogo,limite:4000});
+      if(!relatorio.ok)throw Error('Revisão necessária · '+relatorio.resumo);
+      const copia=G.exportar(p,q.titulo);
+      G.importarVista(JSON.stringify(copia));
+      if(catalogo?.length&&G.acertarNumeros(copia,catalogo).sumiram.length)throw Error('Materiais ausentes do catálogo.');
+      return {...q,modelo:{plano:p,spec},copia,relatorio,total:itens.length,grupos:itens.map(f=>f.grupo)};
+    }
+    return {aplicar,regenerar,resultado,get itens(){return itens;},get copia(){return G.exportar({...plano,itens},q.titulo);}};
+  };
   G.enxugar = function (r) {
     if (!r || !r.copia || !Array.isArray(r.copia.floor)) throw new Error('o quarto veio vazio');
     if (!r.copia.floor.length) throw new Error('o quarto veio sem nenhum mobi');
     const p = r.plano || {}, s = r.spec || {}, it = p.itens || [];
-    return {
-      editavel:p.salas&&p.alt?copiaSimples({plano:p,spec:s}):null,
+    const modelo=p.salas&&p.alt?copiaSimples({plano:p,spec:s}):null;
+    return {modelo,editavel:modelo,
       titulo: String(r.titulo || r.copia.title || 'Quarto'), copia: copiaSimples(r.copia), total: r.total || r.copia.floor.length, relatorio: copiaSimples(r.relatorio) || {},
       grupos: it.length === r.copia.floor.length ? it.map((i) => i.grupo || '') : null, andares: p.andares || s.andares || 1, comodos: (p.salas || []).filter((x) => !x.externo).length, areas: (p.salas || []).filter((x) => x.externo).length,
       semente: r.semente, assinatura: p.assinatura || null, largura: p.W || null, profundidade: p.H || null, temas: copiaSimples(p.temas || s.temas) || [],
@@ -394,7 +467,7 @@
 
     // O editor mantém o rascunho separado do projeto pronto até validar e salvar.
     function editar(q){
-      const ed=G.criarEditor(q.editavel,lista());
+      const ed=G.criarEditor(q.editavel||q.modelo,lista());
       const janela=E('dialog',{'aria-label':'Editor de construção',style:'overflow:auto;color:var(--texto);background:var(--fundo);padding:14px;box-sizing:border-box'});
       const linha=(...l)=>E('div',{style:'display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:8px 0'},...l);
       const opcao=(value,texto)=>E('option',{value,texto});
@@ -502,6 +575,15 @@
           atualizar();mensagem('Rascunho alterado. Valide para salvar uma cópia.');
         });
       }
+      function replanejar(remover){
+        executar(()=>{
+          if(remover&&!sala.value)throw Error('Escolha o ambiente a remover.');
+          const spec=G.reprogramar(ed.dados,tipo.value,remover?sala.value:null,andar.value===''?null:+andar.value);
+          const semente=sementeNova();
+          montar([{titulo:q.titulo,texto:q.texto,semente,pedido:{texto:q.texto,opcoes:{spec,semente}}}]);
+          janela.close();
+        });
+      }
       const acao=(nome,codigo)=>bt(nome,()=>mudar(codigo));
       const salvar=bt('Validar e salvar cópia',()=>executar(()=>{
         const r=ed.salvar(nome.value.trim()||q.titulo);
@@ -519,6 +601,7 @@
             linha(bt('Copiar',()=>executar(()=>{ed.copiar(ids());mensagem('Seleção copiada. Ajuste ΔX, ΔY e ΔZ antes de colar.');})),acao('Colar','colar'),acao('Duplicar','duplicar'),acao('Excluir','excluir')),
             E('h3',{texto:'Materiais e cor aproximada'}),linha(busca,cor),linha(material,acao('Substituir','substituir')),
             E('h3',{texto:'Ambiente selecionado'}),linha(tipo,acao('Dividir zona','dividir'),acao('Reunir zona','unir'),acao('Renovar decoração','regenerar')),
+            linha(bt('Adicionar ambiente',()=>replanejar(false)),bt('Remover ambiente selecionado',()=>replanejar(true))),
             bt('Conferir estrutura',()=>executar(()=>mensagem('Verificação local concluída · nota '+ed.validar().nota))))));
       janela.addEventListener('close',()=>{cancelAnimationFrame(frame);janela.remove();},{once:true});
       raiz.querySelector('.gq').append(janela);janela.showModal();atualizar();
@@ -534,7 +617,8 @@
         q.sumiram ? E('p', { classe: 'chip nao', texto: pl(q.sumiram, 'tipo de mobi não está', 'tipos de mobi não estão') + ' no seu catálogo' }) : null,
         rel.itens.length ? E('details', {}, E('summary', { texto: rel.resumo }), E('ul', {}, rel.itens.map((t) => E('li', { texto: t })))) : E('p', { classe: 'suave mini', texto: rel.resumo }),
         troca,
-        q.editavel?bt('Editar construção',()=>editar(q)):null,
+        q.relatorio?.afinidade!=null?E('span',{texto:'Afinidade '+Math.round(q.relatorio.afinidade)+'%'}):null,
+        (q.editavel||q.modelo)?bt('Editar construção',()=>editar(q)):null,
         op.hotel?bt('Abrir em Floor',()=>noCobra(q,troca,'map')):null,
         bt(q.favorito?'★ Remover dos favoritos':'☆ Favoritar',()=>{
           q.favorito=!q.favorito;
@@ -561,7 +645,7 @@
       const grade = E('div', { style: 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px' });
       const painel = E('section', { 'data-el': 'comparacao', style: 'margin:12px 0' }, E('h3', { texto: 'Comparar projetos' }), E('p', { texto: item.texto }), E('p', { classe: 'suave', texto: quartos.length + ' de 4 projetos distintos disponíveis. Nota é uma avaliação do motor, não validação no hotel.' }), grade);
       quartos.forEach((q,i) => { const rel = G.resumoRelatorio(q.relatorio), canvas = E('canvas', { style: 'width:100%;height:160px;display:block', 'aria-hidden': 'true' }), troca = E('div');
-        const card = E('article', { classe: 'cartao', style: 'min-width:0;overflow-wrap:anywhere;padding:8px' }, E('h3', { texto: String.fromCharCode(65+i) + ' — ' + ((G.nomeArquetipo || {})[q.arquetipo] || q.titulo) }), canvas, E('p', { texto: q.total + ' mobis · ' + (q.largura || '?') + ' × ' + (q.profundidade || '?') + ' · Nota ' + (rel.nota ?? '—') }), E('p', { classe: 'mini suave', texto: 'Semente: ' + q.semente + ' · ' + q.temas.map(nomeTema).join(' + ') }), bt('Ver grande', () => verGrande(q)), op.hotel ? bt('Usar na aba Colar', () => noCobra(q,troca)) : null, bt('Baixar JSON', () => baixar(G.nomeArquivo(q.titulo)+'.json',json(q),'application/json')), troca);
+        const card = E('article', { classe: 'cartao', style: 'min-width:0;overflow-wrap:anywhere;padding:8px' }, E('h3', { texto: String.fromCharCode(65+i) + ' — ' + ((G.nomeArquetipo || {})[q.arquetipo] || q.titulo) }), canvas, E('p', { texto: q.total + ' mobis · ' + (q.largura || '?') + ' × ' + (q.profundidade || '?') + ' · Nota ' + (rel.nota ?? '—') }), E('p', { classe: 'mini suave', texto: 'Semente: ' + q.semente + ' · ' + q.temas.map(nomeTema).join(' + ') }), bt('Ver grande', () => verGrande(q)), op.hotel?bt('Abrir em Floor',()=>noCobra(q,troca,'map')):null, op.hotel ? bt('Usar na aba Colar', () => noCobra(q,troca)) : null, bt('Baixar JSON', () => baixar(G.nomeArquivo(q.titulo)+'.json',json(q),'application/json')), troca);
         grade.append(card); requestAnimationFrame(() => { try { G.previa(canvas, alvo(q), { largura: canvas.clientWidth || 180, altura: 160, margem: 10, dpr: 1 }); } catch (_) { canvas.replaceWith(E('p', { texto: 'Prévia indisponível' })); } });
       });
       painel.append(bt('Fechar comparação', () => painel.remove())); $('prontos').before(painel); abre('prontos'); painel.scrollIntoView({block:'nearest'});
