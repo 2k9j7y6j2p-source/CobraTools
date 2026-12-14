@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.98
+// @version      3.2.99
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.98';
+  const VERSION = '3.2.99';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -2458,6 +2458,7 @@
         floorExact: typeof r.floorExact === 'boolean' ? r.floorExact : null, pisoCode: r.pisoCode === true, paint: r.paint || {},
         wallHeight: r.wallHeight ?? null, thickness: r.thickness || null, door: r.door || null,
       },
+      architectRoom: obj.source === 'cobra-architect' || obj.architectRoom === true,
       savedAt: obj.exportedAt || obj.savedAt || new Date().toISOString(),
       floor: obj.floor.map((f) => ({
         name: f.name || f.classname || '',
@@ -2483,7 +2484,15 @@
   // Aceita o JSON exportado ou o texto do botão "Copiar tudo (texto)".
   function parseCopyText(text) {
     const t = String(text).replace(/^﻿/, '').trim();
-    if (t[0] === '{') return normalizeCopy(JSON.parse(t));
+    if(t.length>8000000)throw Error('Arquivo de quarto acima de 8 MB.');
+    const fence=t.match(/^\x60\x60\x60(?:json)?\s*([\s\S]*?)\s*\x60\x60\x60$/i),json=fence?fence[1]:t;
+    if (json[0] === '{') {
+      const raw=JSON.parse(json);
+      if(raw?.source==='cobra-architect'||(raw?.version===1&&Array.isArray(raw.items)&&typeof raw.title==='string')){
+        return architectRoomCopy(raw.source==='cobra-architect'?raw.architect:raw);
+      }
+      return normalizeCopy(raw);
+    }
     const copy = { room: {}, floor: [], wall: [] };
     const map = [];
     let inMap = false;
@@ -2507,6 +2516,22 @@
     return normalizeCopy(copy);
   }
 
+  function architectRoomCopy(project) {
+    if(!W.CobraArchitect?.toRoomCopy)throw Error('Architect indisponível. Atualize o CobraTools.');
+    return normalizeCopy(W.CobraArchitect.toRoomCopy(project,S.furni.floor));
+  }
+  function importArchitect(project) {
+    if(!ui||!S.liberado||S.bloqueado||S.nivel!=='total')throw Error('A aba Colar exige acesso completo.');
+    if(job)throw Error('Há uma tarefa em andamento. Pare antes de trocar o quarto.');
+    const c=architectRoomCopy(project);
+    if(S.copy&&!W.confirm('Substituir a cópia carregada pelo novo projeto? Nenhum quarto será alterado agora.'))throw Error('Importação cancelada.');
+    setCopy(c);
+    ui.tab='paste';ui.panel.hidden=false;ui.root.appendChild(ui.panel);
+    for(const key of ['dx','dy']){const field=ui.root.querySelector('[data-o="'+key+'"]');if(field)field.value='0';}
+    render();
+    toast('Quarto Architect carregado com floor e '+c.floor.length+' mobis. Confira e clique em Colar tudo.');
+    return c;
+  }
   function setCopy(copy) {
     S.copy = copy;
     S.plan = null;
@@ -6541,6 +6566,19 @@
 
   // Põe o floor da cópia antes de colocar os mobis (e o final depois, se precisou do de montar).
   async function withFloor(ctx, fn) {
+    // An Architect room has a deliberately generated floor; never paste against the wrong floor.
+    const architect=!!S.copy?.architectRoom;
+    if(architect){
+      if(!S.room.id||!S.room.heightmap)throw Error('Entre no seu quarto e aguarde a leitura do floor.');
+      if(ctx.dx||ctx.dy)throw Error('Quartos Architect exigem deslocamento X/Y igual a zero.');
+      if(!samePlan(S.copy.room.heightmap,S.room.heightmap)){
+        if(!ctx.applyPlan||!canFloor())throw Error('Aplique o floor do Architect antes de colar os mobis. A função floor exige acesso.');
+        if(S.floorMacro&&S.floorMacro.mode!=='editor')throw Error('Selecione o modo editor nativo de floor para montar este quarto.');
+        const ok=await applyFloorPlan(ctx);
+        if(!ok||ctx.aborted())return false;
+        if(!samePlan(S.copy.room.heightmap,S.room.heightmap))throw Error('O floor ainda não foi confirmado pelo hotel. Confira e tente novamente.');
+      }
+    }
     if (ctx.applyPlan) pisoNaCopia(S.copy);
     // Com mobis em quadrados sem piso: o código para montar antes, e o floor do quarto depois de colar.
     const pc = copyPlanCheck(S.copy);
@@ -8245,7 +8283,7 @@
     chat: { get estado() { return CH; }, get priv() { return PV; }, enviar: chatEnviar, ola: chatOla, novas: () => chatNovas(), modo: chatModo, ciclo: () => pvCiclo(), aba: (g) => pvAba(g), codigo: () => pvCodigo(), criar: (n) => pvCriar(n), convidar: (g, n) => pvConvidar(g, n), sair: (g) => pvSair(g), imagem: (f) => chatImagemEnviar(f) },
     raros: { valor: valorRaro, fonte: RAROS_FONTE, total: Object.keys(RAROS_VALORES).length, get ultimo() { return RV.ultimo; },
       mostrar: (nome, classname) => { const v = valorRaro(classname); if (v) raroFala(nome, v); return v; } },
-    paste: { makeCtx, normalizeCopy, parseCopyText, setCopy, saveCurrentRoom, makePlan, buyMissing, placeAll, pasteAll,
+    paste: { makeCtx, normalizeCopy, parseCopyText, importArchitect, setCopy, saveCurrentRoom, makePlan, buyMissing, placeAll, pasteAll,
       buyForCopy, learnHeight, fixHeights, removeExtras, compareWithCopy, states: () => JSON.parse(JSON.stringify(STATES)), placeWithFloor, catalog: { encode: encodeCatalog, decode: decodeCatalog, loadAll: loadWholeCatalog, html: catalogHtml }, chatBlocked: () => chatBlocked(),
       setChatBlock: (on) => { S.chatBlock = !!on; store.set(CHAT_BLOCK_KEY, S.chatBlock); }, placeHeight: setPlaceHeight, placeOff: placeModeOff, setHeightMacro: saveMacro, applyFloorPlan, planInfo, samePlan, pisoNaCopia, diagText,
       learnFloor, copyFloorLevels, setFloorMacro: saveFloorMacro,
@@ -10635,7 +10673,7 @@
           <div class="cdnotes lvbox" hidden></div>
         </div>
         <div class="buildview" hidden>
-          <div class="lvpad"><button class="primary" data-a="cnArchitectOpen">🐍 Architect Fusion · sua biblioteca</button><p class="dim">Combine seus projetos salvos e mobis reais. Crie, edite e salve uma nova construção.</p></div>
+          <div class="lvpad"><button class="primary" data-a="cnArchitectOpen">🐍 Architect Fusion · sua biblioteca</button><button data-a="cnArchitectClassic">🏰 Architect · quarto + floor</button><p class="dim">Combine seus projetos salvos e mobis reais. Crie, edite e salve uma nova construção.</p></div>
           <details class="pxstudio">
             <summary>Pixel Art · Construir por imagem</summary>
             <div class="dim">Transforme uma imagem em mosaico, painel em pé ou escultura 3D. O arquivo fica neste navegador. Até 6.000 mobis de 1×1, se o quarto tiver espaço suficiente.</div>
@@ -10730,10 +10768,10 @@
           <div class="src"></div>
           <div class="actions">
             <button data-a="saveCopy">Guardar este quarto como cópia</button>
-            <button data-a="openFile">Abrir JSON…</button>
+            <button data-a="openFile">Abrir JSON…</button><button data-a="cnArchitectClassic">Criar quarto Architect + floor</button>
           </div>
           <details class="pastebox">
-            <summary>Colar texto copiado (JSON ou “Copiar tudo”)</summary>
+            <summary>Colar texto copiado (JSON, Architect ou “Copiar tudo”)</summary>
             <textarea spellcheck="false" placeholder="Cole aqui o texto"></textarea>
             <button data-a="useText">Usar este texto</button>
           </details>
@@ -12552,6 +12590,10 @@
     const $ = (sel) => ui.root.querySelector(sel);
     const fail = (e) => { S.authMsg = `<span class="bad">✗ ${esc(e.message)}</span>`; };
     if (a === 'cnArchitectOpen') { nativeArchitectOpen(); return; }
+    if(a==='cnArchitectClassic'){
+      if(!S.liberado||S.bloqueado||S.nivel!=='total'){toast('Architect + Colar exige acesso completo.',true);return;}
+      try{W.CobraArchitect.open();}catch(e){toast(e.message,true);}return;
+    }
     if (a === 'cnExperienceOpen') { cobraExperienceOpen(); return; }
     if(a.startsWith('cnDecor')){if(!decorAccess())throw Error('Acesso ao construtor indisponível.');if(a==='cnDecorScan'){decorScan();}else if(a==='cnDecorAuto'){const on=!decorAuto();store.set(decorAutoKey(),on);if(on){DECOR.done=false;DECOR.attempts=0;decorSchedule();toast('Coleta automática ligada: visite seus quartos.');}else{clearTimeout(DECOR.timer);DECOR.timer=null;toast('Coleta automática desligada.');}}else if(a==='cnDecorToggle'){const i=Number(el.dataset.index);if(DECOR.scan?.modules[i]){if(DECOR.selected.has(i))DECOR.selected.delete(i);else DECOR.selected.add(i);}}else if(a==='cnDecorSave'){await decorSave();}renderBuild();return;}
     if(a.startsWith('bPx'))return pxAction(a,el);
@@ -20146,14 +20188,36 @@ function externalPrompt(description,real=false){if(real&&REAL.size){const rows=r
 'Entrada em x=floor(width/2), y=depth-1. Mantenha a entrada livre e todas as células livres conectadas por movimentos ortogonais. Todos os tipos bloqueiam passagem exceto rug, bridge e sand. Crie zonas coerentes, circulação e detalhes pedidos. Antes de responder, confira cada célula ocupada e a conectividade. Não inclua texto fora do JSON.',
 'Tipos e dimensões: '+types].join('\n\n');}
 function parseExternal(text){if(typeof text!=='string'||text.length>1000000)throw Error('JSON acima de 1 MB ou inválido.');let source=text.trim();const fence=source.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);if(fence)source=fence[1];let raw;try{raw=JSON.parse(source);}catch{throw Error('JSON inválido. Cole somente o objeto JSON ou o bloco de código JSON da IA.');}if(!raw||typeof raw!=='object'||Array.isArray(raw)||raw.version!==1||typeof raw.title!=='string'||!raw.title.trim()||raw.title.length>100||!own(THEMES,raw.theme))throw Error('Formato inválido: version 1, title e theme válidos são obrigatórios.');if(!Number.isInteger(raw.width)||raw.width<6||raw.width>40||!Number.isInteger(raw.depth)||raw.depth<6||raw.depth>40||!/^#[0-9a-f]{6}$/i.test(raw.floor)||!/^#[0-9a-f]{6}$/i.test(raw.wall)||!Array.isArray(raw.items)||raw.items.length>400)throw Error('Dimensões, cores ou lista de itens inválidas.');for(let i=0;i<raw.items.length;i++){const o=raw.items[i];if(!o||!hasType(o.type)||!Number.isInteger(o.x)||!Number.isInteger(o.y)||!Number.isInteger(o.rot)||o.rot<0||o.rot>3||!Number.isInteger(o.z)||o.z<0||o.z>12||!/^#[0-9a-f]{6}$/i.test(o.color))throw Error('Item '+(i+1)+' inválido: confira tipo, coordenadas, rot, z e cor. Se usar furni:ID, importe primeiro o catálogo correspondente.');}const r=sanitize(raw);if(r.rejected)throw Error(r.rejected+' itens fora do piso ou sobrepostos. Corrija o JSON na IA.');const walk=reachable(r.project);if(walk.ratio<1)throw Error('Entrada bloqueada ou área isolada. Peça à IA para manter a circulação livre.');return r.project;}
-const api={TYPES,THEMES,generate,sanitize,canPlace,footprint,add,reachable,suggestions,externalPrompt,parseExternal,loadCatalog,rankCatalog,useReal};if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}if(!root.document)return;root.CobraArchitect=api;
+// Export the same room-copy format understood by the Habblet paste engine.
+function toRoomCopy(raw,liveFloor){
+  if(liveFloor){
+    if(typeof liveFloor.entries!=='function'||!liveFloor.size)throw Error('Aguarde a FurnitureData do Habblet carregar.');
+    loadCatalog([...liveFloor.entries()].map(([id,f])=>({...f,id})));
+  }
+  const p=parseExternal(JSON.stringify(raw));
+  if(!p.items.length)throw Error('Adicione pelo menos um mobi antes de exportar.');
+  const door={x:Math.floor(p.width/2),y:p.depth-1,dir:0};
+  const floor=p.items.map((o,i)=>{
+    const m=REAL.get(o.type);
+    if(!m)throw Error('Item '+(i+1)+' ainda é genérico ('+o.type+'). Use mobis reais do catálogo.');
+    const f=liveFloor?liveFloor.get(m.id):null;
+    if(liveFloor&&(!f||Number(f.xdim)!==m.def[1]||Number(f.ydim)!==m.def[2]||String(f.classname||'')!==m.tags))throw Error('Mobi '+m.id+' não corresponde à FurnitureData atual. Reimporte o catálogo do jogo.');
+    if(!m.tags)throw Error('Mobi '+m.id+' sem classname real. Importe a FurnitureData completa.');
+    const [w,d]=footprint(o.type,o.rot);
+    if(door.x>=o.x&&door.x<o.x+w&&door.y>=o.y&&door.y<o.y+d)throw Error('A entrada precisa ficar completamente livre.');
+    return {spriteId:m.id,classname:m.tags,name:m.name,x:o.x,y:o.y,z:o.z,rot:o.rot*2,height:m.knownHeight?m.def[3]:null,state:''};
+  }).sort((a,b)=>a.z-b.z||a.y-b.y||a.x-b.x);
+  const heightmap=Array.from({length:p.depth},()=> '0'.repeat(p.width)).join('\r');
+  return {format:'copiador-de-quarto',version:1,source:'cobra-architect',title:p.title,architect:p,room:{id:null,model:null,heightmap,buildHeightmap:null,floorExact:true,pisoCode:true,door,paint:{}},floor,wall:[]};
+}
+const api={TYPES,THEMES,generate,sanitize,canPlace,footprint,add,reachable,suggestions,externalPrompt,parseExternal,loadCatalog,rankCatalog,useReal,toRoomCopy};if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}if(!root.document)return;root.CobraArchitect=api;
 function mount(container,embedded=false){if(container.dataset.cobraMounted)return;container.dataset.cobraMounted='1';const sh=container.attachShadow({mode:'open'});sh.innerHTML=`<style>
     :host{font:14px/1.5 Ubuntu,ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,sans-serif;color:#f4fcf2;display:block;box-sizing:border-box}*{box-sizing:border-box}h2,h3,p{margin:0}h2{font-size:21px;font-weight:800;line-height:1.25}h3{font-size:15px;color:#92f050;margin-bottom:8px}small,.hint{color:#bdd7c3;font-size:12.5px;line-height:1.5}
     button,input,textarea,select{font:inherit;min-width:0;border-radius:10px}button{min-height:36px;cursor:pointer;border:1px solid #2c4c3b;background:#1b3327;color:#f4fcf2;padding:6px 13px;font-weight:600;transition:background-color .16s,border-color .16s,transform .26s cubic-bezier(.2,.9,.3,1.25)}button:hover{background:#264736;border-color:#53956a}button:active{transform:scale(.97,.92)}button:disabled{background:transparent;border-style:dashed;color:#bdd7c3;opacity:.8;cursor:default}.primary{background:linear-gradient(180deg,#c3f79d,#92f050 46%,#6fc83f);color:#0b2a0c;border-color:#6fc83f;font-weight:750}.primary:hover{background:#92f050;border-color:#92f050}
     input,textarea,select{color:#f4fcf2;background:#070f0a;border:1px solid #53956a;padding:7px 10px;min-height:36px}textarea{width:100%;resize:vertical;min-height:84px}input[type=color]{padding:3px}:is(button,input,textarea,select,summary,a):focus-visible{outline:3px solid #92f050;outline-offset:2px}a{color:#92f050}summary{cursor:pointer;font-weight:700;color:#92f050}
     @media(min-width:2200px) and (min-height:1100px){:host{font-size:16px}small,.hint{font-size:14px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
     label{display:block;color:#bdd7c3;font-size:12.5px;margin:6px 0 4px}.app{background:#0b1610;border:1px solid #53956a;border-radius:16px;padding:0 16px 16px;box-shadow:0 14px 40px #0008}header{position:relative;display:flex;align-items:center;justify-content:space-between;margin:0 -16px 28px;padding:10px 12px 10px 16px;background:linear-gradient(180deg,#c3f79d,#92f050 46%,#6fc83f);border-radius:15px 15px 0 0}header :is(h2,small){color:#0b2a0c}.drip{position:absolute;left:0;top:calc(100% - 1px);width:100%;height:18px;fill:#6fc83f;pointer-events:none}.close{background:#0b2a0c24;color:#0b2a0c;border:0}.close:hover{background:#0b2a0c;color:#92f050}.toolbar,.line{display:flex;flex-wrap:wrap;gap:7px;align-items:center}.toolbar{margin:10px 0}.layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:12px}.stage{position:relative;background:#070f0a;border:1px solid #2c4c3b;border-radius:12px;overflow:hidden;min-height:360px}.stage canvas{width:100%;height:430px;display:block;touch-action:none}.side{display:grid;align-content:start;gap:10px;max-height:560px;overflow:auto;scrollbar-width:thin;scrollbar-color:#53956a transparent}.panel{background:#12231a;border:1px solid #2c4c3b;border-radius:12px;padding:12px 14px}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.fields input{width:100%;padding:5px 7px}.status{min-height:32px;margin-top:8px;overflow-wrap:anywhere}.items{max-height:160px;overflow:auto;font-size:13px}.item{padding:8px 0;border-bottom:1px solid #2c4c3b}.grow{flex:1}select{max-width:100%}@media(max-width:820px){.layout{grid-template-columns:minmax(0,1fr)}.side{max-height:none}.stage canvas{height:350px}.app{padding:0 10px 12px}header{margin-inline:-10px}}
-    </style><div class="app"><header><div><h2>Cobra Architect</h2><small>Estúdio de construção • v0.3 · catálogo real</small></div><button id="close" class="close" ${embedded?'':'hidden'}>Fechar</button><svg class="drip" aria-hidden="true"><path id="drip" d="M0 0H820V4H814C806.2 4 809.0 12 800.0 12S793.8 4 786 4H774C765.6 4 768.6 8 759.0 8S752.4 4 744 4H730C722.7 4 725.3 16 717.0 16S711.3 4 704 4H692C680.2 4 684.4 9 671.0 9S661.8 4 650 4H634C625.0 4 628.2 15 618.0 15S611.0 4 602 4H590C583.3 4 585.7 9 578.0 9S572.7 4 566 4H550C537.7 4 542.1 14 528.0 14S518.3 4 506 4H492C483.6 4 486.6 8 477.0 8S470.4 4 462 4H448C441.3 4 443.7 17 436.0 17S430.7 4 424 4H408C396.8 4 400.8 12 388.0 12S379.2 4 368 4H352C345.8 4 348.0 7 341.0 7S336.2 4 330 4H316C308.7 4 311.3 16 303.0 16S297.3 4 290 4H272C259.1 4 263.7 10 249.0 10S238.9 4 226 4H206C197.6 4 200.6 13 191.0 13S184.4 4 176 4H162C155.3 4 157.7 8 150.0 8S144.7 4 138 4H124C112.2 4 116.4 17 103.0 17S93.8 4 82 4H72C66.4 4 68.4 7 62.0 7S57.6 4 52 4H44C34.5 4 37.9 12 27.0 12S19.5 4 10 4H0Z"/><use href="#drip" x="820"/></svg></header><label for="prompt">Descreva seu quarto (português ou inglês)</label><textarea id="prompt" maxlength="1200">Castelo medieval 20x18 com jardim, lago, torres e trono</textarea><div class="toolbar"><button class="primary" id="gen">Gerar local</button><button id="ai">Copiar prompt para IA</button><button id="variant">Outra versão</button><button id="undo">Desfazer</button><button id="redo">Refazer</button><button id="save">Exportar JSON</button><button id="load">Importar JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div><details id="external" class="panel" style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:700;color:#92f050">IA externa · tutorial e importação</summary><p class="hint" style="margin:8px 0">1. Descreva o quarto acima. 2. Copie o prompt e cole na sua IA. 3. Copie a resposta JSON e cole abaixo ou importe o arquivo .json. 4. Revise e edite a prévia. Nenhuma chave de API é necessária. Sua IA pode ter limites próprios.</p><div class="toolbar"><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="color:#92f050">ChatGPT</a><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer" style="color:#92f050">Gemini</a><a href="https://claude.ai/" target="_blank" rel="noopener noreferrer" style="color:#92f050">Claude</a></div><label for="aiPrompt">Prompt para copiar manualmente, se necessário</label><textarea id="aiPrompt" readonly rows="3" placeholder="Clique em Copiar prompt para IA"></textarea><label for="aiJson">Resposta JSON da sua IA</label><textarea id="aiJson" rows="4" spellcheck="false" placeholder="Cole aqui o JSON ou bloco de código JSON"></textarea><div class="toolbar"><button class="primary" id="aiImport">Validar e importar JSON</button><button id="repair">Copiar instrução de correção</button></div><p class="hint">Os dados só vão à IA se você mesmo os enviar. Projetos inválidos não substituem o projeto aberto.</p></details><div class="layout"><div><div class="stage"><canvas id="canvas" aria-label="Prévia isométrica editável do quarto"></canvas></div><div class="toolbar"><button id="left">↶ Girar</button><button id="right">Girar ↷</button><button id="zoomout">−</button><button id="zoomin">+</button><button id="top">Vista superior</button><button id="move">Mover por clique</button><button id="png">Salvar imagem</button></div><p class="hint">Clique em um mobi para selecionar. Ative Mover por clique e clique no piso para reposicionar. A entrada é marcada em verde. Mobis são representações geométricas, não sprites oficiais.</p></div><div class="side"><div class="panel"><h3>Projeto</h3><div id="stats" class="hint"></div><div class="fields"><div><label>Largura</label><input id="width" type="number" min="6" max="40"></div><div><label>Profund.</label><input id="depth" type="number" min="6" max="40"></div><div><label>Piso</label><input id="floor" type="color"></div></div><button id="resize" style="margin-top:8px">Aplicar dimensões</button></div><div class="panel"><h3>Editor de mobis</h3><label>Tipo para adicionar</label><select id="type"></select><div class="line" style="margin-top:8px"><button id="add">Adicionar</button><button id="del">Excluir</button></div><div id="selected" class="hint" style="margin-top:7px">Nenhum item selecionado.</div><div class="fields"><div><label>X</label><input id="x" type="number" min="0" max="39"></div><div><label>Y</label><input id="y" type="number" min="0" max="39"></div><div><label>Altura</label><input id="z" type="number" min="0" max="12"></div></div><div class="line" style="margin-top:8px"><button id="apply">Aplicar</button><button id="rotate">Rotacionar</button><input id="itemColor" aria-label="Cor do mobi" type="color"></div></div><div class="panel"><h3>Lista de mobis sugeridos</h3><div id="materials" class="items"></div><button id="catalog" style="margin-top:8px">Importar FurnitureData</button><button id="gameCatalog" style="margin-top:8px">Ler catálogo do jogo</button><label for="realMode">Materiais da IA</label><select id="realMode"><option value="generic">Genéricos (v1)</option><option value="real">Mobis reais do catálogo</option></select><label for="catalogSearch">Pesquisar mobi real</label><input id="catalogSearch" placeholder="Nome ou ID"><div id="catalogResults" class="items"></div><p id="catalogCount" class="hint"></p><input id="catfile" type="file" accept=".json,application/json" hidden><p class="hint">Importe FurnitureData ou leia o catálogo capturado pelo app. Projetos com furni:ID precisam do mesmo catálogo ao reabrir. Prévia geométrica; nada é comprado ou colocado no jogo.</p></div></div></div><div id="status" class="status" role="status" aria-live="polite"></div></div>`;
+    </style><div class="app"><header><div><h2>Cobra Architect</h2><small>Estúdio de construção • v0.4 · exportar quarto real</small></div><button id="close" class="close" ${embedded?'':'hidden'}>Fechar</button><svg class="drip" aria-hidden="true"><path id="drip" d="M0 0H820V4H814C806.2 4 809.0 12 800.0 12S793.8 4 786 4H774C765.6 4 768.6 8 759.0 8S752.4 4 744 4H730C722.7 4 725.3 16 717.0 16S711.3 4 704 4H692C680.2 4 684.4 9 671.0 9S661.8 4 650 4H634C625.0 4 628.2 15 618.0 15S611.0 4 602 4H590C583.3 4 585.7 9 578.0 9S572.7 4 566 4H550C537.7 4 542.1 14 528.0 14S518.3 4 506 4H492C483.6 4 486.6 8 477.0 8S470.4 4 462 4H448C441.3 4 443.7 17 436.0 17S430.7 4 424 4H408C396.8 4 400.8 12 388.0 12S379.2 4 368 4H352C345.8 4 348.0 7 341.0 7S336.2 4 330 4H316C308.7 4 311.3 16 303.0 16S297.3 4 290 4H272C259.1 4 263.7 10 249.0 10S238.9 4 226 4H206C197.6 4 200.6 13 191.0 13S184.4 4 176 4H162C155.3 4 157.7 8 150.0 8S144.7 4 138 4H124C112.2 4 116.4 17 103.0 17S93.8 4 82 4H72C66.4 4 68.4 7 62.0 7S57.6 4 52 4H44C34.5 4 37.9 12 27.0 12S19.5 4 10 4H0Z"/><use href="#drip" x="820"/></svg></header><label for="prompt">Descreva seu quarto (português ou inglês)</label><textarea id="prompt" maxlength="1200">Castelo medieval 20x18 com jardim, lago, torres e trono</textarea><div class="toolbar"><button class="primary" id="gen">Gerar local</button><button id="ai">Copiar prompt para IA</button><button id="variant">Outra versão</button><button id="undo">Desfazer</button><button id="redo">Refazer</button><button id="save">Exportar projeto JSON</button><button class="primary" id="roomExport">Exportar quarto Habblet + floor</button><button id="roomSend" hidden>Enviar para aba Colar</button><button id="load">Importar JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div><details id="external" class="panel" style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:700;color:#92f050">IA externa · tutorial e importação</summary><p class="hint" style="margin:8px 0">1. Descreva o quarto acima. 2. Copie o prompt e cole na sua IA. 3. Copie a resposta JSON e cole abaixo ou importe o arquivo .json. 4. Revise e edite a prévia. Nenhuma chave de API é necessária. Sua IA pode ter limites próprios.</p><div class="toolbar"><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="color:#92f050">ChatGPT</a><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer" style="color:#92f050">Gemini</a><a href="https://claude.ai/" target="_blank" rel="noopener noreferrer" style="color:#92f050">Claude</a></div><label for="aiPrompt">Prompt para copiar manualmente, se necessário</label><textarea id="aiPrompt" readonly rows="3" placeholder="Clique em Copiar prompt para IA"></textarea><label for="aiJson">Resposta JSON da sua IA</label><textarea id="aiJson" rows="4" spellcheck="false" placeholder="Cole aqui o JSON ou bloco de código JSON"></textarea><div class="toolbar"><button class="primary" id="aiImport">Validar e importar JSON</button><button id="repair">Copiar instrução de correção</button></div><p class="hint">Os dados só vão à IA se você mesmo os enviar. Projetos inválidos não substituem o projeto aberto. Para montar no jogo, use mobis reais e exporte o quarto Habblet com floor, ou envie à aba Colar do aplicativo.</p></details><div class="layout"><div><div class="stage"><canvas id="canvas" aria-label="Prévia isométrica editável do quarto"></canvas></div><div class="toolbar"><button id="left">↶ Girar</button><button id="right">Girar ↷</button><button id="zoomout">−</button><button id="zoomin">+</button><button id="top">Vista superior</button><button id="move">Mover por clique</button><button id="png">Salvar imagem</button></div><p class="hint">Clique em um mobi para selecionar. Ative Mover por clique e clique no piso para reposicionar. A entrada é marcada em verde. Mobis são representações geométricas, não sprites oficiais.</p></div><div class="side"><div class="panel"><h3>Projeto</h3><div id="stats" class="hint"></div><div class="fields"><div><label>Largura</label><input id="width" type="number" min="6" max="40"></div><div><label>Profund.</label><input id="depth" type="number" min="6" max="40"></div><div><label>Piso</label><input id="floor" type="color"></div></div><button id="resize" style="margin-top:8px">Aplicar dimensões</button></div><div class="panel"><h3>Editor de mobis</h3><label>Tipo para adicionar</label><select id="type"></select><div class="line" style="margin-top:8px"><button id="add">Adicionar</button><button id="del">Excluir</button></div><div id="selected" class="hint" style="margin-top:7px">Nenhum item selecionado.</div><div class="fields"><div><label>X</label><input id="x" type="number" min="0" max="39"></div><div><label>Y</label><input id="y" type="number" min="0" max="39"></div><div><label>Altura</label><input id="z" type="number" min="0" max="12"></div></div><div class="line" style="margin-top:8px"><button id="apply">Aplicar</button><button id="rotate">Rotacionar</button><input id="itemColor" aria-label="Cor do mobi" type="color"></div></div><div class="panel"><h3>Lista de mobis sugeridos</h3><div id="materials" class="items"></div><button id="catalog" style="margin-top:8px">Importar FurnitureData</button><button id="gameCatalog" style="margin-top:8px">Ler catálogo do jogo</button><label for="realMode">Materiais da IA</label><select id="realMode"><option value="generic">Genéricos (v1)</option><option value="real">Mobis reais do catálogo</option></select><label for="catalogSearch">Pesquisar mobi real</label><input id="catalogSearch" placeholder="Nome ou ID"><div id="catalogResults" class="items"></div><p id="catalogCount" class="hint"></p><input id="catfile" type="file" accept=".json,application/json" hidden><p class="hint">Importe FurnitureData ou leia o catálogo capturado pelo app. Projetos com furni:ID precisam do mesmo catálogo ao reabrir. Prévia geométrica; nada é comprado ou colocado no jogo.</p></div></div></div><div id="status" class="status" role="status" aria-live="polite"></div></div>`;
 const $=id=>sh.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');let project=generate($('prompt').value),selected=null,undo=[],redo=[],angle=0,zoom=1,top=false,moving=false,seed=0,catalog=[],hits=[],tiles=[],busy=false,frame=0;const status=t=>{$('status').textContent=t;};
 for(const [k,v] of Object.entries(TYPES)){const op=document.createElement('option');op.value=k;op.textContent=v[0];$('type').append(op);}
 function commit(p){undo.push(copy(project));if(undo.length>40)undo.shift();redo=[];project=p;selected=project.items.some(o=>o.id===selected)?selected:null;refresh();}
@@ -20179,7 +20243,10 @@ $('apply').onclick=()=>reposition(integer($('x').value,0,0,39),integer($('y').va
 function inside(x,y,pts){let v=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [a,b]=pts[i],[c,d]=pts[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)v=!v;}return v;}
 canvas.addEventListener('pointerdown',e=>{const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(moving&&selected){const t=tiles.findLast(t=>inside(x,y,t.pts));if(t)reposition(t.x,t.y);return;}const o=hits.findLast(t=>inside(x,y,t.pts));select(o?.id??null);});
 function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
-$('save').onclick=()=>download('cobra-projeto.json',JSON.stringify(project,null,2),'application/json');$('png').onclick=()=>canvas.toBlob(b=>{if(b)download('cobra-quarto.png',b,'image/png');});$('load').onclick=()=>$('file').click();$('file').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>1000000)throw Error('Arquivo acima de 1 MB.');importExternal(await f.text());}catch(e){status(e.message);}finally{$('file').value='';}};
+$('save').onclick=()=>download('cobra-projeto.json',JSON.stringify(project,null,2),'application/json');
+$('roomExport').onclick=()=>{try{const room=toRoomCopy(project);download('cobra-quarto-habblet.json',JSON.stringify(room,null,2),'application/json');status('Quarto exportado com floor '+project.width+'×'+project.depth+'. No Habblet: Colar → Abrir JSON → Colar tudo.');}catch(e){status(e.message);}};
+$('roomSend').hidden=typeof root.__roomCopier?.paste?.importArchitect!=='function';
+$('roomSend').onclick=()=>{try{root.__roomCopier.paste.importArchitect(project);container.style.display='none';status('Quarto carregado na aba Colar.');}catch(e){status(e.message);}};$('png').onclick=()=>canvas.toBlob(b=>{if(b)download('cobra-quarto.png',b,'image/png');});$('load').onclick=()=>$('file').click();$('file').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>1000000)throw Error('Arquivo acima de 1 MB.');importExternal(await f.text());}catch(e){status(e.message);}finally{$('file').value='';}};
 function showCatalog(){const q=norm($('catalogSearch').value.trim()),target=$('catalogResults');target.replaceChildren();let n=0;for(const m of REAL.values()){if(q&&!m.search.includes(q)&&!String(m.id).includes(q))continue;if(n++>=60)break;const d=document.createElement('div');d.className='item';const b=document.createElement('button');b.textContent=m.name+' · '+m.def[1]+'×'+m.def[2];b.onclick=()=>{let op=[...$('type').options].find(o=>o.value===m.type);if(!op){op=document.createElement('option');op.value=m.type;op.textContent=m.name+' ('+m.id+')';$('type').append(op);}$('type').value=m.type;$('add').click();};d.append(b);target.append(d);} $('catalogCount').textContent=REAL.size+' mobis de piso carregados'+(n>60?' · refine a busca':'');}
 function applyCatalog(data){const r=loadCatalog(data);catalog=[...REAL.values()].map(m=>({name:m.name,id:m.id,tags:m.tags}));$('realMode').value='real';showCatalog();refresh();status(r.total+' mobis de piso carregados; '+r.skipped+' entradas ignoradas. IA agora usa o catálogo real.');}
 function gameCatalog(quiet=false){const map=root.__roomCopier?.state?.furni?.floor;if(!map||typeof map.entries!=='function'||!map.size){if(!quiet)status('Catálogo do jogo indisponível. Abra o Habblet com CobraTools ou importe FurnitureData JSON.');return false;}applyCatalog([...map.entries()].map(([id,f])=>({...f,id})));return true;}
@@ -20189,7 +20256,7 @@ try{gameCatalog(true);}catch(e){status(e.message);}
 let lastExternalError='';
 async function copyPrompt(value){$('external').open=true;$('aiPrompt').value=value;try{await navigator.clipboard.writeText(value);status('Prompt copiado. Cole na sua IA.');}catch{$('aiPrompt').focus();$('aiPrompt').select();status('Selecione e copie o prompt (Ctrl+C ou Cmd+C).');}}
 $('ai').onclick=()=>{const text=$('prompt').value.trim();if(!text)return status('Escreva a descrição.');copyPrompt(externalPrompt(text,$('realMode').value==='real'));};
-function importExternal(source){try{const p=parseExternal(source);selected=null;commit(p);lastExternalError='';status('Projeto importado e validado: '+p.items.length+' mobis.');return true;}catch(e){lastExternalError=e.message;status(e.message);return false;}}
+function importExternal(source){try{let candidate=source;try{const raw=JSON.parse(source);if(raw?.source==='cobra-architect'&&raw.architect)candidate=JSON.stringify(raw.architect);}catch{}const p=parseExternal(candidate);selected=null;commit(p);lastExternalError='';status('Projeto importado e validado: '+p.items.length+' mobis.');return true;}catch(e){lastExternalError=e.message;status(e.message);return false;}}
 $('aiImport').onclick=()=>importExternal($('aiJson').value);
 $('repair').onclick=()=>copyPrompt(externalPrompt($('prompt').value,$('realMode').value==='real')+'\n\nCorrija o último JSON conforme o erro do editor: '+(lastExternalError||'confira colisões, limites e circulação')+'. Retorne o JSON completo corrigido.');
 for(const event of ['keydown','keyup','keypress'])sh.addEventListener(event,e=>e.stopPropagation());

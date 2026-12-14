@@ -23,4 +23,18 @@ const real={...p,items:[{type:'furni:322',x:1,y:1,rot:1,z:0,color:'#ffffff'}]};a
 assert.throws(()=>a.parseExternal(JSON.stringify({...real,items:[{...real.items[0],x:p.width-2}]})));
 assert.throws(()=>a.parseExternal(JSON.stringify({...real,items:[{...real.items[0],type:'furni:999'}]})));
 assert.equal(a.suggestions(a.parseExternal(JSON.stringify(real)))[0].realId,322);
+// Round-trip to the actual room-copy contract: floor, entry, sprite ID, rotation and coordinates.
+const exportRoom=a.toRoomCopy(real);
+assert.equal(exportRoom.format,'copiador-de-quarto');assert.equal(exportRoom.source,'cobra-architect');
+assert.equal(exportRoom.room.floorExact,true);assert.equal(exportRoom.room.pisoCode,true);
+assert.equal(exportRoom.room.heightmap.split('\r').length,p.depth);
+assert.equal(exportRoom.room.heightmap.split('\r')[0],'0'.repeat(p.width));
+assert.deepEqual(exportRoom.room.door,{x:Math.floor(p.width/2),y:p.depth-1,dir:0});
+assert.equal(exportRoom.floor[0].spriteId,322);assert.equal(exportRoom.floor[0].classname,'gothic_pool');assert.equal(exportRoom.floor[0].rot,2);assert.equal(exportRoom.floor[0].x,1);assert.deepEqual(exportRoom.wall,[]);
+assert.throws(()=>a.toRoomCopy(p));
+assert.throws(()=>a.toRoomCopy({...p,items:[{type:'furni:323',x:Math.floor(p.width/2),y:p.depth-1,rot:0,z:0,color:'#ffffff'}]}));
+assert.equal(a.toRoomCopy(real,new Map([[322,{classname:'gothic_pool',name:'Piscina gótica',xdim:2,ydim:3}]])).floor[0].spriteId,322);
+assert.throws(()=>a.toRoomCopy(real,new Map([[322,{classname:'different',xdim:2,ydim:3}]])));
+assert.ok(main.includes('return architectRoomCopy(raw.source'));
+assert.ok(main.includes('if(!ok||ctx.aborted())return false;'));
 console.log('Architect: 100 projetos, prompt, importação estrita, bundle e rejeições OK.');
