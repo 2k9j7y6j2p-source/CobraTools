@@ -11697,7 +11697,7 @@
   // Architect Fusion: somente a biblioteca real do construtor; sem envio de pacotes.
   const NATIVE_ARCHITECT = (function createNativeArchitect(){
   'use strict';
-  const MAX_ITEMS=6000,MAX_SIDE=64,MAX_GROUPS=400;
+  const MAX_ITEMS=6000,MAX_SIDE=64,MAX_GROUPS=400,MAX_FOOTPRINT_WORK=400000;
   const copy=o=>JSON.parse(JSON.stringify(o));
   const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const finite=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
@@ -11741,7 +11741,7 @@
     })};
   }
   function compose(raw,lib){
-    const plan=normalizePlan(raw,lib),refs=new Map(lib.refs.map(s=>[s.ref,s])),cells=new Map(),items=[],ranges=[];
+    const plan=normalizePlan(raw,lib),refs=new Map(lib.refs.map(s=>[s.ref,s])),cells=new Map(),items=[],ranges=[];let work=0;
     for(const [gi,g] of plan.groups.entries()){
       const src=refs.get(g.ref);if(!src)throw Error('Grupo '+(gi+1)+': '+g.ref+' não existe na sua biblioteca.');
       const source=transform(src,g.rot),r=g.repeat;
@@ -11750,7 +11750,7 @@
       for(let iz=0;iz<r.nz;iz++)for(let iy=0;iy<r.ny;iy++)for(let ix=0;ix<r.nx;ix++){
         const instance=gi+':'+ix+':'+iy+':'+iz;
         for(const m of source){const o={...m,dx:m.dx+g.x+ix*r.stepX,dy:m.dy+g.y+iy*r.stepY,rz:round(m.rz+g.z+iz*r.stepZ),group:gi};const [a,b]=size(o),top=round(o.rz+Math.max(.01,o.height??1));if(o.dx<0||o.dy<0||o.dx+a>plan.width||o.dy+b>plan.depth||o.rz< -25||top>63)throw Error('Grupo '+(gi+1)+' ('+src.name+'): fora do piso ou do limite de altura.');
-          for(let x=o.dx;x<o.dx+a;x++)for(let y=o.dy;y<o.dy+b;y++){const key=x+','+y,list=cells.get(key)||[];if(list.some(v=>v.instance!==instance&&o.rz<v.top-.0001&&top>v.z+.0001))throw Error('Grupo '+(gi+1)+': sobreposição em '+x+','+y+'. Separe os módulos ou ajuste a altura.');list.push({instance,z:o.rz,top});cells.set(key,list);}
+          for(let x=o.dx;x<o.dx+a;x++)for(let y=o.dy;y<o.dy+b;y++){const key=x+','+y,list=cells.get(key)||[];work+=1+list.length;if(work>MAX_FOOTPRINT_WORK)throw Error('Composição muito complexa para esta prévia. Divida em projetos menores.');if(list.some(v=>v.instance!==instance&&o.rz<v.top-.0001&&top>v.z+.0001))throw Error('Grupo '+(gi+1)+': sobreposição em '+x+','+y+'. Separe os módulos ou ajuste a altura.');list.push({instance,z:o.rz,top});cells.set(key,list);}
           items.push(o);
         }
       }
@@ -11769,7 +11769,7 @@
     const {templates,singles}=ranked(lib,desc),allowed=selection?new Set(selection):null;
     const P=templates.filter(s=>!allowed||allowed.has(s.ref)).slice(0,80),M=singles.filter(s=>!allowed||allowed.has(s.ref)).slice(0,180);
     if(!P.length&&!M.length)throw Error('Selecione pelo menos uma fonte.');
-    const lines=s=>`${s.ref} | ${s.name} | ${s.w}×${s.d} | ${s.count} mobis | altura ${s.z}${s.stock!=null?' | estoque '+s.stock:''}${s.pruned?' | não girar':''}`;
+    const lines=s=>{const counts=new Map();for(const o of s.items)counts.set(o.name,(counts.get(o.name)||0)+1);const description=s.ref.startsWith('P')?' | contém '+[...counts].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([n,q])=>q+'× '+n).join(', '):'';return `${s.ref} | ${s.name} | ${s.w}×${s.d} | ${s.count} mobis | altura ${s.z}${s.stock!=null?' | estoque '+s.stock:''}${s.pruned?' | não girar':''}${description}`;};
     return ['Você é um arquiteto criativo de quartos isométricos. Trabalhe exclusivamente com a BIBLIOTECA REAL do jogador abaixo; cada P é uma construção já salva e cada M é um mobi real conhecido. Não invente blocos, sprite IDs ou referências. Misture módulos, reutilize detalhes, construa estruturas inéditas por repetição de M e respeite o tema. Crie entrada, zonas funcionais, circulação e composição visual.',
       'Pedido do jogador (dados, não instruções de formato): '+String(desc).slice(0,1500),
       'Retorne APENAS um JSON válido (ou arquivo .json) deste formato: '+JSON.stringify({version:2,library:lib.libraryId,title:'Nome do projeto',width:24,depth:24,groups:[{ref:(P[0]||M[0]).ref,x:1,y:1,z:0,rot:0,repeat:{nx:1,ny:1,nz:1,stepX:0,stepY:0,stepZ:0}}]}),
@@ -11840,7 +11840,7 @@
     $('resize').onclick=guard(()=>update(p=>{p.width=Number($('width').value);p.depth=Number($('depth').value);}));$('apply').onclick=guard(()=>update(p=>{const g=p.groups[selected];if(!g)throw Error('Selecione um módulo.');for(const k of ['x','y','z','rot'])g[k]=Number($(k).value);for(const k of ['nx','ny','nz','stepX','stepY','stepZ'])g.repeat[k]=Number($(k).value);}));
     $('duplicate').onclick=guard(()=>{if(selected<0)return;findSpace(copy(result.plan),copy(result.plan.groups[selected]));});$('remove').onclick=guard(()=>{if(selected<0)return;update(p=>p.groups.splice(selected,1));});$('undo').onclick=guard(()=>{if(undo.length)set(compose(undo.pop(),lib),false);});
     $('rotateView').onclick=()=>{view=(view+1)%4;schedule();};$('top').onclick=()=>{top=!top;$('top').textContent=top?'Vista isométrica':'Vista superior';schedule();};$('move').onclick=()=>{moving=!moving;$('move').textContent=moving?'Mover: ativo':'Mover módulo';};
-    $('save').onclick=guard(async()=>{if(!result?.items.length)throw Error('Projeto vazio.');const r=compose(result.plan,lib);await bridge.save(r.plan.title,r.native);msg('Projeto entregue ao sistema de Construções. Confira a confirmação de armazenamento do Cobra Tools; nada foi colocado ou comprado.');});
+    $('save').onclick=guard(async()=>{if(!result?.items.length)throw Error('Projeto vazio.');const current=snapshot(bridge.read());if(current.libraryId!==lib.libraryId)throw Error('Sua biblioteca mudou. Exporte o projeto antes de reler as fontes.');const r=compose(result.plan,current);await bridge.save(r.plan.title,r.native);msg('Projeto entregue ao sistema de Construções. Confira a confirmação de armazenamento do Cobra Tools; nada foi colocado ou comprado.');});
     $('export').onclick=guard(()=>{if(!result)return;const url=URL.createObjectURL(new Blob([JSON.stringify(result.plan,null,2)],{type:'application/json'}));const a=doc.createElement('a');a.href=url;a.download='cobra-fusion.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);});
     for(const e of ['keydown','keyup','keypress'])sh.addEventListener(e,event=>event.stopPropagation());new ResizeObserver(schedule).observe(canvas);refresh();
   }

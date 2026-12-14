@@ -8,7 +8,7 @@ const c=a.compose(p,lib);
 assert.equal(c.native.length,11);assert.equal(c.native[0].spriteId,123);assert.equal(c.native[0].state,'7');assert.equal(c.native[1].rz,1);assert.equal(c.native[2].rot,2);
 assert.deepEqual(a.parse(JSON.stringify(p),lib).native,c.native);
 assert.equal(c.stock.find(o=>o.spriteId===123).need,10);
-assert.ok(a.prompt(lib,'castelo').includes('Portal medieval'));assert.ok(a.prompt(lib,'castelo').includes('Sofá real'));
+assert.ok(a.prompt(lib,'castelo').includes('Portal medieval'));assert.ok(a.prompt(lib,'castelo').includes('contém 2× Bloco de mármore'));assert.ok(a.prompt(lib,'castelo').includes('Sofá real'));
 assert.ok(a.auto(lib,'castelo 20x20').native.length);
 assert.throws(()=>a.compose({...p,library:'stale'},lib),/biblioteca/);
 assert.throws(()=>a.compose({...p,groups:[p.groups[0],p.groups[0]]},lib),/sobreposição/);
