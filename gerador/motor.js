@@ -19,7 +19,9 @@
     const T = G.TEMAS[spec.tema] || { nome: spec.tema }, tp = String((G.TIPOS || {})[spec.tipo] || spec.tipo || 'casa');
     return tp[0].toUpperCase() + tp.slice(1)  + ' · ' + (Array.isArray(spec.temas)&&spec.temas.length>1?spec.temas.map(k=>G.TEMAS[k]?.nome||k).join(' + '):T.nome) + (spec.andares > 1 ? ' · ' + spec.andares + ' andares' : '');
   }
-  G.nomeArquetipo = { retangulo: 'casa comprida', L: 'planta em L', abraco: 'andar de cima abraça a frente', degraus: 'terraços em degraus', U: 'planta em U', patio: 'pátio no meio', torres: 'com torres', T: 'corpo central e alas', mezanino: 'mezanino', pavilhoes: 'anexos separados', cruz: 'planta em cruz', H: 'planta em H', Z: 'planta em Z' };
+  G.nomeArquetipo = {
+    "S": "planta em S", "E": "planta em E", "F": "planta em F", "C": "planta em C", "octogonal": "octogonal", "circular": "circular", "diagonal": "diagonal escalonada", "modular": "modular assimetrica", "alas": "duas alas assimetricas", "palaciano": "complexo palaciano", "vilarejo": "vilarejo", "multipatio": "multiplos patios", "campus": "campus",
+    retangulo: 'casa comprida', L: 'planta em L', abraco: 'andar de cima abraça a frente', degraus: 'terraços em degraus', U: 'planta em U', patio: 'pátio no meio', torres: 'com torres', T: 'corpo central e alas', mezanino: 'mezanino', pavilhoes: 'anexos separados', cruz: 'planta em cruz', H: 'planta em H', Z: 'planta em Z' };
 
   // Heurísticas estéticas independentes da validação técnica. Sem alterar os mobis.
   G.avaliarEstetica = function(plano,spec){

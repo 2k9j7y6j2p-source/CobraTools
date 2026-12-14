@@ -11,7 +11,8 @@
   };
   const area = (t) => (COM[t] || [36, 0])[0];
   const pref = (t) => (COM[t] || [36, 0])[1];
-  G.ARQUETIPOS = ['retangulo', 'L', 'abraco', 'degraus', 'U', 'patio', 'torres', 'T', 'mezanino', 'pavilhoes', 'cruz', 'H', 'Z'];
+  const perfis = ["S", "E", "F", "C", "octogonal", "circular", "diagonal", "modular", "alas", "palaciano", "vilarejo", "multipatio", "campus"];
+  G.ARQUETIPOS = ['retangulo', 'L', 'abraco', 'degraus', 'U', 'patio', 'torres', 'T', 'mezanino', 'pavilhoes', 'cruz', 'H', 'Z', ...perfis];
 
   // Pools de geometria por programa arquitetônico; os temas não substituem o tipo.
   G.candidatosTipo = function(spec) {
@@ -133,7 +134,50 @@
     const n = A.length, T = A.reduce((a, b) => a + b, 0), r = [], patios = [], lim = (v, a, b) => Math.max(a, Math.min(b, Math.round(v)));
     let W = lim(Math.sqrt(T) * (1.25 + rng() * 0.5), 14, 44), y = 0, torres = [], alas = null;
     const faixas = (w, de) => { for (let k = n - 1; k >= (de || 0); k--) { const h = lim(A[k] / w, 7, 18); r.push({ x: 0, y, w, h, andar: k }); y += h; } };
-    if (tipo === 'T' && n > 1) {
+    if (perfis.includes(tipo)) {
+      // Faixas em décimos da largura. As margens contínuas ligam os recuos ao jardim.
+      W=lim(W,28,44);
+      const full=[0,10], left=[0,3], right=[7,10], split=[0,3,7,10];
+      const desenho={
+        S:[full,left,full,right,full],
+        E:[full,left,[0,8],left,full],
+        F:[full,left,[0,8],left],
+        C:[full,left,full],
+        octogonal:[[2,8],full,[2,8]],
+        circular:[[3,7],[1,9],full,[1,9],[3,7]],
+        diagonal:[[0,5],[2,7],[4,9],[5,10]],
+        modular:[[0,6],[2,10],[1,7],[3,8]],
+        alas:[[0,4],full,split,right],
+        palaciano:[[3,7],full,[0,3,4,6,7,10]],
+        multipatio:[full,[0,2,4,6,8,10],full],
+        campus:[split,[],[1,9]],
+        vilarejo:[[0,2,4,6,8,10],[],split]
+      }[tipo];
+      // Reserva pelo menos seis linhas sob a escada e quatro por módulo.
+      const minimo=6+4*(desenho.length-1);
+      for(let k=n-1;k>0;k--){
+        const h=lim(A[k]/W,7,Math.min(16,46-y-minimo-7*(k-1)));
+        r.push({x:0,y,w:W,h,andar:k});y+=h;
+      }
+      const inicio=y, espelho=rng.sim(.5);
+      const coluna=i=>2+Math.round((W-4)*i/10);
+      let saldo=lim(A[0]/((W-4)*.68),minimo,46-y)-minimo;
+      for(const [j,l] of desenho.entries()){
+        const extra=Math.floor(saldo/(desenho.length-j));
+        const h=(j?4:6)+extra; saldo-=extra;
+        const xs=espelho?l.map(i=>10-i).reverse():l;
+        let x=2;
+        for(let i=0;i<xs.length;i+=2){
+          const a=coluna(xs[i]), b=coluna(xs[i+1]);
+          if(a>x)patios.push({x,y,w:a-x,h});
+          r.push({x:a,y,w:b-a,h,andar:0});x=b;
+        }
+        if(x<W-2)patios.push({x,y,w:W-2-x,h});
+        y+=h;
+      }
+      for(const x of [0,W-2])patios.push({x,y:inicio,w:2,h:y-inicio});
+      if(tipo==='palaciano')torres=['O','L'];
+    } else if (tipo === 'T' && n > 1) {
       // Upper floors recede behind a genuine transverse ground-floor plan.
       W=Math.max(22,W);
       faixas(W,1);
@@ -268,6 +312,10 @@
   };
   // fachada fechada: volumes com todos os andares empilhados, telhado inteiro
   function formaFechada(arq, n, total, rng) {
+    if(perfis.includes(arq)){
+      const f=forma(arq,[total/n],rng);
+      return {...f,vol:f.rets.map(q=>({...q,n:q.y===0?n:Math.max(1,n-1)})),rets:[],patios:[]};
+    }
     const lim = (v, a, b) => Math.max(a, Math.min(b, Math.round(v))), W = lim(Math.sqrt(total / n) * (1.5 + rng() * 0.4), 14, 34), D = lim(W * 0.42, 7, 11), v = [{ x: 0, y: 0, w: W, h: D, n }], m = Math.max(1, n - 1); let h = D;
     const aw = lim(W * (0.26 + rng() * 0.12), 5, 10), ah = lim(D * (0.55 + rng() * 0.35), 4, 7);
     if (arq === 'L') { v.push({ x: rng.sim(0.5) ? 0 : W - aw, y: D, w: aw, h: ah, n: m }); h += ah; }

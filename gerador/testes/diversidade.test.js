@@ -23,3 +23,31 @@ for(const pedido of ['Casa moderna','Castelo medieval','Mansão de luxo']){
 const spec=G.interpretar('Casa moderna em U');
 assert.equal(G.planta(spec,G.sorteio(42)).arquetipo,'U');
 console.log('Diversidade: tipos, formas, sementes e geometria explícita.');
+
+// Compare ocupação do térreo, sem depender de nomes, decoração ou divisórias.
+const plantasNovas=['Z','S','E','F','C','octogonal','circular','diagonal','modular','alas','palaciano','vilarejo','multipatio','campus'];
+const contornos=new Set();
+for(const forma of plantasNovas){
+  const pedido='Casa moderna de 1 andar com '+G.nomeArquetipo[forma];
+  const sp=G.interpretar(pedido);
+  assert.equal(sp.arquetipo,forma,pedido);
+  const p=G.planta(sp,G.sorteio(117));
+  const ocupacao=new Set();
+  for(const {bruto:b,externo} of p.salas){
+    if(externo)continue;
+    for(let y=b.y;y<b.y+b.h;y++)for(let x=b.x;x<b.x+b.w;x++){
+      const k=G.chave(x,y);
+      assert(!ocupacao.has(k),forma+' sobreposição');
+      ocupacao.add(k);
+    }
+  }
+  assert(ocupacao.size>0);
+  contornos.add([...ocupacao].sort().join(';'));
+  for(let n=1;n<=4;n++){
+    const a=G.planta({...sp,andares:n},G.sorteio(42));
+    assert.equal(a.andares,n,forma);
+    assert(a.escadas>=n-1,forma);
+    assert.equal(a.assinatura,G.planta({...sp,andares:n},G.sorteio(42)).assinatura);
+  }
+}
+assert.equal(contornos.size,plantasNovas.length);
