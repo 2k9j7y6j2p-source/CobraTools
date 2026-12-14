@@ -11,18 +11,18 @@
   };
   const area = (t) => (COM[t] || [36, 0])[0];
   const pref = (t) => (COM[t] || [36, 0])[1];
-  G.ARQUETIPOS = ['retangulo', 'L', 'abraco', 'degraus', 'U', 'patio', 'torres', 'T', 'mezanino', 'pavilhoes'];
+  G.ARQUETIPOS = ['retangulo', 'L', 'abraco', 'degraus', 'U', 'patio', 'torres', 'T', 'mezanino', 'pavilhoes', 'cruz'];
 
   // Pools de geometria por programa arquitetônico; os temas não substituem o tipo.
   G.candidatosTipo = function(spec) {
     const pools = {
       casa:['L','T','U','retangulo','degraus'], mansao:['U','patio','pavilhoes','L','degraus'],
       castelo:['torres','patio','U'], apartamento:['retangulo','degraus','mezanino'],
-      cabana:['retangulo','L','T'], taverna:['T','L','retangulo'], templo:['T','patio','torres'],
+      cabana:['retangulo','L','T'], taverna:['T','L','retangulo'], templo:['T','patio','torres','cruz'],
       hotel:['U','patio','degraus','pavilhoes'], restaurante:['L','T','U','patio'],
       cafe:['L','T','retangulo'], loja:['retangulo','T','L'], escola:['U','patio','pavilhoes'],
       boate:['T','retangulo','mezanino'], escritorioPredio:['retangulo','degraus','U'],
-      spaCasa:['patio','pavilhoes','U'], bibliotecaCasa:['T','U','mezanino']
+      spaCasa:['patio','pavilhoes','U'], bibliotecaCasa:['T','U','mezanino','cruz']
     };
     let pool=(pools[spec.tipo]||G.ARQUETIPOS).filter(a=>(spec.andares||1)>1||!['abraco','mezanino'].includes(a));
     const temas=[...new Set([spec.tema,...(spec.temas||[])])];
@@ -179,6 +179,15 @@
       const hf = tipo === 'patio' ? 6 : 0; resto -= W * hf; const h = lim(resto / (lw + rw), 8, 18);
       r.push({ x: 0, y, w: lw, h, andar: 0 }, { x: W - rw, y, w: rw, h, andar: 0 }); patios.push({ x: lw, y, w: c, h, dentro: tipo === 'patio' }); y += h;
       if (hf) { r.push({ x: 0, y, w: W, h: hf, andar: 0 }); y += hf; }
+    } else if (tipo === 'cruz') {
+      // Connected cross: narrow central spine, wide transverse hall and front projection.
+      W=Math.max(22,W);
+      const w=lim(W*(0.36+rng()*0.10),8,W-10), x=Math.floor((W-w)/2);
+      if(n>1)faixas(W,1);
+      const h1=lim(A[0]*0.22/w,5,10), h2=lim(A[0]*0.56/W,7,14), h3=lim(A[0]*0.22/w,5,10);
+      r.push({x,y,w,h:h1,andar:0},{x:0,y:y+h1,w:W,h:h2,andar:0},{x,y:y+h1+h2,w,h:h3,andar:0});
+      for(const [yy,hh] of [[y,h1],[y+h1+h2,h3]])patios.push({x:0,y:yy,w:x,h:hh},{x:x+w,y:yy,w:W-x-w,h:hh});
+      y+=h1+h2+h3;alas={x,w};
     } else if (tipo === 'pavilhoes') { // bloco principal ao fundo e anexos térreos separados por jardim
       const a0 = A[0] * 0.55; faixas(W, 1); if (n === 1) { const h = lim(a0 / W, 7, 12); r.push({ x: 0, y, w: W, h, andar: 0 }); y += h; } else { const h = lim(a0 / W, 7, 12); r.push({ x: 0, y, w: W, h, andar: 0 }); y += h; }
       const w2 = lim(W * 0.36, 7, 13), h2 = lim(A[0] * 0.45 / (2 * w2), 7, 12), v = 4;
@@ -240,6 +249,10 @@
     else if (arq === 'T') { const c = lim(W * 0.36, 6, 11), y = lim(D * 0.4, 3, 4); v.push({ x: (W - c) >> 1, y: D, w: c, h: y, n }); h += y; }
     else if (arq === 'torres') { v.push({ x: 0, y: D - 4, w: 5, h: 6, n: n + 1 }, { x: W - 5, y: D - 4, w: 5, h: 6, n: n + 1 }); h += 2; }
     else if (arq === 'degraus' || arq === 'mezanino') { const c = lim(W * 0.6, 8, 20); v.push({ x: rng.sim(0.5) ? 0 : W - c, y: D, w: c, h: 5, n: 1 }); h += 5; }
+    else if (arq === 'cruz') {
+      const w=lim(W*0.42,6,W-8),x=Math.floor((W-w)/2);
+      v.length=0;v.push({x,y:0,w,h:D,n},{x:0,y:D,w:W,h:ah,n},{x,y:D+ah,w,h:ah,n:m});h=D+2*ah;
+    }
     else if (arq === 'pavilhoes') { v.push({ x: 0, y: D + 4, w: aw, h: 6, n: 1 }); h += 10; }
     return { W, D: h, rets: [], patios: [], torres: [], alas: null, vol: v };
   }
