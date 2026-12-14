@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.86
+// @version      3.2.87
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.86';
+  const VERSION = '3.2.87';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -13123,6 +13123,19 @@
     const base=SISTEMAS.find(x=>x.id===id);
     SISTEMAS.unshift({...base,id:'pr-'+id,g:READY_GROUP,ready:true});
   }
+  SISTEMAS.unshift({
+    id:'pr-amarrar',ready:true,g:READY_GROUP,t:'Amarrar e soltar por apelido',
+    tags:'amarrar desamarrar soltar prender congelar rp roleplay resgate comando',
+    d:'Use :amarrar Nick para imobilizar o avatar e :soltar Nick para liberar antes do tempo. Quem estiver preso pode dizer :desamarrar. Todos no quarto podem usar. Reserve 3 quadrados livres em X+.',
+    campos:[['seg','Soltar automaticamente após','10',[['3','3 segundos'],['5','5 segundos'],['8','8 segundos'],['10','10 segundos']]]],
+    papeis:[],
+    // Configure as duas saídas antes de ativar o comando de imobilização.
+    pilhas:[
+      [{c:'wf_trg_says_sycommand',s:':soltar',i:[0,0,0]},{c:'wf_act_unfreeze'}],
+      [{c:'wf_trg_says_something',s:':desamarrar',i:[0,0,1]},{c:'wf_act_unfreeze'}],
+      [{c:'wf_trg_says_sycommand',s:':amarrar',i:[0,0,0]},{c:'wf_act_unfreeze',ds:'{seg}'},{c:'wf_act_freeze'}]
+    ]
+  });
   const WV_MODEL=SISTEMAS.find(s=>s.id==='faca');
   const WV_TYPES={
     quando:['entrar','senha','pisar','clicar','batida'],
