@@ -720,6 +720,29 @@
     const fator = ({minimal:0.45,equilibrado:1,detalhado:1.25,ultra:1.6})[spec.perfil] || 1;
     const saldo = Math.max(0,glob.limite-plano.itens.length);
     glob.limite = plano.itens.length + Math.floor(saldo*Math.min(1,fator));
+    // Pontos de luz decorativos, usando apenas papéis do catálogo e o colocador existente.
+    if(spec.iluminacao){
+      const perfil=spec.iluminacao.perfil;
+      const medidor=()=>new Map(plano.itens.filter(i=>i.grupo==='luz').reduce((a,i)=>a.set(i.sala,(a.get(i.sala)||0)+1),new Map()));
+      const cont=medidor(), metas=[];
+      for(const S of cantos){
+        const ext=S.sala.externo;
+        if(ext?!spec.iluminacao.exterior:!perfil)continue;
+        if(glob.sem.has('abajur')&&glob.sem.has('tocha')&&glob.sem.has('poste')&&glob.sem.has('luzMesa'))continue;
+        const alvo=Math.min(5,Math.max(1,Math.ceil(S.area/(ext?24:perfil==='intensa'?15:perfil==='cinematografica'?25:40))));
+        metas.push({sala:S.sala.id,alvo});
+      }
+      for(let rodada=0;rodada<5;rodada++)for(const meta of metas){
+        const S=cantos.find(s=>s.sala.id===meta.sala);
+        if((cont.get(meta.sala)||0)>=meta.alvo||S.cheio||S.cobre().tudo>=0.58)continue;
+        const antigo=plano.itens.length;
+        const grupos=S.sala.externo?['poste']:['medieval','gotico','magia','pirata'].includes(S.tema)?['tocha','abajur']:['abajur','tocha'];
+        for(const g of grupos)if(faz(S,g))break;
+        const novos=plano.itens.slice(antigo).filter(i=>i.grupo==='luz').length;
+        cont.set(meta.sala,(cont.get(meta.sala)||0)+novos);
+      }
+      plano.metasIluminacao=metas;
+    }
     // complementares em rodadas: uma peça por sala de cada vez, até encher na medida
     let vivos = cantos.map((S) => { const rc = receita(S), cs = rc.c.filter((q) => S.area >= q.min).map((q, i) => ({ ...q, k: i + rng() * 2.2, resta: (q.max || 0) || (q.por ? Math.max(1, Math.round(S.area / q.por)) : 1) })).sort((a, b) => a.k - b.k); return { S, cs, alvo: Math.min(0.78, (rc.alvo[0] + rng() * (rc.alvo[1] - rc.alvo[0])) * fator) }; });
     while (vivos.length) {

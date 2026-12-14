@@ -125,6 +125,12 @@
         const estetica=G.avaliarEstetica(r.plano,spec);
         if(r.relatorio){r.relatorio.estetica=estetica;r.relatorio.detalhamento={perfil:spec.perfil||'equilibrado',total:r.plano.itens.length,limite,aproveitamento:Math.round(r.plano.itens.length/limite*100)};}
         const valido=r.relatorio ? r.relatorio.ok===true : true;
+        if(r.relatorio&&spec.iluminacao){
+          const metas=r.plano.metasIluminacao||[], luzes=r.plano.itens.filter(i=>i.grupo==='luz');
+          const salas=metas.map(m=>({...m,total:luzes.filter(i=>i.sala===m.sala).length}));
+          r.relatorio.iluminacao={...spec.iluminacao,salas,total:luzes.length};
+          if(salas.some(s=>s.total<s.alvo))r.relatorio.avisos.push('Alguns pontos de luz não couberam ou não estavam disponíveis.');
+        }
         const espaco=G.avaliarEspaco(r.plano,spec,r.relatorio);
         if(r.relatorio)r.relatorio.espaco=espaco;
         const nota=espaco.aplicavel?tecnica*.75+estetica.nota*.1+espaco.nota*.15:tecnica*.85+estetica.nota*.15;

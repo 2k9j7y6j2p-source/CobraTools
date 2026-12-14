@@ -182,6 +182,15 @@
     ];
     for(const [perfil,re] of perfis){if(todo.match(re)){if(!S.perfil)S.perfil=perfil;t=t.replace(re,' ');}}
     if(S.perfil)ent.push('detalhamento: '+S.perfil);
+    const luzPerfis=[
+      ['suave', /\b(?:iluminacao suave|iluminacao aconchegante|luz quente|iluminacao indireta)\b/g],
+      ['intensa', /\b(?:iluminacao intensa|iluminacao abundante|bem iluminad[ao]|luz forte)\b/g],
+      ['cinematografica', /\b(?:iluminacao cinematografica|iluminacao dramatica|luz de destaque)\b/g]
+    ];
+    for(const [perfil,re] of luzPerfis)if(todo.match(re)){if(!S.iluminacao)S.iluminacao={perfil};t=t.replace(re,' ');}
+    const luzExt=/\b(?:jardim iluminado|jardins iluminados|iluminacao externa|iluminacao do jardim)\b/g;
+    if(todo.match(luzExt)){S.iluminacao={...(S.iluminacao||{}),exterior:true};t=t.replace(luzExt,' ');}
+    if(S.iluminacao)ent.push('iluminação: '+(S.iluminacao.perfil||'padrão')+(S.iluminacao.exterior?' + exterior':''));
     // o que sobrou depois de "com": mobi pedido pelo nome
     const LIXO = new Set('com e de da do das dos a o as os um uma uns umas em no na nos nas para pra por quero queria gostaria faca crie criar monte montar gere gerar quarto tema estilo bem muito muita muitos muitas que tenha ter tem mais todo toda bonito bonita lindo linda moderno area lugar ao lado perto dentro fora frente cheio cheia'.split(' '));
     for (const tr of t.split(/ , | e | com /)) { const w = tr.trim().split(' ').filter((x) => x && x !== ',' && !LIXO.has(x)); if (!w.length) continue; let q = 1; if (new RegExp('^' + RN + '$').test(w[0])) q = val(w.shift()); if (!w.length) continue; const nome = w.slice(0, 3).join(' '); if (nome.length > 2 && G.acharMobi(nome, op.catalogo || G.CATALOGO)) { S.extras.push({ texto: nome, qtd: Math.min(10, q), comodo: null }); ent.push((q > 1 ? q + ' ' : '') + nome); } else ign.push(nome); }
