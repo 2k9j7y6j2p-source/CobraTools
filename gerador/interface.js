@@ -73,11 +73,72 @@
 
   // ---------- montar (roda no ajudante em segundo plano ou aqui mesmo)
   const copiaSimples = (o) => { try { return o === undefined ? null : JSON.parse(JSON.stringify(o)); } catch (_) { return null; } };
+  G.edicao=function(q){
+    const {plano,spec}=q.modelo;
+    const antes=[],depois=[];
+    let itens=plano.itens,recorte=[];
+    function troca(nova){
+      if(!nova.length||nova.length>4000)throw Error('Use de 1 a 4.000 mobis.');
+      const p={...plano,itens:nova};
+      G.importarVista(JSON.stringify(G.exportar(p,q.titulo)));
+      antes.push(itens);if(antes.length>40)antes.shift();
+      itens=nova;depois.length=0;
+    }
+    function aplicar(indices,acao,d={}){
+      if(acao==='voltar'){if(antes.length){depois.push(itens);itens=antes.pop();}return;}
+      if(acao==='refazer'){if(depois.length){antes.push(itens);itens=depois.pop();}return;}
+      const ids=new Set(indices),sel=itens.filter((_,i)=>ids.has(i));
+      if(!sel.length&&acao!=='colar')throw Error('Selecione na planta ou na lista.');
+      if(acao==='copiar'){recorte=sel;return;}
+      if(acao==='excluir')return troca(itens.filter((_,i)=>!ids.has(i)));
+      const mover=f=>({...f,x:f.x+d.x,y:f.y+d.y,z:Math.round((f.z+d.z)*100)/100});
+      if(acao==='colar'||acao==='duplicar'){
+        const v=acao==='colar'?recorte:sel;
+        if(!v.length)throw Error('Copie primeiro.');
+        return troca(itens.concat(v.map(mover)));
+      }
+      const x=Math.min(...sel.map(f=>f.x)), y=Math.min(...sel.map(f=>f.y));
+      const ymax=Math.max(...sel.flatMap(f=>G.celulas(f).map(a=>a[1])));
+      troca(itens.map((f,i)=>{
+        if(!ids.has(i))return f;
+        if(acao==='girar'){
+          const fim=Math.max(...G.celulas(f).map(a=>a[1]));
+          return {...f,rot:(f.rot+2)%8,x:x+ymax-fim,y:y+f.x-x};
+        }
+        if(acao==='material'){
+          const m=Object.hasOwn(G.MOBIS,d.c)&&G.mobi(d.c);
+          if(!m)throw Error('Selecione um código medido.');
+          return {...f,c:d.c,id:m.id,st:0};
+        }
+        return mover(f);
+      }));
+    }
+    function regenerar(id,semente){
+      const sala=plano.salas.find(s=>s.id===id);
+      if(!sala)throw Error('Escolha o ambiente.');
+      const manter=itens.filter(f=>f.sala!==id||!/^(movel|tapete|luz|planta|enfeite)$/.test(f.grupo));
+      const alvo=copiaSimples({...plano,salas:[sala],itens:manter});
+      G.decorar(alvo,copiaSimples(spec),G.sorteio(semente));
+      const novos=alvo.itens.slice(manter.length).filter(f=>f.sala===id);
+      if(!novos.length)throw Error('Sem espaço para uma nova decoração.');
+      troca(manter.concat(novos));
+    }
+    function resultado(catalogo){
+      const p={...plano,itens},relatorio=G.conferir(p,spec,{catalogo,limite:4000});
+      if(!relatorio.ok)throw Error('Revisão necessária · '+relatorio.resumo);
+      const copia=G.exportar(p,q.titulo);
+      G.importarVista(JSON.stringify(copia));
+      if(catalogo?.length&&G.acertarNumeros(copia,catalogo).sumiram.length)throw Error('Materiais ausentes do catálogo.');
+      return {...q,modelo:{plano:p,spec},copia,relatorio,total:itens.length,grupos:itens.map(f=>f.grupo)};
+    }
+    return {aplicar,regenerar,resultado,get itens(){return itens;},get copia(){return G.exportar({...plano,itens},q.titulo);}};
+  };
   G.enxugar = function (r) {
     if (!r || !r.copia || !Array.isArray(r.copia.floor)) throw new Error('o quarto veio vazio');
     if (!r.copia.floor.length) throw new Error('o quarto veio sem nenhum mobi');
     const p = r.plano || {}, s = r.spec || {}, it = p.itens || [];
     return {
+      modelo:p.itens&&p.salas?copiaSimples({plano:p,spec:s}):null,
       titulo: String(r.titulo || r.copia.title || 'Quarto'), copia: copiaSimples(r.copia), total: r.total || r.copia.floor.length, relatorio: copiaSimples(r.relatorio) || {},
       grupos: it.length === r.copia.floor.length ? it.map((i) => i.grupo || '') : null, andares: p.andares || s.andares || 1, comodos: (p.salas || []).filter((x) => !x.externo).length, areas: (p.salas || []).filter((x) => x.externo).length,
       semente: r.semente, assinatura: p.assinatura || null, largura: p.W || null, profundidade: p.H || null, temas: copiaSimples(p.temas || s.temas) || [],
@@ -242,7 +303,8 @@
       pronto: (item, r) => { const quartos = r.map(q => guardaPronto(q, item)); if (item.pedido.n > 1) comparar(quartos, item); },
       fim: () => { const e = fila.conta('erro'); if (!e && fila.itens.length) avisar(fila.itens.length === 1 ? 'Quarto pronto.' : 'Tudo pronto.'); },
     });
-    function montar(itens) { if (!itens.length) return; fila.por(itens); }
+    function montar(itens) { if (!itens.length) return; for(const i of itens)if(i.pedido)i.pedido={...i.pedido,opcoes:{...i.pedido.opcoes,referencia:ref.value===''?null:perfis[+ref.value].perfil}};
+      fila.por(itens); }
     let filaFechada = false;
     function desenhaFila() {
       const l = fila.itens, n = l.length, caixa = $('fila'); if (fila.ativa) filaFechada = false;
@@ -351,6 +413,32 @@
         verGrande({titulo:'Prévia importada · '+arq.name,copia});
       }catch(e){avisar(e.message);}
     }});
+    const chaveRef='cobra-perfis-117',ref=E('select',{'aria-label':'Referência para geração'}),arquivos=E('input',{type:'file',multiple:true,accept:'.json',hidden:true});
+    let perfis=[];
+    try{const a=JSON.parse(localStorage.getItem(chaveRef));if(Array.isArray(a))perfis=a.slice(0,30);}catch(_){}
+    function listarPerfis(){
+      ref.replaceChildren(E('option',{value:'',texto:'Sem referência'}),...perfis.map((a,i)=>E('option',{value:i,texto:a.nome+' · '+a.perfil.n+'/'+a.total+' mobis'})));
+    }
+    function gravarPerfis(){
+      listarPerfis();
+      try{localStorage.setItem(chaveRef,JSON.stringify(perfis));}catch(_){avisar('Sem espaço. Referências disponíveis só nesta sessão.');}
+    }
+    listarPerfis();
+    arquivos.onchange=async()=>{
+      const erros=[];
+      for(const f of arquivos.files){
+        try{
+          if(f.size>5000000||perfis.length>=30)throw Error('Máximo de 5 MB e 30 referências.');
+          const a=JSON.parse(await f.text());
+          if(a.format!=='copiador-de-quarto')throw Error('Exporte pelo CobraTools.');
+          const perfil=G.perfilReferencia(a.floor);
+          if(!perfis.some(p=>JSON.stringify(p.perfil)===JSON.stringify(perfil)))perfis.push({nome:f.name,perfil,total:a.floor.length});
+        }catch(e){erros.push(f.name+' · '+e.message);}
+      }
+      arquivos.value='';gravarPerfis();if(perfis.length)ref.value=String(perfis.length-1);
+      if(erros.length)avisar(erros.join(' / '));
+    };
+    caixa.before(arquivos,bt('Aprender com meus JSONs',()=>arquivos.click()),ref,bt('Remover referência',()=>{if(ref.value!==''){perfis.splice(+ref.value,1);gravarPerfis();}}));
     caixa.before(importar,bt('Visualizar projeto JSON',()=>importar.click()));
     const json = (q) => JSON.stringify(q.copia);
     const vista = typeof IntersectionObserver === 'function' ? new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) pintaFoto(e.target); }, { rootMargin: '300px' }) : null;
@@ -358,6 +446,62 @@
     function redesenha() { for (const c of todos('.foto canvas')) { const r = c.getBoundingClientRect(); if (!vista || r.bottom > -300) if (r.top < (window.innerHeight || 900) + 300) pintaFoto(c); } }
     let largT = null; if (typeof ResizeObserver === 'function') new ResizeObserver(() => { clearTimeout(largT); largT = setTimeout(redesenha, 120); }).observe($('prontos'));
 
+    function editar(q){
+      const ed=G.edicao(q),p=q.modelo.plano,sel=new Set();
+      const dlg=E('dialog',{style:'width:min(980px,94vw);max-height:90vh;overflow:auto;background:#102527;color:#effff5;padding:16px;border:1px solid #6bddac;border-radius:16px'});
+      const mapa=E('canvas',{width:p.W*12,height:p.H*12,style:'width:100%;cursor:crosshair'}),vista=E('canvas',{style:'width:100%;height:330px'});
+      const linha=(...args)=>E('div',{style:'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0'},args);
+      const opc=(v,t)=>E('option',{value:v,texto:t});
+      const nivel=E('select',{},opc('','Todos os andares'),Array.from({length:p.andares||1},(_,i)=>opc(i,'Andar '+(i+1))));
+      const tipo=E('select',{},opc('','Todas as camadas'),[...new Set(ed.itens.map(f=>f.grupo))].map(g=>opc(g,g)));
+      const sala=E('select',{},opc('','Todos os ambientes'),p.salas.map(s=>opc(s.id,s.tipo+' · '+s.id)));
+      const listaM=E('select',{multiple:true,size:6,style:'width:100%'}),msg=E('output',{role:'status'});
+      const numero=(v,n)=>E('input',{type:'number',step:n==='Z'?'.01':'1',value:v,'aria-label':n,style:'width:65px'});
+      const dx=numero(1,'X'),dy=numero(0,'Y'),dz=numero(0,'Z');
+      const mat=E('input',{placeholder:'Código ou nome do mobi'}),cores=E('select',{style:'max-width:290px'});
+      function busca(){
+        const k=mat.value.toLowerCase();
+        cores.replaceChildren(...Object.entries(G.MOBIS).filter(([c,m])=>(c+' '+m.n).toLowerCase().includes(k)).slice(0,100).map(([c,m])=>opc(c,m.n+' · #'+m.cor+' · '+c)));
+      }
+      mat.oninput=busca;busca();
+      const vis=f=>(!nivel.value||Math.floor((f.z+.05)/(G.ALT_ANDAR||4))===+nivel.value)&&(!tipo.value||tipo.value===f.grupo)&&(!sala.value||sala.value===f.sala);
+      function pintar(){
+        const ctx=mapa.getContext('2d'),c=ed.copia,indices=[];
+        ctx.clearRect(0,0,mapa.width,mapa.height);
+        p.alt.forEach((row,y)=>row.forEach((z,x)=>{if(z>=0){ctx.fillStyle='#294443';ctx.fillRect(x*12,y*12,11,11);}}));
+        ed.itens.forEach((f,i)=>{
+          if(!vis(f))return;
+          indices.push(i);ctx.fillStyle=sel.has(i)?'#ffcd46':'#'+(G.mobi(f.c)?.cor||'8ba7a0');
+          for(const [x,y] of G.celulas(f))ctx.fillRect(x*12+1,y*12+1,10,10);
+        });
+        listaM.replaceChildren(...indices.map(i=>{const f=ed.itens[i],el=opc(i,f.grupo+' · '+c.floor[i].name+' ('+f.x+', '+f.y+', '+f.z+')');el.selected=sel.has(i);return el;}));
+        G.previa(vista,{copia:{...c,floor:indices.map(i=>c.floor[i])},grupos:indices.map(i=>ed.itens[i].grupo)},{largura:vista.clientWidth||380,altura:330});
+        msg.textContent=sel.size+' selecionados · '+ed.itens.length+' / 4.000 mobis';
+      }
+      function tentar(fn){try{fn();}catch(e){msg.textContent=e.message;}}
+      mapa.onclick=e=>{
+        const r=mapa.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*p.W/r.width),y=Math.floor((e.clientY-r.top)*p.H/r.height);
+        if(!e.shiftKey)sel.clear();
+        ed.itens.forEach((f,i)=>{if(vis(f)&&G.celulas(f).some(([a,b])=>x===a&&y===b))sel.has(i)?sel.delete(i):sel.add(i);});
+        pintar();
+      };
+      listaM.onchange=()=>{sel.clear();for(const el of listaM.selectedOptions)sel.add(+el.value);pintar();};
+      for(const f of [nivel,tipo,sala])f.onchange=()=>{sel.clear();pintar();};
+      const ac=(t,a)=>bt(t,()=>tentar(()=>{
+        ed.aplicar(sel,a,{x:+dx.value,y:+dy.value,z:+dz.value,c:cores.value});
+        if(['excluir','voltar','refazer'].includes(a))sel.clear();
+        pintar();
+      }));
+      dlg.append(linha(E('strong',{texto:'Cobra Architect · edição'}),bt('Fechar',()=>dlg.close()),msg),
+        linha(nivel,tipo,sala,bt('Selecionar visíveis',()=>{ed.itens.forEach((f,i)=>{if(vis(f))sel.add(i);});pintar();})),
+        E('div',{style:'display:grid;grid-template-columns:40% 58%;gap:2%;align-items:center'},mapa,E('div',{},vista,listaM)),
+        linha('Clique na planta · Shift para somar · use a lista para separar pilhas'),
+        linha('ΔX',dx,'ΔY',dy,'ΔZ',dz,ac('Mover','mover'),ac('Girar 90°','girar'),ac('Copiar','copiar'),ac('Colar','colar'),ac('Duplicar','duplicar'),ac('Excluir','excluir')),
+        linha(mat,cores,ac('Trocar material ou cor','material')),
+        linha(ac('Desfazer','voltar'),ac('Refazer','refazer'),bt('Redecorar ambiente',()=>tentar(()=>{ed.regenerar(sala.value,sementeNova());sel.clear();pintar();})),
+          bt('Salvar como novo projeto',()=>tentar(()=>{const r=ed.resultado(lista());r.titulo=q.titulo+' · edição';guardaPronto(r,{texto:q.texto,pedido:{opcoes:q.ajustes}});dlg.close();}))));
+      dlg.onclose=()=>dlg.remove();raiz.append(dlg);dlg.showModal();pintar();
+    }
     function cartaoPronto(q) {
       if (cartoes.has(q.id)) return cartoes.get(q.id);
       const rel = G.resumoRelatorio(q.relatorio), tela = E('canvas', { 'data-id': q.id, 'aria-hidden': 'true' }), troca = E('div'); if (vista) vista.observe(tela);
@@ -369,6 +513,8 @@
         q.sumiram ? E('p', { classe: 'chip nao', texto: pl(q.sumiram, 'tipo de mobi não está', 'tipos de mobi não estão') + ' no seu catálogo' }) : null,
         rel.itens.length ? E('details', {}, E('summary', { texto: rel.resumo }), E('ul', {}, rel.itens.map((t) => E('li', { texto: t })))) : E('p', { classe: 'suave mini', texto: rel.resumo }),
         troca,
+        q.modelo?bt('Editar projeto',()=>editar(q)):null,
+        q.relatorio?.afinidade!=null?E('span',{texto:'Afinidade com referência · '+Math.round(q.relatorio.afinidade)+'%'}):null,
         bt(q.favorito?'★ Remover dos favoritos':'☆ Favoritar',()=>{
           q.favorito=!q.favorito;
           gaveta.guardar(q).catch(()=>avisaGaveta());

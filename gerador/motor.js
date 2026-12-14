@@ -174,6 +174,42 @@
     return base;
   }
   // Bounded comparison; redesign reconstructs the plan, never trims structural pieces.
+  // Somente frequências, distâncias verticais e proporções. Nenhuma coordenada persistida.
+  G.perfilReferencia=function(itens){
+    if(!Array.isArray(itens)||!itens.length||itens.length>4000)throw Error('Referência fora do limite.');
+    const cont=new Map(),pilhas=new Map(),xs=[],ys=[];
+    const inc=k=>cont.set(k,(cont.get(k)||0)+1);
+    for(const f of itens){
+      const c=f.classname||f.c,m=Object.hasOwn(G.MOBIS,c)&&G.mobi(c);
+      if(!m||f.spriteId!=null&&f.spriteId!==m.id||![f.x,f.y].every(x=>Number.isInteger(x)&&x>=0&&x<64)||!Number.isFinite(f.z)||Math.abs(f.z)>63)continue;
+      xs.push(f.x);ys.push(f.y);
+      const k=f.x+','+f.y;
+      if(!pilhas.has(k))pilhas.set(k,[]);
+      pilhas.get(k).push({c,z:f.z});
+      inc('material/'+c);
+      for(const papel of m.p)inc('uso/'+papel);
+      inc('nivel/'+Math.floor(f.z/(G.ALT_ANDAR||4)));
+    }
+    if(!xs.length)throw Error('Nenhum mobi medido reconhecido.');
+    for(const [k,p] of pilhas){
+      p.sort((a,b)=>a.z-b.z);
+      const [x,y]=k.split(',').map(Number);
+      for(let i=1;i<p.length;i++)inc('pilha/'+p[i-1].c+'/'+p[i].c+'/'+Math.round(10*(p[i].z-p[i-1].z)));
+      for(const viz of [(x+1)+','+y,x+','+(y+1)]){
+        const q=pilhas.get(viz);
+        if(q)inc('par/'+[p[0].c,q.reduce((a,b)=>a.z<b.z?a:b).c].sort().join('/'));
+      }
+    }
+    const span=a=>Math.max(...a)-Math.min(...a)+1;
+    return {n:xs.length,aspecto:span(xs)/span(ys),densidade:xs.length/pilhas.size,
+      pesos:[...cont].sort((a,b)=>b[1]-a[1]).slice(0,256).map(([k,v])=>[k,v/xs.length])};
+  };
+  G.afinidade=function(a,b){
+    const t=new Map(b.pesos),ratio=(x,y)=>Math.min(x,y)/Math.max(x,y);
+    let soma=0,total=0;
+    for(const [k,v] of a.pesos){soma+=Math.min(v,t.get(k)||0);total+=v;}
+    return 100*(.7*soma/total+.15*ratio(a.aspecto,b.aspecto)+.15*ratio(a.densidade,b.densidade));
+  };
   G.gerar = function (texto, op) {
     op = op || {}; const base = configurar(texto,op);
     if (op.limite) base.limite = Math.min(Number(base.limite) || 4000, Number(op.limite) || 4000); if (op.arquetipo) base.arquetipo = op.arquetipo;
@@ -217,14 +253,17 @@
         const espaco=G.avaliarEspaco(r.plano,spec,r.relatorio);
         if(r.relatorio)r.relatorio.espaco=espaco;
         const diagnostico=G.diagnosticarProjeto(r.plano,base,r.relatorio,estetica,espaco,limite);
-        const nota=espaco.aplicavel?tecnica*.65+estetica.nota*.10+espaco.nota*.15+diagnostico.funcionalidade*.10:tecnica*.85+estetica.nota*.15;
+        const qualidade=espaco.aplicavel?tecnica*.65+estetica.nota*.10+espaco.nota*.15+diagnostico.funcionalidade*.10:tecnica*.85+estetica.nota*.15;
+        const afinidade=op.referencia?G.afinidade(op.referencia,G.perfilReferencia(r.plano.itens)):null;
+        const nota=afinidade===null?qualidade:qualidade*.85+afinidade*.15;
+        if(r.relatorio&&afinidade!==null)r.relatorio.afinidade=afinidade;
         const total = r.plano.itens.length, cabe = total > 0 && total <= limite;
-        historico.push({semente,estrategia,causas,arquetipo:r.plano.arquetipo,assinatura:r.plano.assinatura,tamanho:spec.tamanho,perfil:spec.perfil||'equilibrado',total,cabe,valido,nota:Math.round(nota*100)/100,tecnica,estetica:estetica.nota,espaco:espaco.aplicavel?espaco.nota:null,...diagnostico});
+        historico.push({semente,estrategia,causas,afinidade,arquetipo:r.plano.arquetipo,assinatura:r.plano.assinatura,tamanho:spec.tamanho,perfil:spec.perfil||'equilibrado',total,cabe,valido,nota:Math.round(nota*100)/100,tecnica,estetica:estetica.nota,espaco:espaco.aplicavel?espaco.nota:null,...diagnostico});
         // Entre opções válidas, preserva a qualidade; entre excedentes, procura a menor.
         const candidato={nota,valido,total,cabe,semente,spec,plano:r.plano,relatorio:r.relatorio,diagnostico};
         if(G.preferirProjeto(candidato,melhor))melhor=candidato;
         // Keep the existing fast path for clean projects.
-        if(cabe&&valido&&!diagnostico.problemas.length&&tecnica>=92&&estetica.nota>=90&&(!espaco.aplicavel||espaco.nota>=90)&&i>=Math.min(1,normais-1))break;
+        if(!op.referencia&&cabe&&valido&&!diagnostico.problemas.length&&tecnica>=92&&estetica.nota>=90&&(!espaco.aplicavel||espaco.nota>=90)&&i>=Math.min(1,normais-1))break;
       } catch (e) { erro = e; historico.push({semente,estrategia,causas,erro:String(e?.message||e)}); }
     }
     if (!melhor) throw erro || new Error('Não consegui montar esse pedido.');
