@@ -77,3 +77,8 @@ Arquivo novo: `gerador/relevo.js`, depois de `estudio.js` em `mods`.
 - `gerador/obras-novas.js`: maia, tajmahal, pisa, bigben, arranhaceu, escola, museu, cinema, celeiro, cemiterio, navio, trem, foguete e vulcao (50 obras no total).
 - Conversa: pedir uma obra pelo nome não cria mais outra junto ("templo maia" criava dois templos); a cor das obras muda por texto.
 - Não testado dentro do hotel real; venda dos mobis não conferida.
+
+## Entrega 8 — copiar só os próprios quartos (2026-12-14, versão 3.2.120)
+- `podeCopiar()`: dono do quarto (`ownsRoom`) ou nick em `COPIA_NICKS` (só "maffi.", igual, com o ponto), sempre com o nick confirmado pelo hotel na sessão.
+- Vale para: guardar cópia, baixar JSON/CSV, copiar em texto, backup e a API `__roomCopier` (snapshot, toText, toCSV). Colar, importar, Architect e o resto seguem livres. O selo © continua valendo, inclusive para Maffi.
+- É trava no navegador: quem editar o próprio script consegue tirar.

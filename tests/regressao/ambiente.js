@@ -22,8 +22,9 @@ vm.createContext = function (ctx, ...resto) {
   return original.call(vm, ctx, ...resto);
 };
 
-// Os testes antigos entram com o nick "eu": ele vira VIP só aqui, no código carregado pelo teste.
+// Os testes antigos copiam quartos sem dizer quem é o dono: a permissão é dada só aqui, no código carregado pelo teste.
+// A regra de verdade é conferida em tests/copiar-quarto.test.cjs.
 const rodar = vm.runInContext;
 vm.runInContext = function (codigo, ...resto) {
-  return rodar.call(vm, typeof codigo === 'string' ? codigo.replace(/(const TRAVA = \{"?nicks"?: ?\[)/, '$1"eu",') : codigo, ...resto);
+  return rodar.call(vm, typeof codigo === 'string' ? codigo.replace('const podeCopiar = () => ', '$&true || ') : codigo, ...resto);
 };

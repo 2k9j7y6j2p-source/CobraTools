@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.119
+// @version      3.2.120
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -35,7 +35,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.119';
+  const VERSION = '3.2.120';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -854,6 +854,14 @@
     restoreLogin();
     showWelcome();
   }
+
+  // Copiar um quarto (guardar cópia, baixar JSON/CSV, copiar em texto, backup): cada conta copia os quartos dela;
+  // quarto de outra pessoa, só estes nicks.
+  // Vale o nick que o hotel informou nesta sessão, igual (com o ponto); o que ficou guardado de outra vez não conta.
+  const COPIA_NICKS = ["maffi."];
+  const podeCopiar = () => sessionIdentitySeen && !!S.me && (ownsRoom(roomInfoNow()) || COPIA_NICKS.includes(String(S.me.name || '').trim().toLowerCase()));
+  const copiaNegada = () => (!sessionIdentitySeen || !roomInfoNow() ? 'ainda não sei de quem é este quarto: saia e entre nele de novo.' : 'este quarto é de outra pessoa. Você só pode copiar os seus quartos.');
+  function exigeCopiar() { if (!podeCopiar()) throw new Error(copiaNegada()); }
 
   // Boas-vindas em cima do chat, só na tela de quem usa o plugin (não vai para o chat do quarto).
   // Valores dos raros do Império Habblet (imperiohabblet.com/valores), do arquivo que o bot botdiscordcobrita salva.
@@ -2478,6 +2486,7 @@
   };
 
   const saveCurrentRoom = () => {
+    exigeCopiar();
     if (roomProtected()) throw new Error('quarto autoral: o dono protegeu contra cópia');
     if (!S.floor.size && !S.wall.size) throw new Error('nenhum mobi capturado neste quarto');
     return setCopy(normalizeCopy(snapshotWithFloorCode()));
@@ -8162,7 +8171,7 @@
 
   W.__roomCopier = {
     estudio: { abrir: (t) => cobraEstudioOpen(t), get projeto() { return cobraEstudio ? cobraEstudio.api.projeto : null; } },
-    state: S, snapshot, toText, toCSV, ingestFurnidata, loadFurnidataFromUrl, onPacket,
+    state: S, snapshot: () => { exigeCopiar(); return snapshot(); }, toText: (...a) => { exigeCopiar(); return toText(...a); }, toCSV: (...a) => { exigeCopiar(); return toCSV(...a); }, ingestFurnidata, loadFurnidataFromUrl, onPacket,
     // o chat é montado mais abaixo no arquivo: lido só quando alguém pede (antes disso as constantes ainda não existem)
     autoclick: { get estado() { return AC; }, get cfg() { return AC_CFG; }, iniciar: (o) => { Object.assign(AC_CFG, o || {}); acIniciar(); },
       parar: (m) => acPara(m || 'teste'), marcar: () => acMarcar(), marcou: (x, y) => acMarcou(x, y) },
@@ -12049,6 +12058,7 @@
   function cnCreativeBackup() {
     if (S.room.id == null) { toast('Entre em um quarto primeiro', true); return false; }
     if (roomProtected()) { toast('Quarto autoral: backup não permitido', true); return false; }
+    if (!podeCopiar()) { toast('Backup não permitido: ' + copiaNegada(), true); return false; }
     const backup = snapshot();
     if (!store.set(CREATIVE_BACKUP_KEY, backup)) { toast('Não consegui salvar o backup', true); return false; }
     toast(`Backup salvo: ${S.floor.size} mobis de chão e ${S.wall.size} de parede`);
@@ -27914,6 +27924,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     }
 
     if (roomProtected()) { toast('Quarto autoral: o dono protegeu contra cópia', true); return; }
+    if (['json', 'csv', 'text'].includes(a) && !podeCopiar()) { toast('Erro: ' + copiaNegada(), true); return; }
     const s = snapshotWithFloorCode();
     if (!s.floor.length && !s.wall.length && a !== 'map') { toast('Nenhum mobi capturado ainda. Entre em um quarto.', true); return; }
     const base = `quarto-${s.room.id ?? 'sem-id'}`;
@@ -32087,7 +32098,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       'precisa, escolha um sistema, clique em montar no quarto, depois no quadrado e nos mobis que ele pedir; dá para pedir ao Claude pela API); ' +
       '🔎 Ler wired do quarto (lê cada wired, mostra o mapa das pilhas, copia só o sistema ou com os mobis de jogo e cola as pilhas no seu quarto, ' +
       'ou só as configurações em pilhas iguais); 🎓 Aprender (lê os wired enquanto alguém monta e guarda em ⭐ PERSONALIZADOS); ❓ Perguntar.',
-    '- painel 🏠 Copiar quartos: Colar (guardar o quarto como cópia, abrir JSON, “Colar tudo”: ver o que falta, comprar e ' +
+    '- painel 🏠 Copiar quartos: Colar (cada conta só copia quarto dela; guardar o quarto como cópia, abrir JSON, “Colar tudo”: ver o que falta, comprar e ' +
       'colocar cada mobi no lugar, com altura, giro e estado), 🧱 Construções (gravar e repetir uma construção), e em “mais”: Mobis, Piso ' +
       '(alturas do piso, lajotas andáveis, código do floor), Catálogo, Compras, Parede, Floor e Anticópia.',
     '- Configurar um wired no jogo: coloque no quarto, clique 2x nele, escolha os mobis clicando neles no quarto e salve.'];
@@ -32438,7 +32449,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     ['compra comprar automatica acabou acabar', '🛒 Compra automática', 'Com o Modo construtor ligado, quando acaba um mobi e você clica no jogo, eu compro mais (a quantidade que você escolher; 0 = não comprar).'],
     ['area preencher linha fileira varios', '▦ Preencher área', 'No 🧰 Ajudante: “selecionar área”, clique em 2 cantos do chão e depois ponha 1 mobi: eu preencho a área com ele.'],
     ['hidewired esconder mostrar wired invisivel', '👁 Esconder os wired', 'Botão “mostrar / esconder os wired (:hidewired)” no 🧰 Ajudante, ou escreva aqui “esconde os wired”.'],
-    ['copiar colar quarto copia inteiro', '🏠 Copiar e colar um quarto', 'No botão 🏠 Copiar quartos. Entre no quarto e “Copiar quarto atual”; no seu quarto, “Colar tudo”: ' +
+    ['copiar colar quarto copia inteiro', '🏠 Copiar e colar um quarto', 'No botão 🏠 Copiar quartos. Você só copia quartos seus. Entre no quarto e “Copiar quarto atual”; no seu quarto, “Colar tudo”: ' +
       'eu mostro o que falta, compro e coloco cada mobi no lugar, com altura, giro e estado.'],
     ['floor piso planta altura chao lajota andavel', '🟫 Piso e floor', 'Abra Floor no menu principal: copie ou importe o quarto, confira a planta, consulte os materiais e escolha como colar. Para ajustar níveis, use Editar níveis do piso.'],
     ['ler copiar wired pilha configuracao outro quarto', '🔎 Ler e copiar wired', 'Na janela ⚡ Wired → “Ler wired do quarto”: eu abro cada wired, mostro o mapa das pilhas, ' +
@@ -32448,7 +32459,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       'depois clique no quadrado e nos mobis que eu pedir. Aqui no chat, pergunte (ex.: “sistema de senha”) e eu mostro o botão de montar.'],
     ['configurar wired salvar clique', '⚙ Configurar um wired', 'Coloque o wired no quarto, clique 2x nele, escolha os mobis clicando neles no quarto e salve.'],
     ['arrastar mover janela botao lugar', '↔ Mudar as janelas de lugar', 'Arraste as janelas pelo cabeçalho e os botões por eles mesmos; clique duplo no cabeçalho volta para o lugar. A barra 🤖 também se arrasta pelo 🤖.'],
-    ['acesso nivel liberar conta bloqueado vip', '🔑 Acesso', 'Todas as contas usam tudo: copiar quartos, wired, ajudante, raros e o Architect.'],
+    ['acesso nivel liberar conta bloqueado vip', '🔑 Acesso', 'Todas as contas usam tudo, mas cada uma só copia os próprios quartos: copiar, colar, wired, ajudante, raros e o Architect.'],
     ["architect arquiteto gerar quarto ia descricao prompt","🏰 Criar quarto com Architect","Abra Cobra Architect no painel. Leia o catálogo, descreva o quarto e clique em Gerar 4 quartos. Escolha uma opção e revise os mobis antes de enviar para a colagem."],
     ["architect fusion biblioteca composicao modulo","🧩 Architect Fusion","Combine mobis reais e módulos da biblioteca. Escolha o catálogo ou a biblioteca privada, gere uma composição local e revise a montagem."],
     ["catalogo ler furnidata furnituredata furnis loja mobis","🛒 Ler catálogo","Abra Cobra Architect e clique em Ler catálogo. Ele reutiliza a FurnitureData capturada pelo plugin; isso não consulta o inventário. Para preços, use Consultar ofertas."],
@@ -34650,6 +34661,8 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     if(PIXEL.image&&PIXEL.owner!==S.me?.id)pxAction('bPxClear');
     renderW(); // e a do Wired
     if (ui.panel.hidden) return;
+    const copia = podeCopiar(); // quem não copia nem vê os botões
+    for (const b of ui.root.querySelectorAll('.panel [data-a="saveCopy"],.panel [data-a="json"],.panel [data-a="csv"],.panel [data-a="text"]')) b.style.display = copia ? '' : 'none';
 
     const protegido = roomProtected();
     const precisaLista = ui.tab === 'floor' || ui.tab === 'wall' || ui.tab === 'list';
