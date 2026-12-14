@@ -23,10 +23,10 @@ function bom() {
   const rk = um('rack'), tv = um('tv'); add(rk, 4, 9, 0, 4, 'movel', 's0', 'tv#1'); add(tv, 4, 9, alt(rk), 4, 'movel', 's0', 'tv#1');
   const sf = um('sofa'); add(sf, 1, 11, 0, 2, 'movel', 's0', 'sofa#1'); const mc = um('mesaCentro'); add(mc, 3 + (larg(sf, 2)[0] > 1 ? 1 : 0), 12, 0, 4, 'movel', 's0', 'sofa#1'); add(um('planta'), 1, 9, 0, 4, 'planta', 's0');
   // cozinha (13,9 10x7)
-  let x = 13; for (const q of ['geladeira', 'pia', 'fogao']) { const c = um(q); add(c, x, 9, 0, 4, 'movel', 's1', 'fogao#1'); x += larg(c, 4)[0]; }
+  let x = 13; for (const q of ['geladeira', 'pia', 'fogao', 'balcao', 'armarioCozinha']) { const c = um(q); add(c, x, 9, 0, 4, 'movel', 's1', 'fogao#1'); x += larg(c, 4)[0]; }
   // jantar no meio da cozinha não: fica o espaço livre. quarto (1,1 22x7, nível 4)
   const cm = um('cama'), cr = um('criado'), w = larg(cm, 4)[0]; add(cm, 5, 1, 4, 4, 'movel', 's2', 'cama#1'); add(cr, 4, 1, 4, 4, 'movel', 's2', 'cama#1'); add(cr, 5 + w, 1, 4, 4, 'movel', 's2', 'cama#1'); add(um('guardaRoupa'), 14, 1, 4, 4, 'movel', 's2');
-  add(um('plantaG') || um('planta', 1), 21, 1, 4, 4, 'planta', 's2'); add(um('arvore'), 3, 19, 0, 0, 'externo', 's3'); add(um('arbusto'), 19, 20, 0, 0, 'externo', 's3');
+  add(um('plantaG') || um('planta', 1), 21, 1, 4, 4, 'planta', 's2'); add(um('arvore'), 3, 19, 0, 0, 'externo', 's3'); add(um('arbusto'), 19, 20, 0, 0, 'externo', 's3'); if (um('fonte')) add(um('fonte'), 5, 20, 0, 0, 'externo', 's3');
   // piso de cima alcançável: escada de 4 degraus subindo para o fundo, na divisa das salas
   for (let i = 0; i < 4; i++) p.alt[12 - i][12] = i + 1; for (let y = 9; y < 15; y++) delete p.ocupado['12,' + y]; delete p.ocupado['12,8']; p.itens = p.itens.filter((i) => !(i.grupo === 'parede' && i.x === 12 && i.y === 8)); p.alt[8][12] = 4; for (let y = 7; y < 15; y++) p.reservado['12,' + y] = true;
   return p;
@@ -79,7 +79,7 @@ defeito('vaso sanitário na sala', 'comodoErrado', põe(um('vasoSanitario'), 8, 
 defeito('fogão no quarto', 'comodoErrado', põe(um('fogao'), 18, 1, 4, 4, 'movel', 's2'), (q) => assert(!q.plano.itens.some((i) => i.c === um('fogao') && i.sala === 's2')));
 defeito('cama na cozinha', 'comodoErrado', põe(um('cama'), 19, 11, 0, 4, 'movel', 's1'), null);
 defeito('carro dentro de casa', 'comodoErrado', põe(um('carro'), 8, 11, 0, 4, 'movel', 's0'), (q) => assert(!q.plano.itens.some((i) => i.c === um('carro') && i.sala === 's0')));
-defeito('árvore na cozinha', 'comodoErrado', põe(um('arvore', 1), 20, 13, 0, 4, 'planta', 's1'), null);
+defeito('árvore na cozinha', 'comodoErrado', põe(um('arvore', 1), 20, 13, 0, 4, 'planta', 's1', { papel: 'arvore' }), null);
 if (KIT) {
   const so = (tema, papel) => G.TEMAS[tema].papeis[papel] && G.TEMAS[tema].papeis[papel].find((c) => !G.PAPEIS[papel].includes(c) && !Object.keys(G.TEMAS).some((t) => t !== tema && Object.values(G.TEMAS[t].papeis).some((l) => l.includes(c))));
   const gt = ['cadeira', 'sofa', 'estante', 'bau', 'trono', 'poltrona', 'estatua'].map((p) => so('gotico', p)).find(Boolean), nt = Object.keys(G.TEMAS.natal.papeis).map((p) => so('natal', p)).find(Boolean);
@@ -88,11 +88,11 @@ if (KIT) {
 } else defeito('natal no moderno', 'temaErrado', põe('trenó_natal', 8, 12, 0, 4, 'enfeite', 's0'), (q) => assert(!tem(q, 'trenó_natal')));
 // 6. visual
 defeito('assento virado para a parede', 'assentoParaParede', põe(um('poltrona'), 8, 9, 0, 0, 'movel', 's0'), (q) => assert(tem(q, um('poltrona'))));
-defeito('escondido atrás da parede', 'escondido', (p) => { const par = G.TEMAS.moderno.parede; for (let x = 13; x < 23; x++) { p.itens.push(E(par.c, x, 16, 0, 4, 'parede')); p.ocupado[x + ',16'] = true; } p.itens.push(E(um('livros') || um('planta'), 18, 15, 0, 4, 'enfeite', 's1')); }, null);
+defeito('escondido atrás da parede', 'escondido', (p) => { const par = G.TEMAS.moderno.parede; for (let x = 13; x < 23; x++) { p.itens.push(E(par.c, x, 16, 0, 4, 'parede')); p.ocupado[x + ',16'] = true; } p.itens.push(E(um('planta'), 18, 15, 0, 4, 'planta', 's1')); }, null);
 ok('sala vazia e cômodo faltando viram aviso', () => { const p = bom(); p.itens = p.itens.filter((i) => i.sala !== 's1'); const r = G.corrigir(p, Object.assign({}, spec, { comodos: spec.comodos.concat({ tipo: 'banheiro', qtd: 1 }) })).relatorio; assert(r.antes.salaVazia === 1 && r.antes.faltaComodo === 1 && r.avisos.length >= 2 && r.complementos[0].sala === 's1' && r.complementos[0].falta.includes('fogao'), JSON.stringify(r)); });
 defeito('luz demais', 'luzDemais', (p) => { const L = [...new Set([...G.papel('moderno', 'abajur'), ...G.papel('moderno', 'luzMesa'), um('planta')])]; let k = 0; for (let y = 11; y < 16; y += 2) for (let x = 6; x < 11; x++) p.itens.push(E(L[k++ % L.length], x, y, 0, 4, 'luz', 's0')); }, (q) => assert(q.plano.itens.filter((i) => i.grupo === 'luz').length <= 9));
 // 7. limite
-defeito('limite de mobis', 'acimaDoLimite', () => {}, Object.assign((q) => { assert(q.plano.itens.length <= 55); assert(tem(q, um('cama')) && tem(q, um('sofa')), 'cortou o principal'); assert.strictEqual(q.plano.itens.filter((i) => i.grupo === 'parede').length, 45, 'cortou estrutura'); }, { mexe: 12 }), { limite: 55 });
+defeito('limite de mobis', 'acimaDoLimite', () => {}, Object.assign((q) => { assert(q.plano.itens.length <= 58); assert(tem(q, um('cama')) && tem(q, um('sofa')), 'cortou o principal'); assert.strictEqual(q.plano.itens.filter((i) => i.grupo === 'parede').length, 45, 'cortou estrutura'); }, { mexe: 12 }), { limite: 58 });
 // 8. negações
 defeito('sem plantas', 'negado', () => {}, (q) => { const l = new Set([...G.papel('moderno', 'planta'), ...G.papel('moderno', 'plantaG'), ...G.papel('moderno', 'arvore'), ...G.papel('moderno', 'arbusto')]); assert(!q.plano.itens.some((i) => l.has(i.c))); }, { sem: ['planta'] });
 defeito('sem tv', 'negado', () => {}, (q) => assert(!tem(q, um('tv'))), { sem: ['tv'] });

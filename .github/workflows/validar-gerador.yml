@@ -22,3 +22,5 @@ jobs:
         if: always()
       - run: node gerador/testes/arquitetura.test.js
         if: always()
+      - run: node gerador/testes/correcao.test.js
+        if: always()
