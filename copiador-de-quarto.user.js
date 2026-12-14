@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.78
+// @version      3.2.79
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.78';
+  const VERSION = '3.2.79';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -10432,7 +10432,7 @@
             </div>
             <div class="cncard cnwallfree">
               <label class="chk verdinho"><input type="checkbox" data-o="cnWallFree"> <b>🖼 Parede livre</b></label>
-              <div class="plwstatus dim">Movimente o mobi de parede e leve a prévia até o lugar desejado.</div>
+              <div class="plwstatus dim">Selecione um mobi de parede e clique no ponto desejado. Esc cancela.</div>
               <div class="cnrow"><button data-a="cnWallFree">ligar / desligar</button><button data-a="cnWallCancel">cancelar prévia</button></div>
             </div>
 
@@ -14225,14 +14225,10 @@
   // ---- 👁 Prévia do :up negativo (pedido dela): com a altura abaixo de 0 o mobi aparece deslocado na tela e é difícil
   // saber onde vai ficar. Então o colocar espera: o mobi é desenhado só no jogo de quem está colocando (id que o hotel
   // nunca usa, nada é mandado) e só vai para o hotel ao confirmar.
-  // ---- 🖼 Mobi de parede com prévia (igual ao :up negativo do chão, mas para paredes) ----
-  // Quando você solta um mobi de parede, o jogo calcula o :w= (onde ele ficaria). O patch bloqueia o
-  // envio e injeta um wallAdd FALSO (2187) para o próprio cliente renderizar a prévia na posição
-  // exata — a mesma conta do jogo, sem chute e sem calibração. Soltar em outro ponto move a prévia;
-  // soltar no MESMO lugar confirma e o mobi fica exatamente onde a prévia estava.
+  // ---- 🖼 Parede livre: projeção do Nitro e colocação por clique direto ----
   const PLW_ON_KEY = 'copiadorDeQuarto.paredeLivre.on.v1';
   const PLW_KEY = 'copiadorDeQuarto.paredeCalib.v4'; // câmera do quarto aprendida pelo chão (v4: limpa as calibrações antigas ruins)
-  const PLW = { on: store.get(PLW_ON_KEY) === true, at: null, fake: null, timer: null, dica: 0, mx: 0, my: 0, cal: store.get(PLW_KEY) || {} };
+  const PLW = { on: store.get(PLW_ON_KEY) === true, at: null, fake: null, timer: null, dica: 0, mx: 0, my: 0, cal: store.get(PLW_KEY) || {}, engine: null, capture: false };
   // inventário de mobis de parede (tipo 'I'): o CNC.inv do script só guarda chão ('S'), então a prévia
   // precisa do seu próprio mapa id → spriteId, carregado pelo mesmo readInventory do script.
   const PLW_INV = new Map();
@@ -14267,8 +14263,8 @@
     box.classList.toggle('ligado', PLW.on);
     const status = box.querySelector('.plwstatus');
     if (status) status.textContent = PLW.on
-      ? (PLW.at ? 'Prévia ativa: mova o mouse e clique novamente para confirmar.' : 'Ativo: mova o mobi de parede para criar a prévia.')
-      : 'Movimente o mobi de parede e leve a prévia até o lugar desejado.';
+      ? (PLW.at ? 'Modo compatível: clique no ponto desejado (Esc cancela).' : 'Ativo: selecione o mobi e clique diretamente no lugar desejado.')
+      : 'Selecione um mobi de parede e clique no ponto desejado.';
   }
   function plwTroca() {
     PLW.on = !PLW.on;
@@ -14276,8 +14272,8 @@
     if (!PLW.on) plwEsquece();
     plwPinta();
     try {
-      const ja = PLW.cal[S.room.id] && PLW.cal[S.room.id].a;
-      toast(PLW.on ? '🖼 Parede livre: ON — mova o mouse para levar a prévia; solte outra vez para confirmar' : '🖼 Parede livre: desligado', false, 3500);
+      if (PLW.on) plwInvCarrega();
+      toast(PLW.on ? '🖼 Parede livre: selecione o mobi e clique no local desejado' : '🖼 Parede livre: desligado', false, 3500);
     } catch (_) {}
   }
   function plwLer(loc) {
@@ -14298,16 +14294,21 @@
     PLW.fake = at.fake = npId++;
     toClient(encodePacket(2187, (w) => w.str(String(at.fake)).int(at.sprite).str(plwLoc(at.loc)).str('0').int(0).int(0).int(0)));
   }
-  function plwOk() {
-    const at = PLW.at;
-    if (!at) return;
-    plwEsquece();
-    if (at.ws !== S.ws || at.ws.readyState !== 1) { try { toast('Sem conexão com o jogo', true); } catch (_) {} return; }
-    npLivre = true;
+  function plwSend(at) {
+    if (!at || !at.loc || at.room !== S.room.id || at.ws !== S.ws || at.ws.readyState !== 1) return false;
+    const wasFree = npLivre; npLivre = true;
     try {
       if (at.movendo) at.ws.send(encodePacket(OUT.MOVE_WALL, (w) => w.int(at.id).str(plwLoc(at.loc))).buffer);
       else at.ws.send(encodePacket(OUT.PLACE, (w) => w.str(at.id + ' ' + plwLoc(at.loc))).buffer);
-    } finally { npLivre = false; }
+      return true;
+    } catch (e) { console.warn(TAG, 'Parede livre:', e); return false; }
+    finally { npLivre = wasFree; }
+  }
+  function plwOk() {
+    const at = PLW.at;
+    if (!at) return false;
+    if (!plwSend(at)) { toast('Não foi possível enviar a posição do mobi', true); return false; }
+    plwEsquece(); plwPinta(); return true;
   }
   function plwEsquece() {
     clearTimeout(PLW.timer);
@@ -14316,29 +14317,158 @@
   }
   function plwDica() {
     const agora = Date.now();
-    if (PLW.dica && agora - PLW.dica < 8000) return;
+    if (PLW.dica && agora - PLW.dica < 5000) return;
     PLW.dica = agora;
-    try { toast('🖼 Solte o mobi de parede: aparece a prévia onde ele vai ficar; solte de novo no mesmo lugar para confirmar', false, 5000); } catch (_) {}
+    try { toast('🖼 Parede livre: mova o mouse sobre o quarto e clique no destino; Esc cancela.', false, 3500); } catch (_) {}
   }
-  // ---- 🎯 Parede LIVRE: câmera do quarto aprendida pelo CHÃO ----
-  // Para soltar o mobi de parede em QUALQUER lugar (até no chão), o script precisa saber como o quarto
-  // aparece na tela (escala + posição). Aprende com o chão: quando você anda (ou coloca mobi de chão),
-  // o quadrado exato é conhecido e o mouse estava em cima dele → par perfeito. Exige pontos ESPALHADOS
-  // (3+); em linha reta a conta não fecha e ele avisa para andar em outro ponto.
-  const PLWS = 64; // escala usada na conta (a mesma na calibração e na correção)
-  document.addEventListener('mousemove', function (e) {
-    PLW.mx = e.clientX; PLW.my = e.clientY;
-    if (!PLW.on || !PLW.at) return;
-    const at = PLW.at;
-    const cal = PLW.cal[S.room.id];
-    let eff = null;
-    if (cal && cal.a && at.rawLoc) eff = plwCorrige(S.room.id, at.rawLoc);
-    else if (at.baseLoc) {
-      const dx = e.clientX - at.mx, dy = e.clientY - at.my;
-      eff = { ...at.baseLoc, localX: at.baseLoc.localX + dx / 2, localY: at.baseLoc.localY + dy / 2 };
+  const PLWS = 64;
+  // Nitro: o canvas tem o próprio geometry, zoom e deslocamento da câmera.
+  // O cliente atual não publica Nitro no window. Durante UM evento real de
+  // mouse, podemos reconhecer o canvas retornado pelo Map.get do renderizador.
+  // A referência é local e o método original é restaurado no mesmo turno.
+  function plwEngine() {
+    const candidates = [PLW.engine, W.Nitro?.instance?.roomEngine, W.Nitro?.roomEngine,
+      W.nitro?.instance?.roomEngine, W.nitro?.roomEngine, W.roomEngine];
+    for (const e of candidates) {
+      try {
+        if (e && e.activeRoomId === S.room.id && e.getActiveRoomInstanceRenderingCanvas?.()?.geometry &&
+            typeof e.getLegacyWallGeometry === 'function') return e;
+      } catch (_) {}
     }
-    if (eff) { at.loc = eff; plwDesenha(); }
-  }, true);
+    return null;
+  }
+  function plwGameEvent(e) {
+    return !!(e.isTrusted && e.target?.tagName === 'CANVAS' && e.target === plwCanvas());
+  }
+  function plwCapture(e) {
+    PLW.mx = e.clientX; PLW.my = e.clientY;
+    if (!PLW.on || S.room.id == null || !plwGameEvent(e) || PLW.capture || plwEngine()) return;
+    try {
+      const proto = W.Map.prototype, old = proto.get;
+      const restore = () => {
+        try { if (proto.get === wrapped) proto.get = old; } finally { PLW.capture = false; }
+      };
+      function wrapped(key) {
+        const value = Reflect.apply(old, this, [key]);
+        try {
+          if (value?.geometry && typeof value.handleMouseEvent === 'function') {
+            const engine = value._mouseListener?.engine;
+            if (engine?.activeRoomId === S.room.id &&
+                typeof engine.getActiveRoomInstanceRenderingCanvas === 'function' &&
+                typeof engine.getLegacyWallGeometry === 'function') {
+              PLW.engine = engine;
+              restore();
+            }
+          }
+        } catch (_) {}
+        return value;
+      }
+      proto.get = wrapped;
+      PLW.capture = proto.get === wrapped;
+      if (PLW.capture) queueMicrotask(restore);
+    } catch (_) { PLW.capture = false; }
+  }
+  document.addEventListener('mousemove', plwCapture, true);
+  document.addEventListener('mousedown', plwCapture, true);
+
+  // Projeta os offsets l= de uma parede real através do motor nativo.
+  // Três pontos resolvem a transformação afim sem medir cliques do usuário.
+  function plwAffine(p0, px, py, mouse, step) {
+    if (!p0 || !px || !py || !mouse) return null;
+    const ax = (px.x-p0.x)/step, ay = (px.y-p0.y)/step;
+    const bx = (py.x-p0.x)/step, by = (py.y-p0.y)/step;
+    const det = ax*by-ay*bx, dx = mouse.x-p0.x, dy = mouse.y-p0.y;
+    if (!Number.isFinite(det) || Math.abs(det)<1e-8) return null;
+    const x = (dx*by-dy*bx)/det, y = (dy*ax-dx*ay)/det;
+    return Number.isFinite(x) && Number.isFinite(y) ? {x,y} : null;
+  }
+  function plwNativeAt(engine, anchor, mouse) {
+    try {
+      if (!engine || !anchor || !mouse) return null;
+      const rc = engine.getActiveRoomInstanceRenderingCanvas();
+      const legacy = engine.getLegacyWallGeometry(S.room.id);
+      if (!rc?.geometry || !legacy?.getLocation || !(rc.scale > 0) || !(rc.width > 0) || !(rc.height > 0)) return null;
+      // getRoomObjectScreenLocation do Nitro soma width/2 e screenOffset ao ponto.
+      const project = (x,y) => {
+        const loc = legacy.getLocation(anchor.wallX,anchor.wallY,x,y,anchor.side);
+        const p = loc && rc.geometry.getScreenPoint(loc);
+        return p && {x:p.x*rc.scale+rc.width/2+rc.screenOffsetX,
+          y:p.y*rc.scale+rc.height/2+rc.screenOffsetY};
+      };
+      const x=anchor.localX,y=anchor.localY,step=16;
+      const d=plwAffine(project(x,y),project(x+step,y),project(x,y+step),mouse,step);
+      if (!d) return null;
+      const localX=Math.round(x+d.x), localY=Math.round(y+d.y);
+      if (Math.abs(localX)>100000 || Math.abs(localY)>100000) return null;
+      const check=project(localX,localY);
+      if (!check || Math.hypot(check.x-mouse.x,check.y-mouse.y)>Math.max(3,rc.scale*2)) return null;
+      return {...anchor,localX,localY};
+    } catch (_) { return null; }
+  }
+  function plwNativeAnchor(engine, sel, mouse) {
+    try {
+      const room=S.room.id, legacy=engine.getLegacyWallGeometry(room), rc=engine.getActiveRoomInstanceRenderingCanvas();
+      const obj=engine.getRoomObject?.(room,sel.id,20);
+      // Se o cliente já tem um mobi nessa parede, mantém a âncora e direção reais.
+      const v=obj?.getLocation?.(), dir=obj?.getDirection?.()?.x;
+      if (v && v.x>-50 && v.y>-50 && v.z>-50 && (dir===90 || dir===180)) {
+        const a=plwLer(legacy.getOldLocationString(v,dir));
+        if (a) return a;
+      }
+      // Inventário sobre o chão: seleciona uma parede EXISTENTE do modelo do
+      // quarto, mesmo quando o Nitro não cria a prévia nativa sobre o piso.
+      const own=engine.getRoomOwnObject?.(room);
+      const parser=own?.logic?._planeParser || own?.visualization?._roomPlaneParser;
+      let best=null, dist=Infinity;
+      for(let i=0;parser && i<parser.planeCount;i++){
+        if(parser.getPlaneType(i)!==2)continue;
+        const p=parser.getPlaneLocation(i),u=parser.getPlaneLeftSide(i),v=parser.getPlaneRightSide(i),n=parser.getPlaneNormalDirection(i);
+        if(!p||!u||!v||!n||!(u.length>0&&v.length>0))continue;
+        const direction=(n.x+90)%360;
+        if(direction!==90&&direction!==180)continue;
+        const mid={x:p.x+(u.x+v.x)/2,y:p.y+(u.y+v.y)/2,z:p.z+(u.z+v.z)/2};
+        const a=plwLer(legacy.getOldLocationString(mid,direction)),q=rc.geometry.getScreenPoint(mid);
+        if(!a||!q)continue;
+        const sx=q.x*rc.scale+rc.width/2+rc.screenOffsetX,sy=q.y*rc.scale+rc.height/2+rc.screenOffsetY;
+        const score=Math.hypot(sx-mouse.x,sy-mouse.y);
+        if(score<dist){best=a;dist=score;}
+      }
+      return best;
+    } catch (_) {return null;}
+  }
+  function plwDirectClick(e) {
+    if (!PLW.on || !plwGameEvent(e) || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || S.bloqueado || job || !S.ws || S.ws.readyState!==1) return;
+    PLW.mx=e.clientX; PLW.my=e.clientY;
+    const mouse={x:e.clientX,y:e.clientY},engine=plwEngine();
+    let at=PLW.at;
+    if(at && at.room!==S.room.id){plwEsquece();at=null;}
+    if(at){
+      const corrected=plwNativeAt(engine,at.rawLoc,mouse) || plwCorrige(S.room.id,at.rawLoc);
+      if(corrected) at.loc=corrected;
+      else if(Math.abs(e.clientX-at.mx)>=6||Math.abs(e.clientY-at.my)>=6){
+        plwDica(); e.preventDefault(); e.stopImmediatePropagation(); return;
+      }
+      if(plwOk()){e.preventDefault();e.stopImmediatePropagation();}
+      return;
+    }
+    if(!engine)return;
+    try{
+      const sel=engine.getSelectedRoomObjectData?.(S.room.id);
+      if(!sel||sel.category!==20||!Number.isSafeInteger(sel.id)||!sel.id)return;
+      const movendo=sel.operation==='OBJECT_MOVE';
+      if(!movendo && (sel.operation!=='OBJECT_PLACE'||engine._roomObjectEventHandler?._objectPlacementSource!=='inventory'))return;
+      if(movendo&&!S.wall.has(sel.id))return;
+      const obj=engine.getRoomObject?.(S.room.id,sel.id,20);
+      if(obj?.model?.getValue?.('furniture_is_stickie')||/post_it|stickie/i.test(obj?.type||''))return;
+      const loc=plwNativeAt(engine,plwNativeAnchor(engine,sel,mouse),mouse);
+      if(!loc)return; // deixa a colocação nativa intacta se o motor não resolver
+      if(!plwSend({id:sel.id,room:S.room.id,ws:S.ws,movendo,loc}))return;
+      e.preventDefault();e.stopImmediatePropagation();
+      try{engine.cancelRoomObjectPlacement?.();}catch(_){}
+      plwPinta();
+    }catch(err){console.warn(TAG,'Parede livre: clique nativo',err);}
+  }
+  document.addEventListener('click',plwDirectClick,true);
   function plwCanvas() {
     let best = null, ba = 0;
     const cs = document.querySelectorAll('canvas');
@@ -14389,13 +14519,7 @@
       const r = plwResolve(cal.smp);
       if (r) { cal.a = r.a; cal.ox = r.ox; cal.oy = r.oy; store.set(PLW_KEY, PLW.cal); }
     }
-    const agora = Date.now();
-    if (PLW.dica && agora - PLW.dica < 3000) return true;
-    PLW.dica = agora;
-    try {
-      if (!tinha && cal.a != null) toast('🖼 Parede livre calibrada! Agora solte o mobi de parede onde quiser — até no chão', false, 5000);
-      else if (!cal.a) toast('🖼 Calibrando a parede livre: ande em pontos ESPALHADOS (' + cal.smp.length + '/3) — evite linha reta', false, 4000);
-    } catch (_) {}
+    // Compatibilidade automática: aprende em silêncio durante o jogo normal.
     return true;
   }
   function plwAltura(wx, wy) {
@@ -14404,7 +14528,7 @@
   // andar/colocar chão vira amostra da câmera (nunca bloqueia o chão — sempre retorna false)
   function plwChao(data) {
     try {
-      if (!PLW.on || S.room.id == null) return false;
+      if (!PLW.on || S.room.id == null || plwEngine()) return false;
       const tag = Object.prototype.toString.call(data);
       const u8 = tag === '[object ArrayBuffer]' ? new Uint8Array(data) : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
       if (!u8 || u8.length < 8) return false;
@@ -14448,49 +14572,39 @@
     const lx = S2 - (y - p.wallY + 0.5) * S2;
     return { wallX: p.wallX, wallY: p.wallY, localX: lx, localY: (S2 - lx) / 2 + (h - z) * S2, side: 'l' };
   }
-  // Intercepta a soltura de mobi de parede: bloqueia o envio e mostra a prévia (wallAdd falso).
-  // Soltar no MESMO lugar da prévia confirma e o mobi fica exatamente onde ela estava.
+  // Caminho compatível caso o cliente emita primeiro um pacote de parede.
+  // Usa o mesmo clique se a projeção estiver disponível. Nunca move a prévia
+  // com o mouse nem solicita um botão de confirmação ou de calibração.
   function plPega(data, ws) {
-    if (!PLW.on || S.room.id == null) return false;
-    const tag = Object.prototype.toString.call(data);
-    const u8 = tag === '[object ArrayBuffer]' ? new Uint8Array(data) : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
-    if (!u8 || u8.length < 8) return false;
-    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
-    const h = dv.getInt16(4);
-    let id = NaN, loc = null, movendo = false, origTxt = '';
-    if (h === OUT.PLACE) {
-      const txt = new TextDecoder().decode(u8.subarray(8, 8 + dv.getUint16(6))).trim();
-      const esp = txt.indexOf(' ');
-      if (esp < 0 || txt.indexOf(':w=') < 0) return false;
-      id = Number(txt.slice(0, esp));
-      loc = plwLer(txt.slice(esp + 1));
-    } else if (h === OUT.MOVE_WALL) {
-      id = dv.getInt32(6);
-      loc = plwLer(new TextDecoder().decode(u8.subarray(12, 12 + dv.getUint16(10))));
-      movendo = true;
-    } else return false;
-    if (!Number.isFinite(id) || !loc) return false;
-    // com a câmera calibrada, o :w= vira o do MOUSE (o item aparece onde você soltar, até no chão);
-    // sem calibração, usa o :w= que o jogo calculou (prévia na parede, como antes)
-    const eff = (PLW.cal[S.room.id] && PLW.cal[S.room.id].a)
-      ? (plwCorrige(S.room.id, loc) || loc)
-      : loc;
-    const at = PLW.at;
-    // soltou (quase) no MESMO ponto da tela onde a prévia está, com o mesmo mobi: confirma e coloca de verdade.
-    // Compara pelo MOUSE (não pelo :w=): soltando no chão, o jogo pode calcular paredes/alvos diferentes a
-    // cada soltura, e a comparação antiga pelo :w= nunca casava → o mobi voltava para o lugar de onde saiu.
-    if (at && at.id === id && Math.abs(PLW.mx - at.mx) < 6 && Math.abs(PLW.my - at.my) < 6) {
-      at.loc = eff; plwOk(); return true;
+    if (!PLW.on || S.room.id == null || job) return false;
+    const tag=Object.prototype.toString.call(data);
+    const u8=tag==='[object ArrayBuffer]'?new Uint8Array(data):ArrayBuffer.isView(data)?new Uint8Array(data.buffer,data.byteOffset,data.byteLength):null;
+    if(!u8||u8.length<8)return false;
+    const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),h=dv.getInt16(4);
+    let id=NaN,loc=null,movendo=false;
+    if(h===OUT.PLACE){
+      const txt=new TextDecoder().decode(u8.subarray(8,8+dv.getUint16(6))).trim();
+      const esp=txt.indexOf(' ');
+      if(esp<0||txt.indexOf(':w=')<0)return false;
+      id=Number(txt.slice(0,esp));loc=plwLer(txt.slice(esp+1));
+    }else if(h===OUT.MOVE_WALL&&u8.length>=12){
+      id=dv.getInt32(6);loc=plwLer(new TextDecoder().decode(u8.subarray(12,12+dv.getUint16(10))));movendo=true;
+    }else return false;
+    if(!Number.isSafeInteger(id)||!loc)return false;
+    const room=S.room.id,mouse={x:PLW.mx,y:PLW.my};
+    const eff=plwNativeAt(plwEngine(),loc,mouse)||plwCorrige(room,loc);
+    if(eff&&plwSend({id,room,ws,movendo,loc:eff})){plwEsquece();plwPinta();return true;}
+    // Não arrisca coordenadas inventadas se a geometria ainda não estiver pronta.
+    const at=PLW.at;
+    if(at&&at.id===id&&at.room===room&&Math.abs(PLW.mx-at.mx)<6&&Math.abs(PLW.my-at.my)<6){
+      return plwOk();
     }
     plwEsquece();
-    // o sprite vem do inventário de PAREDES (PLW_INV) ou, para um mobi já no quarto, do próprio S.wall
-    let sprite = PLW_INV.get(id);
-    if (sprite == null) { const it = S.wall.get(id); if (it) sprite = it.spriteId; }
-    if (sprite == null) { plwInvCarrega(); plwDica(); return false; }
-    PLW.at = { id, loc: eff, rawLoc: loc, baseLoc: eff, ws, movendo, sprite: sprite, mx: PLW.mx, my: PLW.my };
-    plwDesenha();
-    plwLog({ ev: 'soltou', h, id, orig: (h === OUT.PLACE ? origTxt : loc), movendo, eff: plwLoc(eff), cal: (PLW.cal[S.room.id] && PLW.cal[S.room.id].a) ? { a: PLW.cal[S.room.id].a, ox: PLW.cal[S.room.id].ox, oy: PLW.cal[S.room.id].oy } : null, mouse: plwMouse(), at: at ? { mx: at.mx, my: at.my, loc: at.loc ? plwLoc(at.loc) : null } : null });
-    return true;
+    let sprite=PLW_INV.get(id);
+    if(sprite==null){const it=S.wall.get(id);if(it)sprite=it.spriteId;}
+    if(sprite==null){plwInvCarrega();plwDica();return false;}
+    PLW.at={id,room,loc,rawLoc:loc,ws,movendo,sprite,mx:PLW.mx,my:PLW.my};
+    plwDesenha();plwPinta();plwDica();return true;
   }
     const NP_KEY = 'copiadorDeQuarto.previaNegativa.v1';
   // Dois jeitos (a pessoa escolhe no 🧰): 'lugar' = o mobi fica exatamente onde aparece na tela ao clicar;
