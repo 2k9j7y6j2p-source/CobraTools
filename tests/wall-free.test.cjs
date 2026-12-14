@@ -33,15 +33,19 @@ test('mudança de quarto invalida confirmação',()=>{
  const t=fixture();t.S.room.id=6;t.api.ok();assert.equal(t.sent.length,0);assert.equal(t.PLW.at,null);
 });
 
-test('prévia fixa: movimento do mouse não muda posição; reposicionar exige clique explícito',()=>{
+
+test('prévia móvel acompanha até clique; depois fica fixa e pode reposicionar',()=>{
  const code=section('  function plwReposition(){','  function plwCanvas()');
- const PLW={on:true,at:{room:5,sprite:12,positioning:false,rawLoc:{side:'l'},loc:{localX:10,localY:20}},cal:{5:{a:32}}};
- const S={room:{id:5}},events={},canvas={};let draws=0;
- const api=new Function('PLW','S','document','plwCanvas','plwCorrige','plwDesenha','plwPinta',code+'\nreturn {move:plwReposition,fix:plwFixAt};')(PLW,S,{addEventListener:(k,fn)=>events[k]=fn},()=>canvas,()=>({localX:PLW.mx,localY:PLW.my}),()=>draws++,()=>{});
- events.mousemove({isTrusted:true,clientX:200,clientY:300});assert.equal(PLW.at.loc.localX,10);assert.equal(draws,0);
- assert.equal(api.fix(200,300),false);api.move();assert.equal(PLW.at.positioning,true);
- events.mousemove({isTrusted:true,clientX:400,clientY:500});assert.equal(PLW.at.loc.localX,10);
+ const PLW={on:true,at:{room:5,sprite:12,positioning:true,rawLoc:{side:'l'},loc:{localX:10,localY:20}},cal:{5:{a:32}},timer:null};
+ const S={room:{id:5}},events={},canvas={};let draws=0,pending=null;
+ const api=new Function('PLW','S','document','plwCanvas','plwCorrige','plwDesenha','plwPinta','setTimeout','clearTimeout',code+'\nreturn {move:plwReposition,fix:plwFixAt};')(PLW,S,{addEventListener:(k,fn)=>events[k]=fn,elementFromPoint:()=>canvas},()=>canvas,()=>({localX:PLW.mx,localY:PLW.my}),()=>draws++,()=>{},fn=>{pending=fn;return 1;},()=>{pending=null;});
+ events.mousemove({isTrusted:true,clientX:200,clientY:300});assert.equal(PLW.at.loc.localX,200);assert.ok(pending);
  let blocked=false;events.pointerdown({isTrusted:true,button:0,target:canvas,clientX:80,clientY:90,preventDefault:()=>{blocked=true;},stopImmediatePropagation:()=>{}});
- assert.equal(blocked,true);assert.equal(PLW.at.positioning,false);assert.equal(PLW.at.loc.localX,80);assert.equal(draws,1);
+ assert.equal(blocked,true);assert.equal(PLW.at.positioning,false);assert.equal(PLW.at.loc.localX,80);assert.equal(draws,1);assert.equal(pending,null);
  events.mousemove({isTrusted:true,clientX:900,clientY:100});assert.equal(PLW.at.loc.localX,80);assert.equal(draws,1);
+ api.move();assert.equal(PLW.at.positioning,true);api.fix(55,66);assert.equal(PLW.at.loc.localX,55);
+});
+test('não confirma enquanto a prévia ainda acompanha o cursor',()=>{
+ const t=fixture();t.PLW.at.positioning=true;t.api.ok();assert.equal(t.sent.length,0);
+ t.PLW.at.positioning=false;t.api.ok();assert.equal(t.sent.length,1);
 });
