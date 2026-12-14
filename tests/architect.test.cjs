@@ -46,4 +46,8 @@ assert.ok(mod.includes("$('gameCatalog').onclick=$('roomCatalog').onclick"));
 const offerReader=main.slice(main.indexOf('async function readArchitectOffers(ctx)'),main.indexOf('async function loadWholeCatalog(opts'));
 assert.match(offerReader,/await ensureOffers\(keys,ctx/);assert.doesNotMatch(offerReader,/readInventory\(|makePlan\(/);
 assert.ok(main.includes("if (a === 'architectCatalog') await readArchitectOffers(ctx);"));
+const converted=a.useReal(a.generate('castelo Halloween 20x18 com piscina'),'castelo Halloween 20x18 com piscina');
+assert.ok(converted.items.length>0);assert.ok(converted.items.every(o=>o.type.startsWith('furni:')));assert.equal(a.reachable(converted).ratio,1);
+assert.ok(a.toRoomCopy(converted).floor.length>0);
+assert.ok(mod.includes('function safeDraw()'));assert.ok(mod.includes('mounted?.redraw()'));assert.ok(mod.includes('id="fallbackPreview"'));
 console.log('Architect: 100 projetos, prompt, importação estrita, bundle e rejeições OK.');
