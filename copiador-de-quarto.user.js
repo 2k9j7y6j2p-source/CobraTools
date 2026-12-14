@@ -35229,7 +35229,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => mountUI(), { once: true });
     else setTimeout(mountUI, 0);
     document.addEventListener('fullscreenchange', () => { mountUI(); scheduleRender(); });
-    W.addEventListener('pageshow', () => { mountUI(); scheduleRender(); });
+    if (typeof W.addEventListener === 'function') W.addEventListener('pageshow', () => { mountUI(); scheduleRender(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { mountUI(); scheduleRender(); } });
   }
 
