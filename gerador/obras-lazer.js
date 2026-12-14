@@ -104,7 +104,7 @@
   } });
 
   // ---------- QUADRA (campo de futebol)
-  E.obra('quadra', { nome: 'Quadra', genero: 'a', palavras: /\b(quadras?|campos? de futebol|campinhos?|estadios?)\b/, tam: [26, 16], min: [14, 9], grupo: 'lazer', opcoes: 'cor', faz(k, p) {
+  E.obra('quadra', { nome: 'Quadra', genero: 'a', palavras: /\b(quadras?|estadios?)\b/, tam: [26, 16], min: [14, 9], grupo: 'lazer', opcoes: 'cor', faz(k, p) {
     const W = k.W, D = k.D, B = W >= 20 && D >= 13 ? 3 : 0; // arquibancada atrás
     const fx = 1, fy = 1 + (B ? 2 : 0), fw = W - 2, fd = D - 2 - (B ? 2 : 0);
     grama(k, fx, fy, fw, fd, true);
@@ -123,7 +123,7 @@
 
   // ---------- FEIRA
   const BARRACAS = ['br_c25_fruitstore', 'br_c25_quiosque', 'hblooza_popcorn', 'hblooza_icecream', 'sheji_stall', 'xmas_c17_chestnutstall', 'br_c25_quiosque', 'hblooza_icecream'];
-  E.obra('feira', { nome: 'Feira', genero: 'a', palavras: /\b(feiras?|feirinhas?|mercados? de rua|barracas?(?! de praia))\b/, tam: [24, 10], min: [10, 7], grupo: 'rua', opcoes: 'semente', faz(k, p) {
+  E.obra('feira', { nome: 'Feira', genero: 'a', palavras: /\b(feiras?|feirinhas?|mercados? de rua|barracas?(?! de (?:praia|camping|acampa)))\b/, tam: [24, 10], min: [10, 7], grupo: 'rua', opcoes: 'semente', faz(k, p) {
     const W = k.W, D = k.D; pavimento(k, 0, 0, W, D);
     let a = 1, i = (k.sorte() * BARRACAS.length) | 0; const fila = [];
     while (a < W - 1) { const c = BARRACAS[i++ % BARRACAS.length]; if (!k.tem(c)) continue; const r = G.giro(c, 4), g = G.pegada(c, r); if (a + g[0] > W - 1) break; k.poe(c, a, 1, 0, r, 'barraca'); fila.push([a, g[0]]); a += g[0] + 1 + (g[0] === 1 ? 1 : 0); }
