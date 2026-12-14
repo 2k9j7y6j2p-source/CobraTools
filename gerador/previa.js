@@ -185,7 +185,7 @@
     for (const q of casas.values()) for (const g of q.l) {
       if (g.t === 0 || g.t === 3) for (let k = 0; k < g.p.length; k += 2) { x0 = Math.min(x0, g.p[k]); x1 = Math.max(x1, g.p[k]); y0 = Math.min(y0, g.p[k + 1]); y1 = Math.max(y1, g.p[k + 1]); } else { x0 = Math.min(x0, g.x - g.r); x1 = Math.max(x1, g.x + g.r); y0 = Math.min(y0, (g.t === 1 ? g.a : g.y) - g.r); y1 = Math.max(y1, (g.t === 1 ? g.b : g.y) + g.r); }
     }
-    r = { casas: [...casas.values()], x0, x1, y0, y1, raso: forma === 'piso' || forma === 'tapete' || forma === 'agua' };
+    r = { casas: [...casas.values()], W, H, x0, x1, y0, y1, raso: forma === 'piso' || forma === 'tapete' || forma === 'agua' };
     if (prontos.size > 6000) prontos.clear();
     prontos.set(chave, r); return r;
   }
@@ -235,21 +235,35 @@
       if (!it || !it.c || !Number.isFinite(it.x) || !Number.isFinite(it.y)) continue;
       if (some.size) { if (some.has(grupoDe(it))) continue; const a = andarDe(it, alt); if (a > 0 && some.has('andar' + a) && !(it.grupo === 'telhado' && !some.has('telhado') && at(it.x, it.y) < ALTO())) continue; }
       const q = desenhoDe(it.c, it.rot || 0, it.grupo), z = it.z || 0, ox = X(it.x, it.y), oy = Y(it.x, it.y, z); n++;
-      cabe(ox + q.x0, ox + q.x1, oy + q.y0, oy + q.y1);
-      for (const cs of q.casas) L.push({ k: it.x + it.y + cs.i + cs.j, z: z - (q.raso ? 0.02 : 0), o: n, ox, oy, l: cs.l, a: ox + q.x0, b: ox + q.x1, c: oy + q.y0, d: oy + q.y1 });
+      cabe(ox + q.x0, ox + q.x1, oy + q.y0, oy + q.y1); let fim = q.casas[0]; for (const cs of q.casas) if (cs.i + cs.j >= fim.i + fim.j) fim = cs;
+      for (const cs of q.casas) L.push({ it, q, cs, fim: cs === fim, k: it.x + it.y + cs.i + cs.j, z: z - (q.raso ? 0.02 : 0), o: n, ox, oy, l: cs.l, a: ox + q.x0, b: ox + q.x1, c: oy + q.y0, d: oy + q.y1 });
     }
     L.sort((p, q) => p.k - q.k || p.z - q.z || p.o - q.o);
     if (x0 > x1) { x0 = y0 = 0; x1 = y1 = 1; }
     return { L, x0, x1, y0, y1, total: n };
   }
 
-  function pinta(ctx, C, s, tx, ty, larg, alt) {
+  // imagem real do mobi (op.arte = {paint}): quem desenha é o jogo; aqui só se guarda o que ele mandou desenhar
+  function retrato(arte, e, s, tx, ty, deId) {
+    const it = e.it, id = deId ? deId(it.c) : (G.mobi(it.c) || {}).id; if (!id) return null; let r = null; const W = e.q.W, H = e.q.H, c = (x, y) => [(e.ox + X(x, y)) * s + tx, (e.oy + Y(x, y, 0)) * s + ty];
+    const papel = { save() {}, restore() {}, drawImage(img, x, y, w, h) { r = { img, x, y, w, h }; } }; arte.paint(papel, id, it.rot || 0, it.st === undefined ? '0' : it.st, [c(0, 0), c(W, 0), c(W, H), c(0, H)], 32 * s, false); return r;
+  }
+  function pinta(ctx, C, s, tx, ty, larg, alt, op) {
+    const arte = op && op.arte, fotos = arte ? new Map() : null;
     ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(0.6, s);
     const brilhos = []; let cor = '', aberto = false;
     const fecha = () => { if (aberto) { ctx.fill(); aberto = false; } };
     for (const e of C.L) {
       if (e.b * s + tx < 0 || e.a * s + tx > larg || e.d * s + ty < 0 || e.c * s + ty > alt) continue;
       const bx = e.ox * s + tx, by = e.oy * s + ty;
+      if (arte && e.it) {
+        let f = fotos.get(e.it); if (f === undefined) fotos.set(e.it, f = retrato(arte, e, s, tx, ty, op.id));
+        if (f) {
+          const plano = e.q.raso && e.q.casas.length > 1; if (!plano && !e.fim) continue; fecha(); ctx.imageSmoothingEnabled = s < 1; ctx.save();
+          if (plano) { const i = e.cs.i, j = e.cs.j, b = e.q.W - 1 === i, d = e.q.H - 1 === j, g = 10 * s; ctx.beginPath(); ctx.moveTo(X(i, j) * s + bx, Y(i, j, 0) * s + by - g); ctx.lineTo(X(i + 1, j) * s + bx + 1, Y(i + 1, j, 0) * s + by - g); ctx.lineTo(X(i + 1, j) * s + bx + 1, Y(i + 1, j, 0) * s + by + (b ? g : 1)); ctx.lineTo(X(i + 1, j + 1) * s + bx, Y(i + 1, j + 1, 0) * s + by + (b || d ? g : 1)); ctx.lineTo(X(i, j + 1) * s + bx - 1, Y(i, j + 1, 0) * s + by + (d ? g : 1)); ctx.lineTo(X(i, j + 1) * s + bx - 1, Y(i, j + 1, 0) * s + by - g); ctx.closePath(); ctx.clip(); }
+          ctx.drawImage(f.img, f.x, f.y, f.w, f.h); ctx.restore(); continue;
+        }
+      }
       for (const g of e.l) {
         if (g.t === 0) {
           const p = g.p;
@@ -303,8 +317,15 @@
     const s = escala * dpr, tx = (larg / 2 + (op.dx || 0)) * dpr - ((C.x0 + C.x1) / 2) * s, ty = (alt / 2 + (op.dy || 0)) * dpr - ((C.y0 + C.y1) / 2) * s;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, pw, ph);
     if (op.fundo) { ctx.fillStyle = op.fundo; ctx.fillRect(0, 0, pw, ph); }
-    pinta(ctx, C, s, tx, ty, pw, ph);
-    return { escala, cabe: Math.min(cabe, 2), limites: { x0: C.x0, x1: C.x1, y0: C.y0, y1: C.y1 }, mobis: C.total, ms: Date.now() - t0 };
+    pinta(ctx, C, s, tx, ty, pw, ph, op);
+    return { s, tx, ty, dpr, escala, cabe: Math.min(cabe, 2), limites: { x0: C.x0, x1: C.x1, y0: C.y0, y1: C.y1 }, mobis: C.total, ms: Date.now() - t0 };
+  };
+  // qual mobi está sob o ponto (em px da tela)? usa a última vista devolvida por G.previa
+  G.previa.pega = function (alvo, vista, px, py, esconder) {
+    const C = cenaDe(alvo, esconder), x = (px * vista.dpr - vista.tx) / vista.s, y = (py * vista.dpr - vista.ty) / vista.s;
+    for (let n = C.L.length; n--;) { const e = C.L[n]; if (x < e.a || x > e.b || y < e.c || y > e.d) continue; const u = x - e.ox, v = y - e.oy;
+      for (const g of e.l) { if (g.t === 3) continue; if (g.t) { const cy = g.t === 1 ? (g.a + g.b) / 2 : g.y, ry = g.t === 1 ? Math.abs(g.b - g.a) / 2 + g.r / 2 : g.r; if (Math.abs(u - g.x) <= g.r && Math.abs(v - cy) <= ry) return e.it || { chao: true }; continue; } let d = false; for (let i = 0, j = 6; i < 8; j = i, i += 2) if ((g.p[i + 1] > v) !== (g.p[j + 1] > v) && u < ((g.p[j] - g.p[i]) * (v - g.p[i + 1])) / (g.p[j + 1] - g.p[i + 1]) + g.p[i]) d = !d; if (d) return e.it || { chao: true }; } }
+    return null;
   };
   G.previa.ler = ler; G.previa.grupoDe = grupoDe; G.previa.formaDe = (c) => formaDe(c, G.mobi ? G.mobi(c) : null); G.previa.cena = cena;
   G.previa.andares = (alvo) => { const { alt } = ler(alvo); let a = 0; for (const l of alt) for (const h of l) if (h > 0) a = Math.max(a, Math.floor(h / ALTO())); return a + 1; };

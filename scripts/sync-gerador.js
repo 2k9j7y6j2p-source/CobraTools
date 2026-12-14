@@ -2,12 +2,12 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
-const mods=['base','kit','arquitetura','decoracao','correcao','texto','motor','previa','interface'];
+const mods=['base','kit','arquitetura','decoracao','correcao','texto','motor','previa','interface','estudio','conversa','estudio-tela'];
 const src=mods.map(m=>read('gerador/'+m+'.js'));
 const priv=s=>s.replace(/  if \(typeof module !== 'undefined' && module\.exports\) module\.exports = G;\n/g,'').replace(/\}\)\(globalThis\.GQ = globalThis\.GQ \|\| \{\}\);/g,'})(GQ);');
 const html=s=>s.replace(/<\/script/gi,'<\\/script');
 function rebuild(file, end, transform){
-  const before=read(file), first=src[0].split('\n')[0], last=src.at(-1).split('\n')[0];
+  const before=read(file), first=src[0].split('\n')[0], last=src.map(s=>s.split('\n')[0]).filter(l=>before.includes(l)).at(-1); // um módulo novo ainda não está na distribuição
   const i=before.indexOf(first), l=before.indexOf(last,i), j=before.indexOf(end,l);
   assert(i>=0&&l>i&&j>l,'Marcadores ausentes: '+file);
   assert(before.indexOf(first,i+1)<0&&before.indexOf(last,l+1)<0,'Marcadores ambíguos: '+file);
@@ -21,10 +21,7 @@ const outputs=[
   rebuild('gerador/saida/gerador-de-quartos.html','})(globalThis.GQ = globalThis.GQ || {});',html)
 ];
 // Keep the game adapter in step with the generator budget; unrelated timers are untouched.
-const old="if(raw.floor.length>1500)throw Error('Este projeto ultrapassa 1.500 mobis. Gere uma construção menor.');";
-const novo="if(raw.floor.length>4000)throw Error('Este projeto ultrapassa 4.000 mobis. Gere uma construção menor.');";
-assert(outputs[0][1].includes(old)||outputs[0][1].includes(novo),'Validador de orçamento ausente');
-outputs[0][1]=outputs[0][1].replace(old,novo);
+assert(outputs[0][1].includes("if(raw.floor.length>12000)throw Error("),'Limite técnico de importação ausente');
 // A interface do Architect independente é a fonte de verdade também para o app integrado.
 const architect=read('cobra-architect.user.js');
 const uiStart='/* Cobra Architect: compact studio, external AI first */';
@@ -96,5 +93,20 @@ function syncGameMenu(content){
 }
 outputs[0][1]=syncGameMenu(outputs[0][1]);
 assert.equal(syncGameMenu(outputs[0][1]),outputs[0][1],'Recuperação do menu não idempotente');
+// A mesma tela do app entra no userscript e na página independentes; o editor antigo continua acessível por dentro dela.
+const studioStart='/* COBRA ESTUDIO:INICIO */',studioEnd='/* COBRA ESTUDIO:FIM */';
+function syncStudio(content,page){
+  const i=content.indexOf(studioStart);
+  if(i>=0){const j=content.indexOf(studioEnd,i);assert(j>i,'Fim do estúdio ausente');content=content.slice(0,i).trimEnd()+'\n'+content.slice(j+studioEnd.length).replace(/^\n/,'');}
+  const anchor="})(typeof globalThis!=='undefined'?globalThis:this);",at=content.lastIndexOf(anchor);
+  assert(at>=0,'Fim do Architect ausente');
+  const opener=read('scripts/estudio-abrir.js').trim();
+  const block=studioStart+'\n(function(){\'use strict\';if(typeof document===\'undefined\')return;\nconst GQ={};\n'+src.map(page?s=>html(priv(s)):priv).join('\n;\n').trimEnd()+'\n'+opener+'\n})();\n'+studioEnd;
+  return content.slice(0,at+anchor.length)+'\n'+block+'\n'+content.slice(at+anchor.length).replace(/^\n+/,'');
+}
+for(const o of outputs.filter(o=>['cobra-architect.user.js','architect.html'].includes(o[0]))){
+  o[1]=syncStudio(o[1],o[0].endsWith('.html'));
+  assert.equal(syncStudio(o[1],o[0].endsWith('.html')),o[1],'Estúdio não idempotente: '+o[0]);
+}
 for(const [file,content] of outputs) fs.writeFileSync(path.join(root,file),content);
 console.log('Distribuições reconstruídas.');

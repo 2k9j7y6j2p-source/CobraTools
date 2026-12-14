@@ -34,3 +34,19 @@ Leia este arquivo e os últimos commits e CI da branch antes de editar. Atualize
 ## Entrega 3 — recuperação do menu dentro do jogo
 - ba69a337: reconstrução do userscript passa a recolocar o host existente do menu em transições de DOM, retorno à aba e fullscreen em contêiner HTML; preserva o estado das ferramentas e as permissões VIP. Não altera a captura de pacotes nem autenticação.
 - Relato do proprietário: bot aparece no login mas não dentro do jogo. Causa real ainda não reproduzida; verificar também domínio do cliente, execução do Tampermonkey no documento do jogo e erros do console. Fullscreen direto em canvas/iframe pode exigir sair da tela cheia ou outra integração. Nenhuma publicação na main.
+
+
+## Entrega 4 — novo Cobra Architect (2026-12-14)
+Arquivos: `gerador/estudio.js` (núcleo), `gerador/conversa.js` (pedidos em texto), `gerador/estudio-tela.js` (tela), `scripts/estudio-abrir.js` (abre a tela fora do app), `scripts/sync-gerador.js` (leva tudo às três distribuições), `gerador/previa.js` (imagens reais e clique na peça), `gerador/testes/estudio.test.js`.
+- **Projeto v2**: `{version:2,title,theme,width,depth,door,trocas,parts:[…]}`. Peças: montanha, relevo, gramado, casa (1 a 6 andares), piscina, lago, jardim, piso, bloco, parede, escada, telhado, mobi, mobis. O montador calcula o floor, as alturas e os mobis. As IAs externas escrevem peças, não milhares de mobis soltos.
+- **Conferência**: colisão, sustentação, porta, circulação a pé, repetição e orçamento. 4.000 é referência; o limite técnico da importação é 12.000. Não testado no jogo acima de 4.000.
+- **Catálogo para IA**: todos os mobis de piso do hotel, com número, classname, medidas, altura (null quando desconhecida), giros, preço já lido. Ainda sem endereço de imagem: o app não tem um endereço confirmado e nada é inventado.
+- **Conversa**: cria e altera por texto (andares, cômodos, estilo, cor, telhado, tamanho, mover, trocar, tirar, muro, montanha, mobis por nome), lembra da última peça e entende "ela/ele". Só mexe na peça pedida; responde com números e diz o que ficou igual. Pedido não entendido não altera o projeto. Desfazer e refazer.
+- **Tela única**: botão "Cobra Architect" do app, `cobra-architect.user.js` e `architect.html`. O gerador local, o editor clássico e o Architect Fusion continuam acessíveis. Dentro do jogo: imagens reais, inventário, preços, compra com a confirmação que já existia, floor, montagem e envio para a aba Colar.
+- **Painéis do jogo**: `:furni` e seletores ficam com as cores do jogo. O nick marcado em fundo claro usa verde escuro. Um painel em que a skin deixe o texto ilegível (contraste abaixo de 3) fica sem ela.
+- **Testes executados**: 13 testes do estúdio, 141 testes de `tests/`, todos os de `gerador/testes/`, `npm run build`, navegador em 1366 e 375 px, e a tela com um hotel simulado.
+- **Não testado**: nada foi conferido dentro do Habblet (imagens reais, compra, floor, montagem, `:furni`) e os mobis do projeto de referência não foram conferidos um a um no catálogo à venda.
+- Desktop: a execução 49308167436 falhou só no macOS, por falta de máquina no GitHub ("job was not acquired by Runner"); Windows passou. É rodar de novo.
+- Limites conhecidos: quarto de no máximo 64 × 64; com 5 andares a mansão encosta no fundo e não cabe uma serra atrás. As casas são abertas na frente, em degraus, para os andares aparecerem.
+- Próxima tarefa: validar no jogo a mansão na montanha (menu ⋯ → "Abrir a mansão na montanha"), depois publicar com autorização do proprietário.
+- CI: o teste do estúdio roda dentro de `npm run build`. O artefato do CI ainda guarda só o app e o gerador; `cobra-architect.user.js` e `architect.html` já estão reconstruídos na branch. Para incluí-los no artefato é preciso editar `.github/workflows/validar-gerador.yml` com uma conta que tenha permissão de workflow.
