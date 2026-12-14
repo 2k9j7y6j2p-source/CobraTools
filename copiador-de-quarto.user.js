@@ -10532,7 +10532,7 @@
             <label class="acop"><input type="radio" name="acModo" value="bang"> 🎯 Bang Bang</label>
             <div class="ac-bang cncard" hidden>
               <div class="act">🎯 Bang Bang · tiro manual</div>
-              <div class="dim">Continua clicando no cursor. Você controla o tiro pelas teclas normais do jogo, mesmo fora do alinhamento. O CobraTools não simula nem bloqueia disparos. Use apenas em quartos que permitem automação.</div>
+              <div class="dim">Continua clicando no cursor. O tiro manual por Ctrl só passa quando o corpo está alinhado ao alvo atual, dentro do alcance escolhido. O CobraTools nunca dispara sozinho. Use apenas em quartos que permitem automação.</div>
               <div class="acrow">Intervalo dos cliques <select data-o="bbRepeat"><option value="30">30 ms</option><option value="50">50 ms</option><option value="100">100 ms</option><option value="150">150 ms</option><option value="200">200 ms</option><option value="300">300 ms</option><option value="500">500 ms</option></select></div>
               <div class="acrow"><label><input type="checkbox" data-o="bbRandom"> Jogadores aleatórios (todos os outros avatares)</label></div>
               <div class="acrow">Oponentes <input type="text" data-o="bbNames" placeholder="Nicks separados por vírgula"></div>
@@ -16855,7 +16855,7 @@
     r.querySelector('.ac-radar').hidden = !dv;
     r.querySelector('.ac-bang').hidden = modo !== 'bang';
     r.querySelector('.bbcalstatus').textContent = BB_CAL.status;
-    r.querySelector('.bbdiag').textContent = AC.bb ? `Avatares: ${AC.bb.seen||0} · alinhados: ${AC.bb.aligned||0}\nCorpo: ${AC.bb.direction??'—'} · mira: ${AC.bb.desiredDirection??'—'} · alvo: ${AC.bb.targetName||'—'}\nSeleção: ${AC.bb.selectionMode||'—'}\nDisparo: MANUAL · sem bloqueio\nPrevisão: ${AC.bb.prediction||'—'} · giros: ${AC.bb.turns||0}\nMira: ${AC.bb.status} · cliques: ${AC.bb.nearStatus||'—'}` : 'Inicie o Bang Bang para verificar.';
+    r.querySelector('.bbdiag').textContent = AC.bb ? `Avatares: ${AC.bb.seen||0} · alinhados: ${AC.bb.aligned||0}\nCorpo: ${AC.bb.direction??'—'} · mira: ${AC.bb.desiredDirection??'—'} · alvo: ${AC.bb.targetName||'—'}\nSeleção: ${AC.bb.selectionMode||'—'}\nDisparo: ${AC.bb.shotReady?'CTRL LIBERADO':'CTRL AGUARDANDO ALINHAMENTO'}\nPrevisão: ${AC.bb.prediction||'—'} · giros: ${AC.bb.turns||0}\nMira: ${AC.bb.status} · cliques: ${AC.bb.nearStatus||'—'}` : 'Inicie o Bang Bang para verificar.';
     r.querySelector('[data-a="bbCal"]').disabled = AC.on;
 
     for (const sel of ['.acint', '.acrep', '.actipo']) if(dv) r.querySelector(sel).hidden = true; else r.querySelector(sel).hidden = false;
@@ -17248,6 +17248,41 @@
     while(el?.shadowRoot?.activeElement)el=el.shadowRoot.activeElement;
     return !!(el&&(el.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]),textarea,select')||el.isContentEditable));
   }
+  // Validação ao pressionar Ctrl: posições atuais, direção do corpo e alvo
+  // selecionado, sem previsão, disparo simulado ou reenvio de tecla.
+  function bbManualReady(){
+    const bb=AC.bb,me=bbOwnUnit();
+    if(!bb||!me||bb.focusId==null)return false;
+    const target=S.floorObs.units.get(bb.focusId);
+    if(!target||target.type!==1||bbIsSelf(bb.focusId,target)||Math.abs((target.z||0)-(me.z||0))>.6||(!bb.random&&!bb.names.has(String(target.name||'').toLowerCase())))return false;
+    const ray=bbRay(me,target,(S.room.heightmap||'').split(/\r\n?|\n/),bb.range);
+    return bbAligned(me,ray,bb.turnPending);
+  }
+  const BB_MANUAL_KEYS=new Map();
+  function bbManualKey(e){
+    if(!e.isTrusted||e.key!=='Control')return;
+    const id=e.code||String(e.location||0);
+    const block=()=>{e.preventDefault();e.stopImmediatePropagation();};
+    if(e.type==='keyup'){
+      const passed=BB_MANUAL_KEYS.get(id);BB_MANUAL_KEYS.delete(id);
+      // Se o jogo recebeu keydown, nunca suprima seu keyup.
+      if(passed===false)block();
+      return;
+    }
+    const active=AC.on&&AC.modo==='bang'&&AC.bb&&S.room.id===AC.room&&S.liberado&&!S.bloqueado&&!document.hidden&&connected()&&Date.now()>=AC.comecaEm;
+    if(e.repeat){
+      if(BB_MANUAL_KEYS.get(id)===false||(active&&BB_MANUAL_KEYS.has(id)&&!bbTyping()&&!bbManualReady()))block();
+      return;
+    }
+    const allowed=!active||bbTyping()||bbManualReady();
+    BB_MANUAL_KEYS.set(id,allowed);
+    if(!allowed)block();
+  }
+  if(typeof W.addEventListener==='function'){
+    W.addEventListener('keydown',bbManualKey,true);
+    W.addEventListener('keyup',bbManualKey,true);
+    W.addEventListener('blur',()=>BB_MANUAL_KEYS.clear(),true);
+  }
   async function bbLoop(gen){
     let lastRender=0;
     while(AC.on&&AC.gen===gen){
@@ -17260,7 +17295,7 @@
     if(!AC.on||AC.modo!=='bang'||!AC.bb||Date.now()<AC.comecaEm||document.hidden||S.room.id!==AC.room||!S.liberado||S.bloqueado||!connected())return;
     const me=bbOwnUnit(),bb=AC.bb;
     bb.seen=me?[...S.floorObs.units].filter(([id,u])=>{const d=Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y));return !bbIsSelf(id,u)&&u.type===1&&Number.isInteger(d)&&d>0&&d<=bb.range;}).length:0;
-    bb.aligned=0;bb.direction=me?.dir;bb.headDirection=me?.headDir;bb.targetName='';bb.desiredDirection=null;bb.manualShot=true;
+    bb.aligned=0;bb.direction=me?.dir;bb.headDirection=me?.headDir;bb.targetName='';bb.desiredDirection=null;bb.shotReady=false;
     if(!me||bbTyping()){bb.status=!me?'Avatar próprio não identificado':'Campo de texto em foco';return;}
     if(bb.turnPending&&me.bodySeq>bb.turnPending.seq&&me.dir===bb.turnPending.dir)bb.turnPending=null;
     const rows=(S.room.heightmap||'').split(/\r\n?|\n/),now=Date.now();
@@ -17291,7 +17326,7 @@
     bb.desiredDirection=desired?.dir??null;
     bb.prediction=ray?'posição atual':pred?p?.source:'fora da linha reta';
     // Ground clicks run independently; alignment only controls optional aim.
-    // No keyboard events or shot-packet filtering in this mode.
+    // O Ctrl manual é validado separadamente no evento real de teclado.
     if(!bbAligned(me,ray,bb.turnPending)){
       bb.target=null;
       bb.status=desired?'Corpo não confirmado na direção '+desired.dir:'Alvo fora da linha reta';
@@ -17306,7 +17341,7 @@
       }
       return;
     }
-    bb.aimUntil=now+80;bb.turnPending=null;
+    bb.aimUntil=now+80;bb.turnPending=null;bb.shotReady=true;
     bb.status='Corpo alinhado'+(dist<=3?' · perto':'')+' · tiro manual';
   }
   async function acLoop(gen) {
