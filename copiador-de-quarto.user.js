@@ -6850,7 +6850,7 @@
   }
   // Pixel Art. A imagem fica na memória da página e só os mobis entram no projeto.
   const PX_MAX = 6000, PX_CELLS = 3600, PX_SIDE = 60; // mobis por projeto · quadrados da grade · lado maior
-  const PIXEL = { image:null, grid:null, choices:[], materials:[], owner:null, busy:false, token:0, off:new Set(), looks:new Map(), read:0, touched:false };
+  const PIXEL = { image:null, grid:null, choices:[], materials:[], owner:null, busy:false, token:0, off:new Set(), looks:new Map(), read:0, touched:false, sideImage:null, sideToken:0, statueDepth:0 };
   const pxBox = sel => ui.root.querySelector('.pxstudio '+(sel==='canvas'?'.pxflat':sel));
   // O estoque lido só vale para a conta que está no jogo agora.
   const pxHasStock = () => CNC.carregado&&CNC.dono===S.me?.id;
@@ -7183,8 +7183,54 @@
       return [view==='chao'?0:Math.floor((depth-n)/2),n];
     });
   }
+
+  // Volume elíptico por linha da silhueta; cada membro separado tem espessura própria.
+  // O perfil opcional limita a profundidade. Cores continuam projetadas da frente.
+  function pxStatueVoxels(grid,solid,view,opts){
+    const {w,h,profile}=grid,depth=Math.max(1,Math.min(16,Math.floor(opts.depth)||1));
+    const runs=[];let widest=1;
+    for(let y=0;y<h;y++)for(let x=0;x<w;){
+      if(!solid[y*w+x]){x++;continue;}
+      const start=x;while(x<w&&solid[y*w+x])x++;
+      const n=x-start;widest=Math.max(widest,n);runs.push({y,start,n});
+    }
+    const out=[],full=new Set(),key=(x,y,z)=>x+100*(y+100*z);
+    const rows=profile?Array.from({length:h},(_,y)=>{
+      const row=[];for(let k=0;k<depth;k++)if(profile.mask[y*profile.w+Math.min(profile.w-1,Math.floor((k+.5)*profile.w/depth))])row.push(k);
+      return row;
+    }):null;
+    for(const {y,start,n} of runs){
+      const allowed=rows?rows[y]:null;
+      if(allowed&&!allowed.length)continue;
+      const thick=allowed?allowed[allowed.length-1]-allowed[0]+1:Math.max(1,Math.round(depth*Math.sqrt(n/widest)));
+      const center=allowed?(allowed[0]+allowed[allowed.length-1])/2:(depth-1)/2;
+      for(let j=0;j<n;j++){
+        const nx=(2*j+1-n)/n,span=Math.max(1,Math.round(thick*Math.sqrt(Math.max(0,1-nx*nx))));
+        const lo=Math.max(0,Math.min(depth-span,Math.floor(center-(span-1)/2)));
+        let ks=[];for(let k=lo;k<lo+span;k++)if(!allowed||allowed.includes(k))ks.push(k);
+        // Não perder um pixel frontal se houver um vão no meio do perfil.
+        if(!ks.length&&allowed)ks=[allowed.reduce((a,b)=>Math.abs(a-center)<=Math.abs(b-center)?a:b)];
+        for(const k of ks){
+          const col=start+j,i=y*w+col;
+          const v=view==='dir'?{i,dx:k,dy:w-1-col,rz:h-1-y}:view==='esq'?{i,dx:col,dy:k,rz:h-1-y}:{i,dx:col,dy:y,rz:k};
+          out.push(v);full.add(key(v.dx,v.dy,v.rz));
+        }
+      }
+    }
+    if(opts.prune===false)return out;
+    // Casca 360°: só elimina cubos totalmente cercados nas seis faces.
+    return out.filter(({dx:x,dy:y,rz:z})=>!full.has(key(x-1,y,z))||!full.has(key(x+1,y,z))||!full.has(key(x,y-1,z))||!full.has(key(x,y+1,z))||!full.has(key(x,y,z-1))||!full.has(key(x,y,z+1)));
+  }
+  function pxStatueBudget(grid,solid,view,opts){
+    for(let depth=Math.max(1,Math.min(16,Math.floor(opts.depth)||1));depth>=1;depth--){
+      const n=pxStatueVoxels(grid,solid,view,{...opts,depth}).length;
+      if(n&&n<=PX_MAX)return {depth,count:n};
+    }
+    throw Error('As silhuetas não se encontram. Use referências alinhadas e sem fundo.');
+  }
   // Monta os cubos. Como no gerador de quartos, some o bloco que o jogo nunca mostra: coberto em cima, à esquerda e à direita.
   function pxVoxels(grid,solid,view,opts) {
+    if(opts.shape==='estatua')return pxStatueVoxels(grid,solid,view,opts);
     const {w,h}=grid,out=[],key=(x,y,z)=>x+100*(y+100*z),full=new Set();
     pxDepths(grid,solid,view,opts).forEach((run,i)=>{
       if(!run)return;
@@ -7228,14 +7274,16 @@
     return {items,counts,pending,missing,over:items.length>PX_MAX};
   }
   const pxView = () => pxBox('.pxview').value;
-  const pxOpts = () => ({shape:pxBox('.pxshape').value,depth:+pxBox('.pxdepth').value,prune:pxBox('.pxprune').checked});
+  const pxOpts = () => ({shape:pxBox('.pxshape').value,depth:pxBox('.pxshape').value==='estatua'&&PIXEL.statueDepth?PIXEL.statueDepth:+pxBox('.pxdepth').value,prune:pxBox('.pxprune').checked});
   const pxSolid = () => pxView()!=='chao'||pxBox('.pxshape').value!=='plano';
   // Escolher à mão só vale no chão plano; em 3D ou em pé, usa a paleta de cubos.
   const pxSource = () => pxSolid()&&pxBox('.pxsource').value==='meus'?'cubos':pxBox('.pxsource').value;
   // Com a paleta exata cada cor já nasce com o mobi certo; no modo manual vale a sugestão de antes.
   const pxPick = () => PIXEL.grid.colors.every(c=>c.id)?PIXEL.grid.colors.map(c=>String(c.id)):pxSuggest(PIXEL.grid.colors,PIXEL.materials);
   // Prévia em 3D com a mesma luz do gerador: topo claro, lado direito médio, lado esquerdo escuro.
-  function pxIso(c,items,rgbOf) {
+  function pxIso(c,items,rgbOf,angle=0) {
+    if(angle){const maxX=items.reduce((n,o)=>Math.max(n,o.dx),0),maxY=items.reduce((n,o)=>Math.max(n,o.dy),0);items=items.map(o=>({...o,...(angle===1?{dx:maxY-o.dy,dy:o.dx}:angle===2?{dx:maxX-o.dx,dy:maxY-o.dy}:{dx:o.dy,dy:maxX-o.dx})}));}
+    const key=(x,y,z)=>x+','+y+','+z,occupied=new Set(items.map(o=>key(o.dx,o.dy,o.rz)));
     const span=k=>items.reduce((n,o)=>Math.max(n,o[k]),0)+1,w=span('dx'),h=span('dy'),z=span('rz');
     const u=Math.max(2,Math.min(12,Math.floor(Math.min(460/(w+h),920/(w+h+2*z))))),v=u/2;
     c.width=(w+h)*u+2;c.height=Math.ceil((w+h)*v+z*u+2);
@@ -7243,9 +7291,9 @@
     const face=(rgb,k,pts)=>{ctx.fillStyle='rgb('+rgb.map(n=>Math.round(n*k)).join(',')+')';ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
     for(const o of [...items].sort((a,b)=>a.dx+a.dy+a.rz-b.dx-b.dy-b.rz)){
       const x=x0+(o.dx-o.dy)*u,y=y0+(o.dx+o.dy)*v-o.rz*u,rgb=rgbOf(o);
-      face(rgb,0.72,[[x-u,y+v-u],[x,y+2*v-u],[x,y+2*v],[x-u,y+v]]);
-      face(rgb,0.86,[[x+u,y+v-u],[x,y+2*v-u],[x,y+2*v],[x+u,y+v]]);
-      face(rgb,1,[[x,y-u],[x+u,y+v-u],[x,y+2*v-u],[x-u,y+v-u]]);
+      if(!occupied.has(key(o.dx,o.dy+1,o.rz)))face(rgb,0.72,[[x-u,y+v-u],[x,y+2*v-u],[x,y+2*v],[x-u,y+v]]);
+      if(!occupied.has(key(o.dx+1,o.dy,o.rz)))face(rgb,0.86,[[x+u,y+v-u],[x,y+2*v-u],[x,y+2*v],[x+u,y+v]]);
+      if(!occupied.has(key(o.dx,o.dy,o.rz+1)))face(rgb,1,[[x,y-u],[x+u,y+v-u],[x,y+2*v-u],[x-u,y+v-u]]);
     }
   }
   function pxStock() {
@@ -7271,9 +7319,10 @@
       ctx.fillRect(i%g.w*s,Math.floor(i/g.w)*s,s-gap,s-gap);
     });
     const iso=pxBox('.pxiso');iso.hidden=!pxSolid()||!plan.items.length||plan.over;
-    if(!iso.hidden)pxIso(iso,plan.items,o=>byId.get(o.spriteId).rgb);
+    if(!iso.hidden)pxIso(iso,plan.items,o=>byId.get(o.spriteId).rgb,+pxBox('.pxangle').value||0);
+    pxBox('.pxanglewrap').hidden=iso.hidden||pxOpts().shape!=='estatua';
     const size=plan.items.length?buildDimensions({items:plan.items}):{w:0,h:0},tall=plan.items.reduce((n,o)=>Math.max(n,o.rz),0)+1;
-    pxBox('.pxstat').textContent=(pxSolid()?'ocupa '+size.w+' × '+size.h+', altura '+tall:g.w+' × '+g.h)+'  ·  '+g.colors.length+' cores  ·  '+plan.items.length+' mobis'+(plan.pending?'  ·  '+plan.pending+' sem mobi':'')+(pxHasStock()?'  ·  faltam '+plan.missing:'  ·  estoque desconhecido');
+    pxBox('.pxstat').textContent=(pxSolid()?'ocupa '+size.w+' × '+size.h+', altura '+tall:g.w+' × '+g.h)+'  ·  '+g.colors.length+' cores  ·  '+plan.items.length+' mobis'+(plan.pending?'  ·  '+plan.pending+' sem mobi':'')+(pxHasStock()?'  ·  faltam '+plan.missing:'  ·  estoque desconhecido')+(pxOpts().shape==='estatua'?' · profundidade '+p.statueDepth+(p.statueDepth<+pxBox('.pxdepth').value?' (ajustada ao limite)':''):'');
     const cost=pxCost(plan.counts);
     pxBox('.pxprice').textContent=plan.over?'Passou de '+PX_MAX.toLocaleString('pt-BR')+' mobis. Diminua o tamanho ou a profundidade.'
       :(cost.credits?'Comprar o que falta: cerca de '+cost.credits.toLocaleString('pt-BR')+' moedas':'')+(cost.unknown?(cost.credits?', mais ':'')+cost.unknown+(cost.unknown>1?' cores':' cor')+' sem preço conhecido':'')+(cost.credits||cost.unknown?'.':'');
@@ -7297,30 +7346,80 @@
     }).join('');
     pxPreview();
   }
+
+  // Recorta a margem transparente antes de reduzir a silhueta ao tamanho final.
+  function pxStatueRaster(image,side,cut){
+    const scale=Math.min(1,180/Math.max(image.width,image.height));
+    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(image.width*scale));c.height=Math.max(1,Math.round(image.height*scale));
+    const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(image,0,0,c.width,c.height);
+    const im=ctx.getImageData(0,0,c.width,c.height);
+    if(cut)im.data.set(pxCutBackground(im.data,c.width,c.height));
+    let x0=c.width,y0=c.height,x1=-1,y1=-1;
+    for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(im.data[(y*c.width+x)*4+3]>=96){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
+    if(x1<0)throw Error('A silhueta ficou vazia. Desative Tirar o fundo ou use PNG recortado.');
+    ctx.putImageData(im,0,0);
+    const [w,h]=pxSize(x1-x0+1,y1-y0+1,side);
+    const dst=document.createElement('canvas');dst.width=w;dst.height=h;
+    const d=dst.getContext('2d');d.imageSmoothingQuality='high';d.drawImage(c,x0,y0,x1-x0+1,y1-y0+1,0,0,w,h);
+    return {w,h,data:d.getImageData(0,0,w,h).data,canvas:dst};
+  }
+  function pxStatueProfile(image,h,depth,cut){
+    const source=pxStatueRaster(image,60,cut);
+    const w=Math.max(1,Math.min(depth,Math.round(source.w*h/source.h)));
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    const ctx=c.getContext('2d');ctx.drawImage(source.canvas,0,0,w,h);
+    const data=ctx.getImageData(0,0,w,h).data;
+    // Mantém a proporção quando o perfil é mais estreito do que a profundidade máxima.
+    const mask=Array(depth*h).fill(false),left=Math.floor((depth-w)/2);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++)mask[y*depth+left+x]=data[(y*w+x)*4+3]>=96;
+    return {w:depth,mask};
+  }
+  async function pxLoadSide(file){
+    const p=PIXEL,token=++p.sideToken,owner=S.me?.id,front=p.token;
+    if(!p.image)throw Error('Escolha a foto frontal primeiro.');
+    if(!file){p.sideImage?.close();p.sideImage=null;pxSample();return;}
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10*1024*1024)throw Error('Use PNG, JPG ou WebP de até 10 MB.');
+    const bitmap=await createImageBitmap(file);
+    if(token!==p.sideToken||front!==p.token||owner!==S.me?.id){bitmap.close();return;}
+    if(bitmap.width*bitmap.height>24000000){bitmap.close();throw Error('Reduza a imagem lateral para até 24 megapixels.');}
+    p.sideImage?.close();p.sideImage=bitmap;pxSample();
+  }
   function pxSample(){
     const p=PIXEL,solid=pxSolid();
+    const statue=pxBox('.pxshape').value==='estatua';
+    pxBox('.pxsidewrap').hidden=!statue;
     pxBox('.pxdepth').disabled=pxBox('.pxshape').value==='plano';
     pxBox('.pxsource option[value="meus"]').disabled=solid;
     pxBox('.pxcolors').disabled=pxSource()==='tenho';
     if(!p.image)return;
     // Uma nova amostra invalida a prévia anterior, inclusive em atualizações assíncronas.
-    p.grid=null;p.choices=[];p.touched=false;
+    p.grid=null;p.choices=[];p.touched=false;p.statueDepth=0;
     pxBox('.pxout').hidden=true;pxBox('[data-a="bPxSave"]').disabled=true;
     try{
-    const [w,h]=pxSize(p.image.width,p.image.height,+pxBox('.pxsize').value);
-    const c=document.createElement('canvas');c.width=w;c.height=h;
-    const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(p.image,0,0,w,h);
-    let data=ctx.getImageData(0,0,w,h).data;const limit=+pxBox('.pxcolors').value,source=pxSource(),view=pxView();
-    if(pxBox('.pxbg').checked)data=pxCutBackground(data,w,h);
+
+    let w,h,data,profile=null;
+    const side=+pxBox('.pxsize').value,cut=pxBox('.pxbg').checked,limit=+pxBox('.pxcolors').value,source=pxSource(),view=pxView();
+    if(statue){
+      ({w,h,data}=pxStatueRaster(p.image,side,cut));
+      if(p.sideImage)profile=pxStatueProfile(p.sideImage,h,+pxBox('.pxdepth').value,cut);
+      const full=Array.from({length:w*h},(_,i)=>data[i*4+3]>=96);
+      p.statueDepth=pxStatueBudget({w,h,profile},full,view,pxOpts()).depth;
+    }else{
+      [w,h]=pxSize(p.image.width,p.image.height,side);
+      const c=document.createElement('canvas');c.width=w;c.height=h;
+      const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(p.image,0,0,w,h);
+      data=ctx.getImageData(0,0,w,h).data;
+      if(cut)data=pxCutBackground(data,w,h);
+    }
     const lum=Array.from({length:w*h},(_,i)=>pxLab([data[i*4],data[i*4+1],data[i*4+2]])[0]);
     p.materials=pxMaterials();
     if(source==='meus')p.grid=pxQuantize(data,w,h,limit);
     else if(source==='tenho'){
       const weights=Array(w*h).fill(0),full=Array.from({length:w*h},(_,i)=>data[i*4+3]>=96);
-      for(const v of pxVoxels({w,h,lum},full,view,pxOpts()))weights[v.i]++;
+      for(const v of pxVoxels({w,h,lum,profile},full,view,pxOpts()))weights[v.i]++;
       p.grid=pxFitStock(data,w,h,pxPool(p.materials,source,solid),weights);
     }else p.grid=pxFitBlocks(data,w,h,limit,pxPool(p.materials,source,solid));
-    p.grid.lum=lum;p.choices=pxPick();p.touched=false;
+    p.grid.lum=lum;p.grid.profile=profile;p.choices=pxPick();p.touched=false;
     pxRows();pxBox('.pxbad').textContent='';pxBox('.pxout').hidden=false;
     }catch(error){
       p.grid=null;p.choices=[];
@@ -7351,7 +7450,7 @@
   async function pxLoad(file){
     if(!file)return;
     const p=PIXEL,token=++p.token,owner=S.me?.id;
-    p.image?.close();p.image=null;p.grid=null;pxBox('.pxout').hidden=true;
+    p.image?.close();p.image=null;p.grid=null;p.sideToken++;p.sideImage?.close();p.sideImage=null;pxBox('.pxside').value='';pxBox('.pxout').hidden=true;
     if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>10*1024*1024)throw Error('Use PNG, JPG ou WebP de até 10 MB.');
     let bitmap;
     try{bitmap=await createImageBitmap(file);}
@@ -7377,7 +7476,7 @@
       return;
     }
     if(a==='bPxClear'){
-      p.token++;p.image?.close();p.image=null;p.grid=null;p.choices=[];p.materials=[];p.off.clear();p.read=0;pxBox('.pxbad').textContent='';pxBox('.pxiso').width=1;pxBox('.pxstock').textContent='';
+      p.token++;p.sideToken++;p.sideImage?.close();p.sideImage=null;p.statueDepth=0;pxBox('.pxside').value='';p.image?.close();p.image=null;p.grid=null;p.choices=[];p.materials=[];p.off.clear();p.read=0;pxBox('.pxbad').textContent='';pxBox('.pxiso').width=1;pxBox('.pxstock').textContent='';
       pxBox('.pxout').hidden=true;pxBox('.pxfile').value='';pxBox('canvas').width=1;
       pxBox('.pxpalette').textContent='';pxBox('.pxfilter').value='';return;
     }
@@ -7403,7 +7502,7 @@
       const {items,pending}=pxPlan(p.grid,p.choices,p.materials,pxView(),pxOpts());
       if(items.length>PX_MAX)throw Error('Passou do limite de '+PX_MAX+' mobis.');
       if(pending||!items.length||items.some(m=>S.furni.floor.get(m.spriteId)?.classname!==m.classname))throw Error('Confira os mobis da paleta.');
-      buildSaveVariant({name:pxBox('.pxname').value.trim()||'Mosaico'},(pxBox('.pxshape').value==='plano'?'Pixel Art':'Pixel Art 3D')+(pxView()==='chao'?'':' em pé'),{items,...buildDimensions({items}),...(pxSolid()&&pxOpts().prune?{pruned:true}:{})});
+      buildSaveVariant({name:pxBox('.pxname').value.trim()||'Mosaico'},(pxBox('.pxshape').value==='plano'?'Pixel Art':'Pixel Art 3D')+(pxView()==='chao'?'':' em pé'),{items,...buildDimensions({items}),...(pxSolid()&&pxOpts().prune&&pxOpts().shape!=='estatua'?{pruned:true}:{})});
       BUILDS.place.n=BUILDS.copies=1;BUILDS.place.buy=false;renderBuild();
       ui.root.querySelector('.pxstudio').open=false;
       ui.root.querySelector('.bsel').scrollIntoView({block:'nearest'});
@@ -10037,9 +10136,10 @@
               <label>Máximo de cores<select class="pxcolors"><option>2</option><option>4</option><option selected>6</option><option>8</option><option>10</option><option>12</option><option>16</option><option>24</option></select></label></div>
             <div class="ctline"><label>Posição<select class="pxview"><option value="chao" selected>Deitada no chão</option><option value="esq">Em pé, virada para a esquerda ↙</option><option value="dir">Em pé, virada para a direita ↘</option></select></label>
               <label>Mobis<select class="pxsource"><option value="blocos" selected>Blocões</option><option value="cubos">Blocões e outros cubos do quarto e do inventário</option><option value="tenho">Só o que eu tenho no inventário</option><option value="meus">Escolher à mão (só plana no chão)</option></select></label></div>
-            <div class="ctline"><label>Forma<select class="pxshape"><option value="plano" selected>Plana (1 camada)</option><option value="grosso">3D · Grossa, mesma espessura</option><option value="claro">3D · Relevo, o claro salta</option><option value="escuro">3D · Relevo, o escuro salta</option><option value="redondo">3D · Arredondada, como boneco</option></select></label>
+            <div class="ctline"><label>Forma<select class="pxshape"><option value="plano" selected>Plana (1 camada)</option><option value="grosso">3D · Grossa, mesma espessura</option><option value="claro">3D · Relevo, o claro salta</option><option value="escuro">3D · Relevo, o escuro salta</option><option value="redondo">3D · Arredondada</option><option value="estatua">Estátua 360° · volume por silhueta</option></select></label>
               <label>Profundidade<select class="pxdepth" disabled><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option><option>10</option><option>12</option><option>16</option></select></label></div>
-            <div class="ctline pxchecks"><label><input class="pxbg" type="checkbox"> Tirar o fundo da imagem</label><label><input class="pxprune" type="checkbox" checked> Economizar: não colocar blocos escondidos</label></div>
+            <div class="pxsidewrap" hidden><label>Foto lateral (opcional, esquerda = costas)<input class="pxside" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="dim">Use PNG recortado, mesma pose frontal/lateral. Uma foto estima as costas; duas refinam o volume. As cores continuam vindo da frente.</div></div>
+            <div class="ctline pxchecks"><label><input class="pxbg" type="checkbox"> Tirar o fundo da imagem</label><label><input class="pxprune" type="checkbox" checked> Economizar: remover blocos escondidos (estátua mantém todas as faces)</label></div>
             <div class="ctline"><button class="pxinv" data-a="bPxInv">Ler inventário</button><button data-a="bPxAuto">Sugerir mobis</button></div>
             <div class="pxbad warn" role="alert"></div>
             <div class="pxout" hidden>
@@ -10047,6 +10147,7 @@
               <div class="pxstat" role="status"></div>
               <div class="pxprice dim"></div>
               <details class="pxown" open><summary>Meu inventário</summary><div class="pxstockinfo dim" role="status"></div><div class="pxstock"></div></details>
+              <div class="pxanglewrap" hidden><label>Ângulo da prévia<select class="pxangle"><option value="0">Frente</option><option value="1">Lado 1</option><option value="2">Costas</option><option value="3">Lado 2</option></select></label></div>
               <canvas class="pxiso" aria-label="Prévia em 3D" hidden></canvas>
               <div class="pxstage"><div><canvas class="pxflat" aria-label="Prévia da arte"></canvas><label><input class="pxreal" type="checkbox"> Usar tons estimados quando disponíveis</label></div>
                 <div><input class="pxfilter" placeholder="Filtrar por nome ou ID" aria-label="Filtrar mobis"><div class="pxpalette"></div></div></div>
@@ -10596,11 +10697,14 @@
       try{
         const t=e.target;
         if(t.matches('.pxfile'))await pxLoad(t.files[0]);
+        else if(t.matches('.pxside'))await pxLoadSide(t.files[0]);
+        else if(t.matches('.pxangle'))pxPreview();
+        else if(t.matches('.pxshape')&&t.value==='estatua'){pxBox('.pxsize').value='50';pxBox('.pxcolors').value='24';pxBox('.pxdepth').value='12';pxBox('.pxview').value='esq';pxBox('.pxprune').checked=true;pxBox('.pxbg').checked=true;pxBox('.pxangle').value='0';pxSample();}
         else if(t.matches('.pxsize,.pxcolors,.pxview,.pxsource,.pxshape,.pxdepth,.pxprune,.pxbg')){pxBox('.pxbad').textContent='';pxSample();}
         else if(t.matches('.pxreal'))pxPreview();
         else if(t.matches('[data-px]')){PIXEL.choices[+t.dataset.px]=t.value;PIXEL.touched=true;pxPreview();}
       }catch(err){
-        if(!e.target.matches('[data-px],.pxreal')){PIXEL.grid=null;pxBox('.pxout').hidden=true;pxBox('.pxbad').textContent=err.message;}
+        if(!e.target.matches('[data-px],.pxreal,.pxangle')){PIXEL.grid=null;pxBox('.pxout').hidden=true;pxBox('.pxbad').textContent=err.message;}
         toast(err.message,true);
       }
     });
