@@ -1,7 +1,7 @@
 'use strict';
 // Cobra Architect: importação, mudanças por texto que preservam o resto, exportação, conferência e desempenho.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const G = require('../base.js'); for (const f of ['kit', 'arquitetura', 'decoracao', 'correcao', 'texto', 'motor', 'previa', 'estudio', 'relevo', 'obras', 'obras-cidade', 'obras-lazer', 'obras-mundo','obras-novas', 'conversa']) require('../' + f + '.js');
+const G = require('../base.js'); for (const f of ['kit', 'arquitetura', 'decoracao', 'correcao', 'texto', 'motor', 'previa', 'estudio', 'relevo', 'obras', 'obras-cidade', 'obras-lazer', 'obras-mundo','obras-novas', 'obras-lenda', 'conversa']) require('../' + f + '.js');
 const E = G.Estudio; let n = 0; const teste = (t, f) => { f(); n++; console.log('ok ' + t); };
 const itensDe = (P, id) => E.montar(P).itens.filter((i) => i.parte === id), forma = (P, id) => { const l = itensDe(P, id), x = Math.min(...l.map((i) => i.x)), y = Math.max(...l.map((i) => i.y)); return l.map((i) => [i.c, i.x - x, i.y - y, i.z, i.rot].join()).sort().join('|'); };
 const acha = (P, t) => P.parts.find((p) => p.tipo === t);
@@ -65,6 +65,8 @@ teste('cada obra pronta monta em vários tamanhos, dentro do quarto e só com mo
 });
 teste('pedir uma obra pronta não cria outra construção junto, e a cor dela muda na conversa', () => {
   for (const o of Object.values(E.OBRAS)) { const c = G.Conversa(); c.dizer(o.nome.toLowerCase()); assert.deepStrictEqual(c.projeto.parts.map((p) => p.tipo).filter((t) => t !== 'gramado'), [o.tipo], o.nome); }
+  const u = (t) => { const c = G.Conversa(); c.dizer(t); return c.projeto.parts.find((p) => p.tipo !== 'gramado'); };
+  assert.equal(u('dragão azul').cor, 'azul'); assert.equal(u('pagode de 3 andares').andares, 3); assert.ok(u('dragao grande').w > u('dragao').w); assert.equal(u('dragao').cor, undefined);
   const c = G.Conversa(); c.dizer('um navio'); assert.ok(c.dizer('pinte o navio de azul').ok); assert.equal(c.projeto.parts.find((p) => p.tipo === 'navio').cor, 'azul');
 });
 teste('a conversa coloca cada obra pelo nome', () => { for (const o of Object.values(E.OBRAS)) { const c = G.Conversa(); c.dizer('casa moderna pequena'); const r = c.dizer('coloque ' + (o.genero === 'a' ? 'uma ' : 'um ') + o.nome.toLowerCase()); assert.ok(r.ok && c.projeto.parts.some((p) => p.tipo === o.tipo), o.nome + ' → ' + r.resposta); assert.deepEqual(E.validar(c.projeto).erros, [], o.nome); } });

@@ -82,3 +82,4 @@ Arquivo novo: `gerador/relevo.js`, depois de `estudio.js` em `mods`.
 - `podeCopiar()`: dono do quarto (`ownsRoom`) ou nick em `COPIA_NICKS` (só "maffi.", igual, com o ponto), sempre com o nick confirmado pelo hotel na sessão.
 - Vale para: guardar cópia, baixar JSON/CSV, copiar em texto, backup e a API `__roomCopier` (snapshot, toText, toCSV). Colar, importar, Architect e o resto seguem livres. O selo © continua valendo, inclusive para Maffi.
 - É trava no navegador: quem editar o próprio script consegue tirar.
+- `gerador/obras-lenda.js`: dragao, esfinge e pagode (53 obras), feitas para sair digitando uma palavra. O pagode vai até 6 andares (com 7 passa da altura 63).
