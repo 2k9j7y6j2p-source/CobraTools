@@ -58,5 +58,26 @@ function syncArchitectUI(content){
 outputs[0][1]=syncArchitectUI(outputs[0][1]);
 assert.equal(syncArchitectUI(outputs[0][1]),outputs[0][1],'Sincronização de interface não idempotente');
 assert.equal(syncArchitectUI(read('architect.html')),read('architect.html'),'Página Architect precisa ser sincronizada');
+// Export the actual loaded floor catalog as a separate attachment for external AI.
+function syncExternalAI(content){
+  function replaceOnce(old,next){
+    if(content.includes(next))return;
+    assert.equal(content.split(old).length,2,'Marcador IA ausente ou ambíguo: '+old.slice(0,80));
+    content=content.replace(old,()=>next);
+  }
+  replaceOnce('function externalPrompt(description,real=false){',
+    'function exportAICatalog(){return {version:1,source:"cobra-architect",items:[...REAL.values()].filter(m=>m.tags).map(m=>({type:m.type,id:m.id,classname:m.tags,name:m.name,width:m.def[1],depth:m.def[2],height:m.knownHeight?m.def[3]:null,walkable:m.walk,color:m.def[4]})).sort((a,b)=>a.id-b.id)};}\nfunction externalPrompt(description,real=false){');
+  replaceOnce('<textarea id="aiJson"', '<button id="aiCatalogExport">Baixar catálogo completo para IA</button><button id="aiPromptExport">Baixar instruções para ChatGPT</button><textarea id="aiJson"');
+  replaceOnce("$('aiImport').onclick=()=>importExternal($('aiJson').value);",
+    "$('aiCatalogExport').onclick=()=>{try{const data=exportAICatalog();if(!data.items.length)throw Error('Leia o catálogo real do Habblet primeiro.');download('cobra-catalogo-ia.json',JSON.stringify(data),'application/json');status(data.items.length+' mobis reais exportados. Anexe o arquivo ao ChatGPT.');}catch(e){status(e.message);}};\n$('aiPromptExport').onclick=()=>{try{const data=exportAICatalog();if(!data.items.length)throw Error('Leia o catálogo real do Habblet primeiro.');const prompt=externalPrompt($('prompt').value,true).split('CATÁLOGO (tipo')[0]+'Use também o arquivo cobra-catalogo-ia.json anexado: ele contém o catálogo completo. Use apenas referências type presentes nesse arquivo, nunca invente IDs. Altura null significa desconhecida. Use somente a quantidade necessária, sem preencher espaços com decoração repetitiva. O formato atual aceita até 4095 itens e não permite sobreposição. Retorne um JSON válido.';download('cobra-instrucoes-ia.txt',prompt,'text/plain;charset=utf-8');status('Instruções exportadas. Anexe também o catálogo completo ao ChatGPT.');}catch(e){status(e.message);}};\n$('aiImport').onclick=()=>importExternal($('aiJson').value);");
+  return content;
+}
+for(const file of ['cobra-architect.user.js','architect.html']){
+  const content=syncExternalAI(read(file));
+  assert.equal(syncExternalAI(content),content,'Sincronização IA não idempotente: '+file);
+  outputs.push([file,content]);
+}
+outputs[0][1]=syncExternalAI(outputs[0][1]);
+assert.equal(syncExternalAI(outputs[0][1]),outputs[0][1],'Sincronização IA integrada não idempotente');
 for(const [file,content] of outputs) fs.writeFileSync(path.join(root,file),content);
 console.log('Distribuições reconstruídas.');
