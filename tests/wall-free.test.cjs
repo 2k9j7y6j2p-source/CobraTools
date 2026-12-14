@@ -49,3 +49,20 @@ test('não confirma enquanto a prévia ainda acompanha o cursor',()=>{
  const t=fixture();t.PLW.at.positioning=true;t.api.ok();assert.equal(t.sent.length,0);
  t.PLW.at.positioning=false;t.api.ok();assert.equal(t.sent.length,1);
 });
+
+test('conversão da parede respeita a escala nativa 32 nos dois lados',()=>{
+ const code=section('  function plwCorrige(room, p) {','  // Intercepta a soltura de mobi de parede:');
+ const scale=src.match(/const PLWS = (\d+)/);assert.ok(scale);assert.equal(Number(scale[1]),32);
+ const PLW={cal:{5:{a:32,ox:300,oy:200}}};
+ let m={mx:0,my:0};
+ const correct=new Function('PLW','PLWS','plwMouse','plwAltura',code+'\nreturn plwCorrige;')(PLW,Number(scale[1]),()=>m,()=>0);
+ // Transformação inversa de localização usada pela geometria nativa do cliente.
+ for(const side of ['l','r'])for(const x of [40,80,120,-32])for(const y of [100,160,240]){
+   m={mx:x+300,my:y+200};const p=correct(5,{wallX:2,wallY:3,side});
+   const lx=Math.round(p.localX),ly=Math.round(p.localY),n=16;
+   const wx=side==='r'?p.wallX+lx/n-.5:p.wallX+.5;
+   const wy=side==='r'?p.wallY+.5:p.wallY+(n-lx)/n-.5;
+   const wz=side==='r'?-(ly-lx/2)/n:-(ly-(n-lx)/2)/n;
+   assert.ok(Math.hypot(32*(wx-wy)-x,32*((wx+wy)/2-wz)-y)<=2.1);
+ }
+});
