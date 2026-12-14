@@ -132,9 +132,9 @@
       if(causas.some(c=>['circulacao','comodos','vertical','proporcao','integracao'].includes(c))){
         spec.folga=1.12;
         if(!G.ARQUETIPOS.includes(base.arquetipo)&&!base.complexidade&&!(base.temas?.length>1)){
-          const pool=(base.andares||1)>1?['retangulo','L','degraus']:['retangulo','L','T'];
+          const pool=G.candidatosTipo(base);
           const alternativas=pool.filter(a=>a!==melhor.plano.arquetipo);
-          spec.arquetipo=alternativas[indice%alternativas.length];
+          if(alternativas.length)spec.arquetipo=alternativas[indice%alternativas.length];
         }
       }
       if(!base.perfil){
@@ -217,7 +217,7 @@
   // o mesmo pedido em n arquiteturas diferentes
   G.variantes = function (texto, n, op) {
     op = op || {}; const base = op.spec || G.interpretar(texto || '', { catalogo: op.catalogo }), s = op.semente == null ? G.sementeNova(texto) : op.semente, rng = G.sorteio(s + 77);
-    let arq = rng.baralha(G.ARQUETIPOS.filter((a) => (base.andares || 1) > 1 || (a !== 'mezanino' && a !== 'abraco')));
+    let arq = rng.baralha(G.candidatosTipo(base));
     if (op.arquetipo || base.arquetipo) arq = [op.arquetipo || base.arquetipo];
     const saida = [], vistas = new Set(); let falha = null;
     for (let i = 0; saida.length < n && i < n * 4; i++) {
