@@ -75,6 +75,18 @@
     if (p = tem(t, 'pequeno|pequena|mini|compacto|compacta')) { S.tamanho = 'p'; tira(p); } else if (p = tem(t, 'enorme|gigante|grande|imenso|imensa')) { S.tamanho = 'g'; tira(p); } else if (p = tem(t, 'medio|media')) tira(p);
     if (p = tem(t, 'fachada|por fora|vista de fora|fechada')) { S.modo = 'fechada'; tira(p); ent.push('só a fachada'); }
     if (sem.includes('telhado')) S.telhado = 'nenhum'; else if (p = tem(t, 'telhado plano|laje')) { S.telhado = 'plano'; tira(p); ent.push('telhado plano'); }
+    // Reconhece a escada antes da planta em L/U: conceitos independentes.
+    const pedidoEscada=t.match(/ escadas? (?:em l|em u|curvas?|em curva|retas?) /);
+    if(pedidoEscada){
+      const nome=pedidoEscada[0].trim();
+      S.escada=/ em l$/.test(nome)?'L':/ em u$/.test(nome)?'U':/curva/.test(nome)?'curva':'reta';
+      tira(nome);ent.push('escada '+S.escada);
+    }else if(p=tem(t,'escadas|escada')){S.escada='auto';tira(p);}
+    const pedidoTerraco=(' '+t+' ').match(/ (?:([1-4]|um|uma|dois|duas|tres|quatro) )?(terracos?) /);
+    if(pedidoTerraco&&!/ (?:sem|nao quero) (?:um |os |o )?terracos? /.test(' '+todo+' ')){
+      S.terracos=pedidoTerraco[1]?val(pedidoTerraco[1]):pedidoTerraco[2]==='terracos'?2:1;
+      tira(pedidoTerraco[0].trim());ent.push(S.terracos+' terraço(s)');S.arquetipo='degraus';
+    }
     for (const k in ARQ) if (p = tem(t, ARQ[k])) { S.arquetipo = k; tira(p); ent.push(G.nomeArquetipo ? G.nomeArquetipo[k] : k); break; }
     for (const [campo, pal] of [['parede', 'paredes|parede'], ['telhado', 'telhado|teto'], ['moveis', 'moveis|movel|mobilia']]) for (const c in COR) { const r = t.match(new RegExp(' (?:' + pal + ') (?:de cor |na cor |em )?(?:' + COR[c] + ') ')); if (r) { S.cores[campo] = c; t = t.replace(r[0], ' , '); ent.push(campo + ': ' + c); break; } }
     // First building mention wins; at the same position use the more specific phrase.

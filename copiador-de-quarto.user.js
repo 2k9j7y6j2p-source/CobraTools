@@ -21464,6 +21464,11 @@
     });
     const extra = { casa: ['varanda', 'escritorio', 'biblioteca', 'jogos'] }, pool = rng.baralha(extra.casa);
     for (let i = 0; i < n; i++) if (!por[i].length) por[i].push(i === n - 1 ? 'varanda' : pool.pop());
+    // Terraços são cômodos abertos em patamares reais do mapa.
+    if(spec.terracos && spec.modo!=='fechada'){
+      const qtd=Math.min(n,Math.max(1,Math.floor(Number(spec.terracos)||1)));
+      for(let k=n-1;k>=n-qtd;k--)if(!por[k].includes('varanda'))por[k].push('varanda');
+    }
     return por;
   }
 
@@ -21485,6 +21490,17 @@
     const reserva = ['corredor', 'varanda', 'sala', 'biblioteca'];
     rets.forEach((r, i) => { if (!listas[i].length) listas[i].push(r.w * r.h < 34 ? 'corredor' : reserva[1 + i % 3]); cortar(r, listas[i], saida, rng); });
   }
+
+  // Caminho descendente em células ortogonais com patamares.
+  G.tracarEscada = function (tipo, altura, lado = 1) {
+    if (!Number.isInteger(altura) || altura < 2 || altura > 5 || !['L','U','curva'].includes(tipo) || ![-1,1].includes(lado)) return null;
+    const f=[1,0], l=[0,lado], b=[-1,0];
+    const movimentos=tipo==='L'?[f,f,...Array.from({length:Math.max(2,altura-2)},()=>l)]:tipo==='U'?[f,f,f,l,l,b]:Array.from({length:Math.max(4,altura)},(_,i)=>i%2===0?f:l);
+    let u=0,v=0; const pontos=[{u,v,altura}];
+    for(const [du,dv] of movimentos){u+=du;v+=dv;pontos.push({u,v,altura:altura-Math.floor(pontos.length*(altura-1)/movimentos.length)});}
+    const [du,dv]=movimentos[movimentos.length-1];
+    return {pontos,chegada:{u:u+du,v:v+dv}};
+  };
 
   // ---------- formas da casa ----------
   // cada forma devolve retângulos {x,y,w,h,andar} (y=0 é o fundo da parte aberta) e pátios externos
@@ -21656,7 +21672,10 @@
       for (let k = 0; k < v; k++) { const [x, y] = l.c[i + k]; abertas[K(x, y)] = l.b; delete ocupado[K(x, y)]; reservado[K(x, y)] = true; const q = emX ? [[x, y - 1, l.a], [x, y + 1, l.b]] : [[x - 1, y, l.a], [x + 1, y, l.b]]; for (const [px, py, sl] of q) { reservado[K(px, py)] = true; sl.passagens.push([px, py]); } }
     }
     // escadas
-    const escadas = [];
+    const escadas=[], avisosVerticais=[];
+    const tipoEscada=spec.escada||(spec.terracos?'auto':'reta');
+    const materialDegrau=G.mobi(P.degrau);
+    const degrauValido=materialDegrau&&materialDegrau.pisa&&materialDegrau.w===1&&materialDegrau.d===1&&Math.abs(materialDegrau.z-1)<0.001;
     for (let k = 1; k < andaresUsados.length + 1; k++) {
       const op = [];
       for (const b of salas.filter((q) => q.andar === k - 1)) for (const a of salas.filter((q) => q.andar === k)) {
@@ -21664,8 +21683,39 @@
         if (a.bruto.x + a.bruto.w === b.bruto.x) for (let y = b.ret.y; y + 1 < b.ret.y + b.ret.h; y++) if (livreIn(a, b.bruto.x - 1, y) && livreIn(a, b.bruto.x - 1, y + 1) && b.ret.w >= HA) op.push({ a, b, x: b.bruto.x, y, dx: 1, dy: 0, p: (b.ret.y + b.ret.h - 2 - y) * 2 + (b.tipo === 'banheiro' ? 30 : 0) + (a.tipo === 'banheiro' ? 30 : 0) + rng() * 8 });
       }
       op.sort((q, w) => q.p - w.p);
+      // Só usa uma escada dobrada se o trajeto e os dois acessos couberem.
+      let curva=null;
+      if(tipoEscada!=='reta'&&degrauValido){
+        const tipos=tipoEscada==='auto'?rng.baralha(['L','U','curva','reta']):[tipoEscada];
+        busca: for(const tipo of tipos){
+          if(tipo==='reta')break;
+          for(const o of op)for(const lado of [1,-1]){
+            const tr=G.tracarEscada(tipo,HA,lado);if(!tr)continue;
+            const xy=({u,v})=>({x:o.x+o.dx*u+o.dy*v,y:o.y+o.dy*u+o.dx*v});
+            const pontos=tr.pontos.map(p=>({...xy(p),altura:p.altura}));
+            const cima=xy({u:-1,v:0}),baixo=xy(tr.chegada);
+            const livre=(p,sl)=>dentro(p.x,p.y)&&dono[p.y][p.x]===sl&&livreIn(sl,p.x,p.y)&&!ocupado[K(p.x,p.y)]&&!reservado[K(p.x,p.y)];
+            if(!livre(cima,o.a)||!livre(baixo,o.b))continue;
+            if(new Set(pontos.map(p=>K(p.x,p.y)).concat(K(baixo.x,baixo.y))).size!==pontos.length+1)continue;
+            if(!pontos.every((p,i)=>i===0?dentro(p.x,p.y)&&dono[p.y][p.x]===o.b&&!reservado[K(p.x,p.y)]:livre(p,o.b)))continue;
+            curva={...o,tipo,trajeto:pontos,cima,baixo};break busca;
+          }
+        }
+      }
+      if(curva){
+        escadas.push(curva);
+        for(const p of curva.trajeto){
+          const key=K(p.x,p.y);abertas[key]=curva.b;ocupado[key]=true;reservado[key]=true;
+          for(let q=0;q<p.altura;q++)por2(P.degrau,p.x,p.y,curva.b.nivel+q,2,'escada',curva.b.id);
+        }
+        for(const [p,sl] of [[curva.cima,curva.a],[curva.baixo,curva.b]]){
+          reservado[K(p.x,p.y)]=true;sl.passagens.push([p.x,p.y]);
+        }
+        continue;
+      }
       const e = op.find((o) => { for (let i = -1; i <= HA; i++) for (let j = 0; j < 2; j++) { const x = o.x + o.dx * i + o.dy * j, y = o.y + o.dy * i + o.dx * j; if (i > 0 && (reservado[K(x, y)] || ocupado[K(x, y)])) return false; } return true; }) || op[0];
-      if (!e) continue; escadas.push(e);
+      if (!e) continue; escadas.push({...e,tipo:'reta'});
+      if(tipoEscada!=='reta'&&tipoEscada!=='auto')avisosVerticais.push('Escada '+tipoEscada+' não coube entre os níveis '+k+' e '+(k+1)+'; foi usada uma reta.');
       for (let j = 0; j < 2; j++) {
         for (let i = 0; i < HA; i++) { const x = e.x + e.dx * i + e.dy * j, y = e.y + e.dy * i + e.dx * j; abertas[K(x, y)] = e.b; ocupado[K(x, y)] = true; reservado[K(x, y)] = true; for (let q = 0; q < HA - i; q++) por2(P.degrau, x, y, e.b.nivel + q, 2, 'escada', e.b.id); }
         const xt = e.x + e.dy * j - e.dx, yt = e.y + e.dx * j - e.dy, xb = e.x + e.dx * HA + e.dy * j, yb = e.y + e.dy * HA + e.dx * j;
@@ -21845,6 +21895,9 @@
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!dono[y][x] && !usado[K(x, y)] && !reservado[K(x, y)]) alt[y][x] = -1;
     for (const sl of salas) { const v = {}; sl.passagens = sl.passagens.filter(([x, y]) => (v[K(x, y)] ? false : (v[K(x, y)] = true))); }
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (dono[y][x] === 'corpo') ocupado[K(x, y)] = true;
+    const terracos=spec.terracos&&!fechada?salas.filter(sl=>sl.tipo==='varanda').map(sl=>({sala:sl.id,nivel:sl.nivel,andar:sl.andar,ret:{...sl.ret}})):[];
+    if(spec.terracos&&(fechada||new Set(terracos.map(t=>t.andar)).size<Math.min(nAnd,Number(spec.terracos)||1)))avisosVerticais.push('Nem todos os terraços pedidos couberam como áreas abertas em níveis distintos.');
+    const desenhoEscadas=escadas.map(e=>({tipo:e.tipo,nivel:e.b.nivel,origem:{x:e.x,y:e.y},...(e.trajeto?{trajeto:e.trajeto,cima:e.cima,baixo:e.baixo}:{})}));
     // Identidade geométrica: não inclui classname, cores, móveis nem nome do arquétipo.
     // Normaliza a ordem dos retângulos para não confundir ordem de geração com outra planta.
     const ordenar = (l) => l.map((v) => v.join(',')).sort().join(';');
@@ -21855,14 +21908,13 @@
       ordenar(salas.map((r) => [r.bruto.x, r.bruto.y, r.bruto.w, r.bruto.h, r.nivel])),
       ordenar(F.patios.map((r) => [r.x, r.y, r.w, r.h])),
       ordenar(zonas.map((r) => [r.ret.x, r.ret.y, r.ret.w, r.ret.h, r.tipo])),
-      ordenar(escadas.map((e) => [e.x, e.y, e.dx, e.dy, e.b.nivel])),
+      ordenar(escadas.map((e) => [e.x, e.y, e.dx, e.dy, e.b.nivel,...(e.trajeto?[e.tipo,...e.trajeto.map(p=>[p.x,p.y,p.altura].join(':'))]:[])])),
       F.torres.slice().sort().join(','), F.alas ? F.alas.x + ',' + F.alas.w : ''
     ].join('|');
-    return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, avisos: fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : [], pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
+    return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, desenhoEscadas, terracos, avisos: (fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : []).concat(avisosVerticais), pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
   }
 
 })(GQ);
-
 ;
 /* Decoração: enche cada sala de plano.salas com grupos funcionais (cama + criados + luz + tapete; sofá + mesa + poltrona…).
    Três partes: Canto (mapa de ocupação e encaixe), GRUPOS (monta cada conjunto em coordenadas locais) e RECEITAS (que conjuntos vão em cada cômodo).
@@ -23402,6 +23454,18 @@
     if (p = tem(t, 'pequeno|pequena|mini|compacto|compacta')) { S.tamanho = 'p'; tira(p); } else if (p = tem(t, 'enorme|gigante|grande|imenso|imensa')) { S.tamanho = 'g'; tira(p); } else if (p = tem(t, 'medio|media')) tira(p);
     if (p = tem(t, 'fachada|por fora|vista de fora|fechada')) { S.modo = 'fechada'; tira(p); ent.push('só a fachada'); }
     if (sem.includes('telhado')) S.telhado = 'nenhum'; else if (p = tem(t, 'telhado plano|laje')) { S.telhado = 'plano'; tira(p); ent.push('telhado plano'); }
+    // Reconhece a escada antes da planta em L/U: conceitos independentes.
+    const pedidoEscada=t.match(/ escadas? (?:em l|em u|curvas?|em curva|retas?) /);
+    if(pedidoEscada){
+      const nome=pedidoEscada[0].trim();
+      S.escada=/ em l$/.test(nome)?'L':/ em u$/.test(nome)?'U':/curva/.test(nome)?'curva':'reta';
+      tira(nome);ent.push('escada '+S.escada);
+    }else if(p=tem(t,'escadas|escada')){S.escada='auto';tira(p);}
+    const pedidoTerraco=(' '+t+' ').match(/ (?:([1-4]|um|uma|dois|duas|tres|quatro) )?(terracos?) /);
+    if(pedidoTerraco&&!/ (?:sem|nao quero) (?:um |os |o )?terracos? /.test(' '+todo+' ')){
+      S.terracos=pedidoTerraco[1]?val(pedidoTerraco[1]):pedidoTerraco[2]==='terracos'?2:1;
+      tira(pedidoTerraco[0].trim());ent.push(S.terracos+' terraço(s)');S.arquetipo='degraus';
+    }
     for (const k in ARQ) if (p = tem(t, ARQ[k])) { S.arquetipo = k; tira(p); ent.push(G.nomeArquetipo ? G.nomeArquetipo[k] : k); break; }
     for (const [campo, pal] of [['parede', 'paredes|parede'], ['telhado', 'telhado|teto'], ['moveis', 'moveis|movel|mobilia']]) for (const c in COR) { const r = t.match(new RegExp(' (?:' + pal + ') (?:de cor |na cor |em )?(?:' + COR[c] + ') ')); if (r) { S.cores[campo] = c; t = t.replace(r[0], ' , '); ent.push(campo + ': ' + c); break; } }
     // First building mention wins; at the same position use the more specific phrase.
@@ -23457,7 +23521,6 @@
   G.totalPossibilidades = () => Object.keys(G.TEMAS).length * Object.keys(TP).length * 4 * 3 * G.ARQUETIPOS.length * (CP.length + 1) * 46 * 16;
 
 })(GQ);
-
 ;
 /* Motor: junta tudo. Texto -> entendimento -> arquitetura -> decoração -> correção -> cópia pronta para o app. */
 (function (G) {
