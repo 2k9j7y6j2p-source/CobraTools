@@ -17,7 +17,7 @@ function world({random=true,names=[],engine=null,cal=true,mouse=null,elementAt=n
       [1,{userId:1,name:'eu',type:1,x:2,y:2,z:0,dir:2,bodySeq:1,st:'',t:Date.now()}],
       [5,{userId:2,name:'alvo',type:1,x:8,y:8,z:0,dir:4,bodySeq:1,st:'',t:Date.now()}],
     ])}};
-  const PLW={engine,cal:cal?{1:{a:32,ox:400,oy:100,smp:[]}}:{}};
+  const PLW={engine,bbCal:{},cal:cal?{1:{a:32,ox:400,oy:100,smp:[]}}:{}};
   const MOUSE=mouse||{x:null,y:null,t:0};
   const AC={on:true,modo:'bang',room:1,comecaEm:0,feitos:0,fora:0,gen:1,bb:{nearClicks:0,nearLast:-Infinity,nearTarget:null,near:true,range:3,target:null,last:-Infinity,status:'',
     repeat:30,random,aim:true,aimLast:-Infinity,aimKey:null,aimUntil:0,turnPending:null,prediction:'—',turns:0,focusId:null,nearAttempt:-Infinity,holdUntil:0,hoverSeen:-1,
@@ -149,4 +149,18 @@ test('câmera do Bang Bang: aprende em silêncio e esquece quando a câmera muda
   assert.ok(cal.a>0,'um clique estranho não apaga');
   mouse={mx:foot(6,6).x+300,my:foot(6,6).y};learn(1,6,6,0,true);
   assert.equal(cal.a,null,'dois seguidos: câmera mudou');
+});
+
+test('câmera do Bang Bang não altera a calibração das paredes',()=>{
+  const code=section('  // câmera por mínimos quadrados','  function plwAltura(');
+  let mouse={mx:0,my:0},writes=0;
+  const PLW={cal:{1:{a:32,ox:400,oy:100,smp:[]}},bbCal:{}};
+  const learn=new Function('PLW','plwMouse','plwLog','store','PLW_KEY',code+'\nreturn plwAmostraChao;')(PLW,()=>mouse,()=>{},{set(){writes++;}},'k');
+  for(const [x,y] of [[2,2],[6,3],[4,8]]){
+    const f=foot(x,y);mouse={mx:f.x+100,my:f.y+50};learn(1,x,y,0,true,PLW.bbCal);
+  }
+  assert.equal(PLW.cal[1].ox,400);
+  assert.equal(PLW.cal[1].oy,100);
+  assert.ok(Math.abs(PLW.bbCal[1].ox-500)<1);
+  assert.equal(writes,0);
 });

@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.82
+// @version      3.2.83
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.82';
+  const VERSION = '3.2.83';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -14230,7 +14230,7 @@
   // ---- 🖼 Parede livre: projeção do Nitro e colocação por clique direto ----
   const PLW_ON_KEY = 'copiadorDeQuarto.paredeLivre.on.v1';
   const PLW_KEY = 'copiadorDeQuarto.paredeCalib.v4'; // câmera do quarto aprendida pelo chão (v4: limpa as calibrações antigas ruins)
-  const PLW = { on: store.get(PLW_ON_KEY) === true, at: null, fake: null, timer: null, dica: 0, mx: 0, my: 0, cal: store.get(PLW_KEY) || {}, engine: null, capture: false };
+  const PLW = { on: store.get(PLW_ON_KEY) === true, at: null, fake: null, timer: null, dica: 0, mx: 0, my: 0, cal: store.get(PLW_KEY) || {}, bbCal: {}, engine: null, capture: false };
   // inventário de mobis de parede (tipo 'I'): o CNC.inv do script só guarda chão ('S'), então a prévia
   // precisa do seu próprio mapa id → spriteId, carregado pelo mesmo readInventory do script.
   const PLW_INV = new Map();
@@ -14343,6 +14343,7 @@
     return !!(e.isTrusted && e.target?.tagName === 'CANVAS' && e.target === plwCanvas());
   }
   function plwCapture(e) {
+    if (!e.isTrusted) return; // cliques do autoclick não movem a referência da parede
     PLW.mx = e.clientX; PLW.my = e.clientY;
     if (!(PLW.on || (AC.on && AC.modo==='bang')) || S.room.id == null || !plwGameEvent(e) || PLW.capture || plwEngine()) return;
     try {
@@ -14508,11 +14509,11 @@
   }
   // amostra de chão: andou (WALK) ou colocou mobi de chão (PLACE sem :w=) no quadrado (x,y) com piso z
   // quiet: aprendizado silencioso do Bang Bang (sem sonda e com detecção de câmera movida)
-  function plwAmostraChao(room, x, y, z, quiet) {
+  function plwAmostraChao(room, x, y, z, quiet, samples=PLW.cal) {
     const m = plwMouse();
     if (!quiet) plwLog({ ev: 'amostra', x, y, z, mouse: m, cal: (PLW.cal[room] && PLW.cal[room].a) ? { a: PLW.cal[room].a, ox: PLW.cal[room].ox, oy: PLW.cal[room].oy } : null, n: PLW.cal[room] ? PLW.cal[room].smp.length : 0 });
     if (!m || !Number.isFinite(x) || !Number.isFinite(y)) return false;
-    const cal = PLW.cal[room] || (PLW.cal[room] = { smp: [], a: null, ox: 0, oy: 0 });
+    const cal = samples[room] || (samples[room] = { smp: [], a: null, ox: 0, oy: 0 });
     const u = x - y, v = (x + y) / 2 - z;
     if (quiet && cal.a > 0) {
       // Dois cliques seguidos longe da projeção = a câmera do quarto mudou (arrastou, zoom, janela).
@@ -14528,7 +14529,7 @@
     const tinha = cal.a != null;
     if (cal.smp.length >= 3) {
       const r = plwResolve(cal.smp);
-      if (r) { cal.a = r.a; cal.ox = r.ox; cal.oy = r.oy; store.set(PLW_KEY, PLW.cal); }
+      if (r) { cal.a = r.a; cal.ox = r.ox; cal.oy = r.oy; if(samples===PLW.cal)store.set(PLW_KEY, PLW.cal); }
     }
     // Compatibilidade automática: aprende em silêncio durante o jogo normal.
     return true;
@@ -14542,6 +14543,7 @@
       // Bang Bang também aprende a câmera pelos cliques no chão, para achar
       // os avatares na tela quando o renderizador do Nitro não está acessível.
       const bang = AC.on && AC.modo === 'bang';
+      if (bang && AC.bb?.clickDispatch) return false; // somente cliques reais calibram
       if (!(PLW.on || bang) || S.room.id == null || plwEngine()) return false;
       const tag = Object.prototype.toString.call(data);
       const u8 = tag === '[object ArrayBuffer]' ? new Uint8Array(data) : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
@@ -14551,7 +14553,8 @@
       if (h === OUT.WALK) {
         if (u8.length < 14) return false;
         const x = dv.getInt32(6), y = dv.getInt32(10);
-        plwAmostraChao(S.room.id, x, y, plwAltura(x, y), !PLW.on);
+        if(PLW.on)plwAmostraChao(S.room.id,x,y,plwAltura(x,y));
+        if(bang)plwAmostraChao(S.room.id,x,y,plwAltura(x,y),true,PLW.bbCal);
         return false;
       }
       if (!PLW.on) return false;
@@ -14591,7 +14594,7 @@
   // Usa o mesmo clique se a projeção estiver disponível. Nunca move a prévia
   // com o mouse nem solicita um botão de confirmação ou de calibração.
   function plPega(data, ws) {
-    if (!PLW.on || S.room.id == null || job) return false;
+    if (!PLW.on || S.room.id == null || job || (AC.on&&AC.modo==='bang'&&AC.bb?.clickDispatch)) return false;
     const tag=Object.prototype.toString.call(data);
     const u8=tag==='[object ArrayBuffer]'?new Uint8Array(data):ArrayBuffer.isView(data)?new Uint8Array(data.buffer,data.byteOffset,data.byteLength):null;
     if(!u8||u8.length<8)return false;
@@ -17226,7 +17229,7 @@
   // Sem renderizador: usa a mesma câmera da Parede livre (sx = a*(x-y)+ox; sy = a*((x+y)/2-z)+oy),
   // aprendida pelos cliques no chão. O corpo do avatar ocupa ~1,4 x 3,5 unidades acima do pé.
   function bbCamBox(id,now=Date.now()){
-    const cal=PLW.cal[S.room.id],u=S.floorObs.units.get(id);
+    const cal=PLW.bbCal?.[S.room.id]||PLW.cal[S.room.id],u=S.floorObs.units.get(id);
     if(!cal||!(cal.a>0)||!u||!Number.isFinite(u.x)||!Number.isFinite(u.y))return null;
     const c=plwCanvas();
     if(!c)return null;
@@ -17267,7 +17270,7 @@
   function bbViewStatus(){
     const engine=bbEngines().some(e=>{try{return typeof e.getRoomObjectBoundingRectangle==='function'&&(e.activeRoomId==null||e.activeRoomId===S.room.id);}catch(_){return false;}});
     if(engine)return 'renderizador do Nitro';
-    const cal=PLW.cal[S.room.id];
+    const cal=PLW.bbCal?.[S.room.id]||PLW.cal[S.room.id];
     if(cal&&cal.a>0)return 'câmera aprendida pelo chão';
     return 'aprendendo a câmera: clique no chão em lugares diferentes ('+Math.min(cal?.smp?.length||0,3)+'/3)';
   }
@@ -17401,7 +17404,13 @@
     bb.sensorClicks=(bb.sensorClicks||0)+1;AC.feitos++;
     bb.nearStatus='Aproximando de '+name+' · '+q.x+','+q.y;
   }
+  function plwBusy(){
+    if(!PLW.on)return false;
+    if(PLW.at)return true;
+    try{return plwEngine()?.getSelectedRoomObjectData?.(S.room.id)?.category===20;}catch(_){return false;}
+  }
   function bbMouseClickTick(bb,now){
+    if(plwBusy())return; // prévia de construção tem prioridade
     if(!bb||bbTyping()||document.hidden||S.room.id!==AC.room||!S.liberado||S.bloqueado||!connected())return;
     if(now<(bb.holdUntil||0)){bb.nearStatus='Trava manual · '+Math.ceil(bb.holdUntil-now)+' ms';return;}
     if(now-(bb.freeClickLast??-Infinity)<bb.repeat)return;
@@ -17519,6 +17528,7 @@
   }
   function bbCheck(){
     if(!AC.on||AC.modo!=='bang'||!AC.bb||Date.now()<AC.comecaEm||document.hidden||S.room.id!==AC.room||!S.liberado||S.bloqueado||!connected())return;
+    if(plwBusy())return;
     const me=bbOwnUnit(),bb=AC.bb,now=Date.now();
     bb.seen=0;bb.aligned=0;bb.direction=me?.dir;bb.headDirection=me?.headDir;bb.targetName='';bb.targetDist=null;bb.desiredDirection=null;bb.shotReady=false;
     if(!me||bbTyping()){bb.status=!me?'Avatar próprio não identificado: clique uma vez no chão':'Campo de texto em foco';return;}
