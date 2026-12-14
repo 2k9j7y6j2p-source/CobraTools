@@ -8,7 +8,7 @@ const html=fs.readFileSync(path.join(root,'architect.html'),'utf8');
 assert.equal(html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>')),mod);
 const main=fs.readFileSync(path.join(root,'copiador-de-quarto.user.js'),'utf8');
 assert.ok(main.includes('data-a="cnArchitectOpen"'));
-assert.ok(main.includes("W.CobraArchitect.open();"));
+assert.ok(main.includes("if (a === 'cnArchitectOpen') { nativeArchitectOpen(); return; }"));
 const bare=mod.slice(mod.indexOf('(function(root){'),mod.indexOf("function init(){const target=document.getElementById('cobra-architect-root')"))+'\n})(typeof unsafeWindow!==\'undefined\'?unsafeWindow:globalThis);\n';
 assert.ok(main.endsWith(bare),'bundle do Architect divergente');
 const geometry=p=>({...p,items:p.items.map(({id,...item})=>item)});
