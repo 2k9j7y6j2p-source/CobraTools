@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.113
+// @version      3.2.114
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.113';
+  const VERSION = '3.2.114';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -10695,7 +10695,7 @@
         </details>
         <div class="row2">
           <div class="tabs">
-            <button data-a="cnArchitectClassic">Cobra Architect</button><button data-a="cnArchitectOpen">◆ Quarto dos 424 mobis</button>
+            <button data-a="cnArchitectClassic">Cobra Architect</button><button data-a="cnArchitectOpen">◆ Quarto dos 424 mobis</button><button data-a="cnGQOpen">🏠 Gerador de quartos</button>
             <button data-t="map" title="Copiar, conferir a planta e colar">🗺 Floor</button>
             <button data-t="paste" class="tab-paste" title="Colar no meu quarto" aria-selected="true">🏠 Colar</button>
             <button data-t="build">🧱 Construções</button>
@@ -10738,7 +10738,7 @@
           <div class="cdnotes lvbox" hidden></div>
         </div>
         <div class="buildview" hidden>
-          <div class="lvpad"><button class="primary" data-a="cnArchitectOpen">◆ Quarto dos 424 mobis · Meus recortes</button><button data-a="cnArchitectClassic">🏰 Cobra Architect · visor e floor</button><p class="dim">Combine seus projetos salvos e mobis reais. Crie, edite e salve uma nova construção.</p></div>
+          <div class="lvpad"><button class="primary" data-a="cnArchitectOpen">◆ Quarto dos 424 mobis · Meus recortes</button><button data-a="cnGQOpen">🏠 Gerador de quartos</button><button data-a="cnArchitectClassic">🏰 Cobra Architect · visor e floor</button><p class="dim">Combine seus projetos salvos e mobis reais. Crie, edite e salve uma nova construção.</p></div>
           <details class="pxstudio">
             <summary>Pixel Art · Construir por imagem</summary>
             <div class="dim">Transforme uma imagem em mosaico, painel em pé ou escultura 3D. O arquivo fica neste navegador. Até 6.000 mobis de 1×1, se o quarto tiver espaço suficiente.</div>
@@ -11030,7 +11030,7 @@
               <div class="verdinho"><b>Abrir ferramentas</b></div>
               <div class="cnquick">
                 <button data-a="cnAbrirConstrucoes">🧱 Construções</button>
-                <button data-a="cnArchitectOpen">◆ Quarto dos 424 mobis</button>
+                <button data-a="cnArchitectOpen">◆ Quarto dos 424 mobis</button><button data-a="cnGQOpen">🏠 Gerador de quartos</button>
                 <button data-a="cnExperienceOpen">✨ Cobra Experience</button>
                 <button data-a="cnAbrirPiso">🟫 Piso</button>
                 <button data-a="cnAbrirCatalogo">🛒 Catálogo</button>
@@ -13334,6 +13334,10872 @@
       if(fresh.length)ingestFurnidata(JSON.stringify({roomitemtypes:{furnitype:fresh}}),'FurnitureData.json local');
     },read:nativeArchitectRead,art:architectArt.begin,stop:stopViewer,room:(r,a,report)=>runViewer(fusionRoomCopy(r),a,report),inventory:async()=>{if(!S.liberado||S.bloqueado||!S.me)throw Error('Acesso indisponível.');await cncCarrega(true);},save:async(name,items)=>{if(!S.liberado||S.bloqueado||buildStorage.loading)throw Error('Acesso ou armazenamento indisponível.');if(!items.length||items.some(i=>!S.furni.floor.has(i.spriteId)||isWiredCls(S.furni.floor.get(i.spriteId).classname)))throw Error('A biblioteca de mobis mudou. Releia a biblioteca.');const variant={items,...buildDimensions({items})};buildSaveVariant({name},'Fusion',variant);}});
   }
+  // GQ:EMBUTIDO:INICIO
+  function cobraGQCriar(){
+    const GQ=Object.create(null);
+/* Base do gerador de quartos: sorteio com semente, medidas dos mobis, ocupação e exportação. Funciona no node e no navegador. */
+(function (G) {
+  'use strict';
+  G.ALT_ANDAR = 4;                       // altura de um andar (parede de 4, degraus de 1)
+  // sorteio repetível: mesma semente = mesmo quarto
+  G.semente = function (t) { let h = 2166136261; for (const c of String(t)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  G.sorteio = function (s) {
+    let a = (typeof s === 'number' ? s : G.semente(s)) >>> 0;
+    const r = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    r.int = (a, b) => a + Math.floor(r() * (b - a + 1));
+    r.um = (l) => l[Math.floor(r() * l.length)];
+    r.sim = (p) => r() < p;
+    r.baralha = (l) => { l = l.slice(); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+    return r;
+  };
+  G.mobi = (c) => (G.MOBIS || {})[c] || null;
+  // pegada já girada: em rot 2 e 6 largura e fundo trocam
+  G.pegada = (c, rot) => { const m = G.mobi(c) || { w: 1, d: 1 }; return rot % 4 === 2 ? [m.d, m.w] : [m.w, m.d]; };
+  G.celulas = (it) => { const [a, b] = G.pegada(it.c, it.rot), o = []; for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) o.push([it.x + i, it.y + j]); return o; };
+  // giro que existe no desenho: se o mobi só tem 0/2, 4 vira 0 e 6 vira 2 (e vice-versa)
+  G.giro = (c, rot) => { const m = G.mobi(c), d = (m && m.dirs && m.dirs.length) ? m.dirs : [0, 2, 4, 6]; if (d.includes(rot)) return rot; const o = (rot + 4) % 8; return d.includes(o) ? o : d[0]; };
+  // altura real de empilhar (o pacote do hotel manda; aqui usamos a do desenho)
+  G.altura = (c) => { const m = G.mobi(c); return m ? (m.z || 0) : 0; };
+  G.chave = (x, y) => x + ',' + y;
+  const COD = '0123456789abcdefghijklmnopqrstuvwxyz';
+  // plano -> cópia no formato do app (aba Colar)
+  G.exportar = function (p, titulo) {
+    const rows = p.alt.map((l) => l.map((h) => (h < 0 ? 'x' : COD[h])).join(''));
+    // um fio acima do piso: tapete por cima do piso, móvel por cima do tapete (senão o piso tapa a frente da cama no desenho)
+    const SOBRE = { tapete: 0.02, movel: 0.03, luz: 0.03, planta: 0.03, enfeite: 0.03, externo: 0.03 }, cota = (i) => i.z + (SOBRE[i.grupo] && Math.abs(i.z - ((p.alt[i.y] || [])[i.x] || 0)) < 0.005 ? SOBRE[i.grupo] : 0);
+    return {
+      format: 'copiador-de-quarto', version: 1, exportedAt: new Date(0).toISOString(), hotel: 'www.habblet.city', title: titulo || 'Quarto gerado', ideia: titulo || 'Quarto gerado',
+      room: { id: null, model: 'custom', heightmap: rows.join('\r'), floorExact: true, pisoCode: true, door: p.porta, paint: {}, wallHeight: -1 },
+      floor: p.itens.map((i) => { const m = G.mobi(i.c) || {}; return { name: m.n || i.c, classname: i.c, spriteId: i.id || m.id, x: i.x, y: i.y, z: Math.round(cota(i) * 100) / 100, rot: i.rot, state: String(i.st || 0) }; }),
+      wall: [],
+    };
+  };
+
+})(GQ);
+
+;
+/* Gerado por ferramentas/kit.py a partir de medidos.json e temas.py: não editar à mão. */
+(function (G) {
+  'use strict';
+  // [id, nome, w, d, z, top, marcas (1 pisa, 2 senta, 4 deita), giros, cor, estados, papéis]
+  const M = {"irinc_shadow_skyicecream":[886667623,"irinc_shadow_skyicecream",1,1,1.0,2.7,0,"24","636f80",2],
+"lipe_sunset_icecreammch":[886667622,"lipe_sunset_icecreammch",1,1,0.0,2.7,0,"24","7f430f",2],
+"irinc_lotus_minilamp":[886667621,"irinc_lotus_minilamp",1,1,1.0,2.1,0,"24","656049",2],
+"irinc_lotus_minibigben":[886667620,"irinc_lotus_minibigben",1,1,1.0,2.1,0,"24","72543b",1],
+"irinc_lotus_minikoala":[886667619,"irinc_lotus_minikoala",1,1,1.0,1.9,0,"24","4f4932",1],
+"irinc_lotus_minigarden":[886667618,"irinc_lotus_minigarden",2,1,1.0,1.3,0,"24","6a755c",2],
+"irinc_lotus_minisub":[886667616,"irinc_lotus_minisub",3,1,1.0,3.1,0,"24","c0b22d",4],
+"irinc_lotus_minitrex":[886667615,"irinc_lotus_minitrex",4,2,1.0,1.9,0,"24","3c3835",1],
+"hlive_r25_miniclog":[886667614,"hlive_r25_miniclog",1,1,0.3,0.8,0,"24","c9a736",1],
+"EquipamentoVintage":[886667613,"TV do Assustado",1,2,1.0,4.2,0,"24","40454a",12,["tv"]],
+"Habblet_natal26_48":[886667601,"Pedrinha de Gengibre",1,1,1.0,1.2,0,"24","ab7442",8],
+"Habblet_natal26_47":[886667600,"Glacê Extra Doce",1,1,1.0,0.8,0,"24","ae8984",2],
+"Habblet_natal26_46":[886667599,"Pinheirinho de Glacê",1,1,1.0,3.4,0,"24","d8bfae",2],
+"ate_ybtteklikoltuk":[886667598,"ate_ybtteklikoltuk",1,1,1.0,2.4,0,"24","401708",1],
+"ate_ybtikilikoltuk":[886667597,"ate_ybtikilikoltuk",2,1,1.0,2.4,0,"24","491107",1],
+"ate_ybtmasa":[886667596,"ate_ybtmasa",2,2,1.0,0.9,0,"24","492c1f",1],
+"ate_noelsandalye":[886667595,"ate_noelsandalye",1,1,1.0,1.9,0,"24","6c0d09",1],
+"ate_noelmasa":[886667594,"ate_noelmasa",1,1,1.0,1.5,0,"24","40271b",1],
+"ate_hediyemasasi":[886667593,"ate_hediyemasasi",2,1,1.0,1.9,0,"24","4a3835",1],
+"ate_geyikresmi":[886667592,"ate_geyikresmi",1,1,1.0,2.2,0,"24","634636",1],
+"ate_ybtortu":[886667591,"ate_ybtortu",1,2,1.0,1.0,0,"24","3e1100",1],
+"ate_cekyaatt":[886667590,"ate_cekyaatt",2,1,1.0,2.2,2,"24","431709",1],
+"raro_arvore_lubot2":[886667570,"Árvore Natalina de Diamantes",1,1,1.0,3.2,0,"24","30530a",5],
+"Ange_de_la_Nature_ilo":[886667569,"Ange_de_la_Nature_ilo",1,1,1.0,2.8,0,"24","a17f54",1],
+"Habblet_cprim26_5000":[886667564,"Conquista Prismática - 5000 Pontos de Conquista",1,1,1.0,2.0,0,"24","8d8792",1],
+"Habblet_cprim26_1500":[886667563,"Conquista Prismática - 1500 Pontos de Conquista",1,1,1.0,2.1,0,"24","8c8591",1],
+"Habblet_cprim26_500":[886667562,"Conquista Prismática - 500 Pontos de Conquista",1,1,1.0,1.3,0,"24","8c8490",1],
+"glacelis_dragon_blue_Timsy":[886667561,"glacelis_dragon_blue_Timsy",1,1,1.0,1.9,0,"24","2d768e",1],
+"Stellar_Throne_Rylai":[886667560,"Stellar_Throne_Rylai",1,1,1.0,2.2,0,"0246","505a66",1],
+"wccn_h24_extrashowcase":[886667557,"Vitrine Colecionista Gigante",2,2,0.4,1.5,0,"24","82474f",6],
+"legendary16_plasto":[886667556,"legendary16_plasto",1,1,1.0,1.1,0,"0246","c79e2b",2],
+"irinc_lotus_minikraken":[886667554,"irinc_lotus_minikraken",2,1,1.0,1.3,0,"24","7e7a5a",2],
+"seawood_sparks":[886667553,"seawood_sparks",1,1,1.0,5.9,0,"24","f7a356",17],
+"TokyoDriftBlue_AChase_Habblet":[886667550,"Tokyo Drift Azul",2,4,1.0,3.4,0,"24","24548b",1,["carro"]],
+"TokyoDriftGreen_AChase_Habblet":[886667549,"Tokyo Drift Verde",2,4,1.0,3.4,0,"24","488b24",1],
+"TokyoDriftPurp_AChase_Habblet":[886667548,"Tokyo Drift Roxo",2,4,1.0,3.4,0,"24","66248b",1],
+"greek_pod":[886667546,"greek_pod",1,1,0.0,1.1,0,"0246","929695",1],
+"greek_dragonlamp":[886667545,"greek_dragonlamp",1,1,0.0,1.9,0,"24","8e9490",5],
+"greek_vase_marble":[886667544,"Vaso Grego de Mármore",1,1,0.0,1.6,0,"0246","6c6e6d",1],
+"greek_vase_thebes":[886667543,"Vaso Grego de Barro",1,1,0.0,1.6,0,"0246","7f6040",1,["planta"]],
+"greek_vase_realm":[886667542,"Vaso Grego Decorado",1,1,0.0,1.6,0,"0246","836162",1,["planta"]],
+"greek_tile_realm":[886667541,"Piso Grego de Mármore",2,2,0.0,0.7,1,"0246","c7aa87",3],
+"greek_table2_realm":[886667540,"Mesa Grega de Mármore",3,1,0.0,1.5,0,"0246","bfa688",2,["mesaJantar"]],
+"greek_table_realm":[886667539,"Mesinha Grega de Mármore",2,2,0.0,1.3,0,"0246","c2a88b",3,["mesaCentro"]],
+"greek_stool_realm":[886667538,"Base de Pilar Grego",1,1,0.0,1.0,0,"0246","b1987c",3,["criado","banqueta"]],
+"greek_seat_realm":[886667537,"Mármore Grego ",1,1,0.0,0.6,1,"0246","cdb595",1],
+"greek_pillars_realm":[886667536,"Parede de Pilar Grego",2,1,0.0,3.6,0,"06","a98b77",1],
+"greek_gate_realm":[886667535,"Portão Grego de Mármore",2,1,0.0,3.9,0,"06","907e69",2,["porta"]],
+"greek_corner_realm":[886667534,"Pilar Grego de Mármore",1,1,0.0,3.6,0,"0246","ab907a",1,["pilar"]],
+"greek_brokenpillar_realm":[886667533,"Pilar Quebrado de Mármore",1,1,0.0,2.3,0,"06","a88b76",1],
+"greek_block_realm":[886667532,"Batente Grego de Mármore",2,1,0.0,1.0,0,"0246","bca689",1,["divisoria","guarda"]],
+"greek_block_underworld":[886667531,"Batente Grego do Submundo",2,1,0.0,1.0,0,"0246","5a6d80",1],
+"greek_corner_underworld":[886667530,"Pilar Grego do Submundo",1,1,0.0,3.6,0,"0246","506174",1],
+"greek_gate_underworld":[886667529,"Portão Grego do Submundo",2,1,0.0,3.9,0,"06","4a5963",2],
+"greek_pillars_underworld":[886667528,"Parede de Pilar do Submundo",2,1,0.0,3.6,0,"06","4d5e72",1],
+"greek_seat_underworld":[886667527,"Mármore Grego do Submundo",1,1,0.0,0.6,1,"0246","61768c",1],
+"greek_stool_underworld":[886667526,"Base de Pilar do Submundo",1,1,0.0,1.0,0,"0246","536577",3],
+"greek_table_underworld":[886667525,"Mesa Grande do Submundo",2,2,0.0,1.3,0,"0246","5c7083",3],
+"greek_table2_underworld":[886667524,"Mesa Grega do Submundo",3,1,0.0,1.5,0,"0246","5a6e81",2],
+"greek_tile_underworld":[886667523,"Piso Grego do Submundo",2,2,0.0,0.7,1,"0246","5a7086",3],
+"greek_vase_underworld":[886667522,"Vaso Grego do Sudmundo",1,1,0.0,1.6,0,"0246","384558",1],
+"greek_brokenpillar_underworld":[886667521,"Pilar Quebrado do Submundo",1,1,0.0,2.3,0,"06","4f5f73",1],
+"hlive_c23_poltronedimarie":[886667518,"Raro Poltrona Panetone",1,1,1.0,1.7,2,"24","9c5d2f",1],
+"hlive_r25_birthdayfrankplushie":[886667517,"Raro Pelúcia Frank",1,1,1.0,1.2,0,"24","507069",1],
+"Habblet_natal26_45":[886667515,"Janela Doce",1,1,1.0,2.5,0,"24","e0bd96",6],
+"diamond_paint41":[886667513,"Raro Cavalete Arquitetura Clássica",1,1,1.0,2.8,0,"24","9e8963",1],
+"diamond_paint40":[886667512,"Raro Escultura Zafiro",1,1,1.0,2.8,0,"24","56633c",1],
+"diamond_paint39":[886667511,"Raro Escultura O Pensador",1,1,1.0,2.6,0,"24","6c7474",1],
+"tv_hobba_26_PelucheDragoncito":[886667504,"Pelúcia Dragãozinho",1,1,1.0,1.7,0,"24","8e6299",1],
+"tv_hobba_26_PelucheScream":[886667503,"Pelúcia Scream",1,1,1.0,1.5,0,"24","33393b",1],
+"tv_hobba_26_AvoPeluche":[886667502,"Pelúcia Abacatudo",1,1,1.0,1.5,0,"24","748023",1],
+"tv_hobba_25_Conejo_real":[886667501,"Raro Pelúcia Coelhinho Real",1,1,1.0,1.6,0,"24","9b7975",1],
+"hlive_r26_plushietwilight":[886667498,"hlive_r26_plushietwilight",1,1,1.0,1.3,0,"24","7a5297",1],
+"hlive_r26_plushierarity":[886667497,"hlive_r26_plushierarity",1,1,1.0,1.3,0,"24","6c6290",1],
+"hlive_r26_plushierainbowdash":[886667496,"hlive_r26_plushierainbowdash",1,1,1.0,1.3,0,"24","647f96",1],
+"hlive_r26_plushiepinkiepie":[886667495,"hlive_r26_plushiepinkiepie",1,1,1.0,1.4,0,"24","b63b83",1],
+"hlive_r26_plushiefluttershy":[886667494,"hlive_r26_plushiefluttershy",1,1,1.0,1.3,0,"24","c68987",1],
+"hlive_r26_plushieapplejack":[886667493,"hlive_r26_plushieapplejack",1,1,1.0,1.5,0,"24","ca8e40",1],
+"duck_straw":[886667492,"duck_straw",1,1,0.0,0.5,0,"0246","a97927",1],
+"glukko_fountain":[886667491,"glukko_fountain",1,1,0.0,1.5,0,"06","3f4b32",2],
+"falling_furni_arcade":[886667490,"Fliperama Dourado",1,1,0.0,3.0,0,"24","987f26",2,["jogo"]],
+"davehologram":[886667489,"davehologram",1,1,0.0,0.0,0,"01234567","",2],
+"carpet_panda":[886667488,"carpet_panda",2,3,0.0,0.6,0,"02","969390",1],
+"seawood_mayhemvinyl":[886667346,"Disco de Vinil Mayhem",1,1,1.0,1.5,0,"24","715f5d",7],
+"mushroom_cboard":[886667345,"mushroom_cboard",1,1,0.0,0.6,0,"24","5f3f25",6],
+"mushroom_basket":[886667344,"mushroom_basket",1,1,0.0,1.1,0,"24","6f503e",2],
+"mushroom_lamp":[886667343,"mushroom_lamp",1,1,0.0,1.3,0,"24","911e0e",2],
+"mushroom_drink":[886667342,"mushroom_drink",1,1,0.0,2.7,0,"24","683f1c",2],
+"mushroom_table":[886667341,"mushroom_table",1,1,0.0,1.5,0,"24","943b2d",1],
+"mushroom_wlamp":[886667340,"mushroom_wlamp",1,1,0.0,0.5,0,"24","6f1e11",2],
+"deepgrove_mushroom_blue":[886667339,"deepgrove_mushroom_blue",2,1,0.0,0.5,0,"24","516741",4],
+"dark_deepgrove_mushroom_blue":[886667338,"dark_deepgrove_mushroom_blue",2,1,0.0,0.5,0,"24","546141",4],
+"dark_deepgrove_mushroom_pot":[886667337,"dark_deepgrove_mushroom_pot",1,1,0.0,0.5,0,"06","693b10",4],
+"dark_deepgrove_mushroom_tree":[886667336,"dark_deepgrove_mushroom_tree",1,1,0.0,0.5,0,"06","5c6d4e",4],
+"earthen_deepgrove_mushroom_blue":[886667335,"earthen_deepgrove_mushroom_blue",2,1,0.0,0.5,0,"24","56613c",4],
+"earthen_deepgrove_mushroom_pot":[886667334,"earthen_deepgrove_mushroom_pot",1,1,0.0,0.5,0,"06","673c11",4],
+"earthen_deepgrove_mushroom_tree":[886667333,"earthen_deepgrove_mushroom_tree",1,1,0.0,0.5,0,"06","5c6951",4],
+"glukko_petmush":[886667332,"glukko_petmush",1,1,0.0,0.4,0,"24","659546",5],
+"obsidian_deepgrove_mushroom_blue":[886667331,"obsidian_deepgrove_mushroom_blue",2,1,0.0,0.5,0,"24","56663b",4],
+"obsidian_deepgrove_mushroom_pot":[886667330,"obsidian_deepgrove_mushroom_pot",1,1,0.0,0.5,0,"06","673c10",4],
+"obsidian_deepgrove_mushroom_tree":[886667329,"obsidian_deepgrove_mushroom_tree",1,1,0.0,0.5,0,"06","616b4c",4],
+"deepgrove_mushroom_pot":[886667328,"deepgrove_mushroom_pot",1,1,0.0,0.5,0,"06","683b11",4],
+"deepgrove_mushroom_tree":[886667327,"deepgrove_mushroom_tree",1,1,0.0,0.5,0,"06","61684c",4],
+"verdigris_deepgrove_mushroom_blue":[886667326,"verdigris_deepgrove_mushroom_blue",2,1,0.0,0.5,0,"24","50673d",4],
+"verdigris_deepgrove_mushroom_pot":[886667325,"verdigris_deepgrove_mushroom_pot",1,1,0.0,0.5,0,"06","693c10",4],
+"verdigris_deepgrove_mushroom_tree":[886667324,"verdigris_deepgrove_mushroom_tree",1,1,0.0,0.5,0,"06","616751",4],
+"origins_c25_mochamaster":[886667319,"Raro Cafeteira Dourada",1,1,1.0,3.7,0,"24","9e833f",2],
+"lipe_rare_purple_holostar":[886667318,"Holo Estrela Cintilante",1,1,1.0,0.7,0,"24","603280",2],
+"origins_c25_fishfridge":[886667317,"origins_c25_fishfridge",1,1,1.0,2.9,0,"24","8d99a2",2],
+"dw_weeping_angel":[886667316,"Anjo Lamentador",1,1,1.0,5.8,0,"24","7e7e7e",6],
+"dw_sonic_screwdriver":[886667315,"dw_sonic_screwdriver",1,1,1.0,0.8,0,"24","535a68",6],
+"dw_dalek":[886667314,"dw_dalek",1,1,1.0,2.7,0,"24","545527",8],
+"dw_cyberman":[886667313,"Cyberman",1,1,1.0,3.1,0,"01234567","615d5b",2],
+"turquoise_dragon_head_box_rip":[886667312,"turquoise_dragon_head_box_rip",1,1,1.0,1.6,0,"24","304652",1],
+"origins_funky_cola_purple":[886667311,"Máquina Bubble Juice de Uva",1,1,1.0,2.9,0,"24","9370b1",2],
+"origins_funky_cola_orange":[886667310,"Máquina Bubble Juice de Laranja",1,1,1.0,2.9,0,"24","ac8758",2,["bebida"]],
+"origins_funky_cola_grey":[886667309,"Máquina Bubble Juice Cola",1,1,1.0,2.9,0,"24","747c82",2],
+"Habblet_hcorigins2":[886667308,"Raro Telescópio Dourado",1,1,1.0,3.1,0,"24","9d7431",1],
+"irinc_shadow_drkcb":[886667305,"irinc_shadow_drkcb",2,1,1.0,3.4,0,"24","726b5f",0],
+"irinc_s_g":[886667304,"Raro Globo Executivo",1,1,1.0,2.1,0,"0","889065",9],
+"lipe_sunset_dualipa_demimoon":[886667301,"Raro Balanço Lunar",1,1,1.0,6.2,2,"24","a3a6ad",1],
+"Habblet_natal26_44":[886667299,"Biscoito de Gengibre",1,1,1.0,1.0,0,"24","be6f15",3,["comida"]],
+"Habblet_natal26_42":[886667298,"Parede Pequena Doce",1,1,1.0,2.2,0,"24","bd9676",15],
+"op_pirate_gumball_rip":[886667294,"op_pirate_gumball_rip",1,1,1.0,2.8,0,"24","8c6b40",2],
+"op_kaido_fountain_rip":[886667293,"op_kaido_fountain_rip",1,1,1.0,2.1,0,"24","41404c",2],
+"op_perona_gumball_rip":[886667292,"op_perona_gumball_rip",1,1,1.0,2.9,0,"24","8b6781",2],
+"dbz_pilot_throne_rip":[886667291,"dbz_pilot_throne_rip",1,1,1.0,2.6,0,"24","845679",1],
+"op_white_beard_desk_rip":[886667290,"op_white_beard_desk_rip",1,1,2.0,2.6,0,"24","5c4e3f",1],
+"op_yamato_sofa1_rip":[886667284,"op_yamato_sofa1_rip",2,1,1.0,2.0,0,"24","787363",1],
+"hcity_oeuf_habberge_noel_2026":[886667283,"hcity_oeuf_habberge_noel_2026",1,1,1.0,3.8,0,"24","626a63",2],
+"dbz_super_shenron_egg_rip":[886667282,"dbz_super_shenron_egg_rip",1,1,1.0,2.9,0,"24","826f50",1],
+"dbz_mini_dragon_shenron_rip":[886667281,"dbz_mini_dragon_shenron_rip",1,1,1.0,2.3,0,"24","93937d",1],
+"dbz_gold_dragon":[886667280,"dbz_gold_dragon",1,1,1.0,2.4,0,"24","a8864f",1],
+"dbz_giant_voodoo_beerus_rip":[886667279,"dbz_giant_voodoo_beerus_rip",2,1,1.0,3.8,0,"24","5e5163",2],
+"dbz_geant_dragon_shenron_rip":[886667278,"dbz_geant_dragon_shenron_rip",2,1,2.0,3.8,0,"24","79774f",1],
+"dbz_crystal_ball_pillow_rip":[886667277,"dbz_crystal_ball_pillow_rip",1,1,1.0,0.8,0,"24","d56f17",1],
+"City_DBZ_Drag2":[886667276,"City_DBZ_Drag2",1,2,1.0,3.5,0,"24","4f4b3c",1],
+"op_red_oni_sofa_rip":[886667275,"op_red_oni_sofa_rip",2,1,1.0,2.0,0,"24","8f4429",1],
+"hlive_nt25_snowglobesky":[886667274,"hlive_nt25_snowglobesky",2,2,1.0,3.2,0,"24","9c9d99",3],
+"sheji_walllamp":[886667273,"Lâmpada Sheji",1,1,0.0,0.7,0,"24","9b640e",2],
+"sheji_table_small":[886667272,"Mesa Lateral Sheji",1,1,0.0,1.5,0,"02","6f330c",0,["criado"]],
+"sheji_table_med":[886667271,"Mesa Sheji",2,2,0.0,1.1,0,"0","873b0b",0,["mesaCentro","mesaJantar"]],
+"sheji_stall":[886667270,"Barraca de Mercado Sheji",2,1,0.0,3.1,0,"24","986646",2],
+"sheji_sofachair":[886667269,"Poltrona Sheji",1,1,0.0,1.5,0,"0246","7c4725",0,["poltrona"]],
+"sheji_sofa":[886667268,"Sofá Sheji",2,1,0.0,1.5,0,"0246","915e3e",0,["sofa"]],
+"sheji_divider3":[886667267,"Portão Sheji",1,1,0.0,1.8,0,"02","7d4f28",2],
+"sheji_divider2":[886667266,"Biombo Baixo Sheji",2,1,0.0,1.4,0,"02","8f6338",0,["divisoria"]],
+"sheji_divider":[886667265,"Canto de Estante Sheji",1,1,0.0,1.5,0,"0246","672d09",0],
+"sheji_cnsofa":[886667264,"Sofá Sheji",3,1,0.0,1.7,2,"0246","9e7a63",0,["sofa"]],
+"sheji_cnlamp":[886667263,"Luminária Pato Sheji",1,1,0.0,3.9,0,"02","b07b0b",2,["abajur"]],
+"sheji_cnchair":[886667262,"Cadeira Clássica Sheji",1,1,0.0,2.1,0,"0246","78370c",0,["cadeira"]],
+"sheji_chair":[886667261,"Cadeira Confortável Sheji",1,1,0.0,1.7,2,"0246","7e573e",0,["cadeira"]],
+"sheji_barchair":[886667260,"Banqueta Sheji",1,1,0.0,1.0,2,"0246","92735f",0,["banqueta"]],
+"sheji_singledivider":[886667259,"Divisória Simples Sheji",1,1,0.0,1.5,0,"02","87592f",0,["guarda"]],
+"sheji_shelves":[886667258,"Estante Sheji",2,1,0.0,3.3,0,"24","6f3f1b",0,["estante"]],
+"origins_c24_pirate_table":[886667257,"Mesa de Jantar do Pirata",2,2,0.9,1.4,0,"24","664f39",1,["mesaJantar"]],
+"origins_c24_pirate_stool":[886667256,"Banco do Pirata",1,1,1.4,1.1,0,"0246","4f3f30",1,["banqueta"]],
+"origins_c24_pirate_shelve":[886667255,"Estante do Tesouro",1,2,3.1,3.6,0,"24","5d4834",1],
+"origins_c24_pirate_lamp":[886667254,"Lâmpada do Pirata",1,1,1.0,2.7,0,"24","85846a",2,["abajur"]],
+"origins_c24_pirate_gate":[886667253,"Portão Velho",1,1,1.0,3.2,0,"24","3d3127",2],
+"origins_c25_cabin_keg":[886667252,"Keg Pirata",1,1,1.0,1.8,0,"24","4b3e31",2,["barril","bebida"]],
+"origins_c25_cabin_cabinet":[886667251,"Bar Pub Irlandês",3,1,1.0,3.5,0,"24","52412f",1],
+"origins_c25_cabin_barreltable":[886667250,"Mesa Pub Irlandês",2,2,1.0,1.3,0,"24","624e3a",1],
+"origins_c25_cabin_barrel":[886667249,"Barril Pub Irlandês",1,1,1.0,1.8,0,"24","504031",1,["barril"]],
+"origins_c24_pirate_table_small":[886667248,"Mesa do Pirata",1,1,1.0,1.4,0,"24","594532",1,["criado"]],
+"origins_c24_pirate_div":[886667247,"Divisória do Corsário",1,2,1.0,1.6,0,"24","523f2d",1,["divisoria","guarda"]],
+"origins_c24_pirate_chair":[886667246,"Banco do Pirata",1,1,1.0,0.9,2,"0246","55422f",1,["cadeiraEscritorio","cadeira","banqueta"]],
+"origins_c24_pirate_candle":[886667245,"Vela do Pirata",1,1,1.0,2.0,0,"24","695f4a",2,["luzMesa"]],
+"origins_c24_pirate_bunny":[886667244,"Pelúcia do Pirata",1,1,1.0,2.2,0,"0246","796d66",1,["brinquedo"]],
+"origins_c24_pirate_bench":[886667243,"Banco do Pirata",2,1,1.1,1.1,0,"24","5c4733",1,["sofa","bancoExterno"]],
+"origins_c24_pirate_bed_two":[886667242,"Beliche do Pirata",3,2,1.8,2.4,4,"24","524d3f",1,["camaSolteiro"]],
+"origins_c24_pirate_bed_one":[886667241,"Cama do Senhor Pirata",3,1,1.8,2.1,4,"24","504c3e",1,["camaSolteiro"]],
+"origins_c24_pirate_bartable":[886667240,"Balcão de Pirata",3,1,1.4,1.7,0,"24","574330",1,["balcao"]],
+"origins_c24_pirate_bar":[886667239,"MiniBar de Barril",1,1,1.0,2.2,0,"24","514132",2,["barril","bebida"]],
+"origins_c24_pirate_div_crn":[886667238,"Pilar de Canto",1,1,1.0,1.8,0,"24","4f3d2c",1],
+"bento_hog_lights_3_teste2":[886667236,"bento_hog_lights_3_teste2",1,1,1.0,2.0,0,"24","005555",3],
+"bento_hog_lights_3_teste":[886667235,"bento_hog_lights_3_teste",1,1,1.0,2.0,0,"24","005555",3],
+"emerald_dragon_rip":[886667234,"emerald_dragon_rip",1,1,1.0,2.1,0,"24","545635",1],
+"emerald_fan_rip":[886667233,"emerald_fan_rip",1,1,1.0,2.1,0,"24","534c2e",2],
+"emerald_egg_rip":[886667232,"emerald_egg_rip",1,1,1.0,3.0,0,"24","4f4f2c",1],
+"emerald_typewriter_rip":[886667231,"emerald_typewriter_rip",1,1,1.0,0.9,0,"24","4f583b",1,["computador"]],
+"emerald_turntable_rip":[886667230,"emerald_turntable_rip",1,1,1.0,1.3,0,"24","4d4b2d",1],
+"emerald_throne_rip":[886667229,"emerald_throne_rip",1,1,1.0,2.7,0,"24","3d372b",1],
+"emerald_pillow_rip":[886667228,"emerald_pillow_rip",1,1,1.0,0.9,0,"0246","484230",1],
+"emerald_pillar2_rip":[886667227,"emerald_pillar2_rip",1,1,1.0,4.0,0,"24","605a36",1],
+"emerald_pillar_rip":[886667226,"emerald_pillar_rip",1,1,1.0,3.9,0,"24","4b3e2a",1],
+"emerald_lantern_rip":[886667225,"emerald_lantern_rip",1,1,1.0,3.8,0,"24","362c21",2],
+"emerald_lamp_rip":[886667224,"emerald_lamp_rip",1,1,1.0,3.0,0,"24","4e3d23",2],
+"emerald_habberge_ball_rip":[886667223,"emerald_habberge_ball_rip",1,1,1.0,3.1,0,"2","544e27",1],
+"emerald_fountain_rip":[886667222,"emerald_fountain_rip",1,1,1.0,2.6,0,"2","4c4d32",1],
+"bento_hog_lights_14":[886667221,"bento_hog_lights_14",1,1,1.0,1.8,0,"24","",3],
+"bento_hog_lights_13":[886667220,"bento_hog_lights_13",1,1,1.0,1.8,0,"24","",3],
+"bento_hog_lights_12":[886667219,"bento_hog_lights_12",1,1,1.0,1.8,0,"24","",3],
+"bento_hog_lights_11":[886667218,"bento_hog_lights_11",1,1,0.0,1.8,0,"24","005555",3],
+"bento_hog_lights_10":[886667217,"bento_hog_lights_10",1,1,1.0,1.8,0,"24","",3],
+"bento_hog_lights_9":[886667216,"bento_hog_lights_9",1,1,1.0,1.8,0,"24","005555",3],
+"bento_hog_lights_8":[886667215,"bento_hog_lights_8",1,1,1.0,1.8,0,"24","005555",3],
+"bento_hog_lights_7":[886667214,"bento_hog_lights_7",1,1,1.0,1.8,0,"24","005555",3],
+"bento_hog_lights_6":[886667213,"bento_hog_lights_6",1,1,1.0,1.8,0,"24","005555",3],
+"bento_hog_lights_5":[886667212,"bento_hog_lights_5",1,1,1.0,1.8,0,"24","005555",3],
+"bento_hog_lights_4":[886667211,"bento_hog_lights_4",1,1,1.0,1.6,0,"24","005555",3],
+"bento_hog_lights_3":[886667210,"bento_hog_lights_3",1,1,1.0,2.0,0,"24","005555",3],
+"bento_hog_lights_2":[886667209,"bento_hog_lights_2",1,1,1.0,1.8,0,"24","005555",3],
+"motoCMD_AChase_CMD":[886667206,"Moto Comando",2,1,1.0,4.5,0,"24","372120",2],
+"op_chopper_egg_rip":[886667203,"op_chopper_egg_rip",1,1,1.0,1.9,0,"24","8d7262",1],
+"extra_container_block":[886667198,"extra_container_block",2,2,2.0,4.3,0,"24","252525",1],
+"container_lag_block_copy":[886667197,"container_lag_block_copy",2,4,2.0,2.5,0,"24","252525",1],
+"Habblet_natal26_40":[886666774,"Bloco de Madeira do Parque",1,1,1.0,1.6,0,"24","b5a9a0",1],
+"Habblet_natal26_41":[886666773,"Canto de Madeira do Parque",1,1,1.0,1.6,0,"24","b2a69e",1],
+"glace_telhado":[886666772,"Canto de Telhado Confeitado",1,1,1.0,4.0,0,"24","d4c1b6",6],
+"detalhe_de_piso_natalino":[886666771,"detalhe_de_piso_natalino",1,1,1.0,0.9,0,"24","a6b8cf",4],
+"chamine_biscoito":[886666770,"Chaminé de Gengibre",1,1,1.0,2.3,0,"24","af8261",2],
+"Habblet_natal26_39":[886666768,"Telhado Confeitado",3,3,1.0,3.4,0,"24","c4976c",4],
+"xmas_table_silo_small":[886666767,"xmas_table_silo_small",1,1,0.0,1.5,0,"0","a43938",0],
+"xmas_shelves_norja":[886666766,"Estante Natalina",1,1,0.0,3.2,0,"0","a14037",0],
+"xmas_plant_small_cactus":[886666765,"Cacto Natalino",1,1,0.0,2.1,0,"0","5b4b39",0,["planta"]],
+"xmas_drinks":[886666764,"Drinks Natalinos",1,1,0.0,0.9,0,"0","744d44",0,["bebida"]],
+"xmas_divider_arm1":[886666763,"Canto de Divisória Natlina",1,1,0.0,2.1,0,"0","af351f",0],
+"small_xmastree":[886666762,"Pinheirinho Natalino",1,1,0.0,1.8,0,"0","5d4e29",0,["plantaG","planta","arbusto"]],
+"origins_c25_funkygift":[886666761,"Mesa Presente",2,2,1.0,1.2,0,"24","43813e",1],
+"origins_c25_duckgift":[886666760,"Patinho Presente",1,1,1.0,0.7,0,"0246","7a6615",1],
+"origins_c25_duck_globe":[886666759,"Globo de Neve Natalino",1,1,1.0,1.6,0,"0","888f70",2],
+"origins_c25_chair_gift":[886666758,"Cadeira Presente",1,1,1.0,1.7,2,"0246","692e15",1],
+"np_xwexmas":[886666757,"np_xwexmas",1,1,0.0,1.8,0,"24","839c97",0],
+"np_unixmas":[886666756,"Pegasus Invernal",1,1,0.0,1.8,0,"24","869d9b",0],
+"np_shoyxmas":[886666755,"Voux Invernal",1,1,0.0,1.8,0,"24","7d9a92",0],
+"np_lupexmas":[886666754,"Lupin Invernal",1,1,0.0,1.8,0,"24","819e9c",0],
+"np_kougraxmas":[886666753,"Tiger Invernal",1,1,0.0,1.8,0,"24","86a2a1",0],
+"np_kachxmas":[886666752,"Katy Invernal",1,1,0.0,1.8,0,"24","82968f",0],
+"np_eyriexmas":[886666751,"Griffin Invernal",1,1,0.0,1.8,0,"24","8e9b9a",0],
+"np_draikxmas":[886666750,"Draco Invernal",1,1,0.0,1.8,0,"24","779187",0],
+"np_cyxmas":[886666749,"np_cyxmas",1,1,0.0,1.8,0,"24","81a3a5",0],
+"np_brucexmas":[886666748,"Pingu Invernal",1,1,0.0,1.8,0,"24","7f9ea0",0],
+"np_aishaxmas":[886666747,"Uxie Invernal",1,1,0.0,1.8,0,"24","829c93",0],
+"np_acaraxmas":[886666746,"Mell Invernal",1,1,0.0,1.8,0,"24","7f9d9c",0],
+"Habblet_pisocvm":[886666745,"Piso de Túmulo",1,1,1.0,1.2,0,"24","4b4251",3],
+"Habblet_natal26_38":[886666703,"Habblet_natal26_38",1,1,1.0,0.6,0,"24","846a5e",6],
+"Bletween26_badge47":[886666701,"Vitral Fúnebre",1,1,1.0,1.6,0,"24","595568",1],
+"Habblet_natal26_37":[886666697,"Borda do Parque",1,1,1.0,1.7,0,"24","bf6130",12],
+"Habblet_natal26_36":[886666696,"Detalhes Dourados",1,1,1.0,1.8,0,"24","957a00",19],
+"Habblet_natal26_35":[886666695,"Torre Colorida",1,1,1.0,1.8,0,"24","bb2631",7],
+"Habblet_natal26_34":[886666694,"Pilar Confeitado",1,1,1.0,4.0,0,"24","c8b2a7",8],
+"Habblet_natal26_33":[886666693,"Cerquinha Dourada",1,1,1.0,0.7,0,"0246","6f5301",1],
+"Habblet_natal26_32":[886666692,"Ladrilho de Gengibre",1,1,1.0,0.6,1,"24","b15f17",6],
+"Habblet_natal26_31":[886666691,"Plataforma de Gengibre",1,1,1.0,0.7,0,"24","a25a14",2],
+"Habblet_natal26_30":[886666690,"Piso de Gengibre Simples",2,2,1.0,0.6,1,"24","b26926",1],
+"Habblet_natal26_29":[886666689,"Piso de Gengibre",2,2,1.0,0.9,1,"24","bd7028",1],
+"Habblet_natal26_28":[886666688,"Barraquinha do Parque",2,1,1.0,3.9,0,"24","725638",2],
+"Habblet_natal26_27":[886666655,"Pipoca",1,1,1.0,1.0,0,"24","ab8564",3],
+"Habblet_natal26_26":[886666654,"Borda Doce",1,1,1.0,0.7,0,"24","90464e",3],
+"Habblet_natal26_25":[886666653,"Bloco Torre de Gengibre",1,1,1.0,1.6,0,"24","c68234",2],
+"Habblet_natal26_24":[886666652,"Meia Parede de Gengibre",1,1,1.0,1.7,0,"24","b36713",3],
+"Habblet_natal26_23":[886666651,"Bloco de Gengibre",1,1,1.0,1.6,0,"24","af6012",4],
+"Habblet_natal26_22":[886666650,"Toldo Natalino",2,1,1.0,1.3,0,"24","a75466",3],
+"Habblet_natal26_21":[886666649,"Bancada Natalina",2,1,1.0,1.5,0,"24","cac2be",3],
+"Habblet_natal26_20":[886666648,"Armário Natalino",1,1,1.0,2.6,0,"24","6c6662",4],
+"Habblet_natal26_19":[886666647,"Pilar Doce",1,1,1.0,3.8,0,"24","925661",9],
+"Habblet_natal26_18":[886666646,"Porta Doce",1,1,1.0,3.3,0,"24","aa6d4e",6],
+"Habblet_monolitomrr":[886666644,"Portinha Marrom",1,1,1.0,1.1,0,"24","432a22",2],
+"container_lag_block":[886666643,"container_lag_block",2,4,2.0,2.5,0,"24","262626",1],
+"Habblet_natal26_17":[886666642,"Luzes Natalina",1,1,1.0,0.3,0,"24","aa4145",12],
+"Habblet_natal26_16":[886666641,"Trilho Doce",1,1,1.0,0.7,0,"24","95313e",1],
+"Habblet_natal26_15":[886666640,"Jacarézinho Natalino",1,1,1.0,1.4,0,"24","365718",1],
+"Habblet_natal26_14":[886666639,"Torre Doce",1,1,1.0,1.6,0,"24","ba8873",2],
+"Habblet_natal26_13":[886666638,"Bonequinho de Neve",1,1,1.0,0.8,0,"24","5f5345",1],
+"Habblet_natal26_12":[886666637,"Rena de Pelúcia",1,1,1.0,1.2,0,"24","7f4c31",1],
+"Habblet_natal26_11":[886666636,"Janela Doce",1,1,1.0,1.6,0,"24","b79d8f",18],
+"Habblet_natal26_10":[886666635,"Borda de Madeira Branca",1,1,1.0,0.9,0,"24","a8a49e",9],
+"Habblet_natal26_09":[886666634,"Pilar de Madeira Branca",1,1,1.0,3.2,0,"24","b7b2ac",6],
+"Habblet_natal26_08":[886666633,"Plaquinha de Loja do Parque",1,1,1.0,1.7,0,"24","615c52",3],
+"Habblet_natal26_07":[886666632,"Lanterna Natalina",1,1,1.0,1.8,0,"24","414a44",2],
+"Habblet_natal26_06":[886666631,"Telhado Barraquinha do Parque",3,3,1.0,3.0,0,"24","31654b",4],
+"Habblet_natal26_05":[886666630,"Coluna de Tijolos Natalina",1,1,1.0,4.3,0,"24","a69991",3],
+"Habblet_natal26_04":[886666629,"Bloco de Tijolos Natalinos",1,1,1.0,1.6,0,"24","ab9e96",1],
+"Habblet_natal26_03":[886666628,"Cesta de Bolinhas",1,1,1.0,0.8,0,"24","706b7c",1],
+"Habblet_natal26_02":[886666627,"Habblet_natal26_02",1,1,1.0,1.1,0,"24","a16435",6],
+"Habblet_natal26_01":[886666626,"Ursinho Polar",1,1,1.0,0.8,0,"24","afadaa",1,["brinquedo"]],
+"hlive_c26_glukkotub":[886666625,"hlive_c26_glukkotub",2,1,0.9,2.1,0,"0246","3a3222",2],
+"hlive_c26_glukkostool":[886666623,"hlive_c26_glukkostool",1,1,1.0,1.0,0,"0246","342131",1],
+"hlive_c26_glukkoorgan":[886666622,"hlive_c26_glukkoorgan",1,1,0.5,1.2,0,"24","696436",2],
+"hlive_c26_glukkoneonwall":[886666621,"hlive_c26_glukkoneonwall",1,1,0.0,0.7,0,"24","32322c",2],
+"hlive_c26_glukkoneonfloor":[886666620,"hlive_c26_glukkoneonfloor",1,1,0.0,2.5,0,"24","32322c",2],
+"hlive_c26_glukkojar":[886666619,"hlive_c26_glukkojar",1,1,1.2,1.3,0,"24","7b9b1f",2],
+"hlive_c26_glukkogate":[886666618,"hlive_c26_glukkogate",1,1,0.0,1.4,0,"0246","362116",2],
+"hlive_c26_glukkofishhole":[886666617,"hlive_c26_glukkofishhole",1,1,0.0,0.4,0,"24","495838",1],
+"hlive_c26_glukkoevilbottlewall":[886666616,"hlive_c26_glukkoevilbottlewall",1,1,0.0,1.0,0,"24","2e2e2e",2],
+"hlive_c26_glukkoevilbottleflr":[886666615,"hlive_c26_glukkoevilbottleflr",1,1,0.0,1.9,0,"24","2e2e2e",2],
+"hlive_c26_glukkoduck":[886666614,"hlive_c26_glukkoduck",1,1,1.0,0.6,0,"0246","569011",1],
+"hlive_c26_glukkodrinkscrate":[886666613,"hlive_c26_glukkodrinkscrate",1,1,1.0,0.9,0,"24","2f1d13",3],
+"hlive_c26_glukkodoor":[886666612,"hlive_c26_glukkodoor",1,1,0.0,3.3,0,"0246","2c1f15",3],
+"hlive_c26_glukkodivider":[886666611,"hlive_c26_glukkodivider",2,1,1.2,1.2,0,"0246","422a1b",2],
+"Habblet_ninhost":[886666466,"Ninho de Palha",1,1,1.0,0.9,0,"24","4e3d26",4],
+"almofada_confortavel":[886666360,"Almofada Confortável",1,1,1.0,0.7,0,"24","a24c1e",2],
+"Habblet_cantofzdtij":[886666337,"Canto de Bloco Hogwarts 5",1,1,1.0,1.4,0,"24","806a47",1],
+"Habblet_fenofznd":[886666333,"Feno Seco",1,1,1.0,0.5,0,"24","98734c",10],
+"Habblet_pisofzd":[886666330,"Piso de Feno do Rancho",2,2,1.0,0.7,1,"24","ab825b",3],
+"Habblet_pedrachs":[886666325,"Piso de Pedras",2,2,1.0,0.2,1,"24","73777b",4],
+"Bletween26_49":[886666313,"Bloco Arco",1,1,1.0,3.5,0,"24","525d6e",6],
+"Bletween26_47":[886666311,"Bloco de Canto do Castelo",1,1,1.0,1.6,0,"24","4e596e",2],
+"Bletween26_45":[886666309,"Arco de Pedras do Castelo",3,1,1.0,4.6,0,"24","515c6e",2],
+"Bletween26_44":[886666303,"Parede Interior do Castelo",2,1,1.0,6.4,0,"24","424550",1,["parede"]],
+"Bletween26_42":[886666301,"Pilar de Pedras do Castelo",1,1,1.0,3.9,0,"24","495364",4,["pilar"]],
+"Bletween26_41":[886666299,"Bloco do Castelo",1,1,1.0,1.6,0,"24","546075",2],
+"Bletween26_40":[886666298,"Janela da Torre",1,1,1.0,2.8,0,"24","373c4b",3],
+"Bletween26_37":[886666297,"Vitral do Castelo",3,1,1.0,5.2,0,"24","2a2639",4,["janela"]],
+"Bletween26_38":[886666255,"Coluna de Pedras do Castelo",1,1,1.0,5.2,0,"24","4c5768",2,["pilar"]],
+"Bletween26_36":[886666253,"Pilar de Madeira",1,1,1.0,4.8,0,"24","281c19",9,["pilar"]],
+"Bletween26_35":[886666252,"Borda de Madeira",2,1,1.0,0.9,1,"24","362724",3],
+"Bletween26_34":[886666251,"Torre do Castelo",1,1,1.0,6.8,0,"24","36363f",6],
+"Bletween26_25":[886666242,"Bletween26_25",2,1,1.0,4.7,1,"24","485263",1],
+"Bletween26_21":[886666238,"Bloco do Vilarejo",1,1,1.0,1.8,1,"24","3a3235",1],
+"summer_sandcastle":[886666228,"Castelo de Areia",1,1,1.0,2.9,0,"24","ac9977",2],
+"seasidehabblet_37":[886666209,"Bóia Colorida",1,1,1.0,1.2,2,"24","bbafae",2,["brinquedo"]],
+"ithalo_medieval_rocks":[886666198,"Bloco de Pedra do Reino",1,1,1.0,2.2,0,"24","98897a",1],
+"ithalo_medieval_piso4":[886666183,"Piso de Pedra",1,1,1.0,0.6,0,"24","c1c1c1",4],
+"ads_bej_chair":[886666175,"Trono dos Reinos",1,1,1.35,3.5,2,"0246","836e52",0,["trono"]],
+"ithalo_medieval_base":[886666164,"Base de Pedra Ancestral II",1,1,1.0,3.8,0,"24","21190e",1],
+"Bletween26_04":[886666125,"Quadros do Castelo",1,1,1.0,1.8,1,"24","68553c",9],
+"Bletween26_02":[886666123,"Corvo do Castelo",1,1,1.0,0.7,0,"24","2b2a2c",2],
+"BLOCO_01_HALLOWEEN":[886666104,"Bloco de Pedras",1,1,1.0,2.1,0,"24","2f3931",6],
+"ld_detalhes_6":[886666089,"Caixa de Energia",1,1,1.0,1.4,0,"24","575653",8],
+"ld_cabos_3":[886666087,"Fios de Energia Elétrica",1,1,1.0,0.2,0,"24","323231",7],
+"ld_cabos":[886666085,"Cabo de Energia",1,1,1.0,1.8,0,"24","262626",5],
+"Ld_antena_parabolica_1":[886666069,"Antena Parabólica Grande",1,1,1.0,5.3,0,"24","565d5e",1],
+"Ld_antena_parabolica":[886666068,"Antena Parabólica Escura",1,1,1.0,1.8,0,"0246","3b3c3b",3],
+"Antraxx2_5":[886666058,"Antena Tecnológica",2,2,1.0,2.6,0,"24","5b6165",1],
+"Antraxx2_4":[886666057,"Guindaste",3,1,1.0,5.2,0,"24","434b51",10],
+"Antraxx2_3":[886666056,"Cerca de Metal",1,2,1.0,2.1,0,"0246","35444c",1],
+"seasidehabblet_35":[886665676,"Bandeira Colorida",1,1,1.0,1.2,0,"24","99677f",6],
+"seasidehabblet_34":[886665675,"Palmeira Praiana",1,1,1.0,9.1,0,"24","5f7423",3,["arvore"]],
+"seasidehabblet_33":[886665674,"Cadeira de Praia Colorida",1,1,1.0,1.9,2,"24","b2785a",7,["poltrona","espreguicadeira"]],
+"seasidehabblet_32":[886665673,"Balde Colorido",1,1,1.0,1.1,0,"24","526d73",3,["brinquedo"]],
+"seasidehabblet_31":[886665672,"Concha Exótica Colorida",1,1,1.0,0.9,0,"24","b68c8b",6],
+"seasidehabblet_29":[886665670,"Concha Marinha Colorida",1,1,1.0,0.7,0,"24","ab6f80",6],
+"seasidehabblet_28":[886665669,"Estrela do Mar Colorida",1,1,1.0,0.4,0,"24","a75f33",6],
+"habbox_izakaya_plates_big":[886665524,"Pratos Grandes",1,1,1.0,0.9,0,"2","60867f",6],
+"habbox_izakaya_tea_cups":[886665521,"Xícara de Chá",1,1,1.0,0.3,0,"24","52685b",16,["louca"]],
+"habbox_wean_coussi_1":[886665392,"Almofada Decorada Colorida",1,1,1.0,0.8,0,"24","896262",9],
+"habbox_wean_corde_linge":[886665390,"Varal Rústico",1,1,1.0,3.8,0,"24","4a361e",1],
+"habbox_boho_glass_lamp":[886665371,"Lanterna Boho",1,1,1.0,2.3,0,"0246","777062",12],
+"folasade_xmas12_archway1":[886665302,"Arco Medieval I",3,1,1.0,6.7,1,"24","675f50",8],
+"folasade_archway64":[886665250,"Bloco de Arco 64",1,1,1.0,3.4,0,"0246","749e8f",12],
+"summer_footprints":[886665224,"Pegadas na Areia",1,1,1.0,0.8,1,"24","c9bb96",4],
+"seasidehabblet_26":[886665221,"Mármore Praiano",1,1,1.0,0.5,1,"24","c5b7b7",1],
+"seasidehabblet_25":[886665219,"Banquinho Praiano",1,1,1.0,0.9,2,"0246","b8aba9",1,["banqueta"]],
+"seasidehabblet_24":[886665202,"Monte de Pedra",2,1,1.0,0.8,0,"24","827072",1],
+"seasidehabblet_22":[886665199,"Escada Praiana",1,1,1.0,1.8,0,"24","bdb1af",2],
+"seasidehabblet_20":[886665179,"Palco de Madeira Praiano",1,1,1.0,0.7,1,"24","c8bab7",2],
+"Nuvens_Nattura":[886665103,"Nuvenzinha",1,1,1.0,0.4,0,"24","687679",4],
+"Luzes_Decor":[886665099,"Luzinhas",1,1,1.0,0.6,0,"24","342d16",4],
+"Gatinho_1_Animalia":[886665095,"Gatinho",1,1,1.0,0.5,0,"24","67440d",8],
+"Cobertor1x1_Moveis":[886665084,"Cobertorzinho I",1,1,1.0,1.0,0,"24","808080",16],
+"Cachorrinho_Animalia":[886665077,"Cachorrinho",1,1,1.0,0.5,0,"24","664512",8],
+"yufex_silo_kablodetay":[886665049,"Fiação Antiga",1,1,1.0,1.4,0,"24","3a3127",2],
+"yufex_silo_cimen":[886665041,"Musgo",1,1,1.0,0.7,0,"24","313a1e",2],
+"yufex_silo_blokbuyk1":[886665036,"Palco Silo I",2,2,1.0,1.5,0,"24","7c7a6c",4],
+"roofwindow_neat_01":[886664887,"Janela Pequena Medieval",1,1,1.0,1.2,0,"24","78643e",6],
+"tile_neat_01":[886664882,"Mármore Claro",1,1,1.0,0.8,0,"24","a68f77",3],
+"tile_neat_02":[886664878,"Mármore Escuro",1,1,1.0,0.8,0,"24","584c3f",3],
+"door_neat_02":[886664874,"Porta Medieval Escura",1,1,1.0,2.8,0,"24","4c4438",9,["porta"]],
+"roof_neat_01":[886664868,"Telhado Medieval Claro",1,1,1.0,2.6,0,"24","9c836c",4],
+"hween_c26_darkfiendb":[886664846,"Demônio Experimental",1,1,1.0,1.5,0,"02","645b55",11],
+"hween_c26_skullvase":[886664842,"Vaso de Caveira",1,1,0.6,0.7,0,"02","8d827e",4],
+"hween_c26_ivystatue":[886664836,"Estátua Coberta de Hera",1,1,3.0,4.4,0,"02","73746e",4],
+"hween_c26_ivycandle":[886664835,"Vela Coberta de Hera",1,1,0.0,2.6,0,"02","473c2b",12],
+"hween_c26_gothcandle":[886664832,"Vela Gótica",1,1,1.7,1.8,0,"02","524b45",2,["luzMesa"]],
+"cartierbolsas":[886664801,"Bolsa de Luxo Cartier",1,1,1.0,0.6,0,"24","620508",2],
+"cartiergr":[886664800,"Roupeiro Espelhado Cartier",4,1,1.0,5.2,0,"24","b9b7b5",1,["guardaRoupa"]],
+"cartiergraberto":[886664799,"Roupeiro Cartier",2,1,1.0,5.3,0,"24","c2c0be",2,["guardaRoupa"]],
+"cartiergrespelhado":[886664798,"Armário Espelhado Cartier",1,1,1.0,5.4,0,"24","cbc8c6",1,["guardaRoupa"]],
+"cartierparedealta":[886664797,"Parede Alta Cartier",1,1,1.0,5.4,0,"24","d8d5d4",2,["parede"]],
+"cartierportajoias":[886664795,"Porta Jóias Cartier",1,1,1.0,0.7,0,"24","411a17",3],
+"cartiersaltos":[886664793,"Saltos Cartier",1,1,1.0,0.6,0,"24","81807b",3],
+"cartiervasos":[886664792,"Vasos Cartier",1,1,1.0,1.2,0,"24","979594",3],
+"cartierarmarioS":[886664790,"Armário de Sapatos Cartier",2,1,1.0,5.0,0,"24","9a9190",1],
+"cartierblocomarmore":[886664788,"Bloco de Mármore",1,1,1.0,1.7,0,"24","c8c8c8",1,["divisoria"]],
+"seasidehabblet_14":[886664772,"Lanterna Litorânea",1,1,1.0,0.9,0,"24","868783",2],
+"seasidehabblet_13":[886664771,"Bóia Salva-Vidas",1,1,1.0,1.7,0,"24","9c726c",2],
+"seasidehabblet_11":[886664691,"Pedaços de Madeira",1,1,1.0,0.8,0,"24","979797",1],
+"ranch_c26_tomatosack":[886664373,"Saco de Tomate",1,1,1.0,1.1,0,"02","8e5a46",2],
+"ranch_c26_sunray":[886664371,"Raio do Pôr do Sol",2,2,0.0,0.0,1,"02","",2],
+"ranch_c26_dustpath":[886664340,"Caminho de Terra",1,1,0.01,0.6,1,"0246","a58a70",4],
+"ranch_c26_carrotsack":[886664335,"Saco de Cenouras",1,1,1.0,1.5,0,"02","87703d",2],
+"ranch_c26_basket_tomatoes":[886664329,"Cesto de Tomates",1,1,1.0,1.0,0,"02","8a4323",0],
+"Fada_Da_Lua":[886663988,"Fada da Lua",1,1,1.0,3.0,0,"24","a76249",13],
+"br_c25_caixadeagua":[886663695,"Caixa D'Água",1,1,1.0,2.4,1,"24","17588c",2],
+"Wniverso20_Estatua_Do_Dradao":[886663639,"Estátua Dragão Élfico",1,1,1.0,3.1,0,"24","8d7761",7],
+"ShokinhoLaint_quina_cerca":[886663613,"Quina de Cerca de Metal",1,1,1.0,1.5,0,"0246","322c2f",2],
+"ShokinhoLaint_cerca_metal":[886663612,"Cerca de Metal",1,1,1.0,1.5,0,"0246","292527",2,["guarda"]],
+"br_c25_dvdr2":[886663592,"Divisória Cidade Brasileira",2,1,1.0,2.5,0,"0246","a1998b",1],
+"br_c25_varandabr":[886663591,"Varanda Casa Brasileira",1,1,1.0,2.8,0,"24","4e5c56",14],
+"br_c25_vasogrande":[886663587,"Vaso Grande",1,1,1.0,1.6,0,"24","5b352c",10,["planta"]],
+"br_c25_telhabaixa":[886663586,"Telha de Barro Baixa",1,1,1.0,1.1,0,"0246","723a29",1,["telhado"]],
+"br_c25_portabrasileira":[886663585,"Porta Casa Brasileira",1,1,1.0,3.0,0,"24","536f5c",14,["porta"]],
+"br_c25_janelabrasileira":[886663584,"Janela Casa Brasileira",1,1,1.0,2.0,0,"24","5b736c",14,["janela"]],
+"br_c25_comidasbr":[886663583,"Aperitivos Brasileiros",1,1,1.0,0.5,0,"24","d19110",10,["comida"]],
+"br_c25_arbusto":[886663582,"Arbusto Tropical",1,1,1.0,1.1,0,"24","2f5b20",7,["arbusto"]],
+"br_c25_telhaamianto":[886662923,"Telha de Amianto",2,1,1.0,1.2,0,"0246","a8a8a8",1],
+"irinc_mario_soldier":[886662916,"Guarda Real",1,1,1.0,2.8,0,"24","827355",1],
+"habbox_finley_viande":[886662165,"Carnes Variadas",1,1,1.0,0.6,0,"24","ad776c",15],
+"habbox_finley_parasol":[886662145,"Guarda-Sol de Veraneio",1,1,1.0,2.8,0,"24","c5bba6",3,["guardaSol"]],
+"habbox_finley_marchandise":[886662140,"Caixotes de Mercado",1,1,1.0,0.8,0,"24","53566c",6],
+"habbox_finley_lampe":[886662135,"Lâmpada Industrial",1,1,1.0,3.6,0,"24","78797d",6,["abajur"]],
+"habbox_finley_cuisine":[886662120,"Acessórios de Cozinha",1,1,1.0,0.4,0,"24","4f4e4d",10],
+"habbox_finley_champagne":[886662113,"Freezer de Bebidas",2,1,1.0,0.5,0,"24","9ab9b9",1],
+"habbox_fbnncls_osier_tapis1":[886662097,"Tapete Retangular Osier",5,3,1.0,0.5,1,"24","b1b1b1",8],
+"habbox_fbnncls_osier_pot4":[886662090,"Vaso Osier IV",1,1,1.0,0.7,0,"24","62533c",12],
+"habbox_hotel_fbnncls_mur3":[886661990,"Cerquinha de Madeira",1,1,1.0,1.8,0,"24","c2c2c2",15],
+"habbox_hotel_fbnncls_mur2":[886661989,"Parede de Tijolos Baixa",1,1,1.0,1.1,0,"24","50493f",18,["divisoria"]],
+"habbox_hotel_fbnncls_mur1":[886661988,"Parede de Tijolos",1,1,1.0,4.8,0,"24","3d3c3a",9,["parede"]],
+"habbox_hotel_fbnncls_colonne5":[886661961,"Coluna Média de Madeira",1,1,1.0,1.3,0,"0246","a18e75",16],
+"habbox_hotel_fbnncls_colonne2":[886661958,"Coluna Pequena de Madeira",1,1,1.0,1.2,0,"0246","9b8971",12],
+"habbox_hotel_fbnncls_colonne1":[886661957,"Pilar Pequeno de Madeira",1,1,1.0,1.1,0,"0246","887864",12],
+"habbox_hotel_fbnncls_bambou5":[886661947,"Bambu II",1,1,1.0,1.2,0,"24","3d6029",16],
+"habbox_hotel_fbnncls_bambou4":[886661946,"Bambu I",1,1,1.0,1.8,0,"24","45682c",16,["planta","plantaG"]],
+"alp_piknik_mangalyemek":[886661931,"Churrasquinho",1,1,1.0,0.5,0,"24","64381b",0],
+"alp_piknik_mangal":[886661930,"Churrasqueira",1,1,1.0,3.4,0,"24","5f595b",0,["churrasqueira"]],
+"alp_piknik_komur":[886661929,"Saco de Carvão",1,1,1.0,1.4,0,"24","594d3b",0],
+"Wniverso37_Abobora_Monstro":[886661522,"Abóbora Monstro",1,1,1.0,2.1,0,"24","7f4a1c",7],
+"Wniverso36_Morcego_de_Castelo":[886661521,"Morcego do Mal",1,1,1.0,1.2,0,"24","141012",1],
+"Wniverso10_fantasminha":[886661495,"Fantasma",1,1,1.0,1.8,0,"24","a2c2d3",3],
+"rylai_neon_11":[886661412,"Luz Neon X",1,1,1.0,1.8,1,"0246","a8ff52",13],
+"rylai_neon_10":[886661411,"Luz Neon IX",1,1,1.0,0.8,1,"0246","a5ff4f",13],
+"rylai_neon_9":[886661410,"Luz Neon VIII",1,1,1.0,0.3,1,"2","a7ff53",13],
+"rylai_neon_8":[886661409,"Luz Neon VII",1,1,1.0,2.3,1,"0246","a6ff4f",13],
+"rylai_neon_7":[886661408,"Luz Neon VI",1,1,1.0,1.7,1,"0246","a4ff4e",13],
+"rylai_neon_6":[886661407,"Luz Neon V",1,1,1.0,1.4,1,"0246","a4ff4c",13],
+"rylai_neon_5":[886661406,"Luz Neon IV",1,1,1.0,1.2,1,"0246","a4ff4b",13],
+"rylai_neon_4":[886661405,"Luz Neon III",1,1,1.0,0.5,1,"0246","a8ff53",13],
+"rylai_neon_3":[886661404,"Luz Neon II",1,1,1.0,1.9,1,"01234567","a7ff4f",13],
+"rylai_neon_2":[886661403,"Luz Neon I",1,1,1.0,0.2,1,"24","a1ff46",13],
+"Transat_Recep":[886661402,"Espreguiçadeira",1,3,1.0,1.6,0,"0246","b5aead",1,["espreguicadeira"]],
+"AlphabetEdoRed":[886661390,"Alfabeto Vermelho",1,1,1.0,1.2,0,"24","8c3225",26],
+"AlphabetEdoBlue":[886661389,"Alfabeto Azul",1,1,1.0,1.2,0,"24","457492",26],
+"AlphabetEdo":[886661388,"Alfabeto Branco",1,1,1.0,1.2,0,"24","787878",26],
+"tresors_wibbo_awhey_2":[886661380,"Moedas Viking",1,1,1.0,0.4,0,"24","866930",12],
+"toit_en_paille_wibbo_awhey":[886661378,"Telhado de Palha",1,1,1.0,2.8,0,"0246","392a1a",3],
+"rocher_gris2":[886661376,"Rocha Cinza",1,1,1.0,2.1,0,"24","696969",2],
+"rame_de_bateau_awhey_wibbo":[886661374,"Remo de Barco",1,1,1.0,0.4,0,"24","6b888d",4],
+"perchoir_en_bois_wibbo_awhey":[886661368,"Poste de Madeira",1,1,1.0,2.2,0,"24","3d281f",3],
+"ossements_awhey_wibbo":[886661367,"Ossos",1,1,1.0,0.7,0,"24","735a3f",18],
+"gravier_noiretblanc":[886661357,"Piso de Pedrinhas Grafite",2,2,1.0,0.5,1,"24","4c4c4c",3],
+"gravier_noir":[886661356,"Piso de Pedrinhas Escuro",2,2,1.0,0.5,1,"24","3b3b3b",3],
+"gravier_blanc":[886661353,"Piso de Pedrinhas Branco",2,2,1.0,0.5,1,"24","767676",3],
+"epee_plantee_awhey":[886661348,"Espada Lendária",1,1,1.0,2.1,0,"24","484633",6],
+"epee_au_sol_awhey_wibbo":[886661346,"Espada Viking",1,1,1.0,0.5,0,"24","52483a",3],
+"corbeau_wibbo_awhey":[886661345,"Corvo",1,1,1.0,0.9,0,"24","4f4f4f",3],
+"cible_awhey_wibbo":[886661343,"Alvo de Treinamento",1,1,1.0,1.8,0,"24","7d6b58",5],
+"iron_c23_sacofarinhadimarie":[886661329,"Saco de Farinha",1,1,1.0,0.7,0,"24","92806c",1],
+"irinc_shadow_vines1_r":[886661314,"Vinhas do Castelo Real",1,1,1.0,4.1,0,"24","1d2e21",6],
+"Chase_omerta_harleyCarvao":[886661242,"Motocicleta Policial",2,1,1.0,3.6,0,"24","211f1d",1],
+"AChase_Omerta_Sinuca":[886661232,"Sinuca",3,2,1.0,5.1,0,"24","2d2f17",2,["jogo"]],
+"leheart_skyrimescudo1":[886661155,"Escudo Viking I",1,1,1.0,2.3,0,"24","422f25",6],
+"habbox_livre_details_vennuz":[886661125,"Livros de Escritório",1,1,1.0,0.7,0,"24","7c817c",5],
+"habbox_linge_suspendus_vennuz":[886661124,"Roupas no Varal",1,1,1.0,1.0,0,"24","b9b8b7",4],
+"habbox_chairs_vennuz":[886661119,"Cadeira Moderna",1,1,1.0,1.8,2,"24","a09e9d",2,["cadeira"]],
+"br_c25_quiosque":[886661051,"Quiosque de Feira",2,1,1.0,3.7,0,"24","a7aa78",1],
+"habbox_alaska_katte_trone2":[886661005,"Trono Viking II",1,1,1.0,3.4,2,"24","3f2d1f",1],
+"habbox_alaska_katte_toit":[886661003,"Telhado Viking",1,1,1.0,2.1,0,"0246","b1a568",4],
+"hfdiy_Lilylightwhite_azzicat":[886660954,"Lanterna Jardim Oriental Branca",1,1,1.0,4.6,0,"24","728647",2,["abajur"]],
+"hfdiy_Gold_azzicat":[886660945,"Peça de Ouro",1,1,1.0,0.5,0,"24","a48e2f",3],
+"hfdiy_floorB_azzicat":[886660941,"Piso de Pedra Oriental II",2,2,1.0,0.5,1,"24","7c8084",3],
+"hfdiy_floorA_azzicat":[886660940,"Piso de Pedra Oriental",2,2,1.0,0.5,1,"24","6f757d",3],
+"hfdiy_Draftbed_Azzicat":[886660938,"Cama Oriental",2,3,1.0,5.4,0,"02","5e3630",3,["cama"]],
+"seasidehabblet_06":[886660797,"Árvore Praiana",1,1,1.0,1.2,0,"24","5a761c",4,["arbusto"]],
+"antraxx_drainer":[886660785,"Saída de Drenagem",1,1,1.0,0.3,0,"24","414850",1],
+"antraxx_details":[886660784,"Tijolos Quebrados",2,2,1.0,0.3,0,"24","5f4b2f",10],
+"yufex_26sakura_bot":[886660763,"Barco Rosa",1,3,1.5,3.6,0,"0246","be8090",2],
+"seasidehabblet_03":[886660752,"Bandeirinhas Coloridas",2,1,1.0,1.4,0,"24","7d725c",2],
+"seasidehabblet_01":[886660750,"Gaivota",1,1,1.0,0.9,0,"24","727476",4],
+"hfdiy_theskyindreams_iceblue":[886660678,"Parede de Nuvens",5,1,1.0,8.6,0,"24","a3c5f4",1],
+"seaside_c26_beachbagb":[886660622,"Bolsa de Praia",1,1,0.45,1.2,0,"02","80536a",0],
+"seaside_c26_bubbles":[886660620,"Bolhas Marinhas",1,1,0.0,1.8,0,"02","a9afbb",3],
+"seaside_c26_chestb":[886660619,"Baú do Mar Trancado",1,1,1.0,1.2,0,"02","844b5b",0],
+"seaside_c26_jellyfish":[886660611,"Água-Viva",1,1,0.4,0.6,0,"02","876b93",2],
+"seaside_c26_kite":[886660610,"Pipa Festiva",1,1,0.0,7.2,0,"02","725a75",12],
+"seaside_c26_kite_rainbow":[886660609,"Pipa Arco-Íris",1,1,0.0,7.2,0,"02","747257",2],
+"seaside_c26_sand":[886660600,"Areia de Praia",2,2,0.05,0.7,1,"02","cfcbba",2,["piso"]],
+"seaside_c26_sandcastle":[886660599,"Castelo de Areia",1,1,1.0,1.2,0,"02","c8c3b5",0,["brinquedo"]],
+"seaside_c26_starfish":[886660597,"Estrela-do-Mar",1,1,0.2,0.3,0,"02","a33252",0],
+"seaside_r26_popsiclefloat":[886660593,"Boia de Picolé Arco-Íris",2,1,0.8,0.8,2,"0246","808b79",2],
+"bicolor_light":[886660569,"Botão Luminoso",1,1,1.0,1.2,0,"24","515151",3],
+"Habblet_RO_21":[886660146,"Piso de Concreto Externo Orleans",2,2,1.0,0.6,1,"24","393b42",1],
+"Habblet_RO_03":[886660128,"Bancada Grande Orleans",1,1,1.0,1.2,0,"24","462a17",1],
+"Habblet_RO_01":[886660126,"Bancada Média Orleans",1,1,1.0,1.6,0,"24","3d2515",2],
+"irinc_tarc_sado2":[886660115,"Correntes",1,1,1.0,1.7,1,"24","48473a",20],
+"Bellarose_Chase_soldado":[886660043,"Soldado Real",1,1,1.0,4.5,0,"24","7c7e81",1],
+"Bellarose_Chase_postedeluz":[886660038,"Poste de Luz",1,1,1.0,8.4,0,"24","282020",1],
+"Bellarose_Chase_base":[886660035,"Base de Mármore",1,1,1.0,5.0,0,"24","9a9a9a",1],
+"Bellarose_Chase_cavalinhos":[886660026,"Cavalo Real",1,1,1.0,5.1,0,"24","524c49",5],
+"Bellarose_Chase_coroareal":[886660021,"Coroa Real",1,1,1.0,5.0,0,"24","8f8e8a",1],
+"Bellarose_Chase_candelabro":[886660018,"Candelabro da Realeza",1,1,1.0,3.8,0,"24","494443",1,["abajur"]],
+"Bellarose_Chase_ovosdrag":[886660013,"Ovos de Dragão",1,1,1.0,1.8,0,"24","3f433d",1],
+"Bellarose_Chase_estatua2":[886660010,"Estátua Real",1,1,1.0,4.2,0,"24","989898",1,["estatua"]],
+"yufex_StrangerThings_tree":[886659938,"Árvore Seca do Mundo Invertido",1,1,1.0,5.2,0,"24","161617",1,["arvore"]],
+"yufex_StrangerThings_car":[886659932,"Carro ",1,1,1.0,1.9,0,"24","282935",2],
+"yufex_gameofthrones_zemin":[886659925,"Piso do Norte",2,2,0.0,0.6,1,"24","666863",1],
+"yufex_gameofthrones_ymrtsn":[886659909,"Baú Nobre",1,1,1.0,1.5,0,"24","342621",1,["bau"]],
+"yufex_gameofthrones_yengec":[886659908,"Caranguejo Costeiro",1,1,1.0,0.8,0,"24","462f27",1],
+"yufex_gameofthrones_tah3":[886659907,"Trono Dracônico",1,1,1.0,3.7,2,"24","372c27",1],
+"yufex_gameofthrones_sancak":[886659905,"Brasão Dracônico",1,1,1.0,5.1,0,"24","241919",1,["estandarte"]],
+"yufex_gameofthrones_drago":[886659898,"Dragão de Valíria",1,1,1.0,3.1,0,"24","3d3132",1],
+"yufex_gameofthrones_balerion":[886659893,"Balerion",1,2,1.0,2.9,0,"24","302520",1],
+"TeAmoRockDoido_Caixa":[886659696,"Caixa de Som de Aparelhagem",1,1,1.0,1.9,0,"24","3b3f46",4,["caixaSom"]],
+"Habblet_bordagamer":[886659462,"Borda Neon",1,1,1.0,0.1,1,"0246","2d8dc6",1],
+"glass_block":[886659283,"Bloco de Vidro",1,1,1.0,3.3,0,"24","73b2af",20],
+"Copahabblet_10":[886659282,"Arco de Balões do Brasil",2,1,1.0,3.4,0,"24","6da36a",1],
+"blet_quadro_03":[886659189,"Frank em Alto Mar",3,1,1.0,3.3,0,"24","695337",3],
+"Habblet_Red25_26":[886659142,"Piso de Pedra Flamejante",2,2,1.0,0.8,0,"24","4e3027",1],
+"Habblet_blue25_28":[886659062,"Cascata do Bosque",1,1,1.0,4.5,0,"24","2c939a",12],
+"lt_c26_stonegate":[886659048,"lt_c26_stonegate",1,2,0.0,5.4,0,"02","5f594b",4],
+"lt_c26_stonefloor":[886659046,"lt_c26_stonefloor",2,2,0.0,0.5,0,"02","8e8063",2],
+"lt_c26_stoneblock2":[886659045,"lt_c26_stoneblock2",2,2,1.05,1.5,0,"02","6b644d",8],
+"lt_c26_stoneblock":[886659044,"lt_c26_stoneblock",1,1,1.05,1.5,0,"02","5e5945",4],
+"lt_c26_runestone":[886659039,"lt_c26_runestone",1,1,1.0,1.1,0,"02","4db0b7",3],
+"lt_c26_boulder":[886659023,"lt_c26_boulder",1,1,2.1,2.4,0,"01234567","676151",4],
+"disco_c26_neonlight1":[886659000,"disco_c26_neonlight1",2,1,0.0,3.3,0,"0264","fd6cd8",2],
+"disco_c26_ledtube":[886658988,"disco_c26_ledtube",1,1,0.0,0.4,0,"01234567","7e5cd4",10],
+"Habblet_Red25_23":[886658927,"Lava Flamejante",2,2,1.0,0.9,1,"24","753106",1],
+"Habblet_blue25_26":[886658890,"Rochas Aquáticas",2,2,1.0,1.7,0,"24","425363",12],
+"Habblet_blue25_25":[886658886,"Cascata do Bosque",1,1,1.0,2.3,0,"24","2e5c56",1,["fonte"]],
+"Habblet_green25_24":[886657132,"Piso de Grama Verdejante",2,2,1.0,0.7,1,"24","51862e",3,["piso"]],
+"W15_Rocha_Fonte_de_Lava":[886656872,"Rocha Vulcânica",1,1,1.0,2.7,0,"24","543020",12],
+"W08_Palmeira_Jurassica":[886656871,"Palmeira Jurássica",1,1,1.0,5.3,0,"24","1f5409",2,["arvore"]],
+"Habblet_orange25_16":[886656698,"Monte de Folhas",1,1,1.0,1.2,0,"24","623a21",1],
+"Habblet_loveadv_29":[886656435,"Caixa de Jóias Real",1,1,1.0,0.9,0,"24","a3947d",3],
+"Hellsinore_Sierra_60":[886656309,"Parede Pequena de Madeira",1,1,1.0,1.2,0,"0246","442f25",5],
+"Hellsinore_Sierra_59":[886656308,"Bancada Moderna",3,1,1.0,1.9,0,"24","77726c",6],
+"Hellsinore_Sierra_54":[886656303,"Mesa de Pebolim",2,1,1.0,1.5,0,"24","4c3723",1,["jogo"]],
+"Hellsinore_Sierra_50":[886656299,"Piso Decorado Moderno",2,2,1.0,0.6,1,"24","919191",3],
+"Hellsinore_Sierra_49":[886656298,"Pia Moderna",1,1,1.0,1.2,0,"24","9e9794",2],
+"Hellsinore_Sierra_40":[886656289,"Lava-louças Moderno",1,1,1.0,1.7,0,"24","2f2f2f",16],
+"Hellsinore_Sierra_38":[886656287,"Geladeira Embutida",2,1,1.0,3.5,0,"24","484847",16],
+"Hellsinore_Sierra_37":[886656286,"Geladeira Moderna",2,1,1.0,3.5,0,"24","3f3f3f",8,["geladeira"]],
+"Hellsinore_Sierra_33":[886656282,"Cooktop Moderno",2,1,1.0,0.6,0,"24","2a2a2a",2],
+"Hellsinore_Sierra_31":[886656280,"Churrasqueira",2,1,1.0,0.8,0,"24","2e2e2e",2,["churrasqueira"]],
+"Hellsinore_Sierra_30":[886656279,"Chopeira",1,1,1.0,1.6,0,"0246","78716b",2],
+"Hellsinore_Sierra_24":[886656273,"Espreguiçadeira Moderna",1,3,1.0,1.1,2,"24","b5afab",2,["espreguicadeira"]],
+"Hellsinore_Sierra_16":[886656265,"Bloco de Pedra Dourado",1,1,1.0,1.6,0,"24","9a7e57",1],
+"Hellsinore_Sierra_09":[886656258,"Balcão Moderno",3,1,1.0,1.9,0,"24","989086",2],
+"Hellsinore_Sierra_07":[886656256,"Freezer Embutido",1,1,1.0,5.2,0,"24","58544c",18],
+"Hellsinore_Sierra_04":[886656253,"Anel de Noivado",1,1,1.0,0.5,0,"24","3d3e41",3],
+"Hellsinore_Sierra_01":[886656250,"Televisão 80 Pixels",6,1,1.0,4.8,0,"24","293131",20,["tv"]],
+"Habblet17_niver_04":[886656087,"Arco de Balões de Baile 2026",2,1,1.0,3.5,0,"24","7a41b1",1],
+"Barquinho_Phy":[886655854,"Barco de Pesca Hanami",1,3,1.0,2.8,0,"24","422d31",9],
+"Habblet_loveadv_07":[886655781,"Jornal Lady Whistledown",1,1,1.0,0.5,0,"24","b1aea4",3],
+"Habblet_loveadv_06":[886655780,"Balcão de Mármore Simples",1,1,1.0,1.8,0,"24","c1bab5",1,["balcao"]],
+"Habblet_loveadv_03":[886655777,"Piso de Mármore ",2,2,1.0,0.7,1,"24","d9d7d0",2],
+"Habblet_FL25_37":[886655681,"Grande Muralha Hanami",6,1,1.0,5.5,0,"24","7a7b7a",6],
+"xmas_pink_roof":[886655568,"Telhado Rosa",1,1,1.0,1.6,0,"24","8a3e5c",4,["telhado"]],
+"Orelhao_Blet":[886655564,"Orelhão Clássico",1,1,1.0,3.6,0,"24","4a7868",14],
+"easter_c26_elvenhanginglight":[886655548,"Lustre do Salão Real",1,1,0.0,6.3,0,"02","676557",5],
+"easter_c26_elvenfloor":[886655546,"Piso do Salão Real",2,2,0.0,0.5,1,"02","dbd9d2",3],
+"Cesto_de_pergaminhos_diofante":[886655227,"Cesto de Pergaminhos",1,1,1.0,2.7,0,"24","5f4c34",1],
+"Chase_ArvoreNatalina_guirland1":[886654853,"Guirlanda de Natal",1,1,1.0,1.5,0,"24","424011",12],
+"Chase_ArvoreNatalina_estrela":[886654852,"Chase_ArvoreNatalina_estrela",1,1,1.0,0.8,0,"24","9d635f",4],
+"Chase_ArvoreNatalina_enfeite16":[886654842,"Enfeite Clássico",1,1,1.0,0.9,0,"24","69252c",10],
+"Chase_ArvoreNatalina_arvoreN":[886654818,"Árvore de Natal  Boreal",1,1,1.0,8.0,0,"24","353a36",5],
+"Chase_ArvoreNatalina_arvoreM":[886654817,"Árvore de Natal Média",1,1,1.0,5.7,0,"24","12451f",6,["arvore","plantaG"]],
+"Chase_ArvoreNatalina_arvoreG":[886654816,"Árvore de Natal Grande",2,2,1.0,7.5,0,"24","12451f",6],
+"Habblet_detalhemagi_10":[886654743,"Lua Magitech",1,1,1.0,0.5,0,"24","c1985b",3],
+"MB_pullman_s600":[886654728,"Mercedes-Maybach S600",2,6,0.1,2.0,0,"24","423b36",2],
+"MB_g63":[886654725,"Mercedes-AMG G 63",2,5,0.1,3.5,0,"24","262626",4,["carro"]],
+"MB_slr":[886654724,"Mercedes SLR McLaren",2,6,0.1,1.9,0,"24","606362",2,["carro"]],
+"Habblet_detalhegrego_13":[886654719,"Tocha Grega",1,1,1.0,0.5,0,"24","989998",1,["tocha"]],
+"Habblet_detalhegrego_09":[886654715,"Lanças Gregas",1,1,1.0,1.9,0,"24","625942",3,["armadura"]],
+"Habblet_detalhegrego_07":[886654713,"Detalhe de Piso Grego II",2,2,1.0,0.2,0,"24","938d85",3],
+"Habblet_detalhegrego_06":[886654712,"Detalhe de Piso Grego",2,2,1.0,0.1,1,"24","968d80",5],
+"habbox_finley_grec_colonne":[886654700,"Pilar Grego",1,1,1.0,2.3,0,"24","9c9c9c",4],
+"Blet_detalhween_14":[886654683,"Rato Macabro",1,1,1.0,0.9,0,"24","444331",6],
+"Blet_detalhween_09":[886654678,"Cartas de Tarot",1,1,1.0,0.6,0,"24","5e2f60",16],
+"Blet_detalhween_06":[886654675,"Correntes",1,1,1.0,0.7,0,"24","222a32",6],
+"habbox_finley_hween22_tombeau":[886654667,"Lápide Sangrenta",1,1,1.0,1.7,0,"24","4f4a60",8],
+"habbox_finley_hween22_cercueil":[886654654,"Caixão Macabro",1,1,1.0,2.9,0,"24","4c4c44",2],
+"habbox_finley_hween_tombe2":[886654648,"Tumba Antiga",1,1,1.0,1.6,0,"24","534e48",1],
+"habbox_finley_hween_tombe1":[886654647,"Tumba Macabra",1,1,1.0,2.8,0,"24","38333b",5],
+"Regazza_piso_Industrial":[886654561,"Piso Industrial",2,2,1.0,0.9,1,"24","4c4b4b",2],
+"xmas_c25_treetopper3":[886654529,"Floco de Neve da Árvore",1,1,0.7,0.8,0,"02","44778f",0],
+"xmas_c25_treetopper1":[886654527,"Estrela da Árvore de Natal",1,1,0.6,0.6,0,"02","9a8338",0],
+"xmas_c25_treesnowflake":[886654525,"Flocos de Neve",1,1,0.1,0.3,1,"02","407497",0],
+"xmas_c25_treelights":[886654524,"Luzinhas de Natal",1,1,0.1,0.3,1,"02","643c43",0],
+"xmas_c25_treecandycane":[886654522,"Doces Natalinos",1,1,0.1,0.3,1,"02","784652",0],
+"xmas_c25_treebaubles":[886654521,"Enfeites Sortidos",1,1,0.0,0.5,1,"02","60523d",0],
+"xmas_c25_snowytree":[886654493,"Árvore Nevada",1,1,1.0,3.1,0,"02","6e625d",6,["arvore"]],
+"xmas_c25_largeicehole":[886654488,"Buraco no Gelo",2,2,1.0,0.4,0,"02","7caec3",1],
+"gargulazinha_gotica":[886654421,"Gárgula Gótica Pequena",1,1,1.0,1.7,0,"24","504036",9],
+"candelabroprata_gotico":[886654418,"Candelabro Gótico",1,1,1.0,1.7,0,"24","504c47",4,["luzMesa"]],
+"origins_c25_table_autumn":[886654405,"Mesa de Jantar Âmbar",2,2,0.9,1.4,0,"02","845e31",0],
+"origins_c25_stool_autumn":[886654404,"Banquinho Âmbar",1,1,1.0,0.9,2,"0246","8d5c23",0],
+"origins_c25_fall_ppkcrate":[886654398,"Caixa de Abóbora",1,1,1.0,1.6,0,"24","6c4f23",1],
+"lodge_brickwall":[886654366,"Parede de Tijolos Rústica",2,1,4.25,4.5,0,"0246","b47b52",0,["parede"]],
+"hc26_6":[886654194,"Prateleiras Ultramodernas",1,1,2.05,2.2,0,"02","796a5e",2],
+"hc26_5":[886654193,"Sofá Ultramoderno",3,1,1.2,1.6,2,"0246","a7978d",0,["sofa"]],
+"hc26_4":[886654192,"Filhote de Dálmata",1,1,1.0,1.2,0,"02","8b8078",2],
+"hc26_3":[886654191,"Mesa de Centro Ultramoderna",1,2,0.4,0.8,0,"02","b19980",0,["mesaCentro"]],
+"hc26_2":[886654190,"Palco Ultramoderno",3,2,0.25,1.1,0,"0246","594c43",2],
+"hc26_1":[886654189,"Divisória de Vidro Ultramoderna",1,1,0.0,3.0,0,"0246","ada8b1",2],
+"pilarazul_kdh_25":[886654092,"Pilar Metálico",1,1,1.0,4.2,0,"24","809c9d",12,["pilar"]],
+"janelacolor1x1_kdh_25":[886654089,"Janela Neon Pequena",1,1,1.0,2.1,0,"24","8b6a51",10],
+"divismetal_kdh_25":[886654087,"Divisória de Metal",2,1,1.0,1.0,1,"24","606871",4],
+"borda_kdh_25":[886654082,"Borda Neon",1,1,1.0,1.2,1,"24","9f79b0",4],
+"bloco_kdh_25":[886654081,"Bloco Neon",1,1,1.0,1.1,0,"24","b997bc",4],
+"banzaidiag_kdh_25":[886654080,"Luz Banzai de Canto",1,1,1.0,0.1,1,"24","44464b",4],
+"xmas_c25_penguin6":[886654065,"Pinguim do Gelo",1,1,1.0,2.0,0,"24","88aab9",1],
+"xmas_c25_penguin3":[886654062,"Pinguim Rockhopper",1,1,1.0,1.9,0,"04","807163",1],
+"xmas_c25_penguin1":[886654060,"Pinguim Rudolph",1,1,1.0,2.4,0,"24","6c5d56",1],
+"lodge_dark_endtable":[886654040,"Mesinha Rústica Escura",1,1,0.9,1.4,0,"02","632919",0,["criado","mesaCentro"]],
+"lodge_dark_fireplace":[886654039,"Lareira Rústica",2,1,1.56,3.8,0,"02","39322f",2,["lareira"]],
+"lodge_dark_bench":[886654037,"Banco Rústico Escuro",2,1,1.1,1.1,2,"0246","642b1b",0,["sofa"]],
+"lodge_dark_doublebed":[886654034,"Cama Rústica Escura",2,3,1.8,2.4,4,"02","563e40",0,["cama"]],
+"lodge_dark_diningtable":[886654029,"Mesa Rústica Escura",2,2,0.9,1.4,0,"02","6d2f1f",0,["mesaJantar"]],
+"lodge_dark_bookcase":[886654027,"Estante Rústica",2,1,3.1,3.6,0,"02","652a1a",0,["estante","guardaRoupa"]],
+"lodge_dark_lamp":[886654025,"Abajur Rústico",1,1,1.56,2.7,0,"02","96868a",2,["abajur"]],
+"pisoxadrez_1x1_robothubbe":[886653953,"Piso Dourado",1,1,1.0,0.5,1,"2","b17424",1],
+"lotus_token_blue":[886653944,"Bloco Neon",1,1,1.0,0.8,0,"24","3fb0d6",1],
+"rpgduocore_hubbe1":[886653912,"Bolsa de Moedas",1,1,1.0,1.0,0,"24","976213",1],
+"Habblet_fenoh":[886653791,"Feno do Celeiro",1,1,1.0,1.9,0,"24","c39936",2],
+"Wniverso_Presente_grande":[886653676,"Presente Grande",1,1,1.0,2.2,0,"24","584e2c",4],
+"Wniverso_Presente_decorado":[886653674,"Presente Decorado",1,1,1.0,1.7,0,"24","82342d",10],
+"Wniverso_Lua_de_Cristal":[886653670,"Lua de Cristal",1,1,1.0,3.5,0,"24","cdc8e1",4],
+"chase_classic_xicaraclassica":[886653101,"Xícara Clássica",1,1,1.0,1.5,0,"24","6b7b8e",1],
+"lizzy_table_01":[886652774,"Mesa de Madeira",2,1,1.0,1.7,0,"24","c3803d",5,["mesaJantar"]],
+"lizzy_floor_01_01":[886652748,"Piso Xadrez",2,2,1.0,0.5,1,"24","5a5a5b",12,["piso"]],
+"lizzy_block_01":[886652724,"Bloco de Madeira",1,1,1.0,1.6,0,"24","cd8640",5],
+"habbox_xiaomin_70s_bloc1":[886652696,"Balcão Retrô",1,1,1.0,1.8,0,"24","7a6542",6,["balcao"]],
+"habbox_disco_ball_xiaomin":[886652694,"Globo Discoteca",1,1,1.0,1.5,0,"24","baa78a",4],
+"leheart_hogwartstijolo2":[886652494,"Bloco do Castelo",1,1,1.0,1.7,0,"24","484337",2,["divisoria","guarda"]],
+"Habblet_grego_16":[886652488,"Grande Altar do Olimpo",1,1,1.0,1.6,0,"24","b5afa9",3,["altar"]],
+"Habblet_grego_14":[886652486,"Telhado Alto do Olimpo",4,1,1.0,1.0,0,"24","c7beb6",3],
+"Habblet_grego_12":[886652484,"Base de Mármore do Olimpo",1,1,1.0,1.0,0,"24","bcb6b1",3],
+"Habblet_grego_06":[886652478,"Topo de Pilar Grego",1,1,1.0,1.0,0,"24","c4bcb7",1],
+"hbt_metallictile":[886652472,"Ladrilho Metálico",1,1,1.0,0.7,1,"24","293035",3],
+"leheart_hogwartstijolo1":[886652468,"Bloco de Tijolo",1,1,1.0,1.7,0,"24","484336",2],
+"leheart_hogwartsposte2":[886652461,"Poste Mágico",1,1,1.0,8.8,0,"24","776f4a",1],
+"leheart_hogwartsposte1":[886652460,"Poste de Hogwarts",1,1,1.0,5.3,0,"24","453c28",1,["poste"]],
+"leheart_hogwartsporta1":[886652459,"Porta de Hogwarts",4,1,1.0,9.4,0,"24","271e15",1],
+"leheart_hogwartspiso6":[886652458,"Piso Antigo",2,2,1.0,0.5,1,"24","4f4432",1,["piso"]],
+"leheart_hogwartspiso5":[886652457,"Piso Xadrez Hogwarts",2,2,1.0,0.5,1,"24","433e2c",1,["piso"]],
+"leheart_hogwartspiso4":[886652456,"Piso Decorado de Hogwarts",2,2,1.0,0.5,1,"24","736b53",1,["piso"]],
+"leheart_hogwartspiso3":[886652455,"Chão de Pedrinhas",2,2,1.0,0.6,1,"24","766e4d",1,["piso"]],
+"leheart_hogwartspiso2":[886652454,"Piso de Pedras",2,2,1.0,0.6,1,"24","4a4435",1,["piso"]],
+"leheart_hogwartspiso1":[886652453,"Piso Polido de Hogwarts",2,2,1.0,0.5,1,"24","5c5443",1],
+"leheart_hogwartspilar2":[886652450,"Pilar Antigo do Castelo",2,2,1.0,11.5,0,"24","28241b",1],
+"leheart_hogwartsluz1":[886652448,"Lustre de Hogwarts",1,1,1.0,8.7,0,"24","958b5d",1],
+"leheart_hogwartsjanela2":[886652447,"Janela Castelo de Hogwarts",4,1,1.0,10.3,0,"24","403828",2],
+"leheart_hogwartsflagslytherin1":[886652442,"Bandeira de Hogwarts VII",2,1,1.0,6.3,0,"24","252e1f",6,["estandarte"]],
+"leheart_hogwartsestatue4":[886652435,"Estátua de Hogwarts IV",1,1,1.0,3.1,0,"24","4e3833",2,["estatua"]],
+"leheart_hogwartsestatue3":[886652434,"Estátua de Hogwarts III",1,1,1.0,5.5,0,"24","574e3d",1],
+"leheart_hogwartsestatue2":[886652433,"Estátua de Hogwarts II",1,1,1.0,2.5,0,"24","3e2c19",1],
+"leheart_hogwartsestatue1":[886652432,"Estátua de Hogwarts I",1,1,1.0,2.7,0,"24","3d2f1d",1,["estatua"]],
+"leheart_hogwartsescada1":[886652424,"Escada de Hogwarts",2,1,1.0,6.0,0,"24","1d130e",1],
+"leheart_hogwartsbloco3":[886652421,"Borda de Mármore",2,1,1.0,0.7,0,"24","6e6558",6],
+"leheart_hogwartsbloco2":[886652420,"Bloco de Mármore",1,1,1.0,0.9,0,"24","786e60",3],
+"olympus_c25_plinth":[886652409,"Pedestal do Olimpo",1,1,1.25,1.6,0,"02","b3ada7",5,["altar"]],
+"olympus_c25_pomegranate":[886652407,"Romã divina",1,1,1.0,0.6,0,"02","832d38",0,["comida"]],
+"olympus_c25_floor1":[886652404,"Chão do Olimpo",2,2,1.0,0.6,1,"01234567","dedad8",1,["piso"]],
+"olympus_c25_pillar":[886652402,"Pilares Gregos",1,1,2.98,3.5,0,"02","b8aa9f",3],
+"olympus_c25_roofpiece":[886652401,"Telhado Pontudo do Olimpo",1,4,0.0,4.6,0,"02","bca88d",6],
+"olympus_c25_narcissusflowers":[886652400,"Flor de Narciso",1,1,1.0,0.7,0,"02","7ca498",4],
+"olympus_c25_buildingpiece":[886652399,"Bloco do Olimpo",1,2,0.8,1.2,0,"02","c1ac90",2],
+"olympus_c25_hadesalter":[886652397,"Altar de Hades",1,1,1.0,2.1,0,"02","807c77",6,["altar"]],
+"olympus_c25_pileofobols":[886652395,"Pilha de Óbolos",1,1,0.1,0.5,1,"02","917d48",0],
+"olympus_c25_roofbuildingpiece":[886652394,"Telhado do Olimpo",1,2,0.0,4.3,0,"02","c1ad90",6],
+"olympus_c25_floor2":[886652389,"Tijolo Elevado do Olimpo",2,2,0.4,0.9,1,"0","cecac8",0],
+"olympus_c25_cornerpiece":[886652387,"Canto do Olimpo",1,1,0.8,1.2,0,"0246","bfae98",2],
+"Bletween25_39":[886652382,"Poça de Água Contaminada",1,1,1.0,0.7,1,"24","405042",5],
+"Bletween25_36":[886652379,"Água Contaminada II",2,2,1.0,1.1,1,"24","374c41",5],
+"Bletween25_31":[886652361,"Musgo de Chão",1,1,1.0,1.1,1,"24","232f0c",8],
+"AdrianChase_Chase_sHouse_13":[886652352,"Guitarra Floral II",1,1,1.0,2.4,0,"24","595237",1],
+"AdrianChase_Chase_sHouse_08":[886652347,"Bloco Verde",1,1,1.0,1.7,0,"24","415948",1],
+"Bletween25_06":[886652272,"Musgos",1,1,1.0,0.4,1,"24","35432f",9],
+"Bletween25_02":[886652268,"Pedras com Musgo",1,1,1.0,1.1,0,"24","413f39",6],
+"borda_boia":[886652088,"Borda Bóia",1,1,1.0,0.3,1,"24","0775a5",1],
+"habblet_skulltile_25":[886651967,"Mármore de Caveira",1,1,1.0,0.6,1,"24","535246",1],
+"hbt_sharkfin":[886651956,"Barbatana de Tubarão",1,1,1.0,0.9,0,"24","787c7b",6],
+"hween_c25_weed2":[886651917,"Erva Daninhas",1,1,0.0,4.2,0,"02","303b1e",3],
+"hween_c25_tiledfloor":[886651914,"Ladrilho de Musgo",2,2,0.0,0.6,1,"02","7c7062",4],
+"hween_c25_retrocar2":[886651906,"Carro Retrô II",2,1,1.8,1.8,2,"24","81a39f",3],
+"hween_c25_retrocar1":[886651905,"Carro Retrô I",2,2,1.0,2.4,2,"24","89a49f",3,["carro"]],
+"hween_c25_oldwallwindows":[886651904,"Parede com Janela Antiga",2,1,3.7,4.3,0,"02","857b6c",2],
+"hween_c25_oldwall":[886651903,"Parede Antiga",2,1,3.7,4.3,0,"02","988e7d",4,["parede"]],
+"hween_c25_mossyfloor":[886651902,"Piso de Musgo",2,2,0.0,0.6,1,"02","726c58",3,["piso"]],
+"hween_c25_makeshifttent":[886651901,"Barraca do Acampamento",2,3,0.75,2.5,1,"02","7a6b5f",1],
+"hween_c25_infected3b":[886651894,"Zumbi Infectado III",1,1,1.0,2.7,0,"02","6a4c3c",1],
+"hween_c25_infected2b":[886651893,"Zumbi Infectado II",1,1,1.0,2.5,0,"02","664c3b",1],
+"hween_c25_infected1b":[886651892,"Zumbi Infectado I",1,1,1.0,2.6,0,"02","554c3b",1],
+"hween_c25_campfire":[886651891,"Fogueira do Acampamento",1,2,1.0,2.6,0,"02","64543f",10],
+"W8_Tanque_de_guerra":[886651847,"Tanque de Guerra",3,2,1.0,2.6,0,"24","404734",10],
+"W6_Caminhao_de_guerra":[886651845,"Caminhão de Guerra",2,4,1.0,4.2,0,"24","777253",6],
+"w4_Farol_iluminado":[886651843,"Farol Iluminado",1,1,1.0,1.6,0,"24","aa8c35",7],
+"W2_Barril_de_oleo":[886651841,"Barril de Óleo",1,1,1.0,2.5,0,"24","27301a",8,["barril"]],
+"habbox_finley_nyc_diner_logo":[886651820,"Logo de Restaurante",1,1,1.0,2.3,0,"24","ce5c1a",4],
+"habbox_finley_nyc_food1":[886651809,"Produtos Decorativos",1,1,1.0,1.1,0,"24","884427",12],
+"habbox_finley_nyc_lampe":[886651804,"Lâmpada Suspensa",1,1,1.0,1.2,0,"24","bc9d50",4],
+"habbox_finley_nyc_machine":[886651803,"Caixa do Mercado",1,1,1.0,0.8,0,"24","575b5e",2],
+"habbox_finley_nyc_menu":[886651802,"Menu do Restaurante",1,1,1.0,1.3,0,"24","7f9088",4],
+"habbox_finley_nyc_open":[886651801,"Placa de Aberto",1,1,1.0,0.6,0,"24","9c4287",10],
+"Habblet_cachopqk":[886651669,"Cachoeira do Parque",1,1,1.0,1.8,0,"24","6d8081",2],
+"hbt_clearwater_summer":[886651667,"Água Clara 1x1",1,1,1.0,0.5,1,"24","77d6f7",1],
+"hbt_summerparasol":[886651656,"Guarda-Sol do Parque",1,1,1.0,3.7,0,"24","cfa308",8,["guardaSol"]],
+"hbt_maticstructure":[886651650,"Estrutura Metálica",1,1,1.0,1.6,0,"24","6b6b6b",3],
+"hbt_summerwaves":[886651642,"Ondas de Verão",2,1,1.0,1.3,1,"24","44adc9",14],
+"hbt_summerbuoy":[886651637,"Bola Inflável",1,1,1.0,1.2,1,"24","ab51b3",6],
+"W26_Monte_e_folhas":[886651556,"Monte de Folhas",1,1,1.0,1.2,0,"24","58410c",3],
+"hygge_c25_wall2":[886650234,"Parede de Pedras",1,2,4.0,4.6,0,"02","3a4452",4,["parede"]],
+"hygge_c25_floor1":[886650208,"Piso de Pedras",2,2,0.01,0.6,1,"0","39424e",4,["piso"]],
+"hygge_c25_cleaningbucket":[886650199,"Balde de Limpeza",1,1,1.0,2.2,0,"02","474e56",0],
+"hygge_c25_barstool":[886650194,"Banqueta de Bar",1,1,1.7,2.0,2,"0246","909347",5,["banqueta"]],
+"Habblet_wallbrickz":[886650092,"Parede de Tijolos",2,1,1.0,4.5,0,"24","191e30",3],
+"belmondfolasade_ornatevase":[886649742,"Vaso Luxuoso Belmond",1,1,1.0,1.4,0,"24","786950",9,["flor"]],
+"belmondfolasade_flowers":[886649741,"Arranjo de Flores Belmond",1,1,1.0,1.2,0,"24","5c633a",9,["flor","planta"]],
+"Ichihabboncekitty":[886649625,"Mia, a Felina",1,1,1.0,1.5,0,"24","942c9c",1],
+"br_c25_wavymosaicfloor":[886649506,"Calçadão Copacabana",2,2,0.0,0.5,1,"02","989898",0,["piso"]],
+"br_c25_toucan":[886649502,"Tucano",1,1,1.0,1.6,0,"02","60513d",2],
+"br_c25_sweetfood":[886649501,"Doces Brasileiros",1,1,1.0,0.5,0,"02","bba069",3,["comida"]],
+"br_c25_stonefloor":[886649500,"Chão Cascalho Brasileiro",2,2,0.0,0.5,1,"02","c19d81",0,["piso"]],
+"br_c25_stonebench":[886649499,"Banco de Concreto",2,1,1.3,1.2,2,"0246","93898f",0,["bancoExterno"]],
+"br_c25_roof":[886649497,"Telhas de Barro",1,1,1.7,2.1,0,"0246","6b3223",4],
+"br_c25_ptfloor":[886649496,"Calçada Pedra Portuguesa",2,2,0.0,0.5,1,"02","a75b4a",0,["piso"]],
+"br_c25_parrot":[886649484,"Arara Azul",1,1,1.0,0.9,0,"02","204682",2],
+"br_c25_lamppost":[886649475,"Poste Centro Histórico",1,1,1.0,5.5,0,"02","54484d",4,["poste"]],
+"br_c25_fruitstore":[886649473,"Feira de Frutas",1,2,3.1,3.6,0,"02","989e6b",0,["comida"]],
+"br_c25_cocoatree":[886649467,"Árvore de Cacau",1,1,1.0,4.7,0,"02","4b5223",2,["arvore"]],
+"br_c25_caramelodog":[886649466,"Cachorro Caramelo",1,1,1.0,1.2,0,"02","7e5836",2],
+"br_c25_building3":[886649465,"Fachada Casa Azul",1,2,3.1,3.6,0,"02","7399a5",2],
+"br_c25_building2":[886649464,"Fachada Casa Laranja",1,2,3.1,3.6,0,"02","a9806e",2],
+"br_c25_building":[886649463,"Fachada Casa Amarela",1,2,3.1,3.6,0,"02","ac9a6f",2],
+"br_c25_bikes":[886649462,"Moto-táxi",1,2,2.0,2.1,2,"24","332d3a",6,["carro"]],
+"belmondfolasade_theaterchair":[886649259,"Cadeira de Teatro Belmond",1,1,0.6,2.1,2,"0246","7a6e5f",2],
+"belmondfolasade_sofapergula2":[886649258,"Canto Sofá Belmond",1,1,0.7,2.0,2,"0246","a69c90",14],
+"belmondfolasade_painting4t":[886649254,"Quadro Grande do Acervo Belmond",4,1,0.0,4.9,0,"24","42544c",6],
+"belmondfolasade_sofapergula":[886649241,"Módulo Sofá Belmond",1,1,0.6,2.0,2,"0246","b4aa9d",14],
+"belmondfolasade_armchair":[886649232,"Poltrona Belmond",1,1,0.6,1.7,2,"0246","7b7062",11,["poltrona"]],
+"belmondfolasade_vase":[886649227,"Vaso de Plantas Pérgula Belmond",1,1,1.0,4.8,0,"24","4e6a3d",9,["plantaG"]],
+"belmondfolasade_sunlounge":[886649226,"Espreguiçadeira Belmond",1,3,0.5,1.3,2,"0246","b3a998",5,["espreguicadeira"]],
+"belmondfolasade_sirdavis":[886649225,"Bandeja Sir Davis",1,1,0.1,1.1,0,"0246","6b554a",13,["bebida"]],
+"belmondfolasade_painting2t":[886649221,"Quadro Paisagem Belmond",2,1,0.0,1.7,0,"24","576456",6],
+"belmondfolasade_doublebed2":[886649219,"Cama de Casal Belmond",2,3,0.8,2.7,4,"02","c0bebc",2,["cama"]],
+"belmondfolasade_chandelier":[886649218,"Lustre Belmond",1,1,0.0,7.2,0,"0246","796343",10],
+"belmondblaira_granadoproducts":[886649213,"Produtos Belmond",1,1,1.0,0.6,0,"24","51483c",20],
+"belmondfolasade_rug1":[886649206,"Tapete Pequeno Belmond",5,3,0.0,0.5,1,"24","aea89e",6,["tapeteG"]],
+"belmondfolasade_parasol":[886649205,"Guarda-sol Belmond",1,1,1.0,4.6,0,"24","c1b9ab",8,["guardaSol"]],
+"belmondfolasade_flowerpainting":[886649203,"Quadro Flora Tropical Belmond",2,1,0.0,2.5,0,"24","989086",12],
+"belmondfolasade_chair":[886649201,"Cadeira Belmond",1,1,0.6,2.0,2,"0246","574b3e",10,["cadeira"]],
+"belmondblaira_stoolclassic":[886649198,"Banco Clássico Belmond",1,1,0.8,1.2,2,"0246","746656",11,["banqueta"]],
+"belmondblaira_roundarmchair":[886649197,"Poltrona Arredondada Belmond",1,1,0.5,1.7,2,"0246","8d8170",11,["poltrona"]],
+"belmondblaira_fireextinguisher":[886649196,"Extintor de Incêndio Belmond",1,1,1.0,2.2,0,"24","6b2826",4],
+"belmondfolasade_woodenfloor":[886649193,"Piso de Madeira Belmond",2,2,0.0,0.6,1,"24","795735",5,["piso"]],
+"belmondfolasade_rounddoor":[886649188,"Porta de Vidro Arredondada Belmond",1,3,0.0,9.0,1,"24","8a8a89",8],
+"belmondfolasade_floor":[886649179,"Piso de Mármore Belmond",2,2,0.0,0.8,1,"24","bda070",2,["piso"]],
+"belmondfolasade_doubledoor":[886649176,"Porta Dupla Belmond",1,3,0.0,5.0,0,"24","9d9d9b",4],
+"belmondfolasade_baseboard":[886649170,"Rodapé com Boiserie Belmond",1,1,0.0,2.3,0,"24","a1a1a1",8],
+"wonderland_c25_armadura":[886649071,"Guarda Real",1,1,1.0,2.8,0,"24","7f717b",1,["armadura"]],
+"wonderland_c25_teacup":[886649059,"Xícara de Chá",1,1,1.0,0.6,0,"02","988879",0],
+"wonderland_c25_castlewall":[886649038,"Muralha do Castelo",3,2,3.7,5.4,0,"0246","d0c4bb",6],
+"wonderland_c25_castletower":[886649037,"Torre do Castelo",2,2,6.0,7.7,0,"0246","b0a696",4],
+"lotus_pawnchess_champagne":[886648850,"Peão de Xadrez",1,1,1.0,1.6,0,"24","91816b",2],
+"lotus_queenchess_champagne":[886648849,"Rainha de Xadrez",1,1,1.0,2.1,0,"24","8e7d63",2],
+"lotus_rookchess_champagne":[886648848,"Torre de Xadrez",1,1,1.0,1.8,0,"24","8e806b",2],
+"lotus_knightchesschampagne":[886648847,"Cavalo de Xadrez",1,1,1.0,2.1,0,"0246","968570",2],
+"lotus_kingchess_champagne":[886648846,"Rei de Xadrez",1,1,1.0,2.3,0,"24","928065",2],
+"lotus_bishopchess_champagne":[886648845,"Bispo de Xadrez",1,1,1.0,2.0,0,"24","93836d",2],
+"lotus_crown_three":[886648839,"Coroa Real",1,1,1.0,0.8,0,"24","985c20",1],
+"Piso_rochoso_de_lava":[886648673,"Piso Rochoso de Lava",2,2,1.0,1.1,1,"24","483028",1],
+"Piso_Pedras_de_Lava":[886648672,"Piso Pedra de Lavas",2,2,1.0,0.8,1,"24","363331",1],
+"Pedra_Jurassica":[886648668,"Pedra Jurássica",1,1,1.0,1.7,0,"24","313c4c",20],
+"Nuvem_Recheada":[886648666,"Nuvem Carregada",1,1,1.0,4.7,0,"24","e9e9e9",6],
+"Montanhas_vulcanicas":[886648665,"Paisagem Vulcânica",1,1,1.0,8.8,0,"24","3e2705",1],
+"Buraco_de_Lava":[886648657,"Chão de Lava",2,2,1.0,0.7,1,"24","f7730d",3],
+"Arvore_Pantanosa":[886648656,"Árvore Exótica Jurássica",1,1,1.0,7.4,0,"24","1c451f",3],
+"Arvore_de_pantano":[886648653,"Árvore do Pântano",1,1,1.0,9.2,0,"24","262b10",7],
+"kahan_25_door_01_01":[886648621,"Piso Xadrez Kahan",2,2,1.0,5.1,1,"24","9da9b0",11],
+"kahan_25_bookshelf_01":[886648615,"Armário Estiloso Kahan",2,1,1.0,3.6,0,"24","7b8293",11,["estante"]],
+"kahan_25_books_01":[886648614,"Livros Kahan",1,1,1.0,1.0,0,"24","7b7d84",11,["livros"]],
+"Habblet_bday16_02":[886648534,"Bolo de Aniversário Habblet",1,1,1.0,3.0,0,"24","91958f",1],
+"Rocha_4_Obsidiana":[886648415,"Rocha Obsidiana IV",1,1,1.0,0.5,0,"24","191919",1],
+"Rocha_3_Obsidiana":[886648414,"Rocha Obsidiana III",1,1,1.0,0.8,0,"24","181818",1],
+"Rocha_2_Obsidiana":[886648413,"Rocha Obsidiana II",1,1,1.0,0.9,0,"24","181818",1],
+"Rocha_1_Obsidiana":[886648412,"Rocha Obsidiana I",1,1,1.0,0.6,0,"24","151515",1],
+"Magma_base":[886648411,"Magma Ardente",1,1,1.0,2.0,0,"24","905d19",1],
+"Lava_Borbulhante":[886648410,"Lava Borbulhante",1,1,1.0,0.9,0,"24","fdb415",1],
+"Lava_2x2":[886648409,"Chão de Lava",2,2,1.0,1.1,1,"24","c86b0a",2],
+"Lava_1x1":[886648408,"Chão de Lava Pequeno",1,1,1.0,2.2,1,"24","d17303",1],
+"Labaredas_de_Magma":[886648407,"Labaredas de Magma",1,1,1.0,1.3,0,"24","d8b03b",1],
+"Gotas_de_Lava":[886648406,"Gotas de Lava",1,1,1.0,1.8,0,"24","",2],
+"Fogo_Fatuo":[886648405,"Fogo Fátuo",1,1,1.0,0.0,0,"24","",1],
+"Fogo_base":[886648404,"Chama de Fogo",1,1,1.0,2.0,0,"24","c2811d",1],
+"Fogo_Ardente":[886648403,"Fogo Ardente",1,1,1.0,1.9,0,"24","e79892",1],
+"Crosta_Vulcanica":[886648402,"Crosta Vulcanica",1,1,1.0,1.8,1,"24","a67513",1],
+"Cristal_3_Obsidiana":[886648401,"Cristal Obsidiana III",1,1,1.0,1.4,0,"24","1a1a1a",1],
+"Cristal_2_Obsidiana":[886648400,"Cristal Obsidiana II",1,1,1.0,1.8,0,"24","222222",1],
+"Cristal_1_Obsidiana":[886648399,"Cristal Obsidiana I",1,1,1.0,2.0,0,"24","1b1b1b",1],
+"Cascata_de_lava":[886648398,"Cascata de Lava",1,1,1.0,2.4,0,"24","daa423",3],
+"Canto_de_Magma":[886648397,"Canto de Magma Ardente",1,1,1.0,1.8,0,"24","7c4d1f",1],
+"Tambor_1":[886648296,"Tambor Carnavalesco",1,1,1.0,1.1,0,"24","756d59",1,["instrumento"]],
+"Confete_Piso_2x2_color":[886648288,"Confete Colorido",2,2,1.0,0.9,1,"24","c6c7ab",2],
+"Confete_Piso_1x1":[886648287,"Confete Carnavalesco",1,1,1.0,0.8,1,"24","c2c6b8",2],
+"Chuva_De_Confete_2":[886648286,"Chuva de Confete",1,1,1.0,7.8,1,"24","b4ab88",2],
+"Chuva_De_Confete_1":[886648285,"Chuva de Confete Colorida",1,1,1.0,3.5,1,"24","ffffff",2],
+"Caixa_De_Isopor":[886648284,"Isopor Festivo",1,1,1.0,2.6,0,"24","a1a2a3",4],
+"Planta_Banano_Cheapy4":[886648269,"Bananeira",1,1,1.0,4.0,0,"24","215413",2,["arvore","planta","plantaG"]],
+"Macetera_Moderna_Cheapy4":[886648267,"Canteiro de Plantas Moderno",1,2,1.0,3.0,0,"24","2f521b",6],
+"Iphone_Cheapy4":[886648262,"Iphone",1,1,1.0,0.2,0,"24","1b1b1c",1],
+"Glass_Table_Cheapy4":[886648261,"Mesa de Vidro Moderna",2,1,0.7,1.2,0,"24","a7a7a8",1],
+"leet_bawstark_sandalye":[886647935,"Cadeira Campestre",1,1,1.0,2.1,2,"24","a58357",2],
+"suelo_marmol":[886647890,"Piso Xadrez Moderno",2,2,0.0,0.5,1,"2","7f7f7f",2,["piso"]],
+"suelo_concreto":[886647889,"Piso de Concreto",2,2,0.0,0.7,1,"2","878686",3,["piso"]],
+"planta_exotica":[886647886,"Planta Exótica",1,1,0.0,2.4,0,"24","2b3521",2],
+"Perchas":[886647885,"Arara de Roupas Moderno",1,1,0.0,2.5,0,"24","4a4b4a",2],
+"asiento_moderno":[886647864,"Assento Moderno",1,1,1.0,1.4,2,"24","272727",3],
+"Habblet_MR_14":[886647095,"Sofá de Madeira Praiano",2,1,1.0,1.8,2,"0246","748862",1,["sofa"]],
+"Habblet_MR_06":[886647087,"Janela Grande de Madeira Praiana",1,1,1.0,2.5,0,"24","aa9278",2,["janela"]],
+"Habblet_festlant_01":[886646758,"Piso de Pedra Onsen",2,2,1.0,0.8,1,"24","34454b",3],
+"sleepy_24_modular_storage_01":[886646529,"Armário Moderno Grande",1,1,1.0,3.5,0,"24","927864",12,["guardaRoupa"]],
+"sleepy_24_coffee_table_01":[886646520,"Mesinha de Centro Sleepy",2,1,1.0,1.2,0,"24","ae6321",13,["mesaCentro"]],
+"sleepy_24_bed_01":[886646509,"Cama de Casal Sleepy",2,3,1.0,1.8,4,"02","a66c46",13,["cama"]],
+"hc25_8":[886646436,"Escadas com Carpete HC",1,1,0.5,1.7,0,"0246","795f14",0],
+"essential_magazines":[886646428,"Revista Essentials",1,1,0.0,0.4,0,"24","6d7184",5],
+"choco_piso_marmore_20":[886646363,"Piso de Mármore",2,2,1.0,0.5,1,"24","181818",4],
+"Habblet_escada_f_termal":[886646242,"Escadas Fonte Termal",1,1,1.0,0.8,1,"24","406666",1],
+"nify_toit_violet_chalet":[886646132,"Telhado de Madeira Roxo",1,1,1.0,1.5,0,"24","746b9f",4,["telhado"]],
+"nify_toit_marron_chalet":[886646124,"Telhado de Madeira Marrom",1,1,1.0,1.5,0,"24","745736",4,["telhado"]],
+"nify_toit_noir_chalet":[886646121,"Telhado de Madeira Preto",1,1,1.0,1.5,0,"24","2f2f2f",4,["telhado"]],
+"leet_linette_zemin2":[886646120,"Piso de Ladrilhos",2,2,1.0,0.5,1,"24","858585",3],
+"leet_linette_hali":[886646105,"Tapete Black e White",1,1,1.0,0.4,1,"24","272727",2],
+"Habblet_xmasgift2":[886646090,"Caixa de Presente Natalina",1,1,1.0,1.2,0,"24","63492e",1],
+"Habblet_bluefloor":[886646059,"Piso Luminoso",2,2,1.0,0.5,1,"24","748aa5",4],
+"hlive_r24_shtrdl_xmasowl":[886645923,"Coruja Luminosa",1,1,1.0,1.9,0,"24","65acd6",1],
+"hlive_r24_shtrdl_xmasfox":[886645922,"Raposa Luminosa",1,1,1.0,1.4,0,"24","72b1d7",1],
+"hlive_r24_shtrdl_xmasdeer":[886645921,"Cervo Luminoso",1,1,1.0,2.7,0,"24","68add8",1,["estatua"]],
+"hlive_r24_shtrdl_xmascat":[886645920,"Gato Luminoso",1,1,1.0,1.1,0,"24","66aed9",1],
+"aconchego_nordestino_hammock":[886645902,"Rede de Descanso",1,3,1.65,2.1,4,"02","786756",1,["poltrona"]],
+"aconchego_nordestino_floor":[886645899,"Piso de Azulejo",2,2,1.0,0.5,1,"2","b16d54",1],
+"Habblet_bigpresent":[886645820,"Presente Gigante Colorido",2,2,1.0,4.0,0,"24","914a8a",6],
+"Habblet_MS_06":[886645778,"Bolsa Mugler",1,1,1.0,0.9,0,"24","2c2b2c",5],
+"Habblet_MS_09":[886645775,"Bancada Cromada",4,1,1.0,1.6,0,"24","6b6b6b",1],
+"bylacrapul_petitepieceo":[886645307,"Moedinha de Ouro",1,1,1.0,0.3,0,"24","b29917",0],
+"bylacrapul_plateau":[886645304,"Bandeja de Bebidas",1,1,1.0,0.5,0,"24","828282",5],
+"bylacrapul_pieceor":[886645301,"Moeda de Ouro",1,1,1.0,0.4,0,"24","a58c09",0],
+"bylacrapul_caisseor1":[886645294,"Caixote de Barra de Ouro II",1,1,1.0,2.5,0,"24","6f5226",2],
+"bylacrapul_caisseor":[886645293,"Caixote de Barra de Ouro",1,1,1.0,2.5,0,"24","6f5226",2],
+"Hellsinore_Culinaria_50":[886644934,"Espátula",1,1,1.0,0.9,0,"24","3e3934",3],
+"Hellsinore_Culinaria_49":[886644933,"Salada em Conserva",1,1,1.0,0.6,0,"24","7c835c",2],
+"Hellsinore_Culinaria_48":[886644932,"Tabua de Cortes",1,1,1.0,0.3,0,"24","77502c",2],
+"Hellsinore_Culinaria_47":[886644931,"Fuê",1,1,1.0,0.6,0,"24","6e6c6a",1],
+"Hellsinore_Culinaria_44":[886644928,"Frutas Conservadas",1,1,1.0,0.6,0,"24","a55757",2],
+"Hellsinore_Culinaria_42":[886644926,"Ketchup e Maionese",1,1,1.0,0.8,0,"24","89524f",4],
+"Hellsinore_Culinaria_41":[886644925,"Molho Barbecue",1,1,1.0,0.8,0,"24","6d5248",1],
+"Hellsinore_Culinaria_37":[886644921,"Salgados Fritos",1,1,1.0,0.5,0,"24","c2684b",1],
+"Hellsinore_Culinaria_36":[886644920,"Carne Grelhada",1,1,1.0,0.5,0,"24","683a1b",1],
+"Hellsinore_Culinaria_35":[886644919,"Sanduiche Saudável",1,1,1.0,0.6,0,"24","b08f56",1],
+"Hellsinore_Culinaria_33":[886644917,"Salmão Grelhado",1,1,1.0,0.5,0,"24","b35b31",1],
+"Hellsinore_Culinaria_32":[886644916,"Fatia de Pizza",1,1,1.0,0.5,0,"24","c3723b",1],
+"Hellsinore_Culinaria_27":[886644911,"Omelete",1,1,1.0,0.5,0,"24","e5af36",1],
+"Hellsinore_Culinaria_26":[886644910,"Pão Integral",1,1,1.0,0.6,0,"24","ca985a",1],
+"Hellsinore_Culinaria_18":[886644897,"Batata Frita",1,1,1.0,0.6,0,"24","b56a27",1],
+"Hellsinore_Culinaria_14":[886644893,"Fruta Cortada",1,1,1.0,0.5,0,"24","cdb091",1],
+"Hellsinore_Culinaria_11":[886644890,"Torta de Chocolate",1,1,1.0,0.6,0,"24","673f2d",1,["comida"]],
+"Hellsinore_Culinaria_05":[886644884,"Hambúrguer",1,1,1.0,0.6,0,"24","b77630",1],
+"Hellsinore_Culinaria_03":[886644882,"Pão Francês",1,1,1.0,0.5,0,"24","ce9359",1],
+"Hellsinore_Culinaria_02":[886644881,"Pão Fresco",1,1,1.0,0.5,0,"24","c57547",1],
+"Hellsinore_Culinaria_01":[886644880,"Torta Recheada",1,1,1.0,0.6,0,"24","d0863a",1,["comida"]],
+"Hellsinore_Academia_02":[886644874,"Barra Fixa de Parede",1,3,1.0,5.3,0,"24","262525",1],
+"Hellsinore_VidroMontavel_04":[886644871,"Escada de Vidro Montável",1,1,1.0,1.2,1,"24","b7c5c7",8],
+"habblet_fotoween_25":[886644858,"Cadeado",1,1,1.0,1.2,0,"24","565358",2],
+"habblet_sportcar_02":[886644838,"Carro Esportivo Preto",2,4,1.0,1.9,0,"24","272728",2,["carro"]],
+"habblet_sportcar_01":[886644837,"Carro Esportivo Branco",2,4,1.0,1.9,0,"24","979797",2,["carro"]],
+"Hellsinore_InterfaceRPG_05":[886644700,"Caixa de Munição",1,1,1.0,0.5,0,"24","6f3327",6],
+"esme_coqueteleira":[886644674,"Coqueteleira 818",1,1,1.0,8.2,0,"2","949494",1],
+"Esme_prateleira_01":[886644670,"Prateleira de Bebidas 818",3,1,1.0,3.6,0,"2","788681",2],
+"Isa_thegala_drinks":[886644665,"Drinks Gelados",1,1,1.0,0.4,0,"24","7d8b7b",15],
+"Isa_thegala_arcobaloes":[886644661,"Arco de Balões",3,1,1.0,3.2,1,"24","80bdd3",6],
+"Isa_thegala_baloes_01":[886644660,"Balões Festivos",1,1,1.0,0.6,0,"24","d27099",6],
+"Isa_thegala_baloes_02":[886644659,"Balões Coloridos",1,1,1.0,4.1,0,"24","5aa9c7",6],
+"Isa_thegala_velas_01":[886644654,"Velas de Cristal",1,1,1.0,0.8,0,"24","b7b7af",1,["luzMesa"]],
+"Isa_thegala_brigadeiro":[886644648,"Brigadeiro",1,1,1.0,1.0,0,"24","8f8477",2],
+"Isa_thegala_cadeira_01":[886644647,"Cadeira de Festa",1,1,1.0,1.8,2,"0246","b0a3a2",6],
+"Isa_thegala_bolocasamento":[886644639,"Bolo de Casamento",1,1,1.0,1.5,0,"24","b6ab9e",4,["comida"]],
+"Isa_thegala_cupcake":[886644638,"Cupcake",1,1,1.0,0.7,0,"24","94776c",3,["comida"]],
+"Isa_thegala_cadeira_02":[886644636,"Cadeira de Festa Colorida",1,1,1.0,1.8,2,"0246","a68c7e",6],
+"Isa_thegala_vasogrande":[886644634,"Vaso Ornamental",1,1,1.0,3.1,0,"24","74866d",1],
+"Isa_thegala_bandejadrink":[886644632,"Bandeja de Drinks",1,1,1.0,1.0,0,"24","a4a8ae",6,["bebida"]],
+"Isa_thegala_boloniver_02":[886644629,"Bolo de Aniversário",1,1,1.0,1.2,0,"24","c7708d",3],
+"Habblet_foto5_bw24":[886644478,"Livro Antigo",1,1,1.0,0.5,0,"24","433c4b",1],
+"xmas_c24_advent8":[886644177,"Estátua de Anjo",1,1,1.0,2.2,0,"02","868383",0],
+"dream_c24_moon":[886644136,"Lua Perfeita",1,2,1.0,3.8,0,"02","c0b9d6",1],
+"isa_balanca_cozinha":[886644076,"isa_balanca_cozinha",1,1,1.0,0.6,0,"24","637c75",3],
+"isa_bancada_marmore":[886644075,"isa_bancada_marmore",1,1,1.0,0.7,0,"24","d5d5d5",5],
+"isa_pia_grande_moderna":[886644073,"isa_pia_grande_moderna",2,1,1.0,0.8,0,"24","bababb",9],
+"isa_cozinha_50":[886644071,"Cooktop Pequeno",1,1,1.0,0.5,0,"24","252526",2],
+"isa_cozinha_49":[886644070,"Cooktop Grande",1,1,1.0,0.5,0,"24","272728",2],
+"isa_cozinha_36":[886644069,"Prato Quadrado",1,1,1.0,0.6,0,"24","939393",4],
+"isa_cozinha_32":[886644068,"Forno Moderno",2,1,1.0,2.9,0,"24","4f4f52",18],
+"isa_cozinha_30":[886644067,"isa_cozinha_30",1,1,1.0,0.8,0,"24","747474",2],
+"isa_cozinha_24":[886644066,"Batedeira Branca",1,1,1.0,1.7,0,"24","aaaaaa",8],
+"isa_cozinha_12":[886644064,"isa_cozinha_12",1,1,1.0,0.6,0,"24","88735f",15],
+"gracie_24_wall_01":[886644045,"Parede de Ladrilhos",1,1,1.0,4.6,0,"0246","b2b7b6",13,["parede"]],
+"gracie_24_utensil_01":[886644043,"Utensílios de Cozinha",1,1,1.0,1.3,0,"24","554b42",8],
+"gracie_24_tv_table_01":[886644038,"Armário de TV",2,1,1.0,1.5,0,"0246","aeadae",4,["rack"]],
+"gracie_24_tv_01":[886644037,"TV LED",2,1,1.0,1.3,0,"0246","313131",8,["tv"]],
+"gracie_24_tray_01":[886644036,"Bandeja Gourmet",1,1,1.0,0.7,0,"24","7e736d",12],
+"gracie_24_trash_bin_01":[886644035,"Lixeira Inox",1,1,1.0,1.2,0,"24","343434",6],
+"gracie_24_tile_01":[886644032,"Bancada de Mármore",1,1,1.0,0.7,0,"24","d1cdd1",10],
+"gracie_24_stove_01":[886644029,"Forno Embutido",1,1,1.0,0.4,0,"0246","3a3a3a",2],
+"gracie_24_sofa_01":[886644022,"Sofá Clássico",2,1,0.0,1.5,2,"0246","bdbec2",7,["sofa"]],
+"gracie_24_sink_01":[886644021,"Pia Moderna",1,1,1.0,0.9,0,"0246","a6a6a9",9,["pia"]],
+"gracie_24_side_table_01_01":[886644020,"Mesinha de Cabeceira",1,1,1.0,1.2,0,"24","9c9da0",4,["criado"]],
+"gracie_24_rug_04_01":[886644016,"Tapete Felpudo Retangular",4,3,1.0,0.2,1,"24","939464",19,["tapeteG"]],
+"gracie_24_range_hood_01":[886644008,"Parede Polida Pequena",1,1,1.0,2.1,0,"24","2b2a2b",3],
+"gracie_24_picture_frame_01":[886643998,"Porta Retrato",1,1,1.0,0.8,0,"24","4e4c49",6],
+"gracie_24_pc_01":[886643996,"Computador Moderno",1,1,1.0,1.1,0,"0246","5b5b5c",4,["computador"]],
+"gracie_24_oven_01":[886643990,"Forno Embutido",1,1,1.0,1.2,0,"24","5c5c5d",7],
+"gracie_24_mugs_01":[886643988,"Xícaras",1,1,1.0,0.4,0,"24","8a9091",20,["louca"]],
+"gracie_24_mirrorball_01":[886643987,"Globo Espelhado",1,1,1.0,0.6,0,"24","9f9f9f",4],
+"gracie_24_microwave_01":[886643986,"Microondas Moderno",1,1,1.0,0.8,0,"24","757576",3],
+"gracie_24_kitchen_range_01":[886643981,"Fogão Moderno",1,1,1.0,1.7,0,"24","87878b",7,["fogao"]],
+"gracie_24_fridge_01":[886643977,"Freezer Moderno",1,1,1.0,2.9,0,"0246","afaeb0",7,["geladeira"]],
+"gracie_24_floor_01_01":[886643974,"Piso de Ladrilho",2,2,1.0,0.5,1,"24","a5b0b0",12,["piso"]],
+"gracie_24_desk_chair_01":[886643969,"Cadeira do Escritório",1,1,1.0,2.0,2,"0246","a1a2a5",7,["cadeiraEscritorio"]],
+"gracie_24_desk_01":[886643967,"Escrivaninha de Estudos",3,1,1.0,2.1,0,"24","a4a4a5",4,["escrivaninha"]],
+"gracie_24_cutting_boards_01":[886643966,"Tábuas de Cortar",1,1,1.0,0.9,0,"24","2f2f2f",12],
+"gracie_24_counter_04_01":[886643963,"Balcão de Cozinha IV",1,1,1.0,1.7,0,"24","b5b3b6",14],
+"gracie_24_counter_03_01":[886643962,"Balcão de Cozinha III",1,1,1.0,1.7,0,"24","c5c4c9",7],
+"gracie_24_counter_02_01":[886643961,"Balcão de Cozinha II",1,1,1.0,1.7,0,"24","b8b6b9",7],
+"gracie_24_counter_01_01":[886643960,"Balcão de Cozinha I",1,1,1.0,1.7,0,"24","b5b3b7",14],
+"gracie_24_counter_01":[886643959,"Balcão de Cozinha",1,1,1.0,1.7,0,"24","b8b6b9",7,["balcao"]],
+"gracie_24_cooking_pot_01_01":[886643958,"Panela Inox",1,1,1.0,0.7,0,"24","b1b2b5",3],
+"gracie_24_cooking_pot_01":[886643957,"Panela Inox Pequena",1,1,1.0,0.6,0,"24","a8a9ab",3],
+"gracie_24_cabinet_02_01":[886643947,"Armário de Cozinha III",1,1,1.0,3.1,0,"24","b0b0b4",7,["armarioCozinha"]],
+"gracie_24_cabinet_01_01":[886643946,"Armário de Cozinha II",1,1,1.0,4.2,0,"24","b0b0b5",7,["armarioCozinha"]],
+"gracie_24_cabinet_01":[886643945,"Armário de Cozinha I",1,1,1.0,4.2,0,"24","b3b3b8",7,["armarioCozinha"]],
+"gracie_24_books_01":[886643941,"Livros",1,1,1.0,0.6,0,"24","5c604b",12,["livros"]],
+"gracie_24_block_01":[886643939,"Bloco de Concreto",1,1,1.0,1.6,0,"24","9e9fa4",13],
+"isa_microondas_embutido":[886643918,"Microondas Embutido",2,1,1.0,1.6,0,"24","5c5d62",18],
+"isa_forno_embutido":[886643915,"Forno Embutido",2,1,1.0,1.8,0,"24","484849",18],
+"isa_lixeira_grande":[886643909,"Lixeira Grande",1,1,1.0,1.5,0,"24","868686",2],
+"isa_panela_aluminio_grande":[886643907,"Panela Redonda",1,1,1.0,0.6,0,"24","696869",18],
+"isa_panela_aluminio_pequena":[886643906,"Panela de Aluminio",1,1,1.0,0.6,0,"24","636363",16],
+"isa_panela_de_parede":[886643905,"Panelas de Parede",2,1,1.0,1.2,0,"24","818181",2],
+"isa_pia_grande_simples":[886643904,"Pia Grande",2,1,1.0,0.5,0,"24","a3a3a3",9],
+"isa_tabua_com_legumes":[886643899,"Tábua com Legumes",1,1,1.0,0.5,0,"24","5d3f10",18],
+"isa_rolo_de_massa":[886643897,"Rolo de Massa",1,1,1.0,0.5,0,"24","947154",5],
+"isa_tabua_com_comida":[886643890,"Tábua de Cortar",1,1,1.0,0.7,0,"24","4b2b0d",8],
+"Habblet_miniferriswheel":[886643548,"Mini Roda Gigante",1,1,1.0,1.6,0,"24","70631d",1],
+"Habblet_bletweenmdrn_12":[886643353,"Caixão Sangrento",1,3,1.0,0.9,4,"02","872431",3],
+"Habblet_bletweenmdrn_10":[886643351,"Grama do Cemitério",2,2,1.0,0.7,1,"24","083724",5],
+"frbirthday_c24_potatosack":[886643336,"Saco de Batatas",1,1,1.0,1.3,0,"0246","9a7f5f",2],
+"Habblet_CC_31":[886643327,"Gato Sonolento",1,1,1.0,1.4,0,"24","736250",4],
+"Habblet_CC_26":[886643322,"Bancada de Madeira",1,1,1.0,1.3,1,"24","463725",3],
+"mel_pinknapkin":[886643010,"Cobertor Rosa",1,1,1.0,0.5,1,"24","d180a3",4],
+"mel_pinklotus":[886643009,"Lótus Rosa",1,1,1.0,0.5,0,"24","cb8493",4],
+"rusticroots_drawer":[886642506,"Armário de Cozinha",1,1,1.0,1.7,1,"24","73472f",3],
+"mexico_c24_pinatab":[886642423,"La Piñata Standard",1,1,1.0,4.5,0,"02","554c2d",4],
+"hween_c24_pumpkinwitch":[886642141,"Abóbora de Halloween",1,1,1.0,1.7,0,"02","83543f",0],
+"hween_c24_darkschoolhallfloor":[886642089,"Chão do Salão Escuro",2,2,0.1,0.6,1,"02","5c432c",0],
+"custom_white_wired_tile":[886642070,"Piso Wired Branco 1x1",1,1,0.0,0.5,1,"2","979797",2],
+"custom_gray_wired_tile":[886642065,"Piso Wired Cinza 1x1",1,1,0.0,0.5,1,"2","292929",2],
+"custom_darkblue_wired_tile":[886642064,"Piso Wired Azul Escuro 1x1",1,1,0.0,0.5,1,"2","23237d",2],
+"Habblet_RDI_01":[886642001,"Escada de Madeira",1,1,1.0,4.5,0,"24","37271e",8],
+"Habblet_Luandaa_19":[886641902,"Escada Verde Musgo",1,1,1.0,1.0,0,"24","4b7044",3],
+"Habblet_Luandaa_18":[886641901,"Caixote",1,1,1.0,1.0,0,"24","80544f",3],
+"habblet_gaivota_abs":[886641516,"Gaivota Maresia",1,1,1.0,1.4,0,"24","90837a",1],
+"santorini_hb_2":[886641510,"Pedras Arenosas",1,1,0.55,1.1,1,"0246","9b6233",2],
+"santorini_hb_1":[886641509,"Caverna Arenosa",1,1,0.0,3.7,1,"02467","8a4b24",2],
+"barril_dolce_italia_isakwouto":[886641022,"Barril de Vinhos",1,2,1.0,3.2,0,"24","4d3016",2],
+"Habblet_HN_20":[886640969,"Chão Escuro",2,2,1.0,0.5,1,"24","202020",1],
+"Habblet_HN_17":[886640966,"Quiosque de Sorvete",3,1,3.0,3.9,0,"24","7b665a",1],
+"Habblet_HN_16":[886640965,"Lixeira Moderna",1,1,1.0,1.7,0,"24","2a2a2a",2],
+"Habblet_HN_15":[886640964,"Placa Vip",1,1,1.0,2.6,0,"24","292929",2],
+"Habblet_HN_14":[886640963,"Telão Moderno",7,1,1.0,6.0,0,"24","1a1a1a",3],
+"Habblet_HN_13":[886640962,"Fita Organizadora Grande",3,1,1.0,2.0,0,"24","333333",1],
+"Habblet_HN_12":[886640961,"Fita Organizadora Média",3,1,1.0,2.4,0,"24","363636",1],
+"Habblet_HN_11":[886640960,"Fita Organizadora Pequena",2,1,1.0,1.6,0,"24","3e3e3e",1],
+"Habblet_HN_08":[886640957,"Poltrona de Cinema",1,1,1.0,3.0,2,"24","661115",4],
+"Habblet_HN_05":[886640954,"Máquina de Coca-Cola",1,1,1.0,3.4,0,"24","5e0d0d",1,["bebida"]],
+"Habblet_HN_04":[886640953,"Pilar de Led",1,1,1.0,3.5,0,"24","b8f5f5",5],
+"Habblet_HN_02":[886640951,"Câmera Profissional",1,1,1.0,3.2,0,"24","1d2020",3],
+"Habblet_HN_01":[886640950,"Bancada Moderna",1,1,1.0,1.7,0,"24","2d1c1c",4],
+"Habblet_isapetshop_11":[886640100,"Casinha de Pets",1,1,1.0,1.9,0,"24","d38fa6",3],
+"Yvess5_Astrologie_Sol_Gazon":[886639824,"Chão de Grama",1,1,1.0,1.5,1,"0246","405e30",3],
+"Yvess5_Astrologie_Sol_ciel_1":[886639822,"Chão de Céu I",1,1,1.0,1.5,1,"0246","5b5b74",2],
+"Yvess5_Astrologie_Dalle":[886639816,"Laje",1,1,1.0,1.5,1,"24","575966",3],
+"bc_astro_2":[886639608,"Bloco de Céu II",1,1,1.0,1.6,1,"02","384263",5],
+"bc_astro_1":[886639539,"Bloco de Céu I",1,1,1.0,1.6,1,"02","48495c",5],
+"kasja_a_tpumpkins":[886639526,"Abóboras",1,1,1.0,1.0,0,"24","9c4b26",1],
+"kasja_a_mpumpkin":[886639523,"Abóbora Fresca",1,1,1.0,1.2,0,"24","996d28",3],
+"kasja_a_lpumpkin":[886639522,"Abóbora Gigante",1,1,1.0,1.3,0,"24","aa642d",3],
+"kasja_a_haybag":[886639518,"Saco de Feno",1,1,1.0,1.1,0,"24","8e774a",2],
+"kasja_a_hayO":[886639517,"Piso de Feno",1,1,1.0,0.7,1,"24","c8a336",1],
+"kasja_a_mhaybales":[886639516,"Pilha de Fenos",1,1,1.0,0.6,0,"24","b49a41",3],
+"kasja_a_haybale":[886639515,"Feno",1,1,1.0,1.2,0,"24","c49b39",1],
+"kasja_g2_triplestair":[886639509,"Escada de Pedras",2,1,0.5,1.1,1,"24","4f5153",1],
+"kasja_g2_doublestair":[886639508,"Escada de Pedras Baixa",2,1,0.5,0.9,1,"24","515254",1],
+"kasja_g2_stairs":[886639507,"Escada de Pedras Pequena",1,1,1.0,0.9,1,"24","4f5052",1],
+"kasja_g2_divider":[886639505,"Muro de Pedra",2,1,0.5,1.2,0,"24","515253",2],
+"kasja_g2_brock":[886639504,"Rocha com Musgo",1,1,1.0,0.8,1,"24","666869",2],
+"kasja_g2_bstonepath":[886639500,"Caminho de Pedras",2,2,0.0,0.5,1,"24","4c4f51",1],
+"kasja_g2_wateringcan":[886639498,"Regador de Jardim",1,1,1.0,1.2,0,"24","6d7276",2],
+"kasja_g2_grass":[886639495,"Grama do Jardim",2,2,0.0,0.5,1,"24","588c31",1,["piso"]],
+"kasja_g2_bucket":[886639493,"Balde de Jardim",1,1,1.0,0.8,0,"24","596162",2],
+"circus_c24_spotlight":[886638313,"Foco do Palco",1,1,0.0,0.0,1,"0","",0],
+"Hellsinore_VilaJunina_18":[886637591,"Grades da Cadeia",1,1,1.0,3.9,0,"24","242323",6],
+"Hellsinore_VilaJunina_02":[886637575,"Tiro ao Alvo",1,1,1.0,1.6,0,"24","7d6b58",2],
+"Habblet_isakwouto_21":[886637242,"Havaianas",1,1,1.0,0.2,0,"24","605f5d",3],
+"Habblet_isakwouto_15":[886637236,"Rodo de Pia",1,1,1.0,0.5,0,"24","2d2d2e",6],
+"Habblet_isakwouto_12":[886637233,"Bandeja de Ovos",1,1,1.0,0.7,0,"24","818b89",2],
+"Habblet_isakwouto_01":[886637222,"Botijão de Gás",1,1,1.0,1.5,0,"24","2384ae",4],
+"Habblet_dinolab_30":[886637216,"Piso moderno",2,2,1.0,0.5,1,"24","1a1a1a",3],
+"Habblet_dinolab_15":[886637202,"Lixeira Moderna",1,1,1.0,1.2,0,"24","8e9193",2],
+"Habblet_dinolab_02":[886637189,"Bebedouro",1,1,1.0,3.5,0,"0246","6a85a1",2],
+"Habblet_Bubjuice_04":[886636977,"Piso Neon Bubble Juice",1,1,1.0,0.6,1,"24","77be55",3],
+"Habblet_rodoleta_01":[886635521,"Roda de Madeira",1,1,1.0,1.2,0,"24","4e3b2d",15],
+"norja_c24_floor*8":[886635520,"Chão Norja Bege",2,2,0.0,0.5,1,"0","d1c79f",0],
+"norja_c24_floor*7":[886635519,"Chão Norja Azul",2,2,0.0,0.5,1,"0","4f90d2",0],
+"norja_c24_floor*6":[886635518,"Chão Norja Amarelo",2,2,0.0,0.5,1,"0","d8b62e",0],
+"norja_c24_floor*5":[886635517,"Chão Norja Celeste",2,2,0.0,0.5,1,"0","90b0b2",0],
+"norja_c24_floor*4":[886635516,"Chão Norja Vermelho",2,2,0.0,0.5,1,"0","be3713",0],
+"norja_c24_floor*3":[886635515,"Chão Norja Preto",2,2,0.0,0.5,1,"0","444444",0],
+"norja_c24_floor*2":[886635514,"Chão Norja Verde",2,2,0.0,0.5,1,"0","68952c",0],
+"norja_c24_floor*1":[886635513,"Chão Norja Rosa",2,2,0.0,0.5,1,"0","c96a8a",0,["piso"]],
+"norja_c24_floor*0":[886635512,"Chão Norja Cinza",2,2,0.0,0.5,1,"0","d8d8d8",0],
+"stark_lost_town_verduras":[886635420,"Verduras",1,1,1.0,1.1,0,"24","5c6330",5],
+"stark_lost_town_telaranas":[886635413,"Teia de Aranha",1,1,1.0,0.2,1,"24","544f4b",9],
+"stark_lost_town_paja":[886635396,"Monte de Feno",1,1,1.0,1.6,0,"24","906f46",1],
+"stark_lost_town_horno":[886635386,"Forno Industrial",1,1,1.0,0.8,0,"24","5c4420",1],
+"stark_lost_town_caja":[886635374,"Caixote de Madeira",1,1,1.0,1.3,0,"24","624929",1],
+"stark_lost_town_barril":[886635373,"Barril Perdido",1,1,1.0,0.8,1,"24","6a472b",1],
+"stark_lost_town_espantapajaros":[886635366,"Espantalho",1,1,1.0,2.8,0,"24","8d6e4a",1],
+"Hellsinore_HospitalModerno_59":[886635328,"Incubadora Neonatal",2,1,1.0,2.8,0,"24","70939a",3],
+"Hellsinore_HospitalModerno_58":[886635327,"Bloco do Hospital",1,1,1.0,1.7,0,"24","5c4132",8],
+"Hellsinore_HospitalModerno_55":[886635324,"Cruz Vermelha",1,1,1.0,2.1,0,"24","893149",6],
+"Hellsinore_HospitalModerno_53":[886635322,"Remédios",1,1,1.0,0.3,0,"24","625d5e",11],
+"Hellsinore_HospitalModerno_49":[886635318,"Painel de Raio-X",2,1,1.0,2.2,0,"24","9aa2a3",6],
+"Hellsinore_HospitalModerno_41":[886635310,"Painel Hospitalar",3,1,1.0,1.0,0,"24","968d90",3],
+"Hellsinore_HospitalModerno_38":[886635307,"Monitor Hospitalar",1,1,1.0,1.5,0,"24","565b5f",3],
+"Hellsinore_HospitalModerno_37":[886635306,"Bancada Hospitalar",1,1,1.0,2.9,0,"24","8e9194",6],
+"Hellsinore_HospitalModerno_36":[886635305,"Maca Hospitalar",1,3,1.0,1.5,4,"02","a5aaae",3],
+"Hellsinore_HospitalModerno_35":[886635304,"Hellsinore_HospitalModerno_35",1,1,1.0,4.2,0,"24","9b9fa3",2],
+"Hellsinore_HospitalModerno_34":[886635303,"Máquina de Ressonância Magnética",3,1,1.0,3.5,0,"24","c9cccf",3],
+"Hellsinore_HospitalModerno_33":[886635302,"Cama Hospitalar",1,3,1.0,1.8,4,"02","758897",2],
+"Hellsinore_HospitalModerno_31":[886635300,"Luz Hospitalar",1,1,1.0,2.3,0,"24","7c8186",4],
+"Hellsinore_HospitalModerno_30":[886635299,"Luva Descartável",1,1,1.0,0.4,0,"24","8393b2",2],
+"Hellsinore_HospitalModerno_28":[886635297,"Lixeira Hospitalar",1,1,1.0,1.6,0,"24","a7a6a6",2],
+"Hellsinore_HospitalModerno_26":[886635295,"Acessórios Médicos",1,1,1.0,0.3,0,"24","4c5055",15],
+"Hellsinore_HospitalModerno_23":[886635292,"Armário de Medicamentos",2,1,1.0,3.5,0,"24","99b0b0",3],
+"Hellsinore_HospitalModerno_20":[886635289,"Desfibrilador",1,1,1.0,1.0,0,"24","8a8989",2],
+"Hellsinore_HospitalModerno_19":[886635288,"Acessórios Odontológicos",1,1,1.0,0.3,0,"24","453f3f",6],
+"Hellsinore_HospitalModerno_16":[886635285,"Cadeira do Dentista",1,1,1.0,2.3,2,"24","b1babc",1],
+"Hellsinore_HospitalModerno_15":[886635284,"Cadeira de Rodas",1,1,1.0,1.8,2,"0246","747676",1],
+"Hellsinore_HospitalModerno_14":[886635283,"Bolsa de Sangue",1,1,1.0,2.7,0,"24","70767b",2],
+"Hellsinore_HospitalModerno_13":[886635282,"Cadeira Hospitalar",1,1,1.0,2.7,2,"0246","4a8173",1],
+"Hellsinore_HospitalModerno_11":[886635280,"Banqueta do Médico",1,1,1.0,1.2,2,"0246","4b5c5a",4],
+"Hellsinore_HospitalModerno_10":[886635279,"Balança",1,1,1.0,0.6,1,"24","96989b",1],
+"Hellsinore_HospitalModerno_09":[886635278,"Placa de Alerta",1,1,1.0,0.8,0,"24","918e8e",15],
+"Hellsinore_HospitalModerno_07":[886635276,"Gabinete do Hospital",1,1,1.0,2.0,0,"24","a3a3a3",5],
+"Hellsinore_HospitalModerno_05":[886635274,"Armário Hospitalar Suspenso",2,1,1.0,1.8,0,"24","789583",4],
+"Hellsinore_HospitalModerno_02":[886635271,"Ambulância Habblet",4,2,1.0,3.3,0,"24","918086",2],
+"Habblet_carter_21":[886635084,"Piso de Mármore",2,2,1.0,6.0,1,"24","242424",3],
+"Habblet_carter_07":[886635071,"Expositor de Joias",1,1,1.0,4.5,0,"24","4c2114",4,["vitrine"]],
+"room_gh15_ba03":[886635048,"Blob Moeda de Ouro",1,1,0.0,0.8,1,"0","a88606",4],
+"seven_dolphins":[886635032,"Golfinho",2,1,1.0,1.5,0,"24","515c71",4],
+"seven_hawksbillturtle":[886635029,"Tartaruga Exótica",2,1,1.0,0.9,0,"24","4d4c3d",2],
+"seven_turtle":[886635021,"Tartaruga Marinha",1,1,1.0,0.6,0,"24","9d7044",2],
+"FT_city_oosoo_celine_bcdalle4":[886634975,"Ladrilho Pequeno IV",1,1,1.0,0.1,1,"0246","a74f31",5],
+"FT_city_oosoo_celine_bcdalle3":[886634974,"Ladrilho Pequeno III",1,1,1.0,0.1,1,"0246","a5523b",5],
+"FT_city_oosoo_celine_bcdalle2":[886634973,"Ladrilho Pequeno II",1,1,1.0,0.1,1,"0246","8b3328",5],
+"FT_city_oosoo_celine_bcdalle1":[886634972,"Ladrilho Pequeno I",1,1,1.0,0.1,1,"0246","98442f",5],
+"FT_city_oosoo_celine_bcdalle":[886634971,"Ladrilho Ajustável",1,1,1.0,0.6,1,"24","a74a34",5],
+"FT_city_oosoo_celine_bcbrique":[886634970,"Bloco de Tijolo",1,1,1.0,0.6,1,"24","854e35",5],
+"FT_city_oosoo_celine_mbrique":[886634968,"Parede de Tijolos",1,2,4.0,4.5,0,"24","7e472e",2,["parede"]],
+"FT_city_oosoo_celine_sdalle":[886634966,"Chão de Ladrilhos",2,2,0.0,0.5,1,"24","ae4e37",5],
+"graffiti_c24_dragon":[886634743,"Dragão Grafite",2,1,0.0,4.6,1,"0246","a264a3",3],
+"graffiti_c24_brickwall":[886634741,"Parede Tijolo Urbana",2,1,0.0,4.8,1,"0246","452b3b",6],
+"graffiti_c24_bricks":[886634740,"Tijolos Grafite",1,1,0.7,0.9,0,"02","583b57",0],
+"Habblet_newhaaziq_26":[886634213,"Parede Moderna de Cimento",2,1,1.0,7.0,0,"24","767373",3],
+"Habblet_newhaaziq_01":[886634188,"Tapete Grande",4,4,1.0,0.4,1,"24","333333",4],
+"VanTassel_antorcha_Castelo":[886634145,"Tocha do Castelo",1,1,1.0,5.8,0,"24","4c4634",2,["tocha"]],
+"pira16_chest1":[886634041,"Baú Ancestral",2,1,1.0,2.0,0,"02","4f4134",2],
+"timeDomeBW":[886634025,"timeDomeBW",2,2,1.1,4.5,0,"02","688273",1],
+"Stone_BloccoBW":[886634017,"Bloco de Pedra Medieval",1,1,1.07,1.4,0,"02","635d4f",0],
+"sacodi_h17_money":[886634004,"Saco Misterioso",1,1,0.75,1.0,0,"02","82664c",0],
+"rockWindowBw":[886633999,"Portão do Castelo",1,1,1.1,3.8,0,"02","474034",0],
+"peettrap2":[886633982,"Escada Secreta",1,1,1.0,1.2,0,"0246","322a22",1],
+"murop_h17_wall2":[886633975,"Parede de Pedra",2,1,4.0,4.5,0,"24","4a4233",2,["parede"]],
+"ktchn11_block":[886633965,"Bancada Cozinha de Hogwarts",1,1,1.2,1.7,0,"02","7f6a5a",3,["balcao"]],
+"hween_h17_rejameta":[886633962,"Grade do Castelo",1,1,4.0,4.4,0,"24","302f2d",0],
+"HV_30_moneybag":[886633959,"Sacola Antiga",1,1,0.9,1.5,0,"02","6b3f02",0],
+"hvirt_h17_hornolen":[886633952,"Forno Industrial",1,1,4.0,4.4,0,"24","44392e",0,["fogao"]],
+"hogwartsknight":[886633940,"Estátua Cavaleiro",1,1,0.01,3.1,0,"24","5b4d37",0,["estatua"]],
+"gryffindorTorch":[886633935,"gryffindorTorch",1,1,0.0,9.0,0,"02","6a6561",2],
+"Forca_bw":[886633926,"Viga de Madeira",2,1,1.0,4.4,0,"02","442f17",2],
+"bw_walltorch":[886633904,"Tocha de Hogwarts",1,0,1.0,3.8,0,"24","34342d",2,["tocha"]],
+"Bw_rustichottub":[886633898,"Ofurô Rústico",2,2,1.0,2.7,2,"24","272822",1],
+"bewitched_golden_chest":[886633877,"Baú Dourado",1,1,0.49,1.0,0,"06","725316",0],
+"bewitched_castletower":[886633875,"Torre de Hogwarts",1,1,3.0,6.3,0,"02","2b3d3f",0],
+"bewitchedcastletower2":[886633874,"Bloco de Torre Hogwarts",1,1,3.0,3.5,0,"0246","554b3c",2],
+"bewitchedcastletower1":[886633873,"Bloco de Torre Hogwarts",1,1,3.0,3.5,0,"02","554b3c",2],
+"korky4":[886633126,"Barra de Ouro",1,1,1.0,1.6,0,"24","765701",5],
+"hweed_c17_pillarsmall":[886633121,"Pilar de Pedra",1,1,3.8,4.5,0,"02","34302f",2],
+"hweed_c17_cavefloor":[886633120,"Piso da Caverna",2,2,0.0,0.6,1,"02","282828",5],
+"hogwarts_fenix":[886633119,"Fênix Mágica",1,1,1.0,2.9,0,"02","8d3d20",0],
+"axovtileblack":[886633032,"Mármore Escuro",1,1,0.1,0.5,1,"24","141414",1],
+"antiguo_libr":[886633025,"Livro Antigo",1,1,1.1,1.5,0,"02","735d3a",0],
+"xmas_c16_ruk":[886632902,"Tapete Royal",2,3,0.0,0.6,1,"02","142c44",3],
+"vistas_paisaje":[886632898,"Paisagem Floresta de Hogwarts",2,1,1.0,8.6,0,"24","61816b",3],
+"hvirt_h17_silla4":[886632867,"Poltrona Vermelha",1,1,1.3,1.9,2,"0246","5a2a17",0,["poltrona"]],
+"caldero_hirviendo":[886632728,"Caldeirão Medieval",1,1,1.0,1.5,0,"24","39363c",2,["caldeirao"]],
+"hg_coppa":[886632655,"Taça Torneio Tribruxo",1,1,1.1,3.2,0,"02","4a7d79",0],
+"sticky_notes_01":[886632525,"Bloco de Notas",1,1,1.0,0.6,0,"24","9e7778",3],
+"pink_plants":[886632507,"Plantinhas Rosas",1,1,1.0,0.8,0,"24","774a5a",3,["planta","flor"]],
+"books_01_01":[886632501,"Diário Secreto",1,1,1.0,0.4,0,"24","796d68",15],
+"betty_24_stair_01":[886632477,"betty_24_stair_01",1,1,1.0,1.6,0,"0246","775340",7],
+"betty_24_pillow_01":[886632453,"betty_24_pillow_01",1,1,1.0,0.7,0,"0246","bbbbbb",13],
+"betty_24_floor_03_01":[886632450,"betty_24_floor_03_01",2,2,1.0,0.5,1,"24","a3a3a3",14],
+"betty_24_coverlet_01":[886632438,"betty_24_coverlet_01",1,1,1.0,1.3,0,"24","b4b4b4",13],
+"betty_24_clock_01":[886632437,"betty_24_clock_01",1,1,1.0,0.4,0,"24","595a51",13],
+"betty_24_books_02_01":[886632426,"Livros Decorativos",1,1,1.0,1.1,0,"24","808183",14,["livros"]],
+"betty_24_block_02_01":[886632421,"Bloco Colorido",1,1,1.0,1.7,0,"24","c8c9ce",13],
+"betty_24_bench_01":[886632416,"Banquinho Rústico",2,1,1.0,0.9,2,"0246","704e3c",5,["bancoExterno"]],
+"Habblet_HPanimal_04":[886632410,"Cão de Guarda",1,1,1.0,1.0,0,"24","2c241f",1],
+"FbnNcls_InteriorRustico_21":[886632147,"Mesa Quadrada Moderna",1,1,1.0,1.1,0,"24","92908c",5,["mesaCafe"]],
+"Diofante_BancoII":[886632114,"Banqueta da Taberna",1,1,1.0,1.1,2,"0246","231f13",1,["banqueta"]],
+"Diofante_CadeiraBruxo":[886632112,"Trono dos Bruxos",1,1,1.0,4.2,2,"24","282316",1,["trono"]],
+"Diofante_Criaturas":[886632109,"Duendes de Gringotes",1,1,1.0,2.0,0,"24","423930",8],
+"Diofante_DuendesMinisterio":[886632107,"Duendes Mágicos",1,1,1.0,2.5,0,"24","2f2922",4],
+"hween131floor2":[886632084,"Piso Antigo do Castelo",2,2,0.0,0.5,1,"4","9c6d3d",3],
+"suelo1_castillo1":[886632082,"Calçada de Pedra",2,2,0.0,0.6,1,"02","443d2d",0,["piso"]],
+"hogwarts_floor2":[886632075,"Calçada Clássica",2,2,0.01,0.6,1,"0","ae946c",4,["piso"]],
+"hbg_boden1":[886632072,"Assoalho Escuro",2,2,0.0,0.6,1,"24","2b2f33",4],
+"axovtile2":[886632067,"Calçada Colorida",2,2,0.0,1.2,1,"24","7a695a",15],
+"ImperialGrate":[886632062,"Alçapão de Metal",2,2,1.0,1.0,1,"24","545454",3],
+"Habblet_Finesse_84":[886631569,"Mini Parede de Tijolos",1,1,1.0,1.1,0,"24","978e75",18],
+"Habblet_Finesse_82":[886631567,"Parede de Tijolos Alta",1,1,1.0,4.7,0,"24","999179",18,["parede"]],
+"Habblet_Finesse_76":[886631561,"Assento Estiloso com Encosto",1,1,1.0,1.2,2,"0246","c5c5c5",7],
+"Habblet_Finesse_64":[886631549,"Vaso Elegante",1,1,1.0,0.0,0,"24","",18],
+"Habblet_Finesse_20":[886631505,"Bloco Polido Verde",1,1,1.0,1.6,0,"24","7b8a68",4],
+"Habblet_Finesse_19":[886631504,"Bloco Polido Bege",1,1,1.0,1.6,0,"24","a59c7f",4],
+"Habblet_Finesse_02":[886631487,"Bloco de Mármore Verde",1,1,1.0,1.6,0,"24","778568",4],
+"Leabeauty_Glam_08":[886631462,"Armário de Vidro",2,1,1.0,1.8,0,"24","bdc8ca",3,["vitrine"]],
+"Leabeauty_Glam_06":[886631460,"Arara de Roupas It Girl",1,1,1.0,2.6,0,"24","6d4062",1,["guardaRoupa"]],
+"Leabeauty_Glam_04":[886631458,"Bag H",1,1,1.0,0.5,0,"24","a8626d",3],
+"Mut_Taza":[886631451,"Xícara Encantada",1,1,1.0,2.8,0,"24","4b564b",1],
+"Mut_Cascada":[886631412,"Cascata Encantada",2,4,1.0,2.0,0,"24","4e5252",1],
+"Mut_CasaCalabaza":[886631408,"Casa Abóbora",4,3,1.0,3.4,0,"24","774e1d",1],
+"Mut_Barca":[886631394,"Canoa de Folhas Encantada",1,3,1.0,3.2,0,"24","625c45",2],
+"dng_tile":[886631319,"Piso Drago",1,1,0.1,0.7,1,"24","413b3a",1],
+"xmas12_torch_floor":[886631015,"Tocha (chão)",1,1,1.0,2.2,0,"24","34342d",2,["tocha"]],
+"Bloque_Pastel_Lisos":[886631005,"Bloco Colorido Oriental",1,1,1.0,3.6,0,"24","feeb9c",7],
+"dng_wall_floor":[886630963,"Parede Vulcânica (chão)",3,1,0.0,6.3,1,"24","372219",1],
+"Mut_Castle_Almenas":[886630945,"Muro do Castelo",1,2,1.0,2.1,0,"24","a2a2a2",3],
+"Mut_Castle_Banderola":[886630943,"Bandeira Realeza Royal",1,2,1.0,3.4,0,"24","0f485d",2,["estandarte"]],
+"Mut_Castle_Puerta":[886630934,"Portão do Castelo",1,4,1.0,6.8,0,"24","9f9f9f",4],
+"Mut_Castle_Scar":[886630932,"Leão Royal",1,1,1.0,1.3,0,"24","2e2314",1],
+"Mut_Castle_Tejado3":[886630926,"Torre do Castelo Real",1,1,1.0,4.8,0,"24","1b4755",1],
+"Mut_Cascada_Grande":[886630914,"Cascata Tranquila",1,1,1.0,5.0,0,"24","7fa7ac",1],
+"Mut_Cascada_Roca2":[886630912,"Cascata Rochosa V",1,1,1.0,0.9,0,"24","7c7a74",1],
+"Mut_Cascada_Roca3":[886630911,"Cascata Rochosa IV",1,1,1.0,1.2,0,"24","807d76",1],
+"Mut_Cascada_Roca4":[886630910,"Cascata Rochosa III",2,2,1.0,1.2,0,"24","7e7969",1],
+"Mut_Roca_Agua1":[886630907,"Cascata Rochosa II",1,1,1.0,1.1,0,"24","7c766b",1],
+"Mut_Roca_Agua2":[886630906,"Cascata Rochosa I",1,1,1.0,1.2,0,"24","837d6f",1],
+"Mut_Cuadro_Moderno3":[886630813,"Quadro Paisagem Singular",2,1,1.0,3.0,0,"24","b9afa5",1],
+"Mut_Cuadro_Moderno2":[886630812,"Quadro Rosa Branca",1,1,1.0,2.4,0,"24","a69e95",1],
+"Hellsinore_RealLifeRPG_42":[886630540,"Porta de Ferro",2,1,1.0,4.9,0,"24","5c5c5c",4],
+"Hellsinore_RealLifeRPG_27":[886630525,"Guitarra Musical",1,1,1.0,2.5,0,"24","8d6052",5],
+"Hellsinore_RealLifeRPG_23":[886630521,"Coco Tropical",1,1,1.0,0.4,0,"24","664e31",3],
+"Hellsinore_RealLifeRPG_21":[886630519,"Corrente de Ferro",1,1,1.0,2.8,0,"24","834a13",12],
+"Hellsinore_RealLifeRPG_18":[886630516,"Churrasqueira Embutida",1,1,1.0,0.4,0,"24","6f6f71",2],
+"Hellsinore_RealLifeRPG_04":[886630502,"Bóia Salva-vidas",1,1,1.0,0.9,0,"24","685722",2],
+"badrum_24_wall_04_01":[886630097,"Azulejos de Banheiro",1,1,1.0,0.8,0,"0246","abacaf",18],
+"badrum_24_toilet_01":[886630084,"Sanitário Moderno",1,1,1.0,2.4,2,"24","b4b5b9",6,["vasoSanitario"]],
+"badrum_24_soap_dispenser_01":[886630081,"Dispensador de Sabão",1,1,1.0,0.5,0,"24","808184",12],
+"badrum_24_sink_01":[886630077,"Gabinete com Pia",1,1,1.0,1.9,0,"24","9c887b",12,["piaBanheiro"]],
+"badrum_24_shower_01":[886630076,"Chuveiro Moderno",1,1,1.0,3.4,0,"24","373737",9,["chuveiro"]],
+"badrum_24_bath_01":[886630054,"Banheira Relaxante",1,2,1.0,1.5,2,"24","828b8f",14,["banheira"]],
+"Habblet_pascoa24_71":[886629793,"Grama Verdejante",2,2,1.0,0.6,1,"24","5c9541",3],
+"Habblet_pascoa24_66":[886629680,"Chaminé Rústica",1,1,1.0,3.4,0,"24","9d938f",2],
+"aeki_23_upper_cabinet_01":[886629452,"Armário de Cozinha I",1,1,1.0,1.7,0,"24","9699a0",16],
+"aeki_23_tote_bag_01":[886629445,"Avental de Cozinheiro",1,1,1.0,1.8,0,"24","8d837b",9],
+"aeki_23_table_01":[886629439,"Mesa Clássica",1,1,1.0,1.8,0,"24","b1b2b5",8,["escrivaninha"]],
+"aeki_23_stove_01":[886629438,"Cooktop",1,1,1.0,0.4,0,"24","313131",8],
+"aeki_23_sink_01":[886629429,"Pia Residencial",1,1,1.0,1.0,0,"24","646467",12,["pia"]],
+"aeki_23_range_hood_01":[886629417,"Exaustor de Cozinha",1,1,1.0,0.8,0,"24","c4c5c8",4],
+"aeki_23_oven_01":[886629403,"Forno Elétrico",1,1,1.0,1.2,0,"24","474747",4],
+"aeki_23_handbag_01":[886629391,"Bolsa de Couro",1,1,1.0,0.7,0,"24","574236",12],
+"aeki_23_fridge_01":[886629390,"Freezer Residencial",1,1,1.0,3.2,0,"24","bfc0c6",4,["geladeira"]],
+"aeki_23_dishwasher_01":[886629382,"Lava Louças",1,1,1.0,1.7,0,"24","a8aab0",18],
+"aeki_23_cutting_board_01":[886629380,"Tábua de Cortar",1,1,1.0,0.2,0,"24","b7b8ba",12],
+"aeki_23_counter_top_01":[886629374,"Base de Balcão",1,1,1.0,0.7,0,"24","c9cbcd",6],
+"aeki_23_counter_corner_01":[886629371,"Balcão de Cozinha IV",1,1,1.0,1.7,0,"24","a7a9af",18],
+"aeki_23_counter_02_01":[886629370,"Balcão de Cozinha III",1,1,1.0,1.7,0,"24","a7a8ae",9],
+"aeki_23_counter_01_01":[886629369,"Balcão de Cozinha II",1,1,1.0,1.7,0,"24","a8a9af",9],
+"aeki_23_counter_01":[886629368,"Balcão de Cozinha I",1,1,1.0,1.7,0,"24","a8aab0",18,["balcao"]],
+"aeki_23_cabinet_oven_01":[886629362,"Armário de Cozinha Residencial",1,1,1.0,4.1,0,"24","96989e",8,["armarioCozinha"]],
+"Hellsinore_EscolaModerna_39":[886629330,"Informações Escolares",1,1,1.0,1.3,0,"24","aea89f",8],
+"Habblet_pascoa24_41":[886629284,"Chaminé da Fazenda",1,1,1.0,1.0,0,"24","785142",3],
+"bobbassa_swd_dottedfloor":[886629103,"Piso de Boteco Elegante",2,2,1.0,0.6,1,"24","b1ab9f",1,["piso"]],
+"bobbassa_swd_brickwall2":[886629101,"Parede de Tijolinhos",2,1,1.0,6.5,0,"24","c3beb0",8],
+"bobbassa_swd_brickwall1":[886629100,"Parede de Tijolos Verticais",2,1,1.0,6.5,0,"24","b9b3a4",8],
+"bobbassa_swd_yellowtarpaulin":[886628559,"Toldo Amarelo",2,1,1.0,1.4,0,"24","da9e27",1],
+"bobbassa_swd_yellowstockbeer":[886628558,"Engradado Amarelo Bobbassa",1,1,1.0,1.0,0,"24","a56a11",2,["bebida"]],
+"bobbassa_swd_yellowchair":[886628555,"Cadeira de Plástico Amarela",1,1,1.0,2.1,2,"0246","9c8400",1,["cadeira"]],
+"bobbassa_swd_yellowbeachseat":[886628553,"Cadeira de Praia Amarela",1,1,1.0,2.0,2,"24","8e7930",1,["espreguicadeira"]],
+"bobbassa_swd_whitetarpaulin":[886628550,"Toldo Branco",2,1,1.0,1.4,0,"24","c0c0c0",1],
+"bobbassa_swd_whitechair":[886628548,"Cadeira de plástico branca",1,1,1.0,2.1,2,"0246","9c9c9c",1,["cadeira"]],
+"bobbassa_swd_smoothbarrier":[886628546,"Bancada Boteco",2,1,1.0,2.0,0,"24","752216",2,["balcao"]],
+"bobbassa_swd_redtarpaulin":[886628545,"Toldo Vermelho",2,1,1.0,1.4,0,"24","bd2222",1],
+"bobbassa_swd_redstockbeer":[886628544,"Engradado Vermelho Bobbassa",1,1,1.0,1.0,0,"24","981f1d",2,["bebida"]],
+"bobbassa_swd_redgrill":[886628542,"Churrasqueira Portátil Vermelha",1,1,1.0,0.8,0,"24","ad4e45",4,["churrasqueira"]],
+"bobbassa_swd_redchair":[886628541,"Cadeira de Plástico Vermelha",1,1,1.0,2.1,2,"0246","8b1919",1,["cadeira"]],
+"bobbassa_swd_posters":[886628538,"Cartazes Clássicos",1,1,1.0,3.8,0,"24","a97e43",5],
+"bobbassa_swd_plastictable":[886628537,"Mesa de Plástico Bobbassa",1,1,1.0,1.8,0,"24","b8a297",6,["mesaJantar"]],
+"bobbassa_swd_menuboard":[886628535,"Menu do Boteco",1,1,1.0,2.5,0,"24","534645",1],
+"bobbassa_swd_light":[886628534,"Luz de Boteco",1,1,1.0,6.8,0,"24","282f32",3],
+"bobbassa_swd_greentarpaulin":[886628533,"Toldo Verde",2,1,1.0,1.4,0,"24","25520f",1],
+"bobbassa_swd_flagyellow":[886628529,"Bandeira Amarela Bobbassa",1,1,1.0,3.4,0,"24","bb812d",1],
+"bobbassa_swd_flagred":[886628528,"Bandeira Vermelha Bobbassa",1,1,1.0,3.4,0,"24","b35138",1],
+"bobbassa_swd_counterbarrier":[886628526,"Bancada Contêiner",2,1,1.0,2.1,0,"24","6c281a",2],
+"bobbassa_swd_beermenu":[886628522,"Placa Cavalete",1,1,1.0,1.5,0,"24","574437",1],
+"bobbassa_swd_barrel":[886628520,"Tonel Bobbassa",1,1,1.0,1.6,0,"2","933124",4],
+"Choco_Habblet_07":[886628348,"Piso de Mármore Desgastado",2,2,1.0,0.6,1,"24","303030",5],
+"Mut_bloque_negro":[886627223,"Bloco Escuro Neon",1,1,1.0,2.1,0,"24","272727",2],
+"Mut_bloque_piedra1":[886627221,"Bloco de Pedra",1,1,1.0,1.8,0,"24","b3a882",10,["divisoria","guarda"]],
+"Mut_bloque_pipe1":[886627220,"Bloco de Cimento",1,1,1.0,1.9,0,"24","e19792",10],
+"Mut_cubo_bling_azul":[886627216,"Bloco de Madeira Colorido",1,1,1.0,1.8,0,"24","a0b1b8",5],
+"Mut_cubo1":[886627214,"Bloco Rochoso",1,1,1.0,2.4,0,"24","848484",6],
+"Mut_bloque_ladrillo_beige":[886627211,"Bloco Tijolinho",1,1,1.0,2.2,0,"24","c7bea3",4],
+"Isab_blet_49":[886627205,"Cortina Branca Transparente",1,1,1.0,9.6,0,"24","b0b0b0",6],
+"Isab_blet_46":[886626987,"Geladeira Moderna Grande",2,1,1.0,5.1,0,"24","bbbbb9",12],
+"Isab_blet_45":[886626986,"Espelho com LED V",1,1,1.0,3.1,0,"24","cee2f5",6],
+"Isab_blet_43":[886626984,"Espelho com LED III",2,1,1.0,3.2,0,"24","cce1f6",6],
+"Isab_blet_36":[886626978,"Led Luminoso",1,1,1.0,1.6,1,"24","ffffbe",18],
+"Isab_blet_35":[886626977,"Canto de Led Luminoso",1,1,1.0,1.5,1,"24","ffffff",6],
+"Isab_blet_26":[886626968,"Plaquinha VIP",1,1,1.0,1.5,0,"24","3c3c3c",1],
+"Isab_blet_22":[886626964,"Utensílios de Cozinha",1,1,1.0,0.3,0,"24","666666",6],
+"Isab_blet_21":[886626963,"Panelas Inox",1,1,1.0,1.0,0,"24","5c5c5c",10],
+"Isab_blet_20":[886626962,"Bandeja de Comidas",2,1,1.0,0.5,0,"24","727a60",2,["comida"]],
+"Isab_blet_01":[886626944,"Cooktop",1,2,1.0,0.8,0,"24","33221b",6],
+"steptile":[886626943,"Quadrado de Marcação Colorido",1,1,1.0,0.5,1,"24","0e7395",4],
+"Habblet_persia_95":[886624488,"Amontoado de Pedras Persa",1,1,1.0,0.9,0,"24","7a4f41",2],
+"Habblet_persia_89":[886624480,"Grama Verdejante Persa",1,1,1.0,0.6,1,"24","254b00",1],
+"Habblet_persia_87":[886624473,"Piso Mosaico Persa",2,2,1.0,0.9,1,"24","b98f68",2],
+"Habblet_persia_65":[886624452,"Caixa de Jóias Persa",1,1,1.0,0.9,0,"24","74384f",9],
+"Habblet_persia_53":[886624440,"Turíbulo de Ouro Persa",1,1,1.0,4.4,0,"24","844f1f",2],
+"Habblet_persia_27":[886624414,"Topo de Cúpula Residência Persa",2,2,1.0,0.5,0,"24","6a6f76",16],
+"Habblet_persia_23":[886624410,"Piso de Mármore Residência Persa",2,2,1.0,0.7,1,"24","b4986f",1,["piso"]],
+"Habblet_persia_14":[886624401,"Cúpula Pequena Persa",1,1,1.0,1.9,0,"24","8f6c47",8],
+"Habblet_persia_13":[886624400,"Cúpula Pequena Decorada Persa",1,1,1.0,1.9,0,"24","9c9133",8],
+"Hellsinore_Esportes_05":[886623198,"Bola de Vôlei",1,1,1.0,0.8,0,"24","90a194",1,["esporte"]],
+"Noel_Hcity20_Strip_Jaune_V":[886622642,"Luz Vertical Amarela",1,1,1.0,2.5,1,"24","ba9605",20],
+"Noel_Hcity20_Strip_Bleu_H":[886622637,"Luz Horizontal Azul",1,1,1.0,2.5,1,"24","0c74e5",20],
+"Noel_Hcity20_Canne":[886622635,"Bengala Doce Iluminada",1,1,1.0,2.5,0,"24","9d854e",10],
+"tn_christmas_cadeau3":[886622611,"Caixa de Presente IV",1,1,1.0,1.2,0,"24","8f2d20",3,["brinquedo"]],
+"tn_christmas_cadeau2":[886622610,"Caixa de Presente III",1,1,1.0,0.7,0,"24","ab5026",3],
+"tn_christmas_cadeau":[886622608,"Caixa de Presente I",1,1,1.0,1.3,0,"24","732923",3,["brinquedo"]],
+"tn_christmas_pierre":[886622602,"Ladrilho Branco",1,1,1.0,0.5,1,"24","7e6f67",4],
+"maha_candycane":[886622095,"Bengala Doce",1,1,0.0,1.4,1,"24","a0909b",20],
+"maha_lace_glace":[886622094,"Corda de Glacê",2,1,0.0,0.6,1,"24","7a94b8",1],
+"maha_border_glace":[886622006,"Borda de Glacê",1,2,0.0,0.7,1,"24","aabdd4",1],
+"china_dragonstatue":[886621956,"Estátua Ano do Dragão",1,1,2.5,3.2,0,"02","7c756d",0,["estatua"]],
+"boutique_mannequin2":[886621900,"Manequim 2",1,1,1.0,2.8,0,"01234567","282828",0],
+"Hellsinore_CasaBergstrom_06":[886621394,"Caixa Eletrônico",1,1,1.0,3.5,0,"24","394047",2],
+"Hellsinore_CasaBergstrom_10":[886621392,"Coifa Moderna",2,1,1.0,2.2,0,"24","303131",3],
+"Hellsinore_CasaBergstrom_11":[886621391,"Cooktop Grande",2,1,1.0,0.5,0,"24","121212",2],
+"Hellsinore_CasaBergstrom_12":[886621390,"Freezer Embutido",2,1,1.0,0.5,0,"24","84b9b8",2],
+"Hellsinore_CasaBergstrom_18":[886621384,"Chaleira Inox",1,1,1.0,0.5,0,"24","586077",9],
+"Hellsinore_CasaBergstrom_19":[886621383,"Garrafa de Café Inox",1,1,1.0,0.6,0,"24","646b7e",9],
+"Hellsinore_CasaBergstrom_01":[886621360,"Caixa de Som Portátil",1,1,1.0,0.6,0,"24","282f32",2],
+"Habblet_doceencanto_28":[886621071,"Nuvem de Algodão Doce",1,1,1.0,0.9,1,"24","f189b0",3],
+"maha_tile2x2_gold":[886620847,"Piso Dourado 2x2",2,2,0.2,0.7,1,"2","ecc792",1],
+"maha_tile1x1_gold":[886620846,"Piso Dourado 1x1",1,1,0.2,0.7,1,"2","e6c08e",1],
+"maha_wstick_gold":[886620819,"Pilar Dourado",1,1,1.0,2.6,0,"2","b77733",5],
+"Habblet_doceencanto_20":[886620669,"Balcão Usina do Chocolate Pequeno",1,1,1.0,1.7,0,"24","89796a",3],
+"Yvess5_Western_CoffreDor":[886619305,"Baú do Tesouro",1,1,1.0,2.5,0,"24","826e4b",4],
+"Yvess5_Western_Baril":[886619298,"Barril de Madeira",1,1,1.0,2.6,0,"24","533616",3,["barril"]],
+"bala_neige":[886617623,"Balanço Congelado",2,1,1.25,4.5,2,"0246","638593",0],
+"Noel_c20_City_Glacon":[886617617,"Estalactite",1,1,1.0,3.5,1,"24","85adc3",8],
+"Habblet_haaziq_263":[886617005,"Piso de Granito",1,1,1.0,0.5,1,"24","1b1b1b",3],
+"Habblet_haaziq_262":[886616991,"Parede Mosaico de Pedras",4,1,1.0,5.4,1,"24","605340",2],
+"Habblet_haaziq_260":[886616989,"Parede de Pedras",1,1,1.0,7.4,0,"24","696969",4],
+"Habblet_haaziq_247":[886616976,"Taça de Champanhe",1,1,1.0,0.7,0,"24","a4a4a4",4],
+"Habblet_haaziq_242":[886616971,"Vaso de Vidro Reciclado",1,1,1.0,1.8,0,"24","43332e",2],
+"Habblet_haaziq_228":[886616957,"Mesa de Centro Retangular",2,1,1.0,1.3,0,"24","bbbbbb",1,["mesaCentro"]],
+"Habblet_haaziq_222":[886616914,"Balcão de Vidro",1,1,1.0,1.6,0,"0246","cbcbcb",2,["vitrine"]],
+"Habblet_haaziq_213":[886616905,"Mesa Retangular de Vidro",3,1,1.0,1.4,0,"24","adabac",1,["mesaJantar"]],
+"Habblet_haaziq_190":[886616882,"Pátio de Pedra",2,2,1.0,0.7,1,"24","727274",3],
+"Habblet_haaziq_189":[886616881,"Piso Xadrez Clássico",2,2,1.0,0.6,1,"24","6a6b6a",1],
+"Habblet_haaziq_187":[886616879,"Porcelanato",2,2,1.0,0.5,1,"24","171717",13],
+"Habblet_haaziq_185":[886616877,"Piso de Mármore Decorado",2,2,1.0,0.5,1,"24","959595",4],
+"Habblet_haaziq_184":[886616876,"Piso de Mármore Polido",2,2,1.0,0.7,1,"24","dcdbd5",7],
+"Habblet_haaziq_182":[886616874,"Piso Xadrez Grande",3,3,1.0,0.8,1,"24","6a6a6a",2],
+"Habblet_haaziq_175":[886616867,"Pia Inox Moderna",1,1,1.0,1.0,0,"24","8e8e8e",2,["pia"]],
+"Habblet_haaziq_174":[886616866,"Pia de Cozinha Moderna",1,1,1.0,0.9,0,"24","7e7e7e",2],
+"Habblet_haaziq_172":[886616864,"Caixa de Sapatos",1,1,1.0,0.7,0,"24","9c9b98",3],
+"Habblet_haaziq_168":[886616860,"Habblet_haaziq_168",1,1,1.0,0.3,0,"24","bab5ab",4],
+"Habblet_haaziq_158":[886616850,"Bandeja de Madeira",1,1,1.0,0.8,0,"24","8f8a83",3],
+"Habblet_haaziq_146":[886616838,"Pilar de Mármore Grego",1,1,1.0,4.8,0,"24","171717",4,["pilar"]],
+"Habblet_haaziq_145":[886616837,"Palmeira Urbana",1,1,1.0,6.7,0,"24","343c1e",3],
+"Habblet_haaziq_135":[886616827,"Parede de Concreto",2,1,1.0,5.7,0,"24","9d9b8e",6,["parede"]],
+"Habblet_haaziq_130":[886616822,"Lustre Cristalino",1,1,1.0,4.2,0,"24","8e8e8e",1],
+"Habblet_haaziq_127":[886616819,"Jacuzzi de Luxo",2,2,1.0,2.0,2,"24","767776",5,["banheira"]],
+"Habblet_haaziq_125":[886616817,"Rede de Descanso",2,3,1.7,4.3,4,"02","807871",2],
+"Habblet_haaziq_119":[886616811,"Jacuzzi Luxuosa Grande",5,5,1.0,0.5,1,"24","728080",9],
+"Habblet_haaziq_117":[886616809,"Janela de Vidro Grande",4,1,1.0,6.7,0,"24","c3c3c3",2],
+"Habblet_haaziq_89":[886616781,"Cadeira Estilosa",1,1,1.0,1.9,2,"0246","181818",6,["cadeira"]],
+"Habblet_haaziq_81":[886616773,"Piso Elegante",2,2,1.0,0.7,1,"24","b1b1b1",4],
+"Habblet_haaziq_77":[886616769,"Parede de Tijolos",2,1,1.0,5.6,0,"24","9a9a9a",9],
+"Habblet_haaziq_65":[886616757,"Pote de Vidro",1,1,1.0,0.7,0,"24","c3c3c3",2],
+"Habblet_haaziq_56":[886616748,"Parede de Tijolos Pequena",4,1,1.0,1.4,0,"24","967060",4],
+"Habblet_haaziq_41":[886616733,"Piso de Cimento",1,1,1.0,0.7,1,"24","5b5955",1],
+"Habblet_haaziq_40":[886616732,"Arco Grande Moderno",7,1,1.0,7.5,0,"24","64635b",3],
+"Habblet_haaziq_19":[886616711,"Cabide de Roupas Suspenso",1,1,1.0,2.8,0,"24","4e504d",1],
+"Habblet_haaziq_14":[886616706,"Champanhe Luxuoso",1,1,1.0,1.0,0,"24","838a74",2,["bebida"]],
+"Habblet_haaziq_07":[886616699,"Elevador Moderno",1,1,1.0,4.7,0,"24","adafb2",6],
+"Habblet_haaziq_05":[886616697,"Cerca de Vidro",2,1,1.0,1.7,0,"24","9caaaa",4,["guarda"]],
+"Hellsinore_Habblet_34":[886616659,"Extintor de Emergência",1,1,1.0,1.7,0,"24","928d8e",2],
+"Hellsinore_Habblet_16":[886616639,"Freezer Moderno",1,1,1.0,3.3,0,"24","202a28",4],
+"Hellsinore_Habblet_07":[886616630,"Bolo Confeitado",1,1,1.0,1.0,0,"24","8c6445",2],
+"Yvess5_Pool_Escalier*13":[886616314,"Escada do Toboágua Preta",1,1,1.0,1.5,1,"0246","343434",10],
+"Yvess5_Pool_Escalier*12":[886616313,"Escada do Toboágua Ciano",1,1,1.0,1.5,1,"0246","6f8787",10],
+"Yvess5_Pool_Escalier*11":[886616312,"Escada do Toboágua Azul",1,1,1.0,1.5,1,"0246","3c6ea0",10],
+"Yvess5_Pool_Escalier*10":[886616311,"Escada do Toboágua Roxa",1,1,1.0,1.5,1,"0246","553a72",10],
+"Yvess5_Pool_Escalier*9":[886616310,"Escada do Toboágua Violeta",1,1,1.0,1.5,1,"0246","6f3a72",10],
+"Yvess5_Pool_Escalier*8":[886616309,"Escada do Toboágua Limão",1,1,1.0,1.5,1,"0246","5e8826",10],
+"Yvess5_Pool_Escalier*7":[886616308,"Escada do Toboágua Verde",1,1,1.0,1.5,1,"0246","004a15",10],
+"Yvess5_Pool_Escalier*6":[886616307,"Escada do Toboágua Vinho",1,1,1.0,1.5,1,"0246","421a0b",10],
+"Yvess5_Pool_Escalier*5":[886616306,"Escada do Toboágua Vermelha",1,1,1.0,1.5,1,"0246","922a0f",10],
+"Yvess5_Pool_Escalier*4":[886616305,"Escada do Toboágua Rosa",1,1,1.0,1.5,1,"0246","a66379",10],
+"Yvess5_Pool_Escalier*3":[886616304,"Escada do Toboágua Laranja",1,1,1.0,1.5,1,"0246","a66300",10],
+"Yvess5_Pool_Escalier*2":[886616303,"Escada do Toboágua Amarela",1,1,1.0,1.5,1,"0246","a68c23",10],
+"Yvess5_Pool_Escalier*1":[886616302,"Escada do Toboágua Bege",1,1,1.0,1.5,1,"0246","a09979",10],
+"Yvess5_Pool_Escalier*0":[886616301,"Escada do Toboágua Branca",1,1,1.0,1.5,1,"0246","a6a6a5",10],
+"Yvess5_Pool_Mur":[886616300,"Muro de Tijolos",1,1,1.0,3.6,0,"24","62919e",4],
+"Yvess5_Pool_Bloc":[886616299,"Bloco de Tijolos",1,1,1.0,1.6,0,"24","6596a2",3],
+"Yvess5_Pool_BarCoin":[886616295,"Canto do Bar Tropical",1,1,1.0,1.6,0,"0246","71837a",1],
+"Yvess5_Pool_Bar":[886616294,"Bar Tropical",1,1,1.0,1.6,0,"24","708278",4,["balcao"]],
+"Yvess5_Pool_Pilone*13":[886616293,"Suporte do Toboágua Preto",1,1,1.0,1.7,0,"24","323232",4],
+"Yvess5_Pool_Pilone*12":[886616292,"Suporte do Toboágua Ciano",1,1,1.0,1.7,0,"24","687f80",4],
+"Yvess5_Pool_Pilone*11":[886616291,"Suporte do Toboágua Azul",1,1,1.0,1.7,0,"24","396898",4],
+"Yvess5_Pool_Pilone*10":[886616290,"Suporte do Toboágua Roxo",1,1,1.0,1.7,0,"24","50366c",4],
+"Yvess5_Pool_Pilone*9":[886616289,"Suporte do Toboágua Violeta",1,1,1.0,1.7,0,"24","69366c",4],
+"Yvess5_Pool_Pilone*8":[886616288,"Suporte do Toboágua Limão",1,1,1.0,1.7,0,"24","598024",4],
+"Yvess5_Pool_Pilone*7":[886616287,"Suporte do Toboágua Verde",1,1,1.0,1.7,0,"24","004614",4],
+"Yvess5_Pool_Pilone*6":[886616286,"Suporte do Toboágua Vinho",1,1,1.0,1.7,0,"24","3f180b",4],
+"Yvess5_Pool_Pilone*5":[886616285,"Suporte do Toboágua Vermelho",1,1,1.0,1.7,0,"24","8a270e",4],
+"Yvess5_Pool_Pilone*4":[886616284,"Suporte do Toboágua Rosa",1,1,1.0,1.7,0,"24","9d5d73",4],
+"Yvess5_Pool_Pilone*3":[886616283,"Suporte do Toboágua Laranja",1,1,1.0,1.7,0,"24","9d5d00",4],
+"Yvess5_Pool_Pilone*2":[886616282,"Suporte do Toboágua Amarelo",1,1,1.0,1.7,0,"24","9d8421",4],
+"Yvess5_Pool_Pilone*1":[886616281,"Suporte do Toboágua Bege",1,1,1.0,1.7,0,"24","979073",4],
+"Yvess5_Pool_Pilone*0":[886616280,"Suporte do Toboágua Branco",1,1,1.0,1.7,0,"24","9d9d9c",4],
+"Yvess5_Pool_Chute":[886616279,"Cascata de Água",1,1,1.0,1.2,1,"24","72c8ec",3],
+"Yvess5_Pool_Tobo_Down*13":[886616278,"Rampa do Toboágua Preta",1,1,1.0,3.4,1,"24","507b8d",1],
+"Yvess5_Pool_Tobo_Down*12":[886616277,"Rampa do Toboágua Ciano",1,1,1.0,3.4,1,"24","72abbe",1],
+"Yvess5_Pool_Tobo_Down*11":[886616276,"Rampa do Toboágua Azul",1,1,1.0,3.4,1,"24","549dcc",1],
+"Yvess5_Pool_Tobo_Down*10":[886616275,"Rampa do Toboágua Roxo",1,1,1.0,3.4,1,"24","637eb1",1],
+"Yvess5_Pool_Tobo_Down*9":[886616274,"Rampa do Toboágua Limão",1,1,1.0,3.4,1,"24","727eb1",1],
+"Yvess5_Pool_Tobo_Down*8":[886616273,"Rampa do Toboágua Verde",1,1,1.0,3.4,1,"24","69ac85",1],
+"Yvess5_Pool_Tobo_Down*7":[886616272,"Rampa do Toboágua Verde",1,1,1.0,3.4,1,"24","31877b",1],
+"Yvess5_Pool_Tobo_Down*6":[886616271,"Rampa do Toboágua Vinho",1,1,1.0,3.4,1,"24","586b74",1],
+"Yvess5_Pool_Tobo_Down*5":[886616270,"Rampa do Toboágua Vermelha",1,1,1.0,3.4,1,"24","877576",1],
+"Yvess5_Pool_Tobo_Down*4":[886616269,"Rampa do Toboágua Rosa",1,1,1.0,3.4,1,"24","9396b5",1],
+"Yvess5_Pool_Tobo_Down*3":[886616268,"Rampa do Toboágua Laranja",1,1,1.0,3.4,1,"24","93966e",1],
+"Yvess5_Pool_Tobo_Down*2":[886616267,"Rampa do Toboágua Amarela",1,1,1.0,3.4,1,"24","93ae82",1],
+"Yvess5_Pool_Tobo_Down*1":[886616266,"Rampa do Toboágua Bege",1,1,1.0,3.4,1,"24","8fb6b5",1],
+"Yvess5_Pool_Tobo_Down*0":[886616265,"Rampa do Toboágua Branca",1,1,1.0,3.4,1,"24","93becf",1],
+"Yvess5_Pool_Tobo_Plat*13":[886616264,"Toboágua Preto",1,1,1.0,2.1,1,"24","496673",1],
+"Yvess5_Pool_Tobo_Plat*12":[886616263,"Toboágua Ciano",1,1,1.0,2.1,1,"24","74a4b1",1],
+"Yvess5_Pool_Tobo_Plat*11":[886616262,"Toboágua Azul",1,1,1.0,2.1,1,"24","4f92c4",1],
+"Yvess5_Pool_Tobo_Plat*10":[886616261,"Toboágua Roxo",1,1,1.0,2.1,1,"24","616aa1",1],
+"Yvess5_Pool_Tobo_Plat*9":[886616260,"Toboágua Violeta",1,1,1.0,2.1,1,"24","756aa1",1],
+"Yvess5_Pool_Tobo_Plat*8":[886616259,"Toboágua Limão",1,1,1.0,2.1,1,"24","68a569",1],
+"Yvess5_Pool_Tobo_Plat*7":[886616258,"Toboágua Verde",1,1,1.0,2.1,1,"24","21765c",1],
+"Yvess5_Pool_Tobo_Plat*6":[886616257,"Toboágua Vinho",1,1,1.0,2.1,1,"24","535254",1],
+"Yvess5_Pool_Tobo_Plat*5":[886616256,"Toboágua Vermelho",1,1,1.0,2.1,1,"24","8f5f57",1],
+"Yvess5_Pool_Tobo_Plat*4":[886616255,"Toboágua Rosa",1,1,1.0,2.1,1,"24","9e89a7",1],
+"Yvess5_Pool_Tobo_Plat*3":[886616254,"Toboágua Laranja",1,1,1.0,2.1,1,"24","9e894b",1],
+"Yvess5_Pool_Tobo_Plat*2":[886616253,"Toboágua Amarelo",1,1,1.0,2.1,1,"24","9ea866",1],
+"Yvess5_Pool_Tobo_Plat*1":[886616252,"Toboágua Bege",1,1,1.0,2.1,1,"24","99b1a7",1],
+"Yvess5_Pool_Tobo_Plat*0":[886616251,"Toboágua Branco",1,1,1.0,2.1,1,"24","9ebbc7",1],
+"Yvess5_Pool_sol2x2":[886616250,"Piso de Ladrilho Grande",2,2,1.0,0.5,1,"24","c8d6db",2],
+"Yvess5_Pool_sol1x1":[886616249,"Piso de Ladrilho Pequeno",1,1,1.0,0.5,1,"0246","bdcacf",4],
+"Yvess5_Piscine_3":[886616248,"Piscina Grande III",2,2,1.0,0.5,1,"2","64c0ed",14,["piscina"]],
+"Yvess5_Piscine_2":[886616247,"Piscina Grande II",2,2,1.0,0.5,1,"2","64c0ed",14,["piscina"]],
+"Yvess5_Piscine_1":[886616246,"Piscina Grande I",2,2,1.0,0.5,1,"2","64c0ed",9,["piscina"]],
+"Yvess5_Piscine_1x1_G":[886616245,"Piscina Pequena III",1,1,1.0,0.5,1,"2","64c0ed",14],
+"Yvess5_Piscine_1x1_M":[886616244,"Piscina Pequena II",1,1,1.0,0.5,1,"2","64c0ed",14],
+"Yvess5_Piscine_1x1_P":[886616243,"Piscina Pequena",1,1,1.0,0.5,1,"2","64c0ed",14],
+"drinky_23_counter_01":[886616135,"Balcão Rústico",1,1,1.0,1.8,0,"24","57362b",15,["balcao"]],
+"drinky_23_counter_top_05_01":[886616126,"Canto de Balcão Polido",1,1,1.0,1.7,0,"24","332d3b",3],
+"drinky_23_kitchen_island_01":[886616120,"Balcão de Centro Pequeno",1,1,1.0,1.7,0,"24","50352d",20],
+"drinky_23_plant_01":[886616115,"Plantinha Café Rústico II",1,1,1.0,0.7,0,"24","4f7841",18],
+"drinky_23_platform_01":[886616111,"Base do Balcão Rústico",1,1,1.0,1.1,0,"24","463539",5],
+"drinky_23_shelf_01":[886616109,"Prateleira Rústica",2,1,1.0,1.5,0,"24","694324",8],
+"Atlanta_Japandi_Crate":[886615721,"Caixote Rústico",1,1,0.95,1.4,0,"24","74624a",6],
+"Atlanta_Japandi_Plant_8":[886615713,"Arbusto Verdejante",1,1,1.0,1.2,0,"24","467116",1,["arbusto"]],
+"Atlanta_Japandi_Pool_1":[886615711,"Piscina Natural Moderna",2,2,0.0,0.7,1,"24","3e5253",9,["piscina"]],
+"Atlanta_Japandi_Roof_2":[886615709,"Telhado de Palha",1,1,1.0,1.3,0,"24","948b78",12,["telhado"]],
+"Atlanta_Japandi_Blinds_Large":[886615694,"Persiana de Bambu Grande",2,1,0.0,3.5,1,"24","826a50",3],
+"nuage_viceversa":[886615395,"Nuvem dos Sonhos",1,1,1.0,0.9,1,"24","d2c6f4",5],
+"asth_wooddoor1_1x4":[886615185,"Portão Imperial",4,1,1.0,6.3,0,"24","4c3e2c",3],
+"asth_wooddoor1":[886615184,"Portão Imperial II",3,1,1.0,6.5,0,"24","4d3e2c",3,["porta"]],
+"asth_pilar2":[886615166,"asth_pilar2",1,1,1.0,8.5,0,"24","c0c0c0",2,["pilar"]],
+"Habblet_egito_pegadaar":[886614465,"Montinho de Areia Desértica",1,1,1.0,0.5,1,"24","c79f5f",1],
+"Habblet_egito_chs":[886614464,"Chão Sujo Desértico",1,1,1.0,0.7,1,"24","ca963e",1],
+"Habblet_egito_coins":[886614463,"Moedas Antigas",1,1,1.0,0.6,1,"24","5f5103",2],
+"Habblet_egito_pedregulhos":[886614462,"Pedregulhos Dersérticos",1,1,1.0,0.5,1,"24","a9824f",6],
+"Habblet_egito_21":[886614457,"Escada da Tumba",2,1,1.0,1.5,1,"24","c48847",1],
+"Habblet_egito_19":[886614398,"Bloco da Tumba Purificada",2,1,1.0,1.5,1,"24","c18442",1],
+"Habblet_egito_18":[886614397,"Ladrilho  Ancestral",1,1,1.0,0.7,1,"24","745527",2],
+"Habblet_egito_02":[886614387,"Pilar Ancestral",1,1,1.0,2.0,0,"24","714e22",2],
+"bathspa_23_floor_01":[886614364,"Piso de Cimento",2,2,1.0,0.6,1,"24","959595",3,["piso"]],
+"Habblet_egito_12":[886614351,"Areia Clara",2,2,0.1,0.7,1,"0246","f2ba70",0],
+"hween_c23_walltorch":[886614247,"Tocha da Tumba",1,1,0.1,3.8,0,"02","3f2a17",2],
+"hween_c23_tombslab":[886614245,"Pedra da Tumba",2,2,1.0,1.6,1,"02","7d5d2b",3],
+"hween_c23_fallingsand":[886614211,"Areias do Tempo",1,1,1.0,6.6,0,"02","a47831",5],
+"hween_c23_egyptpalmtree":[886614210,"Palmeira do Deserto",1,1,1.0,4.0,0,"02","515e1d",2],
+"hween_c23_ancientweb":[886614195,"Teias da Antiguidade",1,1,0.1,6.4,1,"02","444341",5],
+"bedrum_23_shelf_01":[886613995,"Prateleira de Madeira Rústica",2,1,1.0,0.6,1,"24","cac1b2",6],
+"mivi_23_living_chair_01":[886613853,"Poltrona Aconchegante Luxuosa",1,1,1.0,1.6,2,"0246","b1aba6",7,["poltrona"]],
+"bc_alpha99_num*14":[886613480,"Bloquinho Numeral (0-99) 14",1,1,0.5,0.7,0,"24","aaaaaa",100],
+"bc_alpha99_num*13":[886613479,"Bloquinho Numeral (0-99) 13",1,1,0.5,0.7,0,"24","4f4f4f",100],
+"bc_alpha99_num*12":[886613478,"Bloquinho Numeral (0-99) 12",1,1,0.5,0.7,0,"24","7e9192",100],
+"bc_alpha99_num*11":[886613477,"Bloquinho Numeral (0-99) 11",1,1,0.5,0.7,0,"24","567da6",100],
+"bc_alpha99_num*10":[886613476,"Bloquinho Numeral (0-99) 10",1,1,0.5,0.7,0,"24","695481",100],
+"bc_alpha99_num*9":[886613475,"Bloquinho Numeral (0-99) 9",1,1,0.5,0.7,0,"24","7f5481",100],
+"bc_alpha99_num*8":[886613474,"Bloquinho Numeral (0-99) 8",1,1,0.5,0.7,0,"24","719245",100],
+"bc_alpha99_num*7":[886613473,"Bloquinho Numeral (0-99) 7",1,1,0.5,0.7,0,"24","256037",100],
+"bc_alpha99_num*6":[886613472,"Bloquinho Numeral (0-99) 6",1,1,0.5,0.7,0,"24","5a3a2f",100],
+"bc_alpha99_num*5":[886613471,"Bloquinho Numeral (0-99) 5",1,1,0.5,0.7,0,"24","9a4731",100],
+"bc_alpha99_num*4":[886613470,"Bloquinho Numeral (0-99) 4",1,1,0.5,0.7,0,"24","aa7587",100],
+"bc_alpha99_num*3":[886613469,"Bloquinho Numeral (0-99) 3",1,1,0.5,0.7,0,"24","aa7525",100],
+"bc_alpha99_num*2":[886613468,"Bloquinho Numeral (0-99) 2",1,1,0.5,0.7,0,"24","aa9541",100],
+"bc_alpha99_num*1":[886613467,"Bloquinho Numeral (0-99) 1",1,1,0.5,0.7,0,"24","a59f87",100],
+"Yvess5_Dalle_Poite_M_Noir":[886613155,"Piso Indicador Preto Bronze",1,1,1.0,0.6,1,"0246","4b3f37",1],
+"Yvess5_Dalle_Poite_M_Blanc":[886613151,"Piso Indicador Branco Bronze",1,1,1.0,0.6,1,"0246","a2968e",1],
+"Yvess5_Dalle_Poite_B_Noir":[886613144,"Piso Indicador Preto",1,1,1.0,0.6,1,"0246","5a5a5a",1],
+"Habblet_isa_28":[886613132,"Acessórios de Cozinha",1,1,1.0,0.6,0,"24","c4c4c4",5],
+"Habblet_isa_27":[886613131,"Bandeja Inox",1,1,1.0,0.5,0,"24","7f7e7d",1],
+"Habblet_isa_25":[886613129,"Assento Luxuoso",1,1,1.0,0.9,2,"24","a8a8a8",8],
+"Habblet_isa_22":[886613126,"Bolo Decorado",1,1,1.0,1.4,0,"24","b1a4a4",6],
+"Habblet_isa_20":[886613124,"Sacada",2,1,1.0,1.8,0,"24","904c24",2],
+"Habblet_isa_10":[886613114,"Champanhe",1,1,1.0,5.6,0,"24","425322",5],
+"Stark_antiquity_25":[886612943,"Bolinho, o Gatinho Curioso",1,1,1.0,1.7,0,"24","867b7a",1],
+"Stark_antiquity_16":[886612934,"Poste de Luz Vintage",1,1,1.0,5.7,0,"24","453028",2,["poste"]],
+"bc_leet_muur_klein*70":[886612917,"Bloco Colorido 70",1,1,1.0,1.5,0,"24","000000",1],
+"bc_leet_muur_klein*69":[886612916,"Bloco Colorido 69",1,1,1.0,1.5,0,"24","326565",1],
+"bc_leet_muur_klein*68":[886612915,"Bloco Colorido 68",1,1,1.0,1.5,0,"24","003f58",1],
+"bc_leet_muur_klein*67":[886612914,"Bloco Colorido 67",1,1,1.0,1.5,0,"24","008794",1],
+"bc_leet_muur_klein*66":[886612913,"Bloco Colorido 66",1,1,1.0,1.5,0,"24","00e8e4",1],
+"bc_leet_muur_klein*65":[886612912,"Bloco Colorido 65",1,1,1.0,1.5,0,"24","00f7fc",1],
+"bc_leet_muur_klein*64":[886612911,"Bloco Colorido 64",1,1,1.0,1.5,0,"24","adefd7",1],
+"bc_leet_muur_klein*63":[886612910,"Bloco Colorido 63",1,1,1.0,1.5,0,"24","4df998",1],
+"bc_leet_muur_klein*62":[886612909,"Bloco Colorido 62",1,1,1.0,1.5,0,"24","00a842",1],
+"bc_leet_muur_klein*61":[886612908,"Bloco Colorido 61",1,1,1.0,1.5,0,"24","005800",1],
+"bc_leet_muur_klein*60":[886612907,"Bloco Colorido 60",1,1,1.0,1.5,0,"24","0c380b",1],
+"bc_leet_muur_klein*59":[886612906,"Bloco Colorido 59",1,1,1.0,1.5,0,"24","89ad00",1],
+"bc_leet_muur_klein*58":[886612905,"Bloco Colorido 58",1,1,1.0,1.5,0,"24","b6f96f",1],
+"bc_leet_muur_klein*57":[886612904,"Bloco Colorido 57",1,1,1.0,1.5,0,"24","51da4f",1],
+"bc_leet_muur_klein*56":[886612903,"Bloco Colorido 56",1,1,1.0,1.5,0,"24","00a900",1],
+"bc_leet_muur_klein*55":[886612902,"Bloco Colorido 55",1,1,1.0,1.5,0,"24","2d622d",1],
+"bc_leet_muur_klein*54":[886612901,"Bloco Colorido 54",1,1,1.0,1.5,0,"24","007800",1],
+"bc_leet_muur_klein*53":[886612900,"Bloco Colorido 53",1,1,1.0,1.5,0,"24","00b900",1],
+"bc_leet_muur_klein*52":[886612899,"Bloco Colorido 52",1,1,1.0,1.5,0,"24","b9f900",1],
+"bc_leet_muur_klein*51":[886612898,"Bloco Colorido 51",1,1,1.0,1.5,0,"24","daf86e",1],
+"bc_leet_muur_klein*50":[886612897,"Bloco Colorido 50",1,1,1.0,1.5,0,"24","99bc00",1],
+"bc_leet_muur_klein*49":[886612896,"Bloco Colorido 49",1,1,1.0,1.5,0,"24","fcd87d",1],
+"bc_leet_muur_klein*48":[886612895,"Bloco Colorido 48",1,1,1.0,1.5,0,"24","ac8000",1],
+"bc_leet_muur_klein*47":[886612894,"Bloco Colorido 47",1,1,1.0,1.5,0,"24","503000",1],
+"bc_leet_muur_klein*46":[886612893,"Bloco Colorido 46",1,1,1.0,1.5,0,"24","8c1500",1],
+"bc_leet_muur_klein*45":[886612892,"Bloco Colorido 45",1,1,1.0,1.5,0,"24","e65f00",1],
+"bc_leet_muur_klein*44":[886612891,"Bloco Colorido 44",1,1,1.0,1.5,0,"24","fea03c",1],
+"bc_leet_muur_klein*43":[886612890,"Bloco Colorido 43",1,1,1.0,1.5,0,"24","fce0b0",1],
+"bc_leet_muur_klein*42":[886612889,"Bloco Colorido 42",1,1,1.0,1.5,0,"24","f4d0b2",1],
+"bc_leet_muur_klein*41":[886612888,"Bloco Colorido 41",1,1,1.0,1.5,0,"24","ff7751",1],
+"bc_leet_muur_klein*40":[886612887,"Bloco Colorido 40",1,1,1.0,1.5,0,"24","ff3500",1],
+"bc_leet_muur_klein*39":[886612886,"Bloco Colorido 39",1,1,1.0,1.5,0,"24","ad0023",1],
+"bc_leet_muur_klein*38":[886612885,"Bloco Colorido 38",1,1,1.0,1.5,0,"24","e6005e",1],
+"bc_leet_muur_klein*37":[886612884,"Bloco Colorido 37",1,1,1.0,1.5,0,"24","ff539b",1],
+"bc_leet_muur_klein*36":[886612883,"Bloco Colorido 36",1,1,1.0,1.5,0,"24","f4bee0",1],
+"bc_leet_muur_klein*35":[886612882,"Bloco Colorido 35",1,1,1.0,1.5,0,"24","feb6fe",1],
+"bc_leet_muur_klein*34":[886612881,"Bloco Colorido 34",1,1,1.0,1.5,0,"24","fe71ff",1],
+"bc_leet_muur_klein*33":[886612880,"Bloco Colorido 33",1,1,1.0,1.5,0,"24","dd00d6",1],
+"bc_leet_muur_klein*32":[886612879,"Bloco Colorido 32",1,1,1.0,1.5,0,"24","95008e",1],
+"bc_leet_muur_klein*31":[886612878,"Bloco Colorido 31",1,1,1.0,1.5,0,"24","3e1ac6",1],
+"bc_leet_muur_klein*30":[886612877,"Bloco Colorido 30",1,1,1.0,1.5,0,"24","673eff",1],
+"bc_leet_muur_klein*29":[886612876,"Bloco Colorido 29",1,1,1.0,1.5,0,"24","9b72ff",1],
+"bc_leet_muur_klein*28":[886612875,"Bloco Colorido 28",1,1,1.0,1.5,0,"24","dcb6fe",1],
+"bc_leet_muur_klein*27":[886612874,"Bloco Colorido 27",1,1,1.0,1.5,0,"24","bbb6ff",1],
+"bc_leet_muur_klein*26":[886612873,"Bloco Colorido 26",1,1,1.0,1.5,0,"24","6584ff",1],
+"bc_leet_muur_klein*25":[886612872,"Bloco Colorido 25",1,1,1.0,1.5,0,"24","0084ff",1],
+"bc_leet_muur_klein*24":[886612871,"Bloco Colorido 24",1,1,1.0,1.5,0,"24","0000c8",1],
+"bc_leet_muur_klein*23":[886612870,"Bloco Colorido 23",1,1,1.0,1.5,0,"24","0000ff",1],
+"bc_leet_muur_klein*22":[886612869,"Bloco Colorido 22",1,1,1.0,1.5,0,"24","0073ff",1],
+"bc_leet_muur_klein*21":[886612868,"Bloco Colorido 21",1,1,1.0,1.5,0,"24","2bbeff",1],
+"bc_leet_muur_klein*20":[886612867,"Bloco Colorido 20",1,1,1.0,1.5,0,"24","a0e7fc",1],
+"bc_leet_muur_klein*19":[886612866,"Bloco Colorido 19",1,1,1.0,1.5,0,"24","bbbfc3",1],
+"bc_leet_muur_klein*18":[886612865,"Bloco Colorido 18",1,1,1.0,1.5,0,"24","767f83",1],
+"bc_leet_muur_klein*17":[886612864,"Bloco Colorido 17",1,1,1.0,1.5,0,"24","6e3c0b",1],
+"bc_leet_muur_klein*16":[886612863,"Bloco Colorido 16",1,1,1.0,1.5,0,"24","656500",1],
+"bc_leet_muur_klein*15":[886612862,"Bloco Colorido 15",1,1,1.0,1.5,0,"24","98ffcb",1],
+"bc_leet_muur_klein*14":[886612861,"Bloco Colorido 14",1,1,1.0,1.5,0,"24","fffffe",1],
+"bc_leet_muur_klein*13":[886612860,"Bloco Colorido 13",1,1,1.0,1.5,0,"24","515151",1],
+"bc_leet_muur_klein*12":[886612859,"Bloco Colorido 12",1,1,1.0,1.5,0,"24","aacfd2",1],
+"bc_leet_muur_klein*11":[886612858,"Bloco Colorido 11",1,1,1.0,1.5,0,"24","5da9f7",1],
+"bc_leet_muur_klein*10":[886612857,"Bloco Colorido 10",1,1,1.0,1.5,0,"24","8259b0",1],
+"bc_leet_muur_klein*9":[886612856,"Bloco Colorido 9",1,1,1.0,1.5,0,"24","ab59b0",1],
+"bc_leet_muur_klein*8":[886612855,"Bloco Colorido 8",1,1,1.0,1.5,0,"24","92d03c",1],
+"bc_leet_muur_klein*7":[886612854,"Bloco Colorido 7",1,1,1.0,1.5,0,"24","007122",1],
+"bc_leet_muur_klein*6":[886612853,"Bloco Colorido 6",1,1,1.0,1.5,0,"24","662812",1],
+"bc_leet_muur_klein*5":[886612852,"Bloco Colorido 5",1,1,1.0,1.5,0,"24","e04217",1],
+"bc_leet_muur_klein*4":[886612851,"Bloco Colorido 4",1,1,1.0,1.5,0,"24","ff98bb",1],
+"bc_leet_muur_klein*3":[886612850,"Bloco Colorido 3",1,1,1.0,1.5,0,"24","ff9800",1],
+"bc_leet_muur_klein*2":[886612849,"Bloco Colorido 2",1,1,1.0,1.5,0,"24","ffd736",1],
+"bc_leet_muur_klein*1":[886612848,"Bloco Colorido 1",1,1,1.0,1.5,0,"24","f6eabb",1],
+"bc_leet_muur_klein*0":[886612847,"Bloco Colorido",1,1,1.0,1.5,0,"24","ffffff",1],
+"concrio_23_wall_01":[886612437,"Parede de Mármore Moderna",1,1,1.0,4.8,0,"0246","a1907e",10,["parede","pilar"]],
+"concrio_23_tile_01":[886612435,"Ladrilho de Mármore",1,1,1.0,0.6,1,"24","7c7c7c",12],
+"concrio_23_table_01":[886612431,"Mesa Rústica Grande",2,1,1.0,1.5,0,"24","a59583",5,["mesaJantar"]],
+"concrio_23_stairs_01":[886612430,"Escada de Concreto",1,1,1.0,1.6,0,"24","6f6f6f",4],
+"concrio_23_sink_01":[886612428,"Pia Moderna",1,1,1.0,1.7,0,"24","726e6a",20],
+"concrio_23_round_wood_01":[886612426,"Tronco Rústico",1,1,1.0,0.3,1,"24","8c735d",4],
+"concrio_23_plant_07_01":[886612424,"Vasinho Moderno Branco",1,1,1.0,1.0,0,"24","50665a",13],
+"concrio_23_plant_05_01":[886612422,"Arbusto Moderno",1,1,1.0,1.7,0,"24","5c6852",4,["planta"]],
+"concrio_23_plant_03_01":[886612420,"Vasinho Ornamental",1,1,1.0,1.9,0,"24","325736",16],
+"concrio_23_plant_02_01":[886612419,"Vaso de Planta Moderno",1,1,1.0,1.7,0,"24","315139",20,["planta"]],
+"concrio_23_pergola_01":[886612415,"Pérgola Rústica",5,5,1.0,4.8,1,"24","a69683",5],
+"concrio_23_counter_corner_01":[886612399,"Balcão Rústico Clássico",1,1,1.0,1.6,0,"24","817c76",20],
+"concrio_23_counter_01":[886612398,"Balcão Rústico Moderno",1,1,1.0,1.6,0,"24","807b75",20,["balcao"]],
+"concrio_23_books_01":[886612389,"Livros Literários",1,1,1.0,0.5,0,"24","957163",6],
+"concrio_23_bbq_01_01":[886612388,"Tampa de Churrasqueira",2,1,0.0,0.6,0,"24","4e4e4e",2],
+"concrio_23_bbq_01":[886612387,"Churrasqueira Moderna",2,1,0.0,1.7,0,"24","6b6863",20,["churrasqueira"]],
+"babyboo_23_tissue_box_01":[886610930,"Lenços Umedecidos",1,1,1.0,0.6,0,"24","746c5c",7],
+"babyboo_23_table_01_01":[886610927,"Mesa Clássica Colorida",2,1,1.0,1.6,0,"24","6a6852",7],
+"babyboo_23_rug_01_01":[886610923,"Tapete Felpudo Colorido",3,3,1.0,0.2,1,"24","c8bfb7",8,["tapeteG"]],
+"babyboo_23_rug_01":[886610922,"Tapete Clássico Colorido",2,3,1.0,0.6,1,"24","b4b09b",8],
+"babyboo_23_plant_02_01":[886610919,"Vaso de Planta Clássico",1,1,1.0,3.3,0,"24","7e8d70",11,["planta"]],
+"babyboo_23_lamp_01":[886610908,"Abajur Clássico Pequeno",1,1,1.0,1.5,0,"24","95a5ab",20,["luzMesa"]],
+"babyboo_23_cabinet_01_01":[886610899,"Armário Clássico Colorido",2,1,1.0,1.8,0,"24","505642",7,["rack"]],
+"babyboo_23_book_01":[886610894,"Livro Infantil",1,1,1.0,0.2,0,"24","8f898b",3],
+"Habblet_EBM_138":[886609512,"Pilar do Mal",1,1,1.0,6.8,0,"24","3c3441",1],
+"homify_23_railing_03_01":[886609226,"Corrimão Simples",1,1,1.0,2.2,1,"24","383838",8],
+"homify_23_railing_01_01":[886609224,"Corrimão Moderno II",1,1,1.0,2.2,1,"24","333333",8],
+"homify_23_railing_01":[886609223,"Corrimão Moderno I",1,1,1.0,1.7,1,"24","343434",6,["guarda"]],
+"homify_23_floor_01":[886609207,"Piso Moderno Clássico",2,2,1.0,0.6,1,"24","57616b",8,["piso"]],
+"homify_23_clothes_rack_01":[886609202,"Cabide de Roupas Pequeno",1,1,1.0,2.7,0,"24","2f2f2f",10],
+"Habblet_EBM_85":[886609144,"Coluna do Mal",1,1,1.0,1.6,0,"24","3d2f44",3],
+"Habblet_EBM_74":[886609134,"Parede do Castelo do Mal",2,1,1.0,6.6,0,"24","313246",2],
+"nyc_c23_lamppost":[886608579,"Iluminação Metrópole",1,2,0.01,5.1,1,"02","3e2925",2],
+"wisp_c23_starryfloor":[886607741,"Chão de Fogos-fátuos",1,1,0.0,0.5,1,"02","251f33",7],
+"wisp_c23_lilwisp":[886607738,"Foguinho-fátuo",1,1,0.0,1.7,0,"01234567","52c9e7",7],
+"kasja_v_tile":[886607565,"Ladrilho de Mármore",1,1,1.0,0.7,1,"24","9f9e98",2],
+"kasja_v_fairylights":[886607555,"Guirlanda Iluminada",2,1,0.0,4.6,1,"24","716457",3],
+"kasja_sghibli_stonefloor":[886606759,"Piso Preto",2,2,0.01,0.6,1,"24","3d3e3b",2],
+"kasja_sghibli_shrub":[886606757,"Arbusto Florido Tradicional",1,1,1.0,1.6,0,"24","325720",3,["arbusto"]],
+"kasja_sghibli_s_grass":[886606753,"Piso Pequeno Verdejante",1,1,1.0,0.7,1,"24","679427",1],
+"kasja_sghibli_s_dirt":[886606752,"Piso Pequeno de Lama",1,1,0.01,0.5,1,"24","987657",1],
+"kasja_sghibli_liftedfloor":[886606743,"Palco Tradicional",2,2,0.65,1.2,1,"24","5b3725",4],
+"kasja_sghibli_l_dirt":[886606737,"Piso de Lama",2,2,0.01,0.5,1,"24","987557",1],
+"kasja_sghibli_bathtub":[886606719,"Ofurô Oriental",3,3,1.0,0.5,0,"24","626754",1,["piscina"]],
+"pt_arrow_2":[886606634,"Seta de Chão",1,1,0.0,0.2,1,"0246","898989",2],
+"white_border_light_tile":[886606630,"Piso Luminoso",1,1,1.0,0.6,1,"2","383838",20],
+"Yvess5_DallePress_Maron_Noir":[886606629,"Piso Pressionável Preto (bronze)",1,1,1.0,1.5,1,"24","463a33",2],
+"Yvess5_DallePress_Blanc_Noir":[886606625,"Piso Pressionável Preto (prata)",1,1,1.0,1.5,1,"24","525252",2],
+"Yvess5_DallePress_Blanc_BleuF":[886606621,"Piso Pressionável Azul-escuro (prata)",1,1,1.0,1.5,1,"24","4550a2",2],
+"Yvess5_DallePress_Maron_BleuF":[886606615,"Piso Pressionável Azul-escuro (bronze)",1,1,1.0,1.5,1,"24","393883",2],
+"Yvess5_DallePress_Black":[886606566,"Piso Pressionável Preto",1,1,1.0,1.5,1,"24","333333",2],
+"Yvess5_DallePress_CleanNoir":[886606550,"Piso Pressionável Translúcido Preto",1,1,1.0,1.5,1,"24","393939",2],
+"beautyspot_tischmitspiegel":[886606482,"Mesa com Espelho",1,3,1.0,3.1,0,"24","2f383e",4],
+"beautyspot_stuhl_pastell":[886606475,"Poltrona do Cabeleleiro II",1,1,1.0,2.2,2,"0246","8ba1bb",3],
+"beautyspot_spiegel1":[886606472,"Espelho do Salão",1,1,1.0,3.0,1,"24","4c606f",2],
+"beautyspot_vase":[886606461,"Vaso Estiloso",1,1,1.0,2.6,0,"24","342f2c",1,["flor"]],
+"cstm_cait_ktown_zeepjes":[886606396,"Produtos de Beleza",1,1,1.0,0.9,1,"24","84878e",9],
+"Habblet_circus_116":[886606104,"Cordão de Luzes Circense VIP",2,1,1.0,3.9,1,"24","8a5c30",4],
+"Habblet_circus_115":[886606103,"Cordão de Luzes Circense",2,1,1.0,3.9,1,"24","8f572c",4],
+"Habblet_circus_53":[886606041,"Cobertura de Lona IV",4,4,1.0,3.1,0,"24","792224",1],
+"Habblet_circus_52":[886606040,"Cobertura de Lona III",5,5,1.0,2.9,0,"24","792123",1],
+"Habblet_circus_51":[886606039,"Cobertura de Lona II",2,2,1.0,3.5,0,"24","913f3b",2],
+"Habblet_circus_50":[886606038,"Cobertura de Lona I",3,3,1.0,2.0,0,"24","964540",2],
+"Habblet_circus_41":[886606029,"Varal de Luzes Circense",2,1,1.0,1.3,1,"2","935a2e",2],
+"Habblet_circus_13":[886606001,"Arco de Balões Circense",2,1,1.0,3.2,1,"24","ce6d1d",5],
+"city_haaziq_ballon":[886605578,"Escultura de Balão Artístico",1,1,1.0,1.9,0,"24","b1b1b1",2],
+"city_haaziq_mannequin":[886605563,"Manequim Moderno",1,1,1.0,1.9,0,"24","b0b1b0",1],
+"city_haaziq_vasemini":[886605560,"Vaso Pequeno",1,1,1.0,0.9,0,"24","584f4f",2],
+"city_haaziq_assiettes1":[886605555,"Pratos Brancos",1,1,1.0,0.4,0,"24","9d9e9d",3,["louca"]],
+"city_haaziq_solnwar":[886605549,"Piso Luxuoso Preto",2,2,1.0,0.5,1,"24","262725",1],
+"city_haaziq_lanterne3":[886605535,"Lanterna Decorativa",1,1,1.0,1.6,0,"24","141410",1,["luzMesa"]],
+"city_haaziq_planteblanche":[886605533,"Vasinho Oriental",1,1,1.0,1.6,0,"24","686551",1,["planta"]],
+"cstm_luanda23_blue_floor":[886605416,"Piso de Concreto Clássico",2,2,1.0,0.5,1,"24","b8b1a3",1],
+"cstm_luanda23_blue_fence":[886605415,"Cerquinha de Veraneio",1,1,1.0,1.5,0,"24","a39c8d",2,["divisoria","guarda"]],
+"cstm_luanda23_blue_block1":[886605405,"Bloco Clássico Bege",1,1,1.0,1.7,0,"24","d3c7af",1],
+"Atlanta_Elayne_Kitchen_Block":[886605373,"Bloco Rústico de Cozinha",1,1,1.0,1.6,0,"24","a88e84",4],
+"pink_brick":[886605091,"Bloco Rosa V",1,1,1.0,2.4,0,"24","dea2ae",2],
+"pink_block_3":[886605088,"Bloco Rosa III",1,1,1.0,1.6,0,"24","e7a8b4",2],
+"pink_block_2":[886605087,"Bloco Rosa II",1,1,1.0,1.7,0,"24","d79da8",1],
+"pink_block":[886605086,"Bloco Rosa I",1,1,1.0,1.7,0,"24","e2afba",1],
+"Habblet_balcao_parisiense":[886604817,"Balcão Parisiense",1,1,1.0,1.7,0,"24","8e684f",2],
+"LuandaBlock3":[886604595,"Bloco Verde Menta",1,1,1.0,2.1,0,"24","9cb578",1],
+"LuandaBlock2":[886604594,"Bloco Branco",1,1,1.0,2.1,0,"24","b3a793",1],
+"LuandaBlock1":[886604593,"Bloco de Canto Verde",1,1,1.0,2.1,0,"24","97b27b",1],
+"cstm_cait_steenblok":[886604589,"Bloco de Prisão",1,1,1.0,1.4,1,"24","9a886c",1],
+"cstm_cait_Discoball":[886604576,"Globo de Luzes",1,1,1.0,1.0,0,"24","25232f",2],
+"cstm_cait_broodmandje":[886604573,"Cesta de Pão",1,1,1.0,0.6,0,"24","864c25",1,["comida"]],
+"cstm_cait22_kerst_kleedklein":[886604525,"Cobertor Felpudo",1,1,1.0,0.6,1,"24","c6bcb5",2],
+"mel_clothingrack":[886604431,"Cabide de Roupas",2,1,1.0,2.8,0,"24","725c44",1],
+"flexy_23_table_01":[886604407,"Mesa de Centro Retangular",2,1,1.0,1.6,0,"24","b7b5a8",6,["mesaCentro","rack"]],
+"flexy_23_storage_boxes_01":[886604406,"Caixas de Sapato IV",1,1,1.0,1.2,0,"24","5f3939",11],
+"flexy_23_kitchen_island_01":[886604371,"Bancada Flexy",1,1,1.0,1.6,0,"24","a28b77",7],
+"flexy_23_island_corner_01":[886604369,"Canto de Balcão Flexy",1,1,1.0,1.6,0,"24","a38b74",7],
+"flexy_23_cube_shelf_01":[886604354,"Balcão Flexy Pequeno I",1,1,1.0,1.1,0,"24","bc9773",6],
+"flexy_23_cube_01_01":[886604345,"Armário Fechado Flexy",1,1,1.0,1.7,0,"24","b98f66",6],
+"flexy_23_counter_02_01":[886604341,"Armário de Cozinha Flexy III",1,1,1.0,1.6,0,"24","9f8872",7],
+"flexy_23_counter_01":[886604339,"Armário de Cozinha Flexy I",1,1,1.0,1.6,0,"24","9a836e",7,["balcao"]],
+"Atlanta_Fantasy_Roof_1":[886603887,"Torre do Vilarejo",4,4,1.0,5.1,0,"24","2d504c",7,["torre"]],
+"styx_plage_oiseau":[886603719,"Gaivota",1,1,1.0,1.1,0,"24","847c72",2],
+"styx_plage_ring":[886603713,"Bóia Inflável",1,1,1.0,0.9,2,"24","80947d",2],
+"styx_plage_parasol":[886603709,"Guarda-Sol Praiano",1,1,1.0,3.4,0,"24","b49c7f",4,["guardaSol"]],
+"styx_plage_cocktail":[886603698,"Drink Praiano",1,1,1.0,0.6,0,"24","706950",2,["bebida"]],
+"Rons_tiles_13":[886603498,"Piso Neon",1,1,1.0,0.7,1,"24","96281f",7],
+"Rons_tiles_7":[886603492,"Piso de Pedra",1,1,1.0,0.6,1,"24","746255",5],
+"Rons_tiles_3":[886603488,"Piso de Cimento",1,1,1.0,0.5,1,"24","33302a",5],
+"Rons_tiles_1":[886603486,"Piso de Mármore",1,1,1.0,0.7,1,"24","6b6c60",7],
+"habbox_kitchen_sink_xiaomin":[886603446,"Pia Pequena",1,1,1.0,1.5,0,"24","8a8a8a",4],
+"habbox_fridge_xiaomin":[886603443,"Freezer Inox",1,1,1.0,3.9,0,"24","495357",6,["geladeira"]],
+"habbox_four_xiaomin":[886603442,"Forno Embutido",1,1,1.0,1.8,1,"24","5e5e5e",6,["fogao"]],
+"habbox_kitchen_sink02_xiaomin":[886603437,"Pia Inox Grande",2,1,1.0,0.8,0,"24","999594",3],
+"habbox_wire_xiaomin":[886603425,"Cabo de Energia",1,1,1.0,0.4,1,"24","323131",2],
+"Sprfestival_lantern_Fufu":[886603365,"Lanterna Festival Oriental",1,1,1.0,1.4,0,"24","9a5621",4,["luzMesa"]],
+"BW_VictorianBlock":[886603321,"Bloco Branco Vitoriano",1,1,1.0,1.6,0,"02","ccc1a0",9],
+"BW_Stufette":[886603316,"Forno Industrial",1,1,3.23,7.1,0,"02","322f28",2,["fogao"]],
+"BW_HelperGhost":[886603271,"Fantasma de Hogwarts",1,1,1.1,5.9,0,"02","",6],
+"BW_GlassJar1":[886603269,"Pote de Conservação",1,1,3.23,1.9,0,"02","8d8561",2],
+"BW_GargoyleStatue":[886603263,"Estatua de Gargola",1,1,1.1,4.2,0,"02","443c26",2,["estatua"]],
+"BW_DecorativeSkulls":[886603258,"Caveiras Decorativas",1,1,3.23,2.2,0,"02","625f48",2],
+"BW_CestoLegna":[886603252,"Cesta com Lenhas",1,1,1.1,1.3,0,"02","4e3c2b",0],
+"Yvess5_Print22_Sol1x1herbe":[886603143,"Piso de Grama",1,1,1.0,1.5,1,"0246","4a461d",8],
+"mel_kitchen_carpet":[886603015,"Tapete Florido Rosa",2,2,1.0,0.5,1,"24","c99da2",4,["tapeteP"]],
+"arcade_c23_arcadefloor":[886602906,"Pista de Dança",2,2,0.0,0.6,1,"02","4d4341",0],
+"seawood_palmtree":[886602853,"Palmeira Grande",1,1,1.0,10.5,0,"24","475013",8],
+"kasja_cf_bigrug":[886602590,"Tapete Neon Vibrante",5,5,0.01,0.4,1,"24","ba599e",8],
+"kasja_cf_smallrug":[886602578,"Tapete Neon",3,2,0.01,0.4,1,"24","a7c44f",4],
+"archi_23_half_wall_01_01":[886602016,"Muro de Tijolo Moderno",1,1,1.0,1.1,0,"24","313131",8],
+"archi_23_grass_patch_tile_01":[886602015,"Piso de Grama",1,1,1.0,0.7,1,"24","5b8b1b",3],
+"archi_23_half_wall_02_01":[886602003,"Muro Residencial",1,1,1.0,1.1,0,"24","754a2a",12],
+"chimenea":[886601513,"Fogueira Pequena",1,1,1.0,1.6,0,"24","3e2710",2],
+"Armadura":[886601500,"Estátua Armadura Medieval",1,1,1.0,3.1,0,"24","434232",1,["armadura"]],
+"cstm_hween_c20_door_v2":[886600174,"Porta de Madeira",2,1,1.0,3.6,0,"24","31221b",3],
+"cstm_rainyday_c20_keys":[886600122,"Chaves",1,1,1.0,0.2,0,"24","525361",6],
+"bc_block_0*2":[2100001398,"Bloquinho 2",1,1,1.0,1.4,1,"0246","b79a27",5],
+"bc_block_1*2":[2100001397,"Blocão 2",1,1,1.0,1.6,1,"02","b89c27",5,["parede","degrau"]],
+"hblooza_tgate*4":[2100000856,"Portão do Palco Preto",1,1,0.0,5.6,0,"0246","3c3b3e",2],
+"hblooza_tgate*3":[2100000855,"Portão do Palco Amarelo",1,1,0.0,5.6,0,"0246","8f6d25",2],
+"hblooza_tgate*2":[2100000854,"Portão do Palco Azul",1,1,0.0,5.6,0,"0246","3d7a8f",2],
+"hblooza_tgate*1":[2100000853,"Portão do Palco Laranja",1,1,0.0,5.6,0,"0246","8f4c25",2],
+"hween_c17_zombiegrunt":[2100000844,"Zumbi Sentinela",1,1,1.0,2.7,0,"02","504f42",3],
+"hween_c17_wall":[2100000843,"Parede Cavernas da Maldição 2",1,2,3.3,3.8,0,"02","2f1e1a",2],
+"hween_c17_torturebed":[2100000842,"Cama de Tortura Maldita",1,3,1.4,1.4,4,"02","3e2d24",0],
+"hween_c17_thefallen":[2100000841,"Ossos dos Caídos",1,1,1.0,1.4,0,"02","8b6f64",4],
+"hween_c17_rock":[2100000836,"Rochas Malditas 1",1,1,1.0,1.4,0,"02","3a251f",8],
+"hween_c17_rock2":[2100000835,"Rochas Malditas 2",1,1,0.0,3.1,0,"02","3b2620",8],
+"hween_c17_rat":[2100000834,"Rato Morto",1,1,1.0,0.8,0,"02","4c3d40",3],
+"hween_c17_portcullis":[2100000833,"Porta Levadiça Maldita",1,2,0.0,3.8,0,"02","392924",4],
+"hween_c17_pillar":[2100000831,"Pilar Caverna das Maldições Grande",2,2,4.0,5.0,1,"02","462c25",4],
+"hween_c17_lichen":[2100000828,"Musgo Maldito",1,1,0.0,0.4,1,"02","6d290e",4],
+"hween_c17_gibbet":[2100000824,"Jaula Maldita",1,1,2.6,6.4,1,"0246","262d30",4],
+"hween_c17_cavefloor":[2100000821,"Chão Cavernas da Maldição",2,2,0.0,0.6,1,"02","312320",5],
+"hween_c17_bonfire":[2100000820,"Fogo Infernal",2,2,0.0,1.3,1,"06","b37608",2],
+"hp_bigtorch":[2100000688,"Big Hogwarts torch",1,1,1.0,2.7,0,"24","5c4d40",0,["tocha"]],
+"bazaar_c17_lampmystic":[2100000589,"Luminária Mistica Bazar Oriental",1,1,0.0,8.0,0,"06","3b607d",1],
+"santorini_c17_rockcave":[2100000527,"Gruta Mediterrânea",1,1,0.0,3.7,1,"02467","8b3b32",2],
+"clothing_hermesshoes":[2100000526,"Caixa de Sandálias Hermes",1,1,0.5,0.8,0,"02","7e6a63",2],
+"santorini_c17_rockpool":[2100000515,"Piscina de Carangueijos Mediterrâneas",2,2,1.0,0.7,0,"02","725351",1],
+"santorini_c17_rockroof":[2100000503,"Teto Gruta Mediterrânea",1,1,0.0,3.6,1,"02","964637",2],
+"cowbox_gold":[2100000486,"Caixa de Vaca de Ouro",1,1,1.0,2.2,0,"02","ab9d72",1],
+"easter_c17_coop":[2100000473,"Galinheiro",1,2,0.3,3.9,0,"02","764e3e",4],
+"easter_c17_sprinkler":[2100000472,"Pulverizador de Água",2,2,0.0,0.0,1,"02","17191a",4],
+"easter_c17_chickens":[2100000449,"Galinha Meigada",1,1,1.0,1.1,0,"0246","896c59",3],
+"bc_block_1*13":[2100000438,"Blocão 13",1,1,1.0,1.6,1,"02","3a3a3a",5,["parede","degrau"]],
+"bc_block_1*14":[2100000437,"Blocão 14",1,1,1.0,1.6,1,"02","b8b8b7",5,["parede","divisoria","degrau","pilar"]],
+"hween_r16_grandpiano":[2100000413,"Piano do Anjo da Morte",2,2,1.0,1.8,0,"0246","403b38",2,["instrumento"]],
+"hween_c16_webs":[2100000394,"Teia de Tarântula",1,1,0.0,1.2,1,"024","56524d",2],
+"kasja_c_snowballs":[1356483803,"Bolas de Neve",1,1,1.0,0.6,0,"24","afd3e7",1],
+"kasja_c_present1":[1356483802,"Caixa de Presente",1,1,1.0,1.2,0,"24","8c392b",2,["brinquedo"]],
+"kasja_c_present":[1356483801,"Presentes",1,1,1.0,0.5,0,"24","388d46",5],
+"goldenfloor":[1356483732,"Pavimento Tijolos de Ouro",2,2,0.0,0.5,1,"02","f8ce36",0],
+"goldenwall":[1356483730,"Parede Tijolos de Ouro",1,2,3.3,3.7,0,"02","e39602",0,["parede"]],
+"habblet_book03":[1356483704,"Enciclopédia Esmeralda - Dádiva Inesperada",1,1,1.0,0.8,0,"24","375c1a",1],
+"banyo_22_plant_01":[1356483646,"Vaso Luxuoso",1,1,1.0,4.0,0,"24","647242",20,["plantaG"]],
+"banyo_22_painting_01":[1356483644,"Quadros de Banheiro",1,1,1.0,1.8,1,"24","5d6668",8],
+"bedtastic_22_desk_stuff_01":[1356483524,"Acessórios do Escritório",1,1,1.0,0.6,0,"24","333e3f",6],
+"alaska_arosa_table2":[1356483515,"Mesa Rústica",2,1,1.0,1.0,0,"24","623b24",1,["mesaCentro"]],
+"xmas_c22_roofblock":[1356483491,"Bloco Cabana de madeira",1,1,1.0,1.3,0,"02","7e4b20",0],
+"freesias_haut_de_toit":[1356483230,"Cúpula Rústica",1,1,1.0,0.9,0,"24","4a2e22",1],
+"glaciara_toit_rose":[1356483215,"Cúpula da Realeza",3,3,1.0,1.5,0,"24","b87a6c",1],
+"glaciara_tapis":[1356483214,"Tapete Rosa",2,2,1.0,0.4,1,"24","cb7575",3,["tapeteP"]],
+"simsek_22_tray_01":[1356483178,"Bandeja com Decorações",1,1,1.0,0.8,0,"24","736b53",3],
+"simsek_22_coffee_table_01":[1356483149,"Mesa de Centro Redonda",2,1,1.0,1.1,0,"24","c8c5c1",4,["mesaCentro"]],
+"simsek_22_chair_02_01":[1356483147,"Cadeira Stone III",1,1,1.0,1.7,2,"0246","487a70",8,["cadeira"]],
+"simsek_22_chair_01_01":[1356483146,"Cadeira Stone II",1,1,1.0,1.7,2,"0246","447569",8,["poltrona","cadeira"]],
+"habblet_ft_25":[1356483112,"Pequena Nuvem Clara Onsen",1,1,1.0,0.8,1,"24","9fbfc5",1],
+"cstm_xmas_c17_cobbleroad":[1356483031,"Pedras do Castelo",2,2,1.0,0.5,1,"24","4f4e65",7],
+"cstm_shoes":[1356483013,"Calçados Variados",1,1,1.0,0.3,0,"24","414141",9],
+"cstm_plastic_box":[1356483009,"Caixa de Plástico",1,1,1.0,0.9,0,"24","37333a",7],
+"cstm_m_coatrack_1":[1356482992,"Ganchos de Parede",1,1,1.0,2.1,1,"24","152279",17],
+"cstm_hblooza14_drink_machine":[1356482984,"Máquina de Suco",1,1,1.0,0.9,0,"24","95b21a",10],
+"cstm_celestial_c19_stars":[1356482958,"Decoração Estelar",1,1,1.0,0.8,1,"24","907f4f",11],
+"cstm_broom":[1356482955,"Vassoura",1,1,1.0,2.8,1,"24","47352a",8],
+"cstm_shiny_star":[1356482947,"Estrela Dourada",1,1,1.0,0.7,0,"24","dcc057",1],
+"cstm_boxes":[1356482850,"Caixas de Papelão",1,1,1.0,0.8,0,"24","756250",2],
+"kitchen_kit_22_plant_03_01":[1356482805,"Planta Ornamental",1,1,1.0,4.2,0,"24","3e571b",5,["plantaG"]],
+"public_x_tile":[1356482744,"Piso Neon",1,1,0.0,0.5,1,"0","2e3232",2],
+"cstm_j21_axe":[1356482693,"Machado",1,1,1.0,1.6,1,"24","625954",3],
+"cstm_j21_big_shield":[1356482688,"Escudo Imperial",1,1,1.0,1.3,0,"24","a16d3b",3],
+"cstm_j21_chicken":[1356482677,"Galinha",1,1,1.0,0.6,0,"24","89745b",1],
+"cstm_j21_coins":[1356482674,"Moedas",1,1,1.0,0.4,0,"24","8d7c31",1],
+"cstm_j21_crown":[1356482673,"Coroa Medieval",1,1,1.0,0.6,0,"24","9d6c56",1],
+"cstm_j21_dice":[1356482672,"Dados",1,1,1.0,0.4,0,"24","959595",1],
+"cstm_j21_dragon_statue":[1356482669,"Dragão Petrificado",1,1,1.0,1.2,0,"24","786849",1],
+"cstm_j21_golden_lion":[1356482662,"Estátua de Leão",1,1,1.0,1.9,0,"24","a8681c",1,["estatua"]],
+"cstm_j21_ladder":[1356482651,"Escada de Ferro",1,1,1.0,1.6,1,"24","747e7e",2],
+"cstm_j21_lifebelt":[1356482649,"Bóia Inflável",1,1,1.0,0.4,2,"24","b75f11",1],
+"cstm_j21_lilypad":[1356482648,"Vitória Régia",1,1,1.0,0.2,1,"24","34693a",3],
+"cstm_j21_meat_knife":[1356482646,"Carne Crua",1,1,1.0,0.2,0,"24","9a2126",2],
+"cstm_j21_snowman":[1356482614,"Boneco de Neve",1,1,1.0,0.9,0,"24","6f6e6b",1],
+"cstm_j21_wheel":[1356482603,"Roda de Madeira",1,1,1.0,1.2,1,"24","494747",1],
+"fbnncls_cuisine_meuble8":[1356482584,"Bancada de Cozinha 2",1,1,1.0,1.7,0,"24","6f685b",3],
+"fbnncls_cuisine_meuble7":[1356482583,"Bancada de Cozinha",1,1,1.0,1.7,0,"24","716b61",3],
+"stark_sakura_dragon":[1356482516,"Dragão Artesanal",1,1,1.0,1.6,0,"24","493c34",3],
+"habbox_telephone_fabien":[1356482456,"Telefone",1,1,1.0,0.7,0,"24","1f1f1f",1],
+"Yvess_Ma_Ver_Dal_Star":[1356482427,"Piso Estrela Verde (bronze)",1,1,1.0,1.5,1,"24","697351",2],
+"Yvess_Ma_Rou_Dal_Star":[1356482426,"Piso Estrela Vermelo (bronze)",1,1,1.0,1.5,1,"24","864d42",2],
+"Yvess_Ma_Ros_Dal_Star":[1356482425,"Piso Estrela Rosa (bronze)",1,1,1.0,1.5,1,"24","874d65",2],
+"Yvess_Ma_Ora_Dal_Star":[1356482424,"Piso Estrela Laranja (bronze)",1,1,1.0,1.5,1,"24","86684b",2],
+"Yvess_Ma_Jau_Dal_Star":[1356482423,"Piso Estrela Amarelo (bronze)",1,1,1.0,1.5,1,"24","867231",2],
+"Yvess_Ma_Cya_Dal_Star":[1356482422,"Piso Estrela Azul Claro (bronze)",1,1,1.0,1.5,1,"24","727265",2],
+"Yvess_Ma_Ble_Dal_Star":[1356482421,"Piso Estrela Azul (bronze)",1,1,1.0,1.5,1,"24","5f676b",2],
+"Yvess_Bl_Ver_Dal_Star":[1356482420,"Piso Estrela Verde",1,1,1.0,1.5,1,"24","7a957e",2],
+"Yvess_Bl_Rou_Dal_Star":[1356482419,"Piso Estrela Vermelho",1,1,1.0,1.5,1,"24","937b7c",2],
+"Yvess_Bl_Ros_Dal_Star":[1356482418,"Piso Estrela Rosa",1,1,1.0,1.5,1,"24","937b95",2],
+"Yvess_Bl_Ora_Dal_Star":[1356482417,"Piso Estrela Laranja",1,1,1.0,1.5,1,"24","93897c",2],
+"Yvess_Bl_Cya_Dal_Star":[1356482416,"Piso Estrela Azul Claro",1,1,1.0,1.5,1,"24","839392",2],
+"Yvess_Bl_Jau_Dal_Star":[1356482415,"Piso Estrela Amarelo",1,1,1.0,1.5,1,"24","93926c",2],
+"Yvess_Bl_Ble_Dal_Star":[1356482414,"Piso Estrela Azul",1,1,1.0,1.5,1,"24","7a8b96",2],
+"cstm_j21_grass_edge":[1356482365,"Borda de Grama",1,1,1.0,0.6,1,"24","41490d",3],
+"cstm_j21_pebble_edge":[1356482364,"Borda de Pedra",1,1,1.0,0.5,1,"24","676157",2],
+"hween_c22_zombiehand":[1356482303,"Mãozinha Zumbi",1,1,1.0,1.1,0,"02","5e6b54",0],
+"hween_c22_roseskull":[1356482296,"Caveira das Rosas",1,1,1.0,1.0,0,"02","735b50",0],
+"hween_c22_pitofsouls":[1356482295,"Fosso das Almas",2,2,0.0,0.8,1,"24","af66ca",2],
+"hween_c22_marblefloor":[1356482293,"Chão Mármore Negro",2,2,0.0,0.5,1,"02","26282e",2,["piso"]],
+"hween_c22_gothicwindow":[1356482291,"Vitrais Góticos",1,2,6.0,6.5,0,"02","373d51",2,["janela"]],
+"hween_c22_gothicteaset":[1356482290,"Jogo de Chá Gótico",1,1,1.0,1.3,0,"02","49556c",4,["louca"]],
+"hween_c22_gothictable":[1356482289,"Mesa Gótica",2,3,1.5,2.0,0,"02","4a352d",0,["mesaJantar"]],
+"hween_c22_gothicstatue":[1356482288,"Estátua Gótica",1,1,0.0,3.1,1,"02","344051",1,["estatua"]],
+"hween_c22_gothicrug":[1356482285,"Tapete Rosas Góticas",2,3,0.1,0.5,1,"02","5e2b42",0,["tapeteP","tapeteG"]],
+"hween_c22_gothiclamp":[1356482282,"Luminária Gótica",1,1,1.0,3.4,0,"02","9c7d4f",2,["abajur"]],
+"hween_c22_gothicchair":[1356482280,"Cadeira Gótica",1,1,1.5,2.8,2,"0246","582631",0,["cadeiraEscritorio","cadeira"]],
+"hween_c22_gothicbookshelf":[1356482279,"Biblioteca Gótica",1,2,3.9,4.4,0,"02","4a342d",0,["estante"]],
+"hween_c22_gothicblock":[1356482278,"Bloco de Pedra Gótico",1,1,1.0,1.5,0,"02","414957",1,["divisoria"]],
+"hween_c22_gothicbed":[1356482277,"Cama Gótica",2,3,2.1,5.3,4,"02","4d2427",0,["cama"]],
+"hween_c22_gothicbanner":[1356482276,"Bandeirola Gótica",1,1,0.0,6.3,1,"02","5e2440",0,["estandarte"]],
+"hween_c22_darkskull":[1356482275,"Caveira Gótica",1,1,1.0,0.8,0,"02","503f49",0],
+"hween_c22_darkcandles":[1356482271,"Velas do Ocultismo",1,1,1.0,1.2,0,"02","612b3b",3,["luzMesa"]],
+"hween_c22_bookofdead":[1356482268,"Livro dos Mortos",1,1,1.0,3.9,0,"02","645152",2,["livros"]],
+"hween_c22_bloodchalice":[1356482266,"Cálice Vampírico",1,1,1.0,1.8,0,"02","905627",2],
+"leuchtball6":[1356482236,"Esfera Flutuante 2 Verde",1,1,1.0,0.8,0,"0","299141",4],
+"leuchtball3":[1356482233,"Esfera Flutuante 2 Vermelha",1,1,1.0,0.8,0,"0","c83d47",4],
+"school_c22_stuff_01":[1356482136,"Caderno Couro Vegano",1,1,1.0,0.4,1,"02","8e6768",0],
+"hcity_toitbavarois2":[1356482059,"Telhado Branco",1,1,1.0,2.1,0,"24","a5a5a5",6],
+"kasja_g_stonetile":[1356482026,"Calçada Escura",2,2,0.1,0.6,1,"24","6e6e6e",2],
+"kasja_g_rock7":[1356482012,"Pedras Escuras",1,1,0.35,0.9,0,"24","55524c",4],
+"kasja_g_rock3":[1356482008,"Pedregulhos",1,1,0.2,0.5,0,"24","535049",3],
+"fantasy_c22_strawcanopy":[1356481958,"Estrutura Medieval",2,2,0.0,6.5,1,"0246","6a4820",0],
+"fantasy_c22_wood":[1356481948,"Pilha de Gravetos",1,1,0.2,0.6,0,"02","4f3b2c",0],
+"fantasy_c22_sewers":[1356481928,"Bueiro Medieval",1,2,0.0,1.2,0,"02","34331b",3],
+"fantasy_c22_goblin":[1356481924,"Duende Ambicioso",1,1,1.0,2.6,0,"02","424431",3],
+"fantasy_c22_barrel":[1356481911,"Barril Medieval",1,1,1.0,2.0,0,"02","664c36",4,["barril"]],
+"skorea_c22_streetwall":[1356481746,"Muros de Seul",1,2,4.8,5.5,0,"02","d5cec3",5],
+"skorea_c22_electricpole":[1356481718,"Postes de Luz de Seul",1,3,0.0,6.3,1,"0246","46220e",4],
+"cstm_kitchen_bowls":[1356481697,"Tigela",1,1,1.0,0.5,0,"24","a8a8a8",9,["louca"]],
+"cstm_kitchen_countertop":[1356481692,"Bancada de Mármore",1,1,1.0,0.8,1,"24","bdc0b8",14],
+"cstm_kitchen_paper":[1356481683,"Papel Toalha",1,1,1.0,0.9,0,"24","878888",4],
+"cstm_modern_chair01":[1356481669,"Cadeira de Madeira",1,1,1.0,1.5,2,"0246","5c452f",6,["cadeira","cadeiraEscritorio","poltrona"]],
+"hv_stair":[1356481661,"Escada do Show",1,1,1.0,4.9,0,"24","242424",4],
+"hv_stagewhite1":[1356481660,"Plataforma Branca",1,1,1.0,0.5,1,"24","6f6f6f",16],
+"hv_stageunit1":[1356481659,"Plataforma de Palco",1,1,1.0,0.5,1,"24","2d2d2d",20],
+"hv_stagedoble":[1356481658,"Palco Preto",2,2,1.0,0.5,1,"24","303030",16],
+"hv_stagebase":[1356481657,"Base do Palco",2,2,1.0,0.5,1,"24","303030",4],
+"hv_smokemachine":[1356481656,"Máquina de Fumaça",1,1,1.0,0.5,0,"24","1b1d20",2],
+"hv_setdj2":[1356481655,"Mesa do DJ",4,1,1.0,1.6,0,"24","2b2a2a",1],
+"hv_setdj1":[1356481654,"Set do DJ",3,1,1.0,2.9,0,"24","585654",1],
+"hv_screen2020":[1356481653,"Telão Luminoso",1,1,1.0,4.3,0,"24","363636",15],
+"hv_piano2020":[1356481652,"Piano do Show",3,1,1.0,2.6,0,"24","30302f",4],
+"hv_microphone":[1356481651,"Microfone de Show",1,1,1.0,2.1,0,"0246","232323",8],
+"hv_hangs":[1356481650,"Auto-Falantes",1,1,1.0,6.4,1,"24","202020",4],
+"hv_fireworkmachine":[1356481649,"Máquina de Fogos de Artificio",1,1,1.0,6.9,0,"24","191a1b",2],
+"hv_firemachine":[1356481648,"Efeitos Especiais",1,1,1.0,6.8,0,"24","191716",2],
+"hv_drums2020":[1356481647,"Bateria",3,1,1.0,3.1,0,"24","7f736a",3,["instrumento"]],
+"hv_divisor2020":[1356481646,"Divisória do Show",1,1,1.0,2.3,0,"0246","292929",5],
+"hv_2020lights3":[1356481645,"Refletor de Teto",1,1,1.0,6.9,1,"24","202020",8],
+"hv_2020lights2":[1356481644,"Refletor Pequeno",1,1,1.0,4.5,0,"0246","434343",7],
+"hv_2020lights1":[1356481643,"Refletor Luminoso",1,1,1.0,3.2,0,"24","444141",13],
+"Yvess5_Rampes_2":[1356481642,"Corrimão 12",1,1,1.0,3.0,1,"24","504e4d",8],
+"Yvess5_Rampes_Gris":[1356481631,"Corrimão 1",1,1,1.0,3.0,1,"24","333333",8],
+"irinc_shadow_vines2_r":[1356481630,"Videiras Floridas",1,1,1.0,4.2,1,"24","504135",5],
+"cstm_cait_rondgras":[1356481621,"Grama Redonda",2,2,1.0,0.2,1,"24","525b1a",6],
+"Atlanta_Japandi_Pond":[1356481528,"Lagoa Tropical",2,2,0.0,0.8,0,"24","456055",2],
+"Atlanta_Japandi_Pool_2":[1356481527,"Piscina Natural",2,2,0.0,0.7,1,"24","6a766a",9],
+"Atlanta_Japandi_Shower":[1356481518,"Chuveiro Exterior",1,1,0.0,4.1,1,"24","807669",4,["chuveiro"]],
+"Atlanta_Japandi_Stage_Concrete":[1356481516,"Calçada de Concreto",2,2,0.4,0.9,1,"24","908678",1],
+"Atlanta_Japandi_Water":[1356481507,"Água Salgada",2,2,0.0,0.5,1,"24","558c8f",1],
+"Atlanta_Japandi_Wheel":[1356481506,"Janela Redonda de Madeira",1,1,1.3,1.6,1,"24","74604f",3],
+"Atlanta_Japandi_Wood_Log":[1356481498,"Tronco de Madeira",1,1,0.2,0.5,1,"24","825e36",1],
+"bc_wedgecrnr*9":[1356481469,"Canto cunha 9",1,1,1.0,1.6,0,"0246","733d76",2],
+"bc_wedgecrnr*8":[1356481468,"Canto cunha 8",1,1,1.0,1.6,0,"0246","618b29",2],
+"bc_wedgecrnr*7":[1356481467,"Canto cunha 7",1,1,1.0,1.6,0,"0246","024c18",2],
+"bc_wedgecrnr*69":[1356481466,"Canto cunha 69",1,1,1.0,1.6,0,"0246","234545",2],
+"bc_wedgecrnr*68":[1356481465,"Canto cunha 68",1,1,1.0,1.6,0,"0246","022b3c",2],
+"bc_wedgecrnr*67":[1356481464,"Canto cunha 67",1,1,1.0,1.6,0,"0246","025b64",2],
+"bc_wedgecrnr*66":[1356481463,"Canto cunha 66",1,1,1.0,1.6,0,"0246","029b98",2],
+"bc_wedgecrnr*65":[1356481462,"Canto cunha 65",1,1,1.0,1.6,0,"0246","02a5a8",2],
+"bc_wedgecrnr*64":[1356481461,"Canto cunha 64",1,1,1.0,1.6,0,"0246","749f90",2],
+"bc_wedgecrnr*63":[1356481460,"Canto cunha 63",1,1,1.0,1.6,0,"0246","35a666",2],
+"bc_wedgecrnr*62":[1356481459,"Canto cunha 62",1,1,1.0,1.6,0,"0246","02712d",2],
+"bc_wedgecrnr*61":[1356481458,"Canto cunha 61",1,1,1.0,1.6,0,"0246","023c02",2],
+"bc_wedgecrnr*60":[1356481457,"Canto cunha 60",1,1,1.0,1.6,0,"0246","0a2609",2],
+"bc_wedgecrnr*6":[1356481456,"Canto cunha 6",1,1,1.0,1.6,0,"0246","451c0e",2],
+"bc_wedgecrnr*59":[1356481455,"Canto cunha 59",1,1,1.0,1.6,0,"0246","5c7402",2],
+"bc_wedgecrnr*58":[1356481454,"Canto cunha 58",1,1,1.0,1.6,0,"0246","79a64b",2],
+"bc_wedgecrnr*57":[1356481453,"Canto cunha 57",1,1,1.0,1.6,0,"0246","379236",2],
+"bc_wedgecrnr*56":[1356481452,"Canto cunha 56",1,1,1.0,1.6,0,"0246","027202",2],
+"bc_wedgecrnr*55":[1356481451,"Canto cunha 55",1,1,1.0,1.6,0,"0246","204320",2],
+"bc_wedgecrnr*54":[1356481450,"Canto cunha 54",1,1,1.0,1.6,0,"0246","025102",2],
+"bc_wedgecrnr*53":[1356481449,"Canto cunha 53",1,1,1.0,1.6,0,"0246","027c02",2],
+"bc_wedgecrnr*52":[1356481448,"Canto cunha 52",1,1,1.0,1.6,0,"0246","7ca602",2],
+"bc_wedgecrnr*51":[1356481447,"Canto cunha 51",1,1,1.0,1.6,0,"0246","92a64a",2],
+"bc_wedgecrnr*50":[1356481446,"Canto cunha 50",1,1,1.0,1.6,0,"0246","677e02",2],
+"bc_wedgecrnr*5":[1356481445,"Canto cunha 5",1,1,1.0,1.6,0,"0246","962d11",2],
+"bc_wedgecrnr*49":[1356481444,"Canto cunha 49",1,1,1.0,1.6,0,"0246","a89155",2],
+"bc_wedgecrnr*48":[1356481443,"Canto cunha 48",1,1,1.0,1.6,0,"0246","745602",2],
+"bc_wedgecrnr*47":[1356481442,"Canto cunha 47",1,1,1.0,1.6,0,"0246","372202",2],
+"bc_wedgecrnr*46":[1356481441,"Canto cunha 46",1,1,1.0,1.6,0,"0246","5e1002",2],
+"bc_wedgecrnr*45":[1356481440,"Canto cunha 45",1,1,1.0,1.6,0,"0246","9a4102",2],
+"bc_wedgecrnr*44":[1356481439,"Canto cunha 44",1,1,1.0,1.6,0,"0246","a96b29",2],
+"bc_wedgecrnr*43":[1356481438,"Canto cunha 43",1,1,1.0,1.6,0,"0246","a89676",2],
+"bc_wedgecrnr*42":[1356481437,"Canto cunha 42",1,1,1.0,1.6,0,"0246","a38b77",2],
+"bc_wedgecrnr*41":[1356481436,"Canto cunha 41",1,1,1.0,1.6,0,"0246","aa5037",2],
+"bc_wedgecrnr*40":[1356481435,"Canto cunha 40",1,1,1.0,1.6,0,"0246","aa2502",2],
+"bc_wedgecrnr*4":[1356481434,"Canto cunha 4",1,1,1.0,1.6,0,"0246","aa667d",2],
+"bc_wedgecrnr*39":[1356481433,"Canto cunha 39",1,1,1.0,1.6,0,"0246","740219",2],
+"bc_wedgecrnr*38":[1356481432,"Canto cunha 38",1,1,1.0,1.6,0,"0246","9a0240",2],
+"bc_wedgecrnr*37":[1356481431,"Canto cunha 37",1,1,1.0,1.6,0,"0246","aa3968",2],
+"bc_wedgecrnr*36":[1356481430,"Canto cunha 36",1,1,1.0,1.6,0,"0246","a37f96",2],
+"bc_wedgecrnr*35":[1356481429,"Canto cunha 35",1,1,1.0,1.6,0,"0246","a979a9",2],
+"bc_wedgecrnr*34":[1356481428,"Canto cunha 34",1,1,1.0,1.6,0,"0246","a94caa",2],
+"bc_wedgecrnr*33":[1356481427,"Canto cunha 33",1,1,1.0,1.6,0,"0246","94028f",2],
+"bc_wedgecrnr*32":[1356481426,"Canto cunha 32",1,1,1.0,1.6,0,"0246","64025f",2],
+"bc_wedgecrnr*31":[1356481425,"Canto cunha 31",1,1,1.0,1.6,0,"0246","2b1385",2],
+"bc_wedgecrnr*30":[1356481424,"Canto cunha 30",1,1,1.0,1.6,0,"0246","462aaa",2],
+"bc_wedgecrnr*3":[1356481423,"Canto cunha 3",1,1,1.0,1.6,0,"0246","aa6602",2],
+"bc_wedgecrnr*29":[1356481422,"Canto cunha 29",1,1,1.0,1.6,0,"0246","684daa",2],
+"bc_wedgecrnr*28":[1356481421,"Canto cunha 28",1,1,1.0,1.6,0,"0246","9379a9",2],
+"bc_wedgecrnr*27":[1356481420,"Canto cunha 27",1,1,1.0,1.6,0,"0246","7d7aaa",2],
+"bc_wedgecrnr*26":[1356481419,"Canto cunha 26",1,1,1.0,1.6,0,"0246","4559aa",2],
+"bc_wedgecrnr*25":[1356481418,"Canto cunha 25",1,1,1.0,1.6,0,"0246","0259aa",2],
+"bc_wedgecrnr*24":[1356481417,"Canto cunha 24",1,1,1.0,1.6,0,"0246","020285",2],
+"bc_wedgecrnr*23":[1356481416,"Canto cunha 23",1,1,1.0,1.6,0,"0246","0202aa",2],
+"bc_wedgecrnr*22":[1356481415,"Canto cunha 22",1,1,1.0,1.6,0,"0246","024eaa",2],
+"bc_wedgecrnr*21":[1356481414,"Canto cunha 21",1,1,1.0,1.6,0,"0246","1f7faa",2],
+"bc_wedgecrnr*20":[1356481413,"Canto cunha 20",1,1,1.0,1.6,0,"0246","6b9aa8",2],
+"bc_wedgecrnr*2":[1356481412,"Canto cunha 2",1,1,1.0,1.6,0,"0246","aa9026",2],
+"bc_wedgecrnr*19":[1356481411,"Canto cunha 19",1,1,1.0,1.6,0,"0246","7d8083",2],
+"bc_wedgecrnr*18":[1356481410,"Canto cunha 18",1,1,1.0,1.6,0,"0246","505658",2],
+"bc_wedgecrnr*17":[1356481409,"Canto cunha 17",1,1,1.0,1.6,0,"0246","4a2909",2],
+"bc_wedgecrnr*16":[1356481408,"Canto cunha 16",1,1,1.0,1.6,0,"0246","454502",2],
+"bc_wedgecrnr*15":[1356481407,"Canto cunha 15",1,1,1.0,1.6,0,"0246","66aa88",2],
+"bc_wedgecrnr*14":[1356481406,"Canto cunha 14",1,1,1.0,1.6,0,"0246","aaaaaa",2],
+"bc_wedgecrnr*13":[1356481405,"Canto cunha 13",1,1,1.0,1.6,0,"0246","373737",2],
+"bc_wedgecrnr*12":[1356481404,"Canto cunha 12",1,1,1.0,1.6,0,"0246","728a8c",2],
+"bc_wedgecrnr*11":[1356481403,"Canto cunha 11",1,1,1.0,1.6,0,"0246","3f72a5",2],
+"bc_wedgecrnr*10":[1356481402,"Canto cunha 10",1,1,1.0,1.6,0,"0246","583d76",2],
+"bc_wedgecrnr*1":[1356481401,"Canto cunha",1,1,1.0,1.6,0,"0246","a49c7d",2],
+"easter_c22_tallgrass":[1356481170,"Grama Alta",1,1,0.0,2.2,1,"02","43684b",0],
+"easter_c22_rockdecor":[1356481150,"Pedregulhos",1,1,1.0,0.8,0,"02","82683d",4],
+"easter_c22_pathlight":[1356481149,"Iluminação de Jardim",1,1,1.0,1.2,0,"02","595869",2],
+"bc_sphere_small*9":[1356481116,"Esfera Pequena 9",1,1,1.0,0.5,0,"0246","764079",0],
+"bc_sphere_small*8":[1356481115,"Esfera Pequena 8",1,1,1.0,0.5,0,"0246","658e2d",0],
+"bc_sphere_small*7":[1356481114,"Esfera Pequena 7",1,1,1.0,0.5,0,"0246","05501c",0],
+"bc_sphere_small*69":[1356481113,"Esfera Pequena 69",1,1,1.0,0.5,0,"0246","264848",0],
+"bc_sphere_small*68":[1356481112,"Esfera Pequena 68",1,1,1.0,0.5,0,"0246","052f40",0],
+"bc_sphere_small*67":[1356481111,"Esfera Pequena 67",1,1,1.0,0.5,0,"0246","055e67",0],
+"bc_sphere_small*66":[1356481110,"Esfera Pequena 66",1,1,1.0,0.5,0,"0246","059e9b",0],
+"bc_sphere_small*65":[1356481109,"Esfera Pequena 65",1,1,1.0,0.5,0,"0246","05a7ab",0],
+"bc_sphere_small*64":[1356481108,"Esfera Pequena 64",1,1,1.0,0.5,0,"0246","77a293",0],
+"bc_sphere_small*63":[1356481107,"Esfera Pequena 63",1,1,1.0,0.5,0,"0246","38a969",0],
+"bc_sphere_small*62":[1356481106,"Esfera Pequena 62",1,1,1.0,0.5,0,"0246","057431",0],
+"bc_sphere_small*61":[1356481105,"Esfera Pequena 61",1,1,1.0,0.5,0,"0246","054005",0],
+"bc_sphere_small*60":[1356481104,"Esfera Pequena 60",1,1,1.0,0.5,0,"0246","0e2a0d",0],
+"bc_sphere_small*6":[1356481103,"Esfera Pequena 6",1,1,1.0,0.5,0,"0246","492011",0],
+"bc_sphere_small*59":[1356481102,"Esfera Pequena 59",1,1,1.0,0.5,0,"0246","607705",0],
+"bc_sphere_small*58":[1356481101,"Esfera Pequena 58",1,1,1.0,0.5,0,"0246","7ca94f",0],
+"bc_sphere_small*57":[1356481100,"Esfera Pequena 57",1,1,1.0,0.5,0,"0246","3b943a",0],
+"bc_sphere_small*56":[1356481099,"Esfera Pequena 56",1,1,1.0,0.5,0,"0246","057405",0],
+"bc_sphere_small*55":[1356481098,"Esfera Pequena 55",1,1,1.0,0.5,0,"0246","234623",0],
+"bc_sphere_small*54":[1356481097,"Esfera Pequena 54",1,1,1.0,0.5,0,"0246","055405",0],
+"bc_sphere_small*53":[1356481096,"Esfera Pequena 53",1,1,1.0,0.5,0,"0246","057f05",0],
+"bc_sphere_small*52":[1356481095,"Esfera Pequena 52",1,1,1.0,0.5,0,"0246","7fa905",0],
+"bc_sphere_small*51":[1356481094,"Esfera Pequena 51",1,1,1.0,0.5,0,"0246","95a84e",0],
+"bc_sphere_small*50":[1356481093,"Esfera Pequena 50",1,1,1.0,0.5,0,"0246","6a8105",0],
+"bc_sphere_small*5":[1356481092,"Esfera Pequena 5",1,1,1.0,0.5,0,"0246","993015",0],
+"bc_sphere_small*49":[1356481091,"Esfera Pequena 49",1,1,1.0,0.5,0,"0246","ab9358",0],
+"bc_sphere_small*48":[1356481090,"Esfera Pequena 48",1,1,1.0,0.5,0,"0246","775905",0],
+"bc_sphere_small*47":[1356481089,"Esfera Pequena 47",1,1,1.0,0.5,0,"0246","3a2505",0],
+"bc_sphere_small*46":[1356481088,"Esfera Pequena 46",1,1,1.0,0.5,0,"0246","621405",0],
+"bc_sphere_small*45":[1356481087,"Esfera Pequena 45",1,1,1.0,0.5,0,"0246","9d4405",0],
+"bc_sphere_small*44":[1356481086,"Esfera Pequena 44",1,1,1.0,0.5,0,"0246","ac6f2d",0],
+"bc_sphere_small*43":[1356481085,"Esfera Pequena 43",1,1,1.0,0.5,0,"0246","ab9979",0],
+"bc_sphere_small*42":[1356481084,"Esfera Pequena 42",1,1,1.0,0.5,0,"0246","a68e7a",0],
+"bc_sphere_small*41":[1356481083,"Esfera Pequena 41",1,1,1.0,0.5,0,"0246","ad543b",0],
+"bc_sphere_small*40":[1356481082,"Esfera Pequena 40",1,1,1.0,0.5,0,"0246","ad2905",0],
+"bc_sphere_small*4":[1356481081,"Esfera Pequena 4",1,1,1.0,0.5,0,"0246","ad6980",0],
+"bc_sphere_small*39":[1356481080,"Esfera Pequena 39",1,1,1.0,0.5,0,"0246","77051d",0],
+"bc_sphere_small*38":[1356481079,"Esfera Pequena 38",1,1,1.0,0.5,0,"0246","9d0543",0],
+"bc_sphere_small*37":[1356481078,"Esfera Pequena 37",1,1,1.0,0.5,0,"0246","ad3c6b",0],
+"bc_sphere_small*36":[1356481077,"Esfera Pequena 36",1,1,1.0,0.5,0,"0246","a68299",0],
+"bc_sphere_small*35":[1356481076,"Esfera Pequena 35",1,1,1.0,0.5,0,"0246","ac7cac",0],
+"bc_sphere_small*34":[1356481075,"Esfera Pequena 34",1,1,1.0,0.5,0,"0246","ac50ad",0],
+"bc_sphere_small*33":[1356481074,"Esfera Pequena 33",1,1,1.0,0.5,0,"0246","970592",0],
+"bc_sphere_small*32":[1356481073,"Esfera Pequena 32",1,1,1.0,0.5,0,"0246","670562",0],
+"bc_sphere_small*31":[1356481072,"Esfera Pequena 31",1,1,1.0,0.5,0,"0246","2f1788",0],
+"bc_sphere_small*30":[1356481071,"Esfera Pequena 30",1,1,1.0,0.5,0,"0246","492ead",0],
+"bc_sphere_small*3":[1356481070,"Esfera Pequena 3",1,1,1.0,0.5,0,"0246","ad6905",0],
+"bc_sphere_small*29":[1356481069,"Esfera Pequena 29",1,1,1.0,0.5,0,"0246","6b50ad",0],
+"bc_sphere_small*28":[1356481068,"Esfera Pequena 28",1,1,1.0,0.5,0,"0246","967cac",0],
+"bc_sphere_small*27":[1356481067,"Esfera Pequena 27",1,1,1.0,0.5,0,"0246","807dad",0],
+"bc_sphere_small*26":[1356481066,"Esfera Pequena 26",1,1,1.0,0.5,0,"0246","485cad",0],
+"bc_sphere_small*25":[1356481065,"Esfera Pequena 25",1,1,1.0,0.5,0,"0246","055cad",0],
+"bc_sphere_small*24":[1356481064,"Esfera Pequena 24",1,1,1.0,0.5,0,"0246","050588",0],
+"bc_sphere_small*23":[1356481063,"Esfera Pequena 23",1,1,1.0,0.5,0,"0246","0505ad",0],
+"bc_sphere_small*22":[1356481062,"Esfera Pequena 22",1,1,1.0,0.5,0,"0246","0551ad",0],
+"bc_sphere_small*21":[1356481061,"Esfera Pequena 21",1,1,1.0,0.5,0,"0246","2282ad",0],
+"bc_sphere_small*20":[1356481060,"Esfera Pequena 20",1,1,1.0,0.5,0,"0246","6f9dab",0],
+"bc_sphere_small*2":[1356481059,"Esfera Pequena 2",1,1,1.0,0.5,0,"0246","ad9329",0],
+"bc_sphere_small*19":[1356481058,"Esfera Pequena 19",1,1,1.0,0.5,0,"0246","808385",0],
+"bc_sphere_small*18":[1356481057,"Esfera Pequena 18",1,1,1.0,0.5,0,"0246","53595c",0],
+"bc_sphere_small*17":[1356481056,"Esfera Pequena 17",1,1,1.0,0.5,0,"0246","4e2d0d",0],
+"bc_sphere_small*16":[1356481055,"Esfera Pequena 16",1,1,1.0,0.5,0,"0246","484805",0],
+"bc_sphere_small*15":[1356481054,"Esfera Pequena 15",1,1,1.0,0.5,0,"0246","69ad8b",0],
+"bc_sphere_small*14":[1356481053,"Esfera Pequena 14",1,1,1.0,0.5,0,"0246","adadad",0],
+"bc_sphere_small*13":[1356481052,"Esfera Pequena 13",1,1,1.0,0.5,0,"0246","3b3b3b",0],
+"bc_sphere_small*12":[1356481051,"Esfera Pequena 12",1,1,1.0,0.5,0,"0246","758d8f",0],
+"bc_sphere_small*11":[1356481050,"Esfera Pequena 11",1,1,1.0,0.5,0,"0246","4374a7",0],
+"bc_sphere_small*10":[1356481049,"Esfera Pequena 10",1,1,1.0,0.5,0,"0246","5b4079",0],
+"bc_sphere_small*1":[1356481048,"Esfera Pequena 1",1,1,1.0,0.5,0,"0246","a79f80",0],
+"bc_quartercircle*9":[1356481047,"Bloco 1/4 9",1,1,1.0,1.6,0,"01234567","7b407e",0],
+"bc_quartercircle*8":[1356481046,"Bloco 1/4 8",1,1,1.0,1.6,0,"01234567","68962b",0],
+"bc_quartercircle*7":[1356481045,"Bloco 1/4 7",1,1,1.0,1.6,0,"01234567","005219",0],
+"bc_quartercircle*69":[1356481044,"Bloco 1/4 69",1,1,1.0,1.6,0,"01234567","244949",0],
+"bc_quartercircle*68":[1356481043,"Bloco 1/4 68",1,1,1.0,1.6,0,"01234567","002d3f",0],
+"bc_quartercircle*67":[1356481042,"Bloco 1/4 67",1,1,1.0,1.6,0,"01234567","00616b",0],
+"bc_quartercircle*66":[1356481041,"Bloco 1/4 66",1,1,1.0,1.6,0,"01234567","00a7a4",0],
+"bc_quartercircle*65":[1356481040,"Bloco 1/4 65",1,1,1.0,1.6,0,"01234567","00b2b5",0],
+"bc_quartercircle*64":[1356481039,"Bloco 1/4 64",1,1,1.0,1.6,0,"01234567","7cac9b",0],
+"bc_quartercircle*63":[1356481038,"Bloco 1/4 63",1,1,1.0,1.6,0,"01234567","38b36d",0],
+"bc_quartercircle*62":[1356481037,"Bloco 1/4 62",1,1,1.0,1.6,0,"01234567","007930",0],
+"bc_quartercircle*61":[1356481036,"Bloco 1/4 61",1,1,1.0,1.6,0,"01234567","003f00",0],
+"bc_quartercircle*60":[1356481035,"Bloco 1/4 60",1,1,1.0,1.6,0,"01234567","092808",0],
+"bc_quartercircle*6":[1356481034,"Bloco 1/4 6",1,1,1.0,1.6,0,"01234567","491d0d",0],
+"bc_quartercircle*59":[1356481033,"Bloco 1/4 59",1,1,1.0,1.6,0,"01234567","637c00",0],
+"bc_quartercircle*58":[1356481032,"Bloco 1/4 58",1,1,1.0,1.6,0,"01234567","82b350",0],
+"bc_quartercircle*57":[1356481031,"Bloco 1/4 57",1,1,1.0,1.6,0,"01234567","3a9c39",0],
+"bc_quartercircle*56":[1356481030,"Bloco 1/4 56",1,1,1.0,1.6,0,"01234567","007a00",0],
+"bc_quartercircle*55":[1356481029,"Bloco 1/4 55",1,1,1.0,1.6,0,"01234567","204620",0],
+"bc_quartercircle*54":[1356481028,"Bloco 1/4 54",1,1,1.0,1.6,0,"01234567","005600",0],
+"bc_quartercircle*53":[1356481027,"Bloco 1/4 53",1,1,1.0,1.6,0,"01234567","008500",0],
+"bc_quartercircle*52":[1356481026,"Bloco 1/4 52",1,1,1.0,1.6,0,"01234567","85b300",0],
+"bc_quartercircle*51":[1356481025,"Bloco 1/4 51",1,1,1.0,1.6,0,"01234567","9db24f",0],
+"bc_quartercircle*50":[1356481024,"Bloco 1/4 50",1,1,1.0,1.6,0,"01234567","6e8700",0],
+"bc_quartercircle*5":[1356481023,"Bloco 1/4 5",1,1,1.0,1.6,0,"01234567","a12f11",0],
+"bc_quartercircle*49":[1356481022,"Bloco 1/4 49",1,1,1.0,1.6,0,"01234567","b59b5a",0],
+"bc_quartercircle*48":[1356481021,"Bloco 1/4 48",1,1,1.0,1.6,0,"01234567","7c5c00",0],
+"bc_quartercircle*47":[1356481020,"Bloco 1/4 47",1,1,1.0,1.6,0,"01234567","3a2300",0],
+"bc_quartercircle*46":[1356481019,"Bloco 1/4 46",1,1,1.0,1.6,0,"01234567","650f00",0],
+"bc_quartercircle*45":[1356481018,"Bloco 1/4 45",1,1,1.0,1.6,0,"01234567","a64400",0],
+"bc_quartercircle*44":[1356481017,"Bloco 1/4 44",1,1,1.0,1.6,0,"01234567","b6732b",0],
+"bc_quartercircle*43":[1356481016,"Bloco 1/4 43",1,1,1.0,1.6,0,"01234567","b5a17e",0],
+"bc_quartercircle*42":[1356481015,"Bloco 1/4 42",1,1,1.0,1.6,0,"01234567","b09680",0],
+"bc_quartercircle*41":[1356481014,"Bloco 1/4 41",1,1,1.0,1.6,0,"01234567","b7563a",0],
+"bc_quartercircle*40":[1356481013,"Bloco 1/4 40",1,1,1.0,1.6,0,"01234567","b72600",0],
+"bc_quartercircle*4":[1356481012,"Bloco 1/4 4",1,1,1.0,1.6,0,"01234567","b76d87",0],
+"bc_quartercircle*39":[1356481011,"Bloco 1/4 39",1,1,1.0,1.6,0,"01234567","7c0019",0],
+"bc_quartercircle*38":[1356481010,"Bloco 1/4 38",1,1,1.0,1.6,0,"01234567","a60044",0],
+"bc_quartercircle*37":[1356481009,"Bloco 1/4 37",1,1,1.0,1.6,0,"01234567","b73c70",0],
+"bc_quartercircle*36":[1356481008,"Bloco 1/4 36",1,1,1.0,1.6,0,"01234567","b089a1",0],
+"bc_quartercircle*35":[1356481007,"Bloco 1/4 35",1,1,1.0,1.6,0,"01234567","b682b6",0],
+"bc_quartercircle*34":[1356481006,"Bloco 1/4 34",1,1,1.0,1.6,0,"01234567","b652b7",0],
+"bc_quartercircle*33":[1356481005,"Bloco 1/4 33",1,1,1.0,1.6,0,"01234567","9f009a",0],
+"bc_quartercircle*32":[1356481004,"Bloco 1/4 32",1,1,1.0,1.6,0,"01234567","6b0065",0],
+"bc_quartercircle*31":[1356481003,"Bloco 1/4 31",1,1,1.0,1.6,0,"01234567","2d138f",0],
+"bc_quartercircle*30":[1356481002,"Bloco 1/4 30",1,1,1.0,1.6,0,"01234567","4a2cb7",0],
+"bc_quartercircle*3":[1356481001,"Bloco 1/4 3",1,1,1.0,1.6,0,"01234567","b76d00",0],
+"bc_quartercircle*29":[1356481000,"Bloco 1/4 29",1,1,1.0,1.6,0,"01234567","7052b7",0],
+"bc_quartercircle*28":[1356480999,"Bloco 1/4 28",1,1,1.0,1.6,0,"01234567","9e82b6",0],
+"bc_quartercircle*27":[1356480998,"Bloco 1/4 27",1,1,1.0,1.6,0,"01234567","8783b7",0],
+"bc_quartercircle*26":[1356480997,"Bloco 1/4 26",1,1,1.0,1.6,0,"01234567","495fb7",0],
+"bc_quartercircle*25":[1356480996,"Bloco 1/4 25",1,1,1.0,1.6,0,"01234567","005fb7",0],
+"bc_quartercircle*24":[1356480995,"Bloco 1/4 24",1,1,1.0,1.6,0,"01234567","00008f",0],
+"bc_quartercircle*23":[1356480994,"Bloco 1/4 23",1,1,1.0,1.6,0,"01234567","0000b7",0],
+"bc_quartercircle*22":[1356480993,"Bloco 1/4 22",1,1,1.0,1.6,0,"01234567","0053b7",0],
+"bc_quartercircle*21":[1356480992,"Bloco 1/4 21",1,1,1.0,1.6,0,"01234567","1f89b7",0],
+"bc_quartercircle*20":[1356480991,"Bloco 1/4 20",1,1,1.0,1.6,0,"01234567","73a6b5",0],
+"bc_quartercircle*2":[1356480990,"Bloco 1/4 2",1,1,1.0,1.6,0,"01234567","b79b27",0],
+"bc_quartercircle*19":[1356480989,"Bloco 1/4 19",1,1,1.0,1.6,0,"01234567","87898c",0],
+"bc_quartercircle*18":[1356480988,"Bloco 1/4 18",1,1,1.0,1.6,0,"01234567","555b5e",0],
+"bc_quartercircle*17":[1356480987,"Bloco 1/4 17",1,1,1.0,1.6,0,"01234567","4f2b08",0],
+"bc_quartercircle*16":[1356480986,"Bloco 1/4 16",1,1,1.0,1.6,0,"01234567","494900",0],
+"bc_quartercircle*15":[1356480985,"Bloco 1/4 15",1,1,1.0,1.6,0,"01234567","6db792",0],
+"bc_quartercircle*14":[1356480984,"Bloco 1/4 14",1,1,1.0,1.6,0,"01234567","b7b7b7",0],
+"bc_quartercircle*13":[1356480983,"Bloco 1/4 13",1,1,1.0,1.6,0,"01234567","3a3a3a",0],
+"bc_quartercircle*12":[1356480982,"Bloco 1/4 12",1,1,1.0,1.6,0,"01234567","7a9596",0],
+"bc_quartercircle*11":[1356480981,"Bloco 1/4 11",1,1,1.0,1.6,0,"01234567","437ab2",0],
+"bc_quartercircle*10":[1356480980,"Bloco 1/4 10",1,1,1.0,1.6,0,"01234567","5e407e",0],
+"bc_quartercircle*1":[1356480979,"Bloco 1/4",1,1,1.0,1.6,0,"01234567","b1a887",0],
+"bc_stick*9":[1356480978,"Bloco Bastão 9",1,1,4.0,4.5,0,"0","663568",5],
+"bc_stick*8":[1356480977,"Bloco Bastão 8",1,1,4.0,4.5,0,"0","567c23",5],
+"bc_stick*7":[1356480976,"Bloco Bastão 7",1,1,4.0,4.5,0,"0","004314",5],
+"bc_stick*69":[1356480975,"Bloco Bastão 69",1,1,4.0,4.5,0,"0","1d3c3c",5],
+"bc_stick*68":[1356480974,"Bloco Bastão 68",1,1,4.0,4.5,0,"0","002534",5],
+"bc_stick*67":[1356480973,"Bloco Bastão 67",1,1,4.0,4.5,0,"0","005058",5],
+"bc_stick*66":[1356480972,"Bloco Bastão 66",1,1,4.0,4.5,0,"0","008987",5],
+"bc_stick*65":[1356480971,"Bloco Bastão 65",1,1,4.0,4.5,0,"0","009295",5],
+"bc_stick*64":[1356480970,"Bloco Bastão 64",1,1,4.0,4.5,0,"0","668e7f",5],
+"bc_stick*63":[1356480969,"Bloco Bastão 63",1,1,4.0,4.5,0,"0","2d945a",5],
+"bc_stick*62":[1356480968,"Bloco Bastão 62",1,1,4.0,4.5,0,"0","006327",5],
+"bc_stick*61":[1356480967,"Bloco Bastão 61",1,1,4.0,4.5,0,"0","003400",5],
+"bc_stick*60":[1356480966,"Bloco Bastão 60",1,1,4.0,4.5,0,"0","072006",5],
+"bc_stick*6":[1356480965,"Bloco Bastão 6",1,1,4.0,4.5,0,"0","3c170a",5],
+"bc_stick*59":[1356480964,"Bloco Bastão 59",1,1,4.0,4.5,0,"0","516600",5],
+"bc_stick*58":[1356480963,"Bloco Bastão 58",1,1,4.0,4.5,0,"0","6b9442",5],
+"bc_stick*57":[1356480962,"Bloco Bastão 57",1,1,4.0,4.5,0,"0","30812f",5],
+"bc_stick*56":[1356480961,"Bloco Bastão 56",1,1,4.0,4.5,0,"0","006400",5],
+"bc_stick*55":[1356480960,"Bloco Bastão 55",1,1,4.0,4.5,0,"0","1a3a1a",5],
+"bc_stick*54":[1356480959,"Bloco Bastão 54",1,1,4.0,4.5,0,"0","004700",5],
+"bc_stick*53":[1356480958,"Bloco Bastão 53",1,1,4.0,4.5,0,"0","006e00",5],
+"bc_stick*52":[1356480957,"Bloco Bastão 52",1,1,4.0,4.5,0,"0","6e9400",5],
+"bc_stick*51":[1356480956,"Bloco Bastão 51",1,1,4.0,4.5,0,"0","819341",5],
+"bc_stick*50":[1356480955,"Bloco Bastão 50",1,1,4.0,4.5,0,"0","5b7000",5],
+"bc_stick*5":[1356480954,"Bloco Bastão 5",1,1,4.0,4.5,0,"0","85260d",5],
+"bc_stick*49":[1356480953,"Bloco Bastão 49",1,1,4.0,4.5,0,"0","95804a",5],
+"bc_stick*48":[1356480952,"Bloco Bastão 48",1,1,4.0,4.5,0,"0","664c00",5],
+"bc_stick*47":[1356480951,"Bloco Bastão 47",1,1,4.0,4.5,0,"0","301c00",5],
+"bc_stick*46":[1356480950,"Bloco Bastão 46",1,1,4.0,4.5,0,"0","530c00",5],
+"bc_stick*45":[1356480949,"Bloco Bastão 45",1,1,4.0,4.5,0,"0","883800",5],
+"bc_stick*44":[1356480948,"Bloco Bastão 44",1,1,4.0,4.5,0,"0","965f23",5],
+"bc_stick*43":[1356480947,"Bloco Bastão 43",1,1,4.0,4.5,0,"0","958568",5],
+"bc_stick*42":[1356480946,"Bloco Bastão 42",1,1,4.0,4.5,0,"0","917c69",5],
+"bc_stick*41":[1356480945,"Bloco Bastão 41",1,1,4.0,4.5,0,"0","974630",5],
+"bc_stick*40":[1356480944,"Bloco Bastão 40",1,1,4.0,4.5,0,"0","972000",5],
+"bc_stick*4":[1356480943,"Bloco Bastão 4",1,1,4.0,4.5,0,"0","975a6f",5],
+"bc_stick*39":[1356480942,"Bloco Bastão 39",1,1,4.0,4.5,0,"0","660015",5],
+"bc_stick*38":[1356480941,"Bloco Bastão 38",1,1,4.0,4.5,0,"0","880038",5],
+"bc_stick*37":[1356480940,"Bloco Bastão 37",1,1,4.0,4.5,0,"0","97315c",5],
+"bc_stick*36":[1356480939,"Bloco Bastão 36",1,1,4.0,4.5,0,"0","917185",5],
+"bc_stick*35":[1356480938,"Bloco Bastão 35",1,1,4.0,4.5,0,"0","966b96",5],
+"bc_stick*34":[1356480937,"Bloco Bastão 34",1,1,4.0,4.5,0,"0","964397",5],
+"bc_stick*33":[1356480936,"Bloco Bastão 33",1,1,4.0,4.5,0,"0","83007f",5],
+"bc_stick*32":[1356480935,"Bloco Bastão 32",1,1,4.0,4.5,0,"0","580053",5],
+"bc_stick*31":[1356480934,"Bloco Bastão 31",1,1,4.0,4.5,0,"0","250f76",5],
+"bc_stick*30":[1356480933,"Bloco Bastão 30",1,1,4.0,4.5,0,"0","3d2497",5],
+"bc_stick*3":[1356480932,"Bloco Bastão 3",1,1,4.0,4.5,0,"0","975a00",5],
+"bc_stick*29":[1356480931,"Bloco Bastão 29",1,1,4.0,4.5,0,"0","5c4397",5],
+"bc_stick*28":[1356480930,"Bloco Bastão 28",1,1,4.0,4.5,0,"0","826b96",5],
+"bc_stick*27":[1356480929,"Bloco Bastão 27",1,1,4.0,4.5,0,"0","6f6c97",5],
+"bc_stick*26":[1356480928,"Bloco Bastão 26",1,1,4.0,4.5,0,"0","3c4e97",5],
+"bc_stick*25":[1356480927,"Bloco Bastão 25",1,1,4.0,4.5,0,"0","004e97",5],
+"bc_stick*24":[1356480926,"Bloco Bastão 24",1,1,4.0,4.5,0,"0","000076",5],
+"bc_stick*23":[1356480925,"Bloco Bastão 23",1,1,4.0,4.5,0,"0","000097",5],
+"bc_stick*22":[1356480924,"Bloco Bastão 22",1,1,4.0,4.5,0,"0","004497",5],
+"bc_stick*21":[1356480923,"Bloco Bastão 21",1,1,4.0,4.5,0,"0","1a7197",5],
+"bc_stick*20":[1356480922,"Bloco Bastão 20",1,1,4.0,4.5,0,"0","5f8995",5],
+"bc_stick*2":[1356480921,"Bloco Bastão 2",1,1,4.0,4.5,0,"0","977f20",5],
+"bc_stick*19":[1356480920,"Bloco Bastão 19",1,1,4.0,4.5,0,"0","6f7173",5],
+"bc_stick*18":[1356480919,"Bloco Bastão 18",1,1,4.0,4.5,0,"0","464b4e",5],
+"bc_stick*17":[1356480918,"Bloco Bastão 17",1,1,4.0,4.5,0,"0","412306",5],
+"bc_stick*16":[1356480917,"Bloco Bastão 16",1,1,4.0,4.5,0,"0","3c3c00",5],
+"bc_stick*15":[1356480916,"Bloco Bastão 15",1,1,4.0,4.5,0,"0","5a9778",5],
+"bc_stick*14":[1356480915,"Bloco Bastão 14",1,1,4.0,4.5,0,"0","979796",5],
+"bc_stick*13":[1356480914,"Bloco Bastão 13",1,1,4.0,4.5,0,"0","303030",5],
+"bc_stick*12":[1356480913,"Bloco Bastão 12",1,1,4.0,4.5,0,"0","657b7c",5],
+"bc_stick*11":[1356480912,"Bloco Bastão 11",1,1,4.0,4.5,0,"0","376492",5],
+"bc_stick*10":[1356480911,"Bloco Bastão 10",1,1,4.0,4.5,0,"0","4d3568",5],
+"bc_stick*1":[1356480910,"Bloco Bastão",1,1,4.0,4.5,0,"0","928b6f",5],
+"bc_stairs*9":[1356480909,"Bloco Escada 9",1,1,0.5,1.7,1,"01234567","7e4282",0],
+"bc_stairs*8":[1356480908,"Bloco Escada 8",1,1,0.5,1.7,1,"01234567","6b992d",0],
+"bc_stairs*7":[1356480907,"Bloco Escada 7",1,1,0.5,1.7,1,"01234567","01541a",0],
+"bc_stairs*69":[1356480906,"Bloco Escada 69",1,1,0.5,1.7,1,"01234567","264b4b",0],
+"bc_stairs*68":[1356480905,"Bloco Escada 68",1,1,0.5,1.7,1,"01234567","012f42",0],
+"bc_stairs*67":[1356480904,"Bloco Escada 67",1,1,0.5,1.7,1,"01234567","01646d",0],
+"bc_stairs*66":[1356480903,"Bloco Escada 66",1,1,0.5,1.7,1,"01234567","01aba8",0],
+"bc_stairs*65":[1356480902,"Bloco Escada 65",1,1,0.5,1.7,1,"01234567","01b6ba",0],
+"bc_stairs*64":[1356480901,"Bloco Escada 64",1,1,0.5,1.7,1,"01234567","7fb09e",0],
+"bc_stairs*63":[1356480900,"Bloco Escada 63",1,1,0.5,1.7,1,"01234567","39b770",0],
+"bc_stairs*62":[1356480899,"Bloco Escada 62",1,1,0.5,1.7,1,"01234567","017c31",0],
+"bc_stairs*61":[1356480898,"Bloco Escada 61",1,1,0.5,1.7,1,"01234567","014201",0],
+"bc_stairs*60":[1356480897,"Bloco Escada 60",1,1,0.5,1.7,1,"01234567","0a2909",0],
+"bc_stairs*6":[1356480896,"Bloco Escada 6",1,1,0.5,1.7,1,"01234567","4c1e0e",0],
+"bc_stairs*59":[1356480895,"Bloco Escada 59",1,1,0.5,1.7,1,"01234567","657f01",0],
+"bc_stairs*58":[1356480894,"Bloco Escada 58",1,1,0.5,1.7,1,"01234567","86b752",0],
+"bc_stairs*57":[1356480893,"Bloco Escada 57",1,1,0.5,1.7,1,"01234567","3ca03b",0],
+"bc_stairs*56":[1356480892,"Bloco Escada 56",1,1,0.5,1.7,1,"01234567","017d01",0],
+"bc_stairs*55":[1356480891,"Bloco Escada 55",1,1,0.5,1.7,1,"01234567","224922",0],
+"bc_stairs*54":[1356480890,"Bloco Escada 54",1,1,0.5,1.7,1,"01234567","015901",0],
+"bc_stairs*53":[1356480889,"Bloco Escada 53",1,1,0.5,1.7,1,"01234567","018901",0],
+"bc_stairs*52":[1356480888,"Bloco Escada 52",1,1,0.5,1.7,1,"01234567","89b701",0],
+"bc_stairs*51":[1356480887,"Bloco Escada 51",1,1,0.5,1.7,1,"01234567","a0b751",0],
+"bc_stairs*50":[1356480886,"Bloco Escada 50",1,1,0.5,1.7,1,"01234567","718b01",0],
+"bc_stairs*5":[1356480885,"Bloco Escada 5",1,1,0.5,1.7,1,"01234567","a53012",0],
+"bc_stairs*49":[1356480884,"Bloco Escada 49",1,1,0.5,1.7,1,"01234567","ba9f5d",0],
+"bc_stairs*48":[1356480883,"Bloco Escada 48",1,1,0.5,1.7,1,"01234567","7f5e01",0],
+"bc_stairs*47":[1356480882,"Bloco Escada 47",1,1,0.5,1.7,1,"01234567","3c2401",0],
+"bc_stairs*46":[1356480881,"Bloco Escada 46",1,1,0.5,1.7,1,"01234567","681001",0],
+"bc_stairs*45":[1356480880,"Bloco Escada 45",1,1,0.5,1.7,1,"01234567","aa4601",0],
+"bc_stairs*44":[1356480879,"Bloco Escada 44",1,1,0.5,1.7,1,"01234567","bb762d",0],
+"bc_stairs*43":[1356480878,"Bloco Escada 43",1,1,0.5,1.7,1,"01234567","baa582",0],
+"bc_stairs*42":[1356480877,"Bloco Escada 42",1,1,0.5,1.7,1,"01234567","b49983",0],
+"bc_stairs*41":[1356480876,"Bloco Escada 41",1,1,0.5,1.7,1,"01234567","bc583c",0],
+"bc_stairs*40":[1356480875,"Bloco Escada 40",1,1,0.5,1.7,1,"01234567","bc2801",0],
+"bc_stairs*4":[1356480874,"Bloco Escada 4",1,1,0.5,1.7,1,"01234567","bc708a",0],
+"bc_stairs*39":[1356480873,"Bloco Escada 39",1,1,0.5,1.7,1,"01234567","7f011b",0],
+"bc_stairs*38":[1356480872,"Bloco Escada 38",1,1,0.5,1.7,1,"01234567","aa0146",0],
+"bc_stairs*37":[1356480871,"Bloco Escada 37",1,1,0.5,1.7,1,"01234567","bc3e72",0],
+"bc_stairs*36":[1356480870,"Bloco Escada 36",1,1,0.5,1.7,1,"01234567","b48ca5",0],
+"bc_stairs*35":[1356480869,"Bloco Escada 35",1,1,0.5,1.7,1,"01234567","bb86bb",0],
+"bc_stairs*34":[1356480868,"Bloco Escada 34",1,1,0.5,1.7,1,"01234567","bb54bc",0],
+"bc_stairs*33":[1356480867,"Bloco Escada 33",1,1,0.5,1.7,1,"01234567","a3019e",0],
+"bc_stairs*32":[1356480866,"Bloco Escada 32",1,1,0.5,1.7,1,"01234567","6e0168",0],
+"bc_stairs*31":[1356480865,"Bloco Escada 31",1,1,0.5,1.7,1,"01234567","2f1492",0],
+"bc_stairs*30":[1356480864,"Bloco Escada 30",1,1,0.5,1.7,1,"01234567","4d2ebc",0],
+"bc_stairs*3":[1356480863,"Bloco Escada 3",1,1,0.5,1.7,1,"01234567","bc7001",0],
+"bc_stairs*29":[1356480862,"Bloco Escada 29",1,1,0.5,1.7,1,"01234567","7254bc",0],
+"bc_stairs*28":[1356480861,"Bloco Escada 28",1,1,0.5,1.7,1,"01234567","a286bb",0],
+"bc_stairs*27":[1356480860,"Bloco Escada 27",1,1,0.5,1.7,1,"01234567","8a86bc",0],
+"bc_stairs*26":[1356480859,"Bloco Escada 26",1,1,0.5,1.7,1,"01234567","4b62bc",0],
+"bc_stairs*25":[1356480858,"Bloco Escada 25",1,1,0.5,1.7,1,"01234567","0162bc",0],
+"bc_stairs*24":[1356480857,"Bloco Escada 24",1,1,0.5,1.7,1,"01234567","010193",0],
+"bc_stairs*23":[1356480856,"Bloco Escada 23",1,1,0.5,1.7,1,"01234567","0101bc",0],
+"bc_stairs*22":[1356480855,"Bloco Escada 22",1,1,0.5,1.7,1,"01234567","0155bc",0],
+"bc_stairs*21":[1356480854,"Bloco Escada 21",1,1,0.5,1.7,1,"01234567","218cbc",0],
+"bc_stairs*20":[1356480853,"Bloco Escada 20",1,1,0.5,1.7,1,"01234567","76aaba",0],
+"bc_stairs*2":[1356480852,"Bloco Escada 2",1,1,0.5,1.7,1,"01234567","bc9e29",0],
+"bc_stairs*19":[1356480851,"Bloco Escada 19",1,1,0.5,1.7,1,"01234567","8a8c90",0],
+"bc_stairs*18":[1356480850,"Bloco Escada 18",1,1,0.5,1.7,1,"01234567","575e61",0],
+"bc_stairs*17":[1356480849,"Bloco Escada 17",1,1,0.5,1.7,1,"01234567","512d09",0],
+"bc_stairs*16":[1356480848,"Bloco Escada 16",1,1,0.5,1.7,1,"01234567","4b4b01",0],
+"bc_stairs*15":[1356480847,"Bloco Escada 15",1,1,0.5,1.7,1,"01234567","70bc96",0],
+"bc_stairs*14":[1356480846,"Bloco Escada 14",1,1,0.5,1.7,1,"01234567","bcbcbb",0],
+"bc_stairs*13":[1356480845,"Bloco Escada 13",1,1,0.5,1.7,1,"01234567","3c3c3c",0],
+"bc_stairs*12":[1356480844,"Bloco Escada 12",1,1,0.5,1.7,1,"01234567","7d999a",0],
+"bc_stairs*11":[1356480843,"Bloco Escada 11",1,1,0.5,1.7,1,"01234567","457db6",0],
+"bc_stairs*10":[1356480842,"Bloco Escada 10",1,1,0.5,1.7,1,"01234567","604282",0],
+"bc_stairs*1":[1356480841,"Bloco Escada",1,1,0.5,1.7,1,"01234567","b5ac8a",0],
+"bc_ramp*9":[1356480840,"Bloco Rampa 9",1,1,1.0,2.2,1,"0246","8d4a91",2],
+"bc_ramp*8":[1356480839,"Bloco Rampa 8",1,1,1.0,2.2,1,"0246","77ac32",2],
+"bc_ramp*7":[1356480838,"Bloco Rampa 7",1,1,1.0,2.2,1,"0246","015e1d",2],
+"bc_ramp*69":[1356480837,"Bloco Rampa 69",1,1,1.0,2.2,1,"0246","2a5454",2],
+"bc_ramp*68":[1356480836,"Bloco Rampa 68",1,1,1.0,2.2,1,"0246","013449",2],
+"bc_ramp*67":[1356480835,"Bloco Rampa 67",1,1,1.0,2.2,1,"0246","01707a",2],
+"bc_ramp*66":[1356480834,"Bloco Rampa 66",1,1,1.0,2.2,1,"0246","01bfbb",2],
+"bc_ramp*65":[1356480833,"Bloco Rampa 65",1,1,1.0,2.2,1,"0246","01cbcf",2],
+"bc_ramp*64":[1356480832,"Bloco Rampa 64",1,1,1.0,2.2,1,"0246","8ec5b1",2],
+"bc_ramp*63":[1356480831,"Bloco Rampa 63",1,1,1.0,2.2,1,"0246","40cd7e",2],
+"bc_ramp*62":[1356480830,"Bloco Rampa 62",1,1,1.0,2.2,1,"0246","018b37",2],
+"bc_ramp*61":[1356480829,"Bloco Rampa 61",1,1,1.0,2.2,1,"0246","014901",2],
+"bc_ramp*60":[1356480828,"Bloco Rampa 60",1,1,1.0,2.2,1,"0246","0b2e0a",2],
+"bc_ramp*6":[1356480827,"Bloco Rampa 6",1,1,1.0,2.2,1,"0246","542210",2],
+"bc_ramp*59":[1356480826,"Bloco Rampa 59",1,1,1.0,2.2,1,"0246","718e01",2],
+"bc_ramp*58":[1356480825,"Bloco Rampa 58",1,1,1.0,2.2,1,"0246","96cd5c",2],
+"bc_ramp*57":[1356480824,"Bloco Rampa 57",1,1,1.0,2.2,1,"0246","43b342",2],
+"bc_ramp*56":[1356480823,"Bloco Rampa 56",1,1,1.0,2.2,1,"0246","018c01",2],
+"bc_ramp*55":[1356480822,"Bloco Rampa 55",1,1,1.0,2.2,1,"0246","265226",2],
+"bc_ramp*54":[1356480821,"Bloco Rampa 54",1,1,1.0,2.2,1,"0246","016301",2],
+"bc_ramp*53":[1356480820,"Bloco Rampa 53",1,1,1.0,2.2,1,"0246","019801",2],
+"bc_ramp*52":[1356480819,"Bloco Rampa 52",1,1,1.0,2.2,1,"0246","98cd01",2],
+"bc_ramp*51":[1356480818,"Bloco Rampa 51",1,1,1.0,2.2,1,"0246","b3cc5b",2],
+"bc_ramp*50":[1356480817,"Bloco Rampa 50",1,1,1.0,2.2,1,"0246","7f9b01",2],
+"bc_ramp*5":[1356480816,"Bloco Rampa 5",1,1,1.0,2.2,1,"0246","b93614",2],
+"bc_ramp*49":[1356480815,"Bloco Rampa 49",1,1,1.0,2.2,1,"0246","cfb268",2],
+"bc_ramp*48":[1356480814,"Bloco Rampa 48",1,1,1.0,2.2,1,"0246","8e6a01",2],
+"bc_ramp*47":[1356480813,"Bloco Rampa 47",1,1,1.0,2.2,1,"0246","432801",2],
+"bc_ramp*46":[1356480812,"Bloco Rampa 46",1,1,1.0,2.2,1,"0246","741201",2],
+"bc_ramp*45":[1356480811,"Bloco Rampa 45",1,1,1.0,2.2,1,"0246","bd4f01",2],
+"bc_ramp*44":[1356480810,"Bloco Rampa 44",1,1,1.0,2.2,1,"0246","d08432",2],
+"bc_ramp*43":[1356480809,"Bloco Rampa 43",1,1,1.0,2.2,1,"0246","cfb991",2],
+"bc_ramp*42":[1356480808,"Bloco Rampa 42",1,1,1.0,2.2,1,"0246","c9ac93",2],
+"bc_ramp*41":[1356480807,"Bloco Rampa 41",1,1,1.0,2.2,1,"0246","d26243",2],
+"bc_ramp*40":[1356480806,"Bloco Rampa 40",1,1,1.0,2.2,1,"0246","d22d01",2],
+"bc_ramp*4":[1356480805,"Bloco Rampa 4",1,1,1.0,2.2,1,"0246","d27e9a",2],
+"bc_ramp*39":[1356480804,"Bloco Rampa 39",1,1,1.0,2.2,1,"0246","8e011e",2],
+"bc_ramp*38":[1356480803,"Bloco Rampa 38",1,1,1.0,2.2,1,"0246","bd014e",2],
+"bc_ramp*37":[1356480802,"Bloco Rampa 37",1,1,1.0,2.2,1,"0246","d24580",2],
+"bc_ramp*36":[1356480801,"Bloco Rampa 36",1,1,1.0,2.2,1,"0246","c99db9",2],
+"bc_ramp*35":[1356480800,"Bloco Rampa 35",1,1,1.0,2.2,1,"0246","d096d0",2],
+"bc_ramp*34":[1356480799,"Bloco Rampa 34",1,1,1.0,2.2,1,"0246","d05ed2",2],
+"bc_ramp*33":[1356480798,"Bloco Rampa 33",1,1,1.0,2.2,1,"0246","b601b0",2],
+"bc_ramp*32":[1356480797,"Bloco Rampa 32",1,1,1.0,2.2,1,"0246","7b0175",2],
+"bc_ramp*31":[1356480796,"Bloco Rampa 31",1,1,1.0,2.2,1,"0246","3417a3",2],
+"bc_ramp*30":[1356480795,"Bloco Rampa",1,1,1.0,2.2,1,"0246","5533d2",2],
+"bc_ramp*3":[1356480794,"Bloco Rampa 3",1,1,1.0,2.2,1,"0246","d27e01",2],
+"bc_ramp*29":[1356480793,"Bloco Rampa 29",1,1,1.0,2.2,1,"0246","805fd2",2],
+"bc_ramp*28":[1356480792,"Bloco Rampa 28",1,1,1.0,2.2,1,"0246","b596d0",2],
+"bc_ramp*27":[1356480791,"Bloco Rampa 27",1,1,1.0,2.2,1,"0246","9a96d2",2],
+"bc_ramp*26":[1356480790,"Bloco Rampa 26",1,1,1.0,2.2,1,"0246","546dd2",2],
+"bc_ramp*25":[1356480789,"Bloco Rampa 25",1,1,1.0,2.2,1,"0246","016dd2",2],
+"bc_ramp*24":[1356480788,"Bloco Rampa 24",1,1,1.0,2.2,1,"0246","0101a4",2],
+"bc_ramp*23":[1356480787,"Bloco Rampa 23",1,1,1.0,2.2,1,"0246","0101d2",2],
+"bc_ramp*22":[1356480786,"Bloco Rampa 22",1,1,1.0,2.2,1,"0246","015fd2",2],
+"bc_ramp*21":[1356480785,"Bloco Rampa 21",1,1,1.0,2.2,1,"0246","259dd2",2],
+"bc_ramp*20":[1356480784,"Bloco Rampa 20",1,1,1.0,2.2,1,"0246","84becf",2],
+"bc_ramp*2":[1356480783,"Bloco Rampa 2",1,1,1.0,2.2,1,"0246","d2b12d",2],
+"bc_ramp*19":[1356480782,"Bloco Rampa 19",1,1,1.0,2.2,1,"0246","9a9da1",2],
+"bc_ramp*18":[1356480781,"Bloco Rampa 18",1,1,1.0,2.2,1,"0246","61696c",2],
+"bc_ramp*17":[1356480780,"Bloco Rampa 17",1,1,1.0,2.2,1,"0246","5b320a",2],
+"bc_ramp*16":[1356480779,"Bloco Rampa 16",1,1,1.0,2.2,1,"0246","545401",2],
+"bc_ramp*15":[1356480778,"Bloco Rampa 15",1,1,1.0,2.2,1,"0246","7ed2a7",2],
+"bc_ramp*14":[1356480777,"Bloco Rampa 14",1,1,1.0,2.2,1,"0246","d2d2d2",2],
+"bc_ramp*13":[1356480776,"Bloco Rampa 13",1,1,1.0,2.2,1,"0246","434343",2],
+"bc_ramp*12":[1356480775,"Bloco Rampa 12",1,1,1.0,2.2,1,"0246","8cabac",2],
+"bc_ramp*11":[1356480774,"Bloco Rampa 11",1,1,1.0,2.2,1,"0246","4d8ccb",2],
+"bc_ramp*10":[1356480773,"Bloco Rampa 10",1,1,1.0,2.2,1,"0246","6b4a91",2],
+"bc_ramp*1":[1356480772,"Bloco Rampa",1,1,1.0,2.2,1,"0246","cac19a",2],
+"summer_c22_rowboat":[1356480769,"Barco a Remo",1,3,1.5,3.6,2,"0246","958478",2],
+"hc22_6":[1356480590,"Arca do Tesouro HC",2,1,1.0,1.9,0,"24","ab7934",2,["bau"]],
+"hc22_1":[1356480585,"Trono Imperial HC",1,1,1.3,3.2,2,"0246","6d2f26",0,["trono"]],
+"bc_panel*9":[1356480548,"Bloco Painel 1 9",2,1,2.01,2.3,1,"0246","7f4283",5],
+"bc_panel*8":[1356480547,"Bloco Painel 1 8",2,1,2.01,2.3,1,"0246","6b9a2c",5],
+"bc_panel*7":[1356480546,"Bloco Painel 1 7",2,1,2.01,2.3,1,"0246","005319",5],
+"bc_panel*69":[1356480545,"Bloco Painel 1 69",2,1,2.01,2.3,1,"0246","254b4b",5],
+"bc_panel*68":[1356480544,"Bloco Painel 1 68",2,1,2.01,2.3,1,"0246","002e41",5],
+"bc_panel*67":[1356480543,"Bloco Painel 1 67",2,1,2.01,2.3,1,"0246","00646e",5],
+"bc_panel*66":[1356480542,"Bloco Painel 1 66",2,1,2.01,2.3,1,"0246","00aba9",5],
+"bc_panel*65":[1356480541,"Bloco Painel 1 65",2,1,2.01,2.3,1,"0246","00b7bb",5],
+"bc_panel*64":[1356480540,"Bloco Painel 1 64",2,1,2.01,2.3,1,"0246","80b19f",5],
+"bc_panel*63":[1356480539,"Bloco Painel 1 63",2,1,2.01,2.3,1,"0246","39b971",5],
+"bc_panel*62":[1356480538,"Bloco Painel 1 62",2,1,2.01,2.3,1,"0246","007c31",5],
+"bc_panel*61":[1356480537,"Bloco Painel 1 61",2,1,2.01,2.3,1,"0246","004100",5],
+"bc_panel*60":[1356480536,"Bloco Painel 1 60",2,1,2.01,2.3,1,"0246","092908",5],
+"bc_panel*6":[1356480535,"Bloco Painel 1 6",2,1,2.01,2.3,1,"0246","4c1d0d",5],
+"bc_panel*59":[1356480534,"Bloco Painel 1 59",2,1,2.01,2.3,1,"0246","658000",5],
+"bc_panel*58":[1356480533,"Bloco Painel 1 58",2,1,2.01,2.3,1,"0246","86b952",5],
+"bc_panel*57":[1356480532,"Bloco Painel 1 57",2,1,2.01,2.3,1,"0246","3ca13b",5],
+"bc_panel*56":[1356480531,"Bloco Painel 1 56",2,1,2.01,2.3,1,"0246","007d00",5],
+"bc_panel*55":[1356480530,"Bloco Painel 1 55",2,1,2.01,2.3,1,"0246","214921",5],
+"bc_panel*54":[1356480529,"Bloco Painel 1 54",2,1,2.01,2.3,1,"0246","005900",5],
+"bc_panel*53":[1356480528,"Bloco Painel 1 53",2,1,2.01,2.3,1,"0246","008900",5],
+"bc_panel*52":[1356480527,"Bloco Painel 1 52",2,1,2.01,2.3,1,"0246","89b900",5],
+"bc_panel*51":[1356480526,"Bloco Painel 1 51",2,1,2.01,2.3,1,"0246","a1b851",5],
+"bc_panel*50":[1356480525,"Bloco Painel 1 50",2,1,2.01,2.3,1,"0246","728b00",5],
+"bc_panel*5":[1356480524,"Bloco Painel 1 5",2,1,2.01,2.3,1,"0246","a63011",5],
+"bc_panel*49":[1356480523,"Bloco Painel 1 49",2,1,2.01,2.3,1,"0246","bba05d",5],
+"bc_panel*48":[1356480522,"Bloco Painel 1 48",2,1,2.01,2.3,1,"0246","805f00",5],
+"bc_panel*47":[1356480521,"Bloco Painel 1 47",2,1,2.01,2.3,1,"0246","3c2400",5],
+"bc_panel*46":[1356480520,"Bloco Painel 1 46",2,1,2.01,2.3,1,"0246","681000",5],
+"bc_panel*45":[1356480519,"Bloco Painel 1 45",2,1,2.01,2.3,1,"0246","aa4600",5],
+"bc_panel*44":[1356480518,"Bloco Painel 1 44",2,1,2.01,2.3,1,"0246","bb762c",5],
+"bc_panel*43":[1356480517,"Bloco Painel 1 43",2,1,2.01,2.3,1,"0246","bba683",5],
+"bc_panel*42":[1356480516,"Bloco Painel 1 42",2,1,2.01,2.3,1,"0246","b59a84",5],
+"bc_panel*41":[1356480515,"Bloco Painel 1 41",2,1,2.01,2.3,1,"0246","bd583c",5],
+"bc_panel*40":[1356480514,"Bloco Painel 1 40",2,1,2.01,2.3,1,"0246","bd2800",5],
+"bc_panel*4":[1356480513,"Bloco Painel 1 4",2,1,2.01,2.3,1,"0246","bd718a",5],
+"bc_panel*39":[1356480512,"Bloco Painel 1 39",2,1,2.01,2.3,1,"0246","80001a",5],
+"bc_panel*38":[1356480511,"Bloco Painel 1 38",2,1,2.01,2.3,1,"0246","aa0046",5],
+"bc_panel*37":[1356480510,"Bloco Painel 1 37",2,1,2.01,2.3,1,"0246","bd3e73",5],
+"bc_panel*36":[1356480509,"Bloco Painel 1 36",2,1,2.01,2.3,1,"0246","b58da6",5],
+"bc_panel*35":[1356480508,"Bloco Painel 1 35",2,1,2.01,2.3,1,"0246","bb86bb",5],
+"bc_panel*34":[1356480507,"Bloco Painel 1 34",2,1,2.01,2.3,1,"0246","bb53bd",5],
+"bc_panel*33":[1356480506,"Bloco Painel 1 33",2,1,2.01,2.3,1,"0246","a4009e",5],
+"bc_panel*32":[1356480505,"Bloco Painel 1 32",2,1,2.01,2.3,1,"0246","6f0068",5],
+"bc_panel*31":[1356480504,"Bloco Painel 1 31",2,1,2.01,2.3,1,"0246","2e1493",5],
+"bc_panel*30":[1356480503,"Bloco Painel 1 30",2,1,2.01,2.3,1,"0246","4d2dbd",5],
+"bc_panel*3":[1356480502,"Bloco Painel 1 3",2,1,2.01,2.3,1,"0246","bd7100",5],
+"bc_panel*29":[1356480501,"Bloco Painel 1 29",2,1,2.01,2.3,1,"0246","7354bd",5],
+"bc_panel*28":[1356480500,"Bloco Painel 1 28",2,1,2.01,2.3,1,"0246","a386bb",5],
+"bc_panel*27":[1356480499,"Bloco Painel 1 27",2,1,2.01,2.3,1,"0246","8a86bd",5],
+"bc_panel*26":[1356480498,"Bloco Painel 1 26",2,1,2.01,2.3,1,"0246","4b62bd",5],
+"bc_panel*25":[1356480497,"Bloco Painel 1 25",2,1,2.01,2.3,1,"0246","0062bd",5],
+"bc_panel*24":[1356480496,"Bloco Painel 1 24",2,1,2.01,2.3,1,"0246","000094",5],
+"bc_panel*23":[1356480495,"Bloco Painel 1 23",2,1,2.01,2.3,1,"0246","0000bd",5],
+"bc_panel*22":[1356480494,"Bloco Painel 1 22",2,1,2.01,2.3,1,"0246","0055bd",5],
+"bc_panel*21":[1356480493,"Bloco Painel 1 21",2,1,2.01,2.3,1,"0246","208dbd",5],
+"bc_panel*20":[1356480492,"Bloco Painel 1 20",2,1,2.01,2.3,1,"0246","76abbb",5],
+"bc_panel*2":[1356480491,"Bloco Painel 1 2",2,1,2.01,2.3,1,"0246","bd9f28",5],
+"bc_panel*19":[1356480490,"Bloco Painel 1 19",2,1,2.01,2.3,1,"0246","8a8d90",5],
+"bc_panel*18":[1356480489,"Bloco Painel 1 18",2,1,2.01,2.3,1,"0246","575e61",5],
+"bc_panel*17":[1356480488,"Bloco Painel 1 17",2,1,2.01,2.3,1,"0246","512c08",5],
+"bc_panel*16":[1356480487,"Bloco Painel 1 16",2,1,2.01,2.3,1,"0246","4b4b00",5],
+"bc_panel*15":[1356480486,"Bloco Painel 1 15",2,1,2.01,2.3,1,"0246","71bd97",5],
+"bc_panel*14":[1356480485,"Bloco Painel 1 14",2,1,2.01,2.3,1,"0246","bdbdbb",5],
+"bc_panel*13":[1356480484,"Bloco Painel 1 13",2,1,2.01,2.3,1,"0246","3c3c3c",5],
+"bc_panel*12":[1356480483,"Bloco Painel 1 12",2,1,2.01,2.3,1,"0246","7e999a",5],
+"bc_panel*11":[1356480482,"Bloco Painel 1 11",2,1,2.01,2.3,1,"0246","457db7",5],
+"bc_panel*10":[1356480481,"Bloco Painel 1 10",2,1,2.01,2.3,1,"0246","614283",5],
+"bc_panel*1":[1356480480,"Bloco Painel 1",2,1,2.01,2.3,1,"0246","b6ad8a",5],
+"bc_block_small*9":[1356480479,"Bloco Pequeno 9",1,1,1.0,1.3,1,"0246","733c76",4],
+"bc_block_small*8":[1356480478,"Bloco Pequeno 8",1,1,1.0,1.3,1,"0246","618c29",4],
+"bc_block_small*7":[1356480477,"Bloco Pequeno 7",1,1,1.0,1.3,1,"0246","014c18",4],
+"bc_block_small*69":[1356480476,"Bloco Pequeno 69",1,1,1.0,1.3,1,"0246","224444",4],
+"bc_block_small*68":[1356480475,"Bloco Pequeno 68",1,1,1.0,1.3,1,"0246","012b3c",4],
+"bc_block_small*67":[1356480474,"Bloco Pequeno 67",1,1,1.0,1.3,1,"0246","015b64",4],
+"bc_block_small*66":[1356480473,"Bloco Pequeno 66",1,1,1.0,1.3,1,"0246","019b98",4],
+"bc_block_small*65":[1356480472,"Bloco Pequeno 65",1,1,1.0,1.3,1,"0246","01a5a9",4],
+"bc_block_small*64":[1356480471,"Bloco Pequeno 64",1,1,1.0,1.3,1,"0246","74a090",4],
+"bc_block_small*61":[1356480466,"Bloco Pequeno 61",1,1,1.0,1.3,1,"0246","013c01",4],
+"bc_block_small*60":[1356480465,"Bloco Pequeno 60",1,1,1.0,1.3,1,"0246","092608",4],
+"bc_block_small*6":[1356480464,"Bloco Pequeno 6",1,1,1.0,1.3,1,"0246","451c0d",4],
+"bc_block_small*59":[1356480463,"Bloco Pequeno 59",1,1,1.0,1.3,1,"0246","5c7401",4],
+"bc_block_small*58":[1356480462,"Bloco Pequeno 58",1,1,1.0,1.3,1,"0246","7aa74b",4],
+"bc_block_small*57":[1356480461,"Bloco Pequeno 57",1,1,1.0,1.3,1,"0246","379236",4],
+"bc_block_small*56":[1356480460,"Bloco Pequeno 56",1,1,1.0,1.3,1,"0246","017101",4],
+"bc_block_small*55":[1356480459,"Bloco Pequeno 55",1,1,1.0,1.3,1,"0246","1f421f",4],
+"bc_block_small*54":[1356480458,"Bloco Pequeno 54",1,1,1.0,1.3,1,"0246","015101",4],
+"bc_block_small*53":[1356480457,"Bloco Pequeno 53",1,1,1.0,1.3,1,"0246","017c01",4],
+"bc_block_small*52":[1356480456,"Bloco Pequeno 52",1,1,1.0,1.3,1,"0246","7ca701",4],
+"bc_block_small*51":[1356480455,"Bloco Pequeno 51",1,1,1.0,1.3,1,"0246","92a64a",4],
+"bc_block_small*50":[1356480454,"Bloco Pequeno 50",1,1,1.0,1.3,1,"0246","677e01",4],
+"bc_block_small*5":[1356480453,"Bloco Pequeno 5",1,1,1.0,1.3,1,"0246","962c10",4],
+"bc_block_small*49":[1356480452,"Bloco Pequeno 49",1,1,1.0,1.3,1,"0246","a99154",4],
+"bc_block_small*48":[1356480451,"Bloco Pequeno 48",1,1,1.0,1.3,1,"0246","745601",4],
+"bc_block_small*47":[1356480450,"Bloco Pequeno 47",1,1,1.0,1.3,1,"0246","372101",4],
+"bc_block_small*46":[1356480449,"Bloco Pequeno 46",1,1,1.0,1.3,1,"0246","5e0f01",4],
+"bc_block_small*45":[1356480448,"Bloco Pequeno 45",1,1,1.0,1.3,1,"0246","9a4001",4],
+"bc_block_small*44":[1356480447,"Bloco Pequeno 44",1,1,1.0,1.3,1,"0246","a96b29",4],
+"bc_block_small*43":[1356480446,"Bloco Pequeno 43",1,1,1.0,1.3,1,"0246","a99676",4],
+"bc_block_small*42":[1356480445,"Bloco Pequeno 42",1,1,1.0,1.3,1,"0246","a38c77",4],
+"bc_block_small*41":[1356480444,"Bloco Pequeno 41",1,1,1.0,1.3,1,"0246","aa5037",4],
+"bc_block_small*40":[1356480443,"Bloco Pequeno 40",1,1,1.0,1.3,1,"0246","aa2501",4],
+"bc_block_small*4":[1356480442,"Bloco Pequeno 4",1,1,1.0,1.3,1,"0246","aa667d",4],
+"bc_block_small*39":[1356480441,"Bloco Pequeno 39",1,1,1.0,1.3,1,"0246","740119",4],
+"bc_block_small*38":[1356480440,"Bloco Pequeno 38",1,1,1.0,1.3,1,"0246","9a0140",4],
+"bc_block_small*37":[1356480439,"Bloco Pequeno 37",1,1,1.0,1.3,1,"0246","aa3868",4],
+"bc_block_small*36":[1356480438,"Bloco Pequeno 36",1,1,1.0,1.3,1,"0246","a38096",4],
+"bc_block_small*35":[1356480437,"Bloco Pequeno 35",1,1,1.0,1.3,1,"0246","a97aa9",4],
+"bc_block_small*34":[1356480436,"Bloco Pequeno 34",1,1,1.0,1.3,1,"0246","a94caa",4],
+"bc_block_small*33":[1356480435,"Bloco Pequeno 33",1,1,1.0,1.3,1,"0246","94018f",4],
+"bc_block_small*32":[1356480434,"Bloco Pequeno 32",1,1,1.0,1.3,1,"0246","64015f",4],
+"bc_block_small*31":[1356480433,"Bloco Pequeno 31",1,1,1.0,1.3,1,"0246","2b1385",4],
+"bc_block_small*30":[1356480432,"Bloco Pequeno 30",1,1,1.0,1.3,1,"0246","462aaa",4],
+"bc_block_small*3":[1356480431,"Bloco Pequeno 3",1,1,1.0,1.3,1,"0246","aa6601",4],
+"bc_block_small*29":[1356480430,"Bloco Pequeno 29",1,1,1.0,1.3,1,"0246","684daa",4],
+"bc_block_small*28":[1356480429,"Bloco Pequeno 28",1,1,1.0,1.3,1,"0246","937aa9",4],
+"bc_block_small*27":[1356480428,"Bloco Pequeno 27",1,1,1.0,1.3,1,"0246","7d7aaa",4],
+"bc_block_small*26":[1356480427,"Bloco Pequeno 26",1,1,1.0,1.3,1,"0246","4459aa",4],
+"bc_block_small*25":[1356480426,"Bloco Pequeno 25",1,1,1.0,1.3,1,"0246","0159aa",4],
+"bc_block_small*24":[1356480425,"Bloco Pequeno 24",1,1,1.0,1.3,1,"0246","010185",4],
+"bc_block_small*23":[1356480424,"Bloco Pequeno 23",1,1,1.0,1.3,1,"0246","0101aa",4],
+"bc_block_small*22":[1356480423,"Bloco Pequeno 22",1,1,1.0,1.3,1,"0246","014daa",4],
+"bc_block_small*21":[1356480422,"Bloco Pequeno 21",1,1,1.0,1.3,1,"0246","1e80aa",4],
+"bc_block_small*20":[1356480421,"Bloco Pequeno 20",1,1,1.0,1.3,1,"0246","6b9ba9",4],
+"bc_block_small*2":[1356480420,"Bloco Pequeno 2",1,1,1.0,1.3,1,"0246","aa9025",4],
+"bc_block_small*19":[1356480419,"Bloco Pequeno 19",1,1,1.0,1.3,1,"0246","7d8083",4],
+"bc_block_small*18":[1356480418,"Bloco Pequeno 18",1,1,1.0,1.3,1,"0246","4f5558",4],
+"bc_block_small*17":[1356480417,"Bloco Pequeno 17",1,1,1.0,1.3,1,"0246","4a2908",4],
+"bc_block_small*16":[1356480416,"Bloco Pequeno 16",1,1,1.0,1.3,1,"0246","444401",4],
+"bc_block_small*15":[1356480415,"Bloco Pequeno 15",1,1,1.0,1.3,1,"0246","66aa88",4],
+"bc_block_small*14":[1356480414,"Bloco Pequeno 14",1,1,1.0,1.3,1,"0246","aaaaaa",4],
+"bc_block_small*13":[1356480413,"Bloco Pequeno 13",1,1,1.0,1.3,1,"0246","373737",4],
+"bc_block_small*12":[1356480412,"Bloco Pequeno 12",1,1,1.0,1.3,1,"0246","728b8c",4],
+"bc_block_small*11":[1356480411,"Bloco Pequeno 11",1,1,1.0,1.3,1,"0246","3f71a5",4],
+"bc_block_small*10":[1356480410,"Bloco Pequeno 10",1,1,1.0,1.3,1,"0246","583c76",4],
+"bc_block_small*1":[1356480409,"Bloco Pequeno 1",1,1,1.0,1.3,1,"0246","a59d7d",4],
+"bc_curvedramp*9":[1356480408,"Rampa Curva 9",1,1,1.0,1.6,1,"01234567","864689",0],
+"bc_curvedramp*8":[1356480407,"Rampa Curva 8",1,1,1.0,1.6,1,"01234567","71a230",0],
+"bc_curvedramp*7":[1356480406,"Rampa Curva 7",1,1,1.0,1.6,1,"01234567","01591c",0],
+"bc_curvedramp*69":[1356480405,"Rampa Curva 69",1,1,1.0,1.6,1,"01234567","284f4f",0],
+"bc_curvedramp*68":[1356480404,"Rampa Curva 68",1,1,1.0,1.6,1,"01234567","013245",0],
+"bc_curvedramp*67":[1356480403,"Rampa Curva 67",1,1,1.0,1.6,1,"01234567","016a74",0],
+"bc_curvedramp*66":[1356480402,"Rampa Curva 66",1,1,1.0,1.6,1,"01234567","01b5b1",0],
+"bc_curvedramp*65":[1356480401,"Rampa Curva 65",1,1,1.0,1.6,1,"01234567","01c0c4",0],
+"bc_curvedramp*64":[1356480400,"Rampa Curva 64",1,1,1.0,1.6,1,"01234567","87baa8",0],
+"bc_curvedramp*63":[1356480399,"Rampa Curva 63",1,1,1.0,1.6,1,"01234567","3dc277",0],
+"bc_curvedramp*62":[1356480398,"Rampa Curva 62",1,1,1.0,1.6,1,"01234567","018334",0],
+"bc_curvedramp*61":[1356480397,"Rampa Curva 61",1,1,1.0,1.6,1,"01234567","014501",0],
+"bc_curvedramp*60":[1356480396,"Rampa Curva 60",1,1,1.0,1.6,1,"01234567","0a2c0a",0],
+"bc_curvedramp*6":[1356480395,"Rampa Curva 6",1,1,1.0,1.6,1,"01234567","50200f",0],
+"bc_curvedramp*59":[1356480394,"Rampa Curva 59",1,1,1.0,1.6,1,"01234567","6b8701",0],
+"bc_curvedramp*58":[1356480393,"Rampa Curva 58",1,1,1.0,1.6,1,"01234567","8ec257",0],
+"bc_curvedramp*57":[1356480392,"Rampa Curva 57",1,1,1.0,1.6,1,"01234567","40aa3e",0],
+"bc_curvedramp*56":[1356480391,"Rampa Curva 56",1,1,1.0,1.6,1,"01234567","018401",0],
+"bc_curvedramp*55":[1356480390,"Rampa Curva 55",1,1,1.0,1.6,1,"01234567","244d24",0],
+"bc_curvedramp*54":[1356480389,"Rampa Curva 54",1,1,1.0,1.6,1,"01234567","015e01",0],
+"bc_curvedramp*53":[1356480388,"Rampa Curva 53",1,1,1.0,1.6,1,"01234567","019001",0],
+"bc_curvedramp*52":[1356480387,"Rampa Curva 52",1,1,1.0,1.6,1,"01234567","90c201",0],
+"bc_curvedramp*51":[1356480386,"Rampa Curva 51",1,1,1.0,1.6,1,"01234567","aac156",0],
+"bc_curvedramp*50":[1356480385,"Rampa Curva 50",1,1,1.0,1.6,1,"01234567","789301",0],
+"bc_curvedramp*5":[1356480384,"Rampa Curva 5",1,1,1.0,1.6,1,"01234567","af3313",0],
+"bc_curvedramp*49":[1356480383,"Rampa Curva 49",1,1,1.0,1.6,1,"01234567","c4a962",0],
+"bc_curvedramp*48":[1356480382,"Rampa Curva 48",1,1,1.0,1.6,1,"01234567","876401",0],
+"bc_curvedramp*47":[1356480381,"Rampa Curva 47",1,1,1.0,1.6,1,"01234567","3f2601",0],
+"bc_curvedramp*46":[1356480380,"Rampa Curva 46",1,1,1.0,1.6,1,"01234567","6e1101",0],
+"bc_curvedramp*45":[1356480379,"Rampa Curva 45",1,1,1.0,1.6,1,"01234567","b34b01",0],
+"bc_curvedramp*44":[1356480378,"Rampa Curva 44",1,1,1.0,1.6,1,"01234567","c57d30",0],
+"bc_curvedramp*43":[1356480377,"Rampa Curva 43",1,1,1.0,1.6,1,"01234567","c4af89",0],
+"bc_curvedramp*42":[1356480376,"Rampa Curva 42",1,1,1.0,1.6,1,"01234567","bea28b",0],
+"bc_curvedramp*41":[1356480375,"Rampa Curva 41",1,1,1.0,1.6,1,"01234567","c65d40",0],
+"bc_curvedramp*40":[1356480374,"Rampa Curva 40",1,1,1.0,1.6,1,"01234567","c62b01",0],
+"bc_curvedramp*4":[1356480373,"Rampa Curva 4",1,1,1.0,1.6,1,"01234567","c67792",0],
+"bc_curvedramp*39":[1356480372,"Rampa Curva 39",1,1,1.0,1.6,1,"01234567","87011d",0],
+"bc_curvedramp*38":[1356480371,"Rampa Curva 38",1,1,1.0,1.6,1,"01234567","b3014a",0],
+"bc_curvedramp*37":[1356480370,"Rampa Curva 37",1,1,1.0,1.6,1,"01234567","c64179",0],
+"bc_curvedramp*36":[1356480369,"Rampa Curva 36",1,1,1.0,1.6,1,"01234567","be94af",0],
+"bc_curvedramp*35":[1356480368,"Rampa Curva 35",1,1,1.0,1.6,1,"01234567","c58ec5",0],
+"bc_curvedramp*34":[1356480367,"Rampa Curva 34",1,1,1.0,1.6,1,"01234567","c559c6",0],
+"bc_curvedramp*33":[1356480366,"Rampa Curva 33",1,1,1.0,1.6,1,"01234567","ac01a7",0],
+"bc_curvedramp*32":[1356480365,"Rampa Curva 32",1,1,1.0,1.6,1,"01234567","75016e",0],
+"bc_curvedramp*31":[1356480364,"Rampa Curva 31",1,1,1.0,1.6,1,"01234567","31159b",0],
+"bc_curvedramp*30":[1356480363,"Rampa Curva 30",1,1,1.0,1.6,1,"01234567","5131c6",0],
+"bc_curvedramp*3":[1356480362,"Rampa Curva 3",1,1,1.0,1.6,1,"01234567","c67701",0],
+"bc_curvedramp*29":[1356480361,"Rampa Curva 29",1,1,1.0,1.6,1,"01234567","795ac6",0],
+"bc_curvedramp*28":[1356480360,"Rampa Curva 28",1,1,1.0,1.6,1,"01234567","ab8ec5",0],
+"bc_curvedramp*27":[1356480359,"Rampa Curva 27",1,1,1.0,1.6,1,"01234567","928ec6",0],
+"bc_curvedramp*26":[1356480358,"Rampa Curva 26",1,1,1.0,1.6,1,"01234567","4f68c6",0],
+"bc_curvedramp*25":[1356480357,"Rampa Curva 25",1,1,1.0,1.6,1,"01234567","0168c6",0],
+"bc_curvedramp*24":[1356480356,"Rampa Curva 24",1,1,1.0,1.6,1,"01234567","01019c",0],
+"bc_curvedramp*23":[1356480355,"Rampa Curva 23",1,1,1.0,1.6,1,"01234567","0101c6",0],
+"bc_curvedramp*22":[1356480354,"Rampa Curva 22",1,1,1.0,1.6,1,"01234567","015ac6",0],
+"bc_curvedramp*21":[1356480353,"Rampa Curva 21",1,1,1.0,1.6,1,"01234567","2394c6",0],
+"bc_curvedramp*20":[1356480351,"Rampa Curva 20",1,1,1.0,1.6,1,"01234567","7db4c4",0],
+"bc_curvedramp*2":[1356480350,"Rampa Curva 2",1,1,1.0,1.6,1,"01234567","c6a82b",0],
+"bc_curvedramp*19":[1356480349,"Rampa Curva 19",1,1,1.0,1.6,1,"01234567","929598",0],
+"bc_curvedramp*18":[1356480348,"Rampa Curva 18",1,1,1.0,1.6,1,"01234567","5c6367",0],
+"bc_curvedramp*17":[1356480347,"Rampa Curva 17",1,1,1.0,1.6,1,"01234567","56300a",0],
+"bc_curvedramp*16":[1356480346,"Rampa Curva 16",1,1,1.0,1.6,1,"01234567","4f4f01",0],
+"bc_curvedramp*15":[1356480345,"Rampa Curva 15",1,1,1.0,1.6,1,"01234567","77c69e",0],
+"bc_curvedramp*14":[1356480344,"Rampa Curva 14",1,1,1.0,1.6,1,"01234567","c6c6c6",0],
+"bc_curvedramp*13":[1356480343,"Rampa Curva 13",1,1,1.0,1.6,1,"01234567","404040",0],
+"bc_curvedramp*12":[1356480342,"Rampa Curva 12",1,1,1.0,1.6,1,"01234567","85a1a3",0],
+"bc_curvedramp*11":[1356480341,"Rampa Curva 11",1,1,1.0,1.6,1,"01234567","4984c0",0],
+"bc_curvedramp*10":[1356480340,"Rampa Curva 10",1,1,1.0,1.6,1,"01234567","664689",0],
+"bc_curvedramp*1":[1356480339,"Rampa Curva 1",1,1,1.0,1.6,1,"01234567","bfb792",0],
+"lotus_block3_cstm":[1356480337,"Bloco de Tijolos Moderno",1,1,1.0,1.6,0,"24","1b1b1b",4],
+"bssitalia_condizionatore2":[1356480333,"Ar-Condicionado",2,1,1.0,1.2,0,"24","969696",6],
+"cutiezor_roof_recolor_2":[1356480260,"Telhado Vermelho do Vilarejo",1,1,1.0,1.6,0,"24","8d372e",6,["telhado"]],
+"habbox_papergrid_xiaomin":[1356480168,"Quadro de Recados",2,1,1.0,2.2,1,"24","5f5e49",3],
+"habbox_demi_mur_linette":[1356480075,"Muro Retrô",1,1,1.0,1.3,0,"24","767a78",2,["divisoria"]],
+"habbox_clim_linette":[1356480074,"Ar Condicionado Externo",1,1,1.0,1.4,1,"24","8c8c8d",1],
+"habbox_douche_linette":[1356480063,"Ducha Metálica",1,1,1.0,3.1,1,"24","6c7075",1,["chuveiro"]],
+"habbox_linette_mur_briques":[1356480054,"Parede de Tijolos",2,1,1.0,4.2,1,"24","a3a3a3",2,["parede"]],
+"Kleurrijke_rietjes":[1356480001,"Lápis Coloridos",1,1,1.0,0.5,0,"24","837064",1],
+"FLR_shonehbx_plancheblanche":[1356479964,"Piso Branco",1,1,1.0,0.6,1,"24","d6d6d6",1],
+"habbox_couture_grand_tapis":[1356479946,"Tapete Bordado",3,2,1.0,0.5,1,"24","6e6146",0,["tapeteG"]],
+"habbox_couture_tapis_rouge":[1356479934,"Tapete Vermelho",1,1,1.0,0.9,1,"24","8f4040",0,["tapeteP"]],
+"vwave_c21_pavement":[1356479744,"Calçada Miami Street",2,2,0.1,0.6,1,"02","4a3e96",0],
+"vwave_c21_railing":[1356479731,"Cerca Miami Street",1,2,0.0,1.6,0,"0246","736371",0],
+"vwave_c21_railcrnr":[1356479730,"Cerca Esquina Miami Street",1,1,0.0,1.6,0,"0246","6e5a6d",0],
+"vwave_c21_palm":[1356479725,"Palmeira Miami Beach",1,1,1.0,6.7,0,"02","20333d",0,["arvore","plantaG"]],
+"vwave_c21_dumpster":[1356479705,"Lixeira Miami Street",2,1,1.0,2.3,2,"24","41524a",1],
+"hween_c21_stonefloor":[1356479671,"Chão Pátio Japonês",2,2,0.0,1.0,1,"02","447080",3,["piso"]],
+"hween_c21_spiderlily":[1356479670,"Lírio-da-Aranha-Vermelha",1,1,0.0,1.4,1,"02","7c2e19",2],
+"hween_c21_shadowkappa":[1356479663,"Kappa Sombrio",1,1,1.0,2.8,1,"02","133c13",1],
+"hween_c21_gravestone":[1356479642,"Tumba Pátio Japonês",1,1,1.55,1.8,0,"02","545f69",3],
+"hween_c21_giantbamboo":[1356479641,"Bambu Gigante",1,1,0.0,9.6,1,"0246","366a20",5,["arvore"]],
+"rainbow_c21_balloonarch":[1356479600,"Arco de Balões de Festival",1,2,0.0,3.2,1,"02","a27c63",0],
+"sofa_silo":[1356479512,"Sofá de Dois Lugares",2,1,1.0,1.6,2,"0246","7d766e",0],
+"chair_norja":[1356479510,"Cadeira",1,1,1.0,1.5,2,"0246","a3a3a3",0],
+"soft_sofa_norja":[1356479496,"Sofá",2,1,1.0,1.6,2,"0246","a7a7a7",0],
+"divider_nor1":[1356479494,"Pacote Iced Cantos",1,1,1.0,1.7,0,"06","c9c9c9",0],
+"divider_nor2":[1356479492,"Pacote Iced Divisórias",2,1,1.0,1.4,0,"06","acacac",0],
+"divider_nor3":[1356479491,"Porta (com trinco)",1,1,0.0,1.4,0,"02","b7b7b7",2],
+"es_geysir":[1356479422,"Gêiser FREEZE!",1,1,1.0,2.9,0,"0","79bfd0",4],
+"summer_blaster":[1356479383,"Jukebox de Praia",1,1,1.0,1.2,0,"24","675230",2],
+"sofa_silo*10":[1356479326,"um Sofá Área Roxa",2,1,1.0,1.6,2,"0246","5e3f69",0],
+"bc_block_0*1":[1356479165,"Bloquinho",1,1,1.0,1.4,1,"0246","b1a886",5],
+"bc_block_0*10":[1356479164,"Bloquinho 10",1,1,1.0,1.4,1,"0246","5e407f",5],
+"bc_block_0*11":[1356479163,"Bloquinho 11",1,1,1.0,1.4,1,"0246","4379b1",5],
+"bc_block_0*12":[1356479162,"Bloquinho 12",1,1,1.0,1.4,1,"0246","7a9596",5],
+"bc_block_0*3":[1356479161,"Bloquinho 3",1,1,1.0,1.4,1,"0246","b76d00",5],
+"bc_block_0*4":[1356479160,"Bloquinho 4",1,1,1.0,1.4,1,"0246","b76d86",5],
+"bc_block_0*5":[1356479159,"Bloquinho 5",1,1,1.0,1.4,1,"0246","a12f11",5],
+"bc_block_0*6":[1356479158,"Bloquinho 6",1,1,1.0,1.4,1,"0246","491d0d",5],
+"bc_block_0*7":[1356479157,"Bloquinho 7",1,1,1.0,1.4,1,"0246","005119",5],
+"bc_block_0*8":[1356479156,"Bloquinho 8",1,1,1.0,1.4,1,"0246","68962b",5],
+"bc_block_0*9":[1356479155,"Bloquinho 9",1,1,1.0,1.4,1,"0246","7b407f",5],
+"bc_block_1*1":[1356479154,"Blocão",1,1,1.0,1.6,1,"02","b2aa87",5,["parede"]],
+"bc_block_1*10":[1356479153,"Blocão 10",1,1,1.0,1.6,1,"02","5e4180",5],
+"bc_block_1*11":[1356479152,"Blocão 11",1,1,1.0,1.6,1,"02","447ab3",5],
+"bc_block_1*12":[1356479151,"Blocão 12",1,1,1.0,1.6,1,"02","7b9697",5,["parede"]],
+"bc_block_1*3":[1356479150,"Blocão 3",1,1,1.0,1.6,1,"02","b86e00",5,["parede"]],
+"bc_block_1*4":[1356479149,"Blocão 4",1,1,1.0,1.6,1,"02","b86e87",5,["parede","divisoria","guarda","degrau"]],
+"bc_block_1*5":[1356479148,"Blocão 5",1,1,1.0,1.6,1,"02","a22f11",5,["parede","divisoria","degrau"]],
+"bc_block_1*6":[1356479147,"Blocão 6",1,1,1.0,1.6,1,"02","4a1d0d",5,["parede","divisoria","degrau"]],
+"bc_block_1*7":[1356479146,"Blocão 7",1,1,1.0,1.6,1,"02","005219",5,["parede"]],
+"bc_block_1*8":[1356479145,"Blocão 8",1,1,1.0,1.6,1,"02","69972c",5],
+"bc_block_1*9":[1356479144,"Blocão 9",1,1,1.0,1.6,1,"02","7c4180",5],
+"st_palooza_pool":[1356479066,"Piscininha de festa inflável",2,2,1.0,1.3,2,"06","689279",0],
+"xmas14_hammock":[1356479048,"Rede Moleza na Areia",1,3,1.5,4.2,4,"02","5b5833",2],
+"icedblk_c16_sofa":[1356478758,"Sofá Iced Escuro (Bege)",2,1,1.0,1.6,2,"0246","9c9c9c",0],
+"pura_mdl2*10":[1356478746,"Módulo Esquerdo Roxo",1,1,1.0,1.6,2,"0246","69597b",0],
+"pura_mdl3*10":[1356478744,"Módulo Roxo",1,1,1.0,1.6,2,"0246","553f6e",0],
+"pura_mdl1*10":[1356478742,"Módulo Direito Roxo",1,1,1.0,1.5,2,"0246","69597b",0],
+"pura_mdl4*10":[1356478740,"Módulo Canto Roxo",1,1,1.0,1.6,2,"0246","533c6e",0],
+"soft_sofa_norja*10":[1356478737,"Purple Iced Sofa",2,1,1.0,1.6,2,"0246","4d326c",0],
+"divider_nor3*10":[1356478736,"Purple Iced gate",1,1,0.0,1.4,0,"02","978ea2",2],
+"chair_norja*10":[1356478735,"Cadeira Roxa",1,1,1.0,1.5,2,"0246","6b5a7e",0],
+"divider_nor2*10":[1356478733,"Purple Iced bar desk",2,1,1.0,1.4,0,"06","68547f",0],
+"divider_nor1*10":[1356478732,"Purple Ice corner",1,1,1.0,1.7,0,"06","9f93ad",0],
+"solarium_norja*10":[1356478727,"Purple Solarium",1,1,2.0,3.1,0,"24","a9a9a2",2],
+"thai_c21_candledish":[1356478142,"Prato de Velas Thai",1,1,1.0,0.8,0,"02","886f41",1],
+"thai_c21_boat1":[1356478135,"Canoa Thai",1,1,0.8,1.3,2,"0246","60260f",2],
+"thai_c21_divider":[1356478119,"Varanda Palafita",1,2,0.0,1.3,1,"0246","53241c",0],
+"petfood15":[1356477979,"Feno",1,1,0.0,0.4,1,"2","b69f42",5],
+"hween_c20_porchstairs":[1356477855,"Escadas da Varanda",2,1,0.5,1.4,1,"0246","8a8e94",2],
+"hween_c20_aspentree":[1356477730,"Árvore Sangrenta",1,1,1.0,8.7,0,"02","5d4756",3],
+"hween_c20_crookedtree":[1356477727,"Árvore Vale dos Mortos",1,1,1.3,5.1,2,"0246","4b231e",2,["arvore"]],
+"hween_c20_porchdvdr":[1356477690,"Cerca Varanda Casa Maluca",1,2,0.0,2.0,1,"0246","7f7f82",2],
+"hween_c20_porchfloor":[1356477689,"Chão Externo Elevado Casa Maluca",2,2,1.0,1.6,1,"02","2c2826",2],
+"hween_c20_evilscarecrowb":[1356477687,"Espantalho Demoníaco",1,1,0.0,2.6,0,"24","744124",2],
+"sunsetcafe_c20_coffeemachine":[1356477599,"Cafeteira Sunset Café",1,1,1.0,1.2,0,"02","5d5456",1],
+"neonpunk_c20_lights":[1356477564,"Tiras de Led Neon Kawaii",2,1,0.0,4.5,1,"02","ce8448",1],
+"neonpunk_c20_floor":[1356477561,"Chão Neon Kawaii",2,2,0.0,0.6,1,"02","e69cca",0],
+"neonpunk_c20_carpet":[1356477557,"Tapete Neon Kawaii",4,4,0.0,0.0,1,"02","ca84de",0],
+"darkmodern_c20_tubelights":[1356477529,"Luminária Tubo Loft Urbano",1,1,0.0,1.5,1,"0246","86358e",8],
+"darkmodern_c20_neonlight":[1356477519,"Luz Neon Loft Urbano",1,1,0.0,3.7,1,"02","8b434c",3],
+"darkmodern_c20_floorlight":[1356477512,"Iluminação de Chão Loft Urbano",1,1,0.1,0.6,1,"02","33373b",9],
+"easter_c20_kayak":[1356477339,"Caiaque",1,1,0.7,0.8,2,"0246","92682e",0],
+"easter_c20_firstaidkit":[1356477333,"Kit de Primeiros Socorros",1,1,0.7,1.2,0,"24","891b3c",2],
+"easter_c20_fishingpole":[1356477311,"Vara de Pescar",1,1,0.0,3.3,1,"0246","59534b",3],
+"hc20_5":[1356477209,"Máscara Tiki",1,1,0.0,2.6,1,"24","695945",0],
+"orientala19r_wlily":[1356477119,"Vitória Régia Jardim Oriental",1,1,1.0,0.6,1,"24","306136",4],
+"xmas_c19_dragonfigure":[1356477091,"Dragão Fogo Gélido",1,1,1.0,1.2,0,"02","6785c5",0],
+"xmas_c19_crystalfloor":[1356477055,"Chão Reino de Gelo",2,2,0.0,0.5,1,"02","5f7295",3],
+"xmas_c19_jarofgold":[1356477042,"Pó de Ouro",1,1,1.0,0.8,0,"02","898c6b",0],
+"hween_c19_broomstaffstand":[1356476983,"Porta-Vassouras",1,1,0.0,3.1,0,"02","403129",3],
+"hween_c19_bewitchedcandles":[1356476981,"Velas Bruxaria",1,1,1.0,1.1,0,"02","821a33",3,["luzMesa"]],
+"hween_c19_crystalball":[1356476978,"Bola de Cristal",1,1,1.0,1.0,0,"02","482e73",2,["vitrine"]],
+"hween_c19_potions":[1356476976,"Poções Mágicas",1,1,1.0,1.3,0,"02","5b505a",5,["vitrine"]],
+"hween_c19_spiritowl":[1356476974,"Coruja Espiritual",1,1,1.0,1.9,0,"02","6cb5d9",1],
+"hween_r19_witchfamiliar":[1356476970,"Corvo Maléfico",1,1,1.0,2.9,0,"02","503c41",4],
+"hween_c19_darkwerewolf":[1356476969,"Lobisomem Voraz",1,2,1.0,1.8,0,"24","272829",3],
+"hween_r19_weepingwillow":[1356476967,"Salgueiro-Chorão",2,2,0.0,5.2,1,"02","273e2b",4],
+"hween_c19_witchcraft":[1356476960,"Mesa de Criações Bruxaria",1,1,1.0,2.1,0,"02","424765",1,["altar"]],
+"hween_c19_birchtree":[1356476957,"Árvore Bétula",1,1,1.0,10.4,0,"02","3d3136",0,["arvore"]],
+"hween_c19_bewitchedchair":[1356476947,"Cadeira Bruxaria",1,1,1.3,2.0,2,"0246","2f2d1a",0],
+"hween_c19_pumpkinpatch":[1356476946,"Plantação de Abóboras",2,2,1.0,0.8,0,"02","794025",0],
+"hween_c19_stonewall":[1356476945,"Parede de Pedras",2,1,4.0,4.5,0,"24","464d51",5,["parede"]],
+"hween_c19_bewitchedcauldron":[1356476941,"Caldeirão Bruxaria",1,1,1.0,1.6,0,"02","3f4845",2,["caldeirao"]],
+"hween_c19_autumnfloor":[1356476938,"Chão Floresta Outonal",2,2,0.1,0.7,1,"02","652b1f",0],
+"market_c19_antitheftalarm":[1356476934,"Alarme Anti-Roubo",1,1,0.0,2.2,1,"0246","939a9c",2],
+"bb_lightstrip":[1356476898,"Luz Banzai",0,0,0.0,0.1,1,"0246","34383c",3],
+"jungle_c16_flowerd2":[1356476885,"Flor-estrela Azul",1,1,0.0,0.3,1,"02","6d4644",13,["flor"]],
+"jungle_c16_flowerd1":[1356476884,"Flor-estrela Amarela",1,1,0.0,0.3,1,"02","6d4644",13,["flor"]],
+"suncity_r19_glassfountain":[1356476870,"Fonte Áquacristal",2,2,1.0,3.4,0,"02","589aad",1,["fonte"]],
+"suncity_c19_streetlight":[1356476869,"Iluminação Pública Cidade do Amanhã",1,1,1.0,4.6,0,"02","4d4233",2],
+"suncity_c19_glasswall":[1356476864,"Cortina de Vidro Cidade do Amanhã",2,1,0.0,4.7,1,"0246","626053",0],
+"suncity_c19_building":[1356476833,"Casa Cidade do Amanhã",2,1,4.6,5.2,0,"24","776c58",4],
+"celestial_c19_floor":[1356476814,"Chão de Estrelas",2,2,0.0,0.6,1,"02","3a3984",2],
+"rainbow_r19_flamingofloat":[1356476801,"Flamingo Inflável",1,1,1.0,1.7,2,"0246","de7e8c",2],
+"rainbow_r19_pineapplefloat":[1356476792,"Abacaxi Inflável",1,1,0.7,1.4,2,"0246","bab562",2],
+"fest_c19_stage":[1356476738,"Palco Festival BoHo",2,2,1.2,1.7,1,"02","916932",2],
+"fest_c19_brazier":[1356476713,"Tocha Festival BoHo",1,1,1.0,2.5,0,"02","684e31",2,["tocha"]],
+"fest_c19_dj":[1356476706,"Mesa do DJ Festival BoHo",2,1,1.0,2.5,0,"0246","554a3f",2],
+"fest_c19_ticketstall":[1356476680,"Bilheteria Festival BoHo",2,2,0.4,4.8,1,"24","79797b",0],
+"Apo_Grec_PilierTomber":[1356476488,"Ruínas Grega 2",1,1,1.0,3.5,0,"24","949695",3],
+"Apo_Grec_PilierCasse":[1356476480,"Ruínas Grega",1,1,1.0,3.5,0,"24","9ea09e",4],
+"Apo_Grec_Debris":[1356476475,"Pedregulhos",1,1,1.0,3.5,1,"24","919291",6],
+"Apo_Grec_Bouclier":[1356476469,"Escudos",1,1,1.0,3.5,0,"24","615d58",4,["armadura"]],
+"wibbocustom_3360":[1356476424,"Posto Salva-Vidas",1,1,1.0,5.7,2,"24","afadac",0],
+"boite_bois":[1356476382,"Banquinho de Madeira",1,1,1.0,1.0,2,"24","4c3728",0,["banqueta"]],
+"floor_window_3":[1356476377,"Vidro Temperado Pequeno",1,1,1.0,1.6,1,"24","616a66",0],
+"bitos_f_widewindow":[1356476376,"Vidro Temperado Grande",1,1,1.0,7.3,1,"24","5c6565",0],
+"bitos_f_glassfloor":[1356476375,"Azulejo de Vidro",1,1,1.0,0.5,1,"24","4d5a5a",0],
+"band_c19_guitar":[1356476248,"Guitarra Banda de Garagem",1,1,1.0,2.1,0,"24","5a7b6f",0],
+"easter_c19_earthdrago":[1356476227,"Dragão Arbóreo",1,1,1.0,3.2,0,"02","4f5f1d",3],
+"easter_c19_dirtpath":[1356476214,"Caminho da Floresta",1,2,-4000.0,0.5,1,"01234567","a1775d",0],
+"party_c16_speaker":[1356475894,"party_c16_speaker",1,1,0.0,11.9,1,"24","1d1d1d",0],
+"nature18_spar_terre":[1356475865,"Piso de Terra",2,2,1.0,0.7,1,"24","6e4b36",2],
+"loljohn_bicycle":[1356475788,"Bicicleta",1,2,1.0,1.6,1,"0246","50504f",0],
+"bw_baulehgnw":[1356475465,"Baú Antigo",1,2,0.0,1.3,0,"02","2c241e",2],
+"yvess5_Noel18_Sol1":[1356473734,"Calçada Nevada",2,2,1.0,1.5,1,"24","8c9ec2",10],
+"Yvess5_Hween_SolChaine":[1356473708,"Correntes",1,1,1.0,1.5,1,"24","303030",20],
+"Yvess5_Halloween_fantome":[1356473698,"Fantasma",1,1,1.0,2.5,0,"24","b4b1b6",3],
+"Yvess5_Halloween_barriere2":[1356473695,"Divisória de Correntes",1,1,1.0,1.5,0,"24","2f2f2f",8],
+"Yvess5_Casino_Sol4":[1356473686,"Piso do Cassino Preto 2x2",2,2,1.0,0.5,1,"24","453e33",9],
+"Yvess5_Casino_Sol1":[1356473683,"Piso do Cassino Preto 1x1",1,1,1.0,1.5,1,"24","443c31",11],
+"yvess5_Casino_Fontaine2":[1356473682,"Fonte do Cassino Branca",1,1,1.0,4.6,0,"24","948669",3],
+"co_rinn_asc":[1356473480,"Barril Dourado",1,1,1.0,3.2,0,"24","61482d",2],
+"co_rinn_as4":[1356473477,"Armadura",1,1,1.0,3.2,0,"24","454d4e",2,["armadura"]],
+"co_rinn_as3":[1356473476,"Armadura Banhada a Ouro",1,1,1.0,3.2,0,"24","484843",2],
+"co_inna_sc2":[1356473471,"Lanças",1,1,1.0,3.2,0,"24","45302a",2],
+"corinna_furni8":[1356473463,"Machado",1,1,3.23,3.6,0,"02","555257",2],
+"corinna_furni7":[1356473462,"Espadas",1,1,3.23,3.6,0,"02","3e2f2d",2],
+"corinna_furni6":[1356473461,"Escudo Dourado",1,1,3.23,3.6,0,"02","574029",2],
+"bc_block_n":[1356473421,"Blocão Preto",1,1,1.0,1.6,1,"02","000000",5],
+"Yvess5_Yacht_Corde":[1356473334,"Corda do Barco",1,1,1.0,1.5,1,"24","6c583d",8],
+"hween13_c19_frog":[1356473299,"Sapo (Des)Encantado",1,1,1.0,0.8,0,"24","2c3d27",5],
+"xmas_c18_stool":[1356473240,"Banco da Orquestra",1,1,1.4,1.1,2,"0246","504329",0],
+"xmas_c18_snowman":[1356473236,"Boneco de Neve de Natal",1,1,2.1,2.4,0,"02","86859d",2,["estatua"]],
+"xmas_c18_groundlight":[1356473216,"Iluminação de Chão",1,1,0.01,0.5,1,"06","666f71",1],
+"xmas_c18_fairylightree":[1356473181,"Árvore Iluminada",1,1,1.0,6.4,0,"02","38454c",2],
+"hween_c18_labcage":[1356473002,"Jaulas Contaminadas",1,1,1.05,1.5,0,"02","4d4844",5],
+"tokyo_c18_road":[1356472905,"Asfalto Tóquio",2,2,0.0,0.6,1,"02","79797f",4],
+"tokyo_c18_pole":[1356472890,"Poste de Rua Tóquio",1,1,1.0,10.0,0,"02","414749",7],
+"qt_sum11_dragon":[1356472855,"Dragão de Areia",1,1,0.0,1.9,0,"24","a4854b",2],
+"TimeturnerWildGrass":[1356472737,"Grama do Palácio",2,2,0.1,1.3,1,"24","2e3e0b",4],
+"TimeturnerWhiteStair":[1356472736,"Degrau Branco",1,2,0.5,1.3,1,"24","9f9794",2],
+"TimeturnerVictorianPillar5":[1356472732,"Pilar Ornamental 5",1,1,3.0,5.1,0,"24","6c6356",0],
+"TimeturnerVictorianPillar3":[1356472730,"Pilar Ornamental 3",1,1,3.0,4.6,0,"24","756a5d",2],
+"TimeturnerVictorianPillar1":[1356472728,"Pilar Ornamental 1",1,1,3.0,4.3,0,"24","61584c",2],
+"TimeturnerTree":[1356472721,"Tronco de Árvore",3,3,0.0,6.2,0,"24","30221c",2],
+"TimeturnerStreetSmall":[1356472719,"Calçadinha Suja",1,1,0.2,0.9,1,"24","5e4e3e",0],
+"TimeturnerStoneWindow":[1356472718,"Janela Cupido",1,1,1.0,3.4,0,"24","696052",0],
+"TimeturnerStoneWall":[1356472717,"Base Ornamental",1,1,1.0,1.7,0,"24","7a6e5f",3],
+"TimeturnerStoneFloor1":[1356472716,"Piso Retrô Elegante",2,2,0.1,2.4,1,"24","63625c",0],
+"TimeturnerStoneblock":[1356472715,"Mármore Ornamental",1,1,0.5,0.9,1,"24","aca4a0",3],
+"TimeturnerStoneAngels":[1356472714,"Cupidos de Pedra",1,1,1.0,2.4,0,"24","554a3c",0],
+"TimeturnerRoundStone2":[1356472711,"Canto Ornamental 2",1,1,0.5,1.0,1,"0246","7b7164",0],
+"TimeturnerRoundStone1":[1356472709,"Canto Ornamental 1",1,1,0.5,1.0,1,"0246","625949",0],
+"TimeturnerPalaceOrnament1":[1356472704,"Acabamento Ornamental",1,1,1.0,2.8,0,"24","635a4e",2],
+"TimeturnerOrnamentRound":[1356472703,"Canto Ornamental",1,1,0.5,1.0,1,"0246","655b4b",0],
+"TimeturnerOrnamentBlock":[1356472702,"Bloco Ornamental",1,1,0.5,0.9,1,"24","635949",6],
+"TimeturnerOrnamentAngels":[1356472701,"Anjos Ornamentais",1,1,1.0,1.4,0,"24","544a3d",2,["estatua"]],
+"TimeturnerLargeStreet":[1356472699,"Calçada Suja",2,2,0.2,0.9,1,"24","5f4e3e",0],
+"TimeturnerLargeBrick":[1356472698,"Bloco de Tijolos Sujos",1,1,1.2,1.7,0,"24","5d5241",4],
+"TimeturnerHedge":[1356472696,"Folhagem",1,1,1.2,2.5,0,"24","2d3a1f",12,["arbusto"]],
+"TimeturnergreyStair":[1356472695,"Degrau Cinza",1,2,0.5,1.3,1,"24","6e6558",2],
+"TimeturnerGoldVictorianPillar5":[1356472694,"Pilar Onamental Dourado 5",1,1,3.0,5.1,0,"24","745f40",0],
+"TimeturnerGoldVictorianPillar4":[1356472693,"Pilar Onamental Dourado 4",1,1,3.0,4.4,0,"24","6c5536",2],
+"TimeturnerGoldVictorianPillar3":[1356472692,"Pilar Onamental Dourado 3",1,1,3.0,4.6,0,"24","7e6644",2],
+"TimeturnerGoldVictorianPillar2":[1356472691,"Pilar Onamental Dourado 2",1,1,1.3,2.0,0,"24","7d6644",2],
+"TimeturnerGoldVictorianPillar1":[1356472690,"Pilar Onamental Dourado 1",1,1,3.0,4.3,0,"24","6a5334",2],
+"TimeturnerGoldOrnamentBlock":[1356472686,"Bloco Ornamental Bege Dourado",1,1,0.5,0.9,0,"24","816b48",6],
+"TimeturnerDarkStair":[1356472674,"Degrau Escuro",1,2,0.5,1.3,1,"24","544c3c",2],
+"TimeturnerBrick1":[1356472667,"Canto de Pedra Ornamental 1",1,1,1.2,0.8,0,"24","787261",4],
+"TimeturnerBeigeVictorianPillar5":[1356472665,"Pilar Ornamental Bege 5",1,1,3.0,5.1,0,"24","71614a",0],
+"TimeturnerBeigeVictorianPillar4":[1356472664,"Pilar Ornamental Bege 4",1,1,3.0,4.4,0,"24","685742",2],
+"TimeturnerBeigeVictorianPillar3":[1356472663,"Pilar Ornamental Bege 3",1,1,3.0,4.6,0,"24","7a6950",2],
+"TimeturnerBeigeVictorianPillar2":[1356472662,"Pilar Ornamental Bege 2",1,1,1.3,2.0,0,"24","79684f",2],
+"TimeturnerBeigeVictorianPillar1":[1356472661,"Pilar Ornamental Bege 1",1,1,3.0,4.3,0,"24","665540",2],
+"TimeturnerBeigeStoneWindow":[1356472660,"Janela Cupidos Bege",2,1,1.0,3.4,0,"24","6d5e47",0],
+"TimeturnerBeigeStoneWall":[1356472659,"Base Ornamental Bege",1,1,1.0,1.7,0,"24","7e6c54",3],
+"TimeturnerBeigeRoundStone2":[1356472658,"Canto Ornamental Bege",1,1,0.5,1.0,1,"0246","7f7057",0],
+"TimeturnerBeigePalaceOrnament1":[1356472657,"Acabamento Ornamental Bege",1,1,1.0,2.8,0,"24","685943",2],
+"TimeturnerBeigePalaceBow":[1356472656,"Detalhes do Palácio Bege",1,1,1.0,2.1,0,"24","74644d",4],
+"TimeturnerBeigeOrnamentBlock":[1356472655,"Bloco Ornamental Bege",1,1,0.5,0.9,1,"24","7d6d54",6],
+"Timeturnerbalustrade2":[1356472654,"Grade Vitoriana 1",1,1,1.0,1.3,0,"24","77654d",2],
+"Timeturnerbalustrade":[1356472653,"Grade Vitoriana 1",1,1,1.0,1.6,0,"24","77654d",2,["guarda"]],
+"coralking_r18_goldenchest2":[1356472626,"Baú dos tesouros dourado",1,1,1.0,1.2,0,"24","ab7a39",2,["bau"]],
+"coralking_c18_treasureches2":[1356472622,"Baú do tesouro",1,1,1.0,1.2,0,"24","524f3c",2,["bau"]],
+"coralking_c18_fishnet":[1356472601,"Rede de pesca",2,1,0.0,3.1,0,"02","4e4a2e",3],
+"coralking_c18_bluesand":[1356472581,"Piso marinho",2,2,0.0,0.7,1,"02","5a96a5",2],
+"coralking_c18_anchor":[1356472578,"Âncora",1,2,1.0,4.9,0,"02","4c4f4b",4,["estatua"]],
+"bletstars_gs_grades":[1356472558,"Grade",2,1,1.0,1.7,0,"24","4f4f4f",0],
+"laundry_c18_dryingrack":[1356472551,"Varal",1,1,1.5,2.0,0,"02","485f6e",3],
+"nest_dragon":[1356472494,"Baú de Tesouros do Dragão",1,1,0.8,1.6,1,"04","624e28",0],
+"prizetrophy_hblooza*3":[1356472475,"Troféu Guitarra de Bronze",1,1,1.0,3.8,0,"02","55452a",0],
+"prizetrophy_hblooza*2":[1356472474,"Troféu Guitarra de Prata",1,1,1.0,3.8,0,"02","6c665e",0],
+"prizetrophy_hblooza*1":[1356472473,"Troféu Guitarra de Ouro",1,1,1.0,3.8,0,"02","6c5f36",0],
+"da_rondazul":[1356472452,"Piso Disco Azul Escuro",1,1,1.0,0.5,1,"24","677e86",2],
+"lb_rondorang":[1356472447,"Piso Disco Preto",1,1,0.2,0.6,1,"0","5d5d5d",4],
+"lb_ringplate":[1356472446,"Piso Anel Preto",1,1,0.2,0.6,1,"0","5e5e5e",4],
+"lb_pressureplate":[1356472445,"Piso Pressionável Preto",1,1,0.2,0.6,1,"0","454545",4],
+"lb_colortile":[1356472440,"Piso Preto e Branco",1,1,0.2,0.6,1,"0","454545",7],
+"lb_arrowplate":[1356472438,"Piso Seta Preto",1,1,0.2,0.6,1,"0246","565656",4],
+"sfx_lazer":[1356472417,"Efeito Laser",1,1,1.0,2.5,0,"24","3b302a",4],
+"sfx_bells":[1356472405,"Efeito Sinos",1,1,1.0,2.1,0,"02","523a21",4],
+"yvess5_BlocLogoVert1x1":[1356472293,"Bloco Lego Verde",1,1,1.0,1.5,1,"24","017f33",6],
+"yvess5_BlocLogoJaune1x1":[1356472291,"Bloco Lego Amarelo",1,1,1.0,1.5,1,"24","d08202",6],
+"hween01_chateaupor":[1356472259,"Portão de Pedra",1,2,0.0,8.9,0,"02","696552",2],
+"eglise_ange":[1356472232,"Estátua Anjo",1,1,1.0,2.3,0,"24","806e60",0,["estatua"]],
+"surff01_rouble":[1356472229,"Pranchas de Surf",1,1,3.23,3.6,0,"02","d23426",2],
+"surff01_blever":[1356472226,"Pranchas de Surf",1,1,3.23,3.6,0,"02","3aadbe",2,["esporte"]],
+"mu_rtiki_1":[1356472224,"Balcão Quiosque 1",1,1,1.0,1.6,1,"02","7c2a0a",5],
+"tombeyvess_halloween":[1356472173,"Túmulos",1,1,1.0,5.5,0,"24","565354",3],
+"squeletteyvess_halloween":[1356472165,"Esqueleto Vivo",1,1,1.0,5.5,0,"24","95918f",3],
+"placardyvess_halloween":[1356472164,"Caixa de Tortura",1,1,1.0,3.8,0,"24","5b4136",12],
+"iconnueyvess_halloween":[1356472157,"Torturado",1,1,1.0,5.5,0,"24","665543",2],
+"fantomeyvess_halloween":[1356472152,"Alma Perdida",1,1,1.0,5.3,0,"24","cbc8c9",10],
+"dragonn_grisyvess":[1356472151,"Dragão Medonho",1,1,1.0,6.3,0,"02","242020",3],
+"yvess5_quartcubejaunenewyear":[1356472126,"Bloco 1/4 Amarelo",1,1,1.0,1.5,1,"24","615a44",16],
+"yvess5_demicubejaunenewyear":[1356472120,"Bloco 1/2 Amarelo",1,1,1.0,1.5,1,"24","6d6240",12],
+"dodone_dragon_dino":[1356472026,"Fóssil Antigo",1,1,1.0,1.7,0,"24","604e3c",0],
+"paque09_oeufor":[1356472008,"Ovo de Ouro",1,1,3.23,3.6,0,"02","915820",2],
+"sol1_yvess2x2":[1356471958,"Chão de Concreto 2x2",2,2,1.0,0.7,1,"24","ababab",13],
+"divers_brique":[1356471946,"Tijolos",1,1,1.0,1.0,0,"24","793e2a",5],
+"brouette_yvess":[1356471944,"Carrinho de Mão",1,1,1.0,1.7,0,"24","495055",8],
+"bloc_yvess":[1356471942,"Cubo de Tijolos",1,1,1.0,1.5,1,"24","8a462f",10],
+"barriere_yvess":[1356471939,"Barreira de Segurança",1,1,1.0,1.0,0,"24","765929",6],
+"easter_c18_washline":[1356471856,"Varal de Roupas",1,1,1.0,4.2,0,"02","525956",2],
+"room_thr15_stage":[1356471806,"Palco Teatro",9,4,1.8,2.3,1,"0","241d1e",0],
+"room_pcnc15_bbq":[1356471795,"Churrasqueira do Picnic",2,2,1.0,3.2,0,"02","616d6b",1],
+"classic9_books":[1356471684,"Livros de Biblioteca",1,1,1.0,0.3,0,"02","6a5d5c",5],
+"classic8_plant":[1356471672,"Palmeira Lounge HC",1,1,1.0,3.0,0,"02","32411b",0],
+"classic8_disco":[1356471670,"Globo Espelhado Lounge HC",1,1,0.0,5.5,1,"0","09223a",2],
+"classic8_floor":[1356471667,"Chão Lounge HC",2,2,0.1,0.6,1,"0","0c454b",0],
+"classic8_divider":[1356471666,"Divisória Lounge HC",2,1,0.0,0.9,1,"0246","5a9270",0],
+"classic8_pillar":[1356471665,"Pilar Lounge HC",1,1,4.2,4.4,0,"02","657f68",0],
+"classic8_glassfloor":[1356471664,"Pista de Dança Lounge HC",2,2,0.1,0.6,1,"0","3a7373",4],
+"classic8_stairs":[1356471663,"Escada Lounge HC",2,1,0.5,1.5,1,"0246","69ae9c",0],
+"classic8_chair":[1356471657,"Banco Lounge HC",1,1,1.1,0.9,2,"0246","1e2928",2,["banqueta"]],
+"classic8_bar":[1356471656,"Bar Lounge HC",1,3,0.8,1.4,1,"02","112b37",2,["balcao"]],
+"bc_block_0*13":[1356471568,"Bloquinho 13",1,1,1.0,1.4,1,"0246","3a3a3a",5],
+"bc_block_0*14":[1356471567,"Bloquinho 14",1,1,1.0,1.4,1,"0246","b7b7b6",5],
+"hp_bigstones":[1356471566,"Bloco de Hogwarts 6",1,1,1.0,1.7,0,"24","806d61",4],
+"peetblok1":[1356471562,"Bloco de Pedra Escuro",1,1,1.07,1.4,0,"02","332a26",0],
+"testing8":[1356471532,"Escadas de Madeira",5,1,1.0,1.6,1,"24","393028",0],
+"testing4":[1356471528,"Escadaria de Hogwarts",1,1,1.0,8.1,1,"24","51432e",0],
+"testing13":[1356471524,"Grades Ministério da Magia",1,3,1.0,4.1,0,"24","664e20",0],
+"patty7":[1356471487,"Estátua",1,1,1.0,9.4,1,"24","725c28",0],
+"patty38":[1356471479,"Pilha de Livros Magicos",1,1,1.0,2.8,0,"24","3c2119",4,["livros"]],
+"patty37":[1356471478,"Escadas Antigas",1,2,1.0,1.6,1,"24","816a5b",0],
+"patty36":[1356471477,"Livros Enfeitiçados",1,1,1.0,1.6,0,"24","645633",4,["livros"]],
+"patty28":[1356471468,"Escada de Hogwarts",2,2,1.0,8.0,0,"24","3e2c19",0],
+"patty10":[1356471449,"Estátua Bruxo",1,1,1.0,3.3,0,"24","746d65",0,["estatua"]],
+"koets":[1356471439,"Carruagem Preciosa",3,5,1.0,3.0,0,"24","904b22",0],
+"harry06_tablee":[1356471421,"Mesa de Ossos",1,1,3.23,3.6,0,"02","577167",2],
+"Durm_pillar":[1356471410,"Tocha de Corredor",1,1,0.0,8.5,1,"24","39352e",2],
+"chandelier_yvess1":[1356471402,"Grande Candelabro",1,1,1.0,3.5,0,"24","795f33",6],
+"bw_snow":[1356471386,"Neve",2,2,0.0,0.6,1,"0","ddeef8",4],
+"BW_MarbleCastleDoor":[1356471358,"Portão de Mármore",3,1,0.0,6.6,0,"0246","605140",1],
+"BW_HeadmasterChair":[1356471339,"Trono dos Professores",1,1,2.0,4.2,2,"24","4f4134",0,["trono"]],
+"BW_DragonStatue":[1356471331,"Estátua Dragão",1,1,1.1,5.2,0,"02","7f7369",4],
+"BW_BrownRoofH":[1356471322,"Telhas",1,1,1.0,2.2,0,"0246","291b0a",1],
+"BW_BrownRoofDec":[1356471321,"Final Telhadinho",1,1,1.0,1.0,0,"24","2c1d0b",0],
+"BW_BrownRoofCornerH":[1356471320,"Ponta Telhadinho",1,1,1.0,2.2,0,"24","2a1c0a",0],
+"BW_BrownRoofCorner":[1356471319,"Canto Telhadinho",1,1,1.6,1.0,0,"0246","271a09",0],
+"BW_BrownRoof":[1356471318,"Telhadinho",1,1,1.0,1.1,0,"0246","271a09",1],
+"BW_BasiliskFang":[1356471315,"Chifre de Rinoceronte",1,1,1.0,0.9,0,"02","9c947c",0],
+"hween13_thorndiv2":[1356471261,"Esquina Divisória Espinhuda",1,1,1.0,1.6,0,"02","261d20",0],
+"hween13_thorndiv1":[1356471260,"Divisória Espinhuda",2,1,1.0,1.6,0,"02","281f22",0],
+"classic2_grill":[1356471251,"Grill Hamburgueria",3,1,1.0,2.9,0,"24","7d7874",0],
+"living_boxes1":[1356471225,"Caixa de Som",1,1,1.0,4.4,0,"02","878784",0,["caixaSom"]],
+"busbord":[1356471134,"Ponto de Onibus",1,1,0.0,3.3,0,"04","9e8e4a",0],
+"spotligrw":[1356470962,"Luz de Chão",1,1,0.0,3.5,0,"0246","292929",6],
+"spotligev":[1356470958,"Refletor de LED 2",1,1,0.0,3.5,0,"0246","383839",6],
+"spotdjhbc":[1356470956,"Holofote Resistente",1,1,0.0,3.5,0,"0246","444545",6],
+"speak10_speack":[1356470955,"Caixas de Som de Retorno",1,1,3.23,3.6,0,"02","151516",2],
+"prison_hv001":[1356470947,"Holofote Branco",1,1,2.9,7.0,0,"0246","5c5c5c",2],
+"petit03_parleu":[1356470946,"Retorno",1,1,3.23,3.6,0,"02","313030",2],
+"mixer08_speake":[1356470943,"Mesa de Som 1",1,1,3.23,3.6,0,"02","242324",2],
+"laser_bleuu":[1356470938,"Laser Azul",1,1,0.0,3.3,0,"24","4a4a4a",4],
+"tiki_gate":[1356470812,"Porta Tiki",1,1,0.0,1.4,0,"0246","6b582e",2],
+"school_fountain":[1356470781,"School Water Fountain",1,1,0.0,1.6,0,"02","919492",4],
+"hblooza_guitar11":[1356470645,"Guitarra Anos 80",1,1,1.0,6.3,0,"02","73747e",0,["instrumento"]],
+"hblooza_guitar6":[1356470640,"Guitarra Alhambra",1,1,1.0,6.1,0,"02","6f6647",0],
+"hblooza_stage2*3":[1356470632,"Palco Amarelo",2,2,1.1,1.6,1,"02","8d7234",0],
+"js_bling11_sofa":[1356470625,"Sofá Branco Bling",3,1,1.2,1.5,2,"0246","b9b9b1",1,["sofa"]],
+"js_bling11_seat1":[1356470623,"Banqueta Pufe Branca",1,1,1.1,0.8,2,"0246","b1ab95",1],
+"val11_chair":[1356470621,"Cadeira Dobrável",1,1,1.3,2.0,2,"0246","286e92",4],
+"rainbo_dragon":[1356470437,"Dragão Medieval Arco-Iris",1,2,4.0,3.5,0,"06","715d4e",0],
+"tard_xs_dragon_13":[1356470430,"Mini Dragão de Puro Ouro",1,1,2.0,1.9,0,"24","c8a12f",2],
+"tard_xs_dragon_03":[1356470420,"Mini Dragão de Ouro",1,1,2.0,1.9,0,"24","71510a",2],
+"icey_merdragon":[1356470411,"Leviathan de Gelo",1,3,0.0,2.8,0,"02","8cc5e5",2],
+"dragon_black1":[1356470394,"Dragão Medieval Preto",2,1,4.0,3.5,0,"06","606060",0],
+"dragon_fire_1":[1356470391,"Dragão Medieval Vermelho",2,1,4.0,3.5,0,"06","833a3a",0],
+"dragon_gold_1":[1356470388,"Dragão Medieval de Ouro",2,1,4.0,3.5,0,"06","7f762d",0],
+"LZ_phoenix":[1356470387,"Fenix de Ouro",1,1,1.0,2.4,0,"02","a76808",1],
+"lm_dragonlamp_phnix3":[1356470370,"Anjo Dragão Vermelho",1,1,1.0,1.9,0,"24","9d291d",2],
+"bieber_jbpilar1":[1356470212,"Torre de Luz Bieber",2,1,1.0,10.6,0,"02","605f5d",6],
+"xgee6":[1356470140,"Arvore de Natal de Ouro",1,1,0.0,4.1,0,"0","5a5233",1],
+"xsee6":[1356470139,"Arvore de Natal de Prata",1,1,0.0,4.1,0,"0","666356",1],
+"epictree_15":[1356470138,"Arvore de Natal Especial",2,2,1.0,9.6,0,"02","223f29",3],
+"bed_armas_saw":[1356470136,"Cama de Tortura",2,3,1.8,2.4,4,"02","444345",0],
+"saw_chaiswibbo":[1356470132,"Torturada",1,1,0.01,3.1,0,"24","5a4642",0],
+"gr_alien":[1356470079,"Alien",1,1,0.0,2.3,0,"02","295f21",2],
+"waterfxprovider_nfs":[1356469938,"Agua",1,1,0.0,0.5,1,"02","4e8b87",2],
+"cas17_block5":[1356469903,"Bloco de Hogwarts 5",1,1,1.0,1.5,1,"24","816b48",0],
+"cas17_block4":[1356469902,"Bloco de Hogwarts 4",1,1,1.0,1.5,1,"24","7c7364",0],
+"cas17_block3":[1356469901,"Bloco de Hogwarts 3",1,1,1.0,1.5,1,"24","7f725e",0],
+"cas17_block2":[1356469900,"Bloco de Hogwarts 2",1,1,1.0,1.5,1,"24","8b785a",0],
+"cas17_block1":[1356469899,"Bloco de Hogwarts 1",1,1,1.0,1.5,1,"24","867862",0],
+"hp_ruin":[1356469896,"Canto do Castelo",1,1,1.0,2.1,1,"24","827156",2],
+"hp_lowstone":[1356469895,"Pedra Lisa Pequena",1,1,1.0,0.9,1,"24","a2a19f",3],
+"hp_highstone":[1356469894,"Pedra Lisa Grande",1,1,1.0,1.4,1,"24","8e8e8d",3],
+"lt_patc1":[1356469883,"Grama com Pedras",2,2,0.0,0.8,1,"0246","4f3e24",3],
+"hp_lowpillar":[1356469869,"Bloco Redondo Baixo",1,1,1.0,1.6,1,"24","645a49",3],
+"hp_highpillar":[1356469868,"Bloco Redondo Grande",1,1,1.0,2.8,1,"24","5e5443",3],
+"hp_bluewater":[1356469866,"Agua clara",2,2,0.0,0.4,1,"24","018581",1],
+"hp_roof":[1356469859,"Telhado de Hogwarts",1,1,1.0,2.8,0,"24","52473b",7],
+"hp_wideblock":[1356469853,"Bloco de pedra",2,1,1.0,0.9,1,"24","6f6554",3],
+"hp_lineblock":[1356469852,"Bloco de pedra pequeno",2,1,1.0,0.9,1,"24","655b4b",3],
+"hp_corner":[1356469848,"Bloco de Pedra Redondo",1,1,1.0,1.6,1,"24","5c5346",3],
+"hp_castleroof":[1356469846,"Torre do Castelo",1,1,1.0,3.1,0,"24","483d2d",3],
+"hp_window":[1356469839,"Janela Grande",1,1,1.0,5.3,0,"24","636c6d",2],
+"hp_acromantula":[1356469824,"Aranha na teia",1,1,1.0,4.4,1,"24","3c3a3f",3],
+"hp_skeleton":[1356469823,"Caveira para estudos",1,1,1.0,4.4,0,"24","7f7f7f",2],
+"hp_bigcage":[1356469817,"Gaiola Gigante",1,1,1.0,4.7,0,"24","262524",0],
+"hp_freakywater":[1356469813,"Esguicho enfeitiçado",1,1,1.0,1.4,0,"24","e75f5f",2],
+"hp_clouds":[1356469810,"Nuvem Escura",2,2,1.0,0.9,1,"24","393939",0],
+"hp_azkaball":[1356469807,"Algema de Askabam",1,1,1.0,0.9,0,"24","6b6a69",0],
+"hp_stonechest":[1356469802,"Baú Sagrado",1,1,1.0,1.6,0,"24","5d5f5e",2,["bau"]],
+"hp_heads":[1356469798,"Caveiras da morte",1,1,1.0,3.1,0,"24","807c7b",0],
+"hp_bats":[1356469792,"Morcegos",1,1,1.0,3.4,1,"24","281c31",1],
+"hp_statue2":[1356469789,"Estatua Rowena Ravenclaw",1,1,1.0,3.3,0,"24","6a5f55",2],
+"hp_statue1":[1356469788,"Estatua de Passagem",1,1,1.0,4.2,0,"24","534232",2],
+"hp_angel":[1356469782,"Estatua do Anjo",1,1,1.0,5.8,0,"24","949494",2],
+"hp_icarus":[1356469778,"Estatua Icaro",1,1,1.0,2.0,0,"24","514c47",3,["estatua"]],
+"hp_hydra2":[1356469775,"Hidra de Lerna",1,1,1.0,3.9,0,"24","737373",4],
+"hp_hydra1":[1356469774,"Hidra de Lerna",1,1,1.0,3.9,0,"24","7e7062",4],
+"hp_cat":[1356469704,"Gatinho Leal",1,1,1.0,1.2,0,"24","695d54",4],
+"donotsteal15":[1356469685,"Moedas de Bruxo",1,1,1.0,1.6,0,"24","675431",4],
+"cagee01_dragon":[1356469680,"Mascote Dragão",1,1,3.23,3.6,0,"02","584a3d",2],
+"hp_granite":[1356469669,"Bloco de Castelo",1,1,1.0,1.4,1,"24","4f4c46",2],
+"hp_bookstack":[1356469666,"Livros para estudos",1,1,1.0,1.0,0,"24","513723",9,["livros"]],
+"hp_key":[1356469662,"Chave de Hogwarts",1,1,1.0,1.1,0,"24","6c5c1b",2],
+"test3":[1356469618,"Bloco Alto de Hogwarts",1,1,1.0,4.2,0,"24","454034",0],
+"hp_sidewalk":[1356469587,"Caminho de Pedras",2,1,1.0,0.8,1,"24","413a2b",2],
+"xmas11_elewoo6":[1356469489,"Elevado de Madeira 6",1,1,0.5,0.6,1,"04","70675c",6],
+"peettegel1":[1100001367,"Piso de Madeira Escura",1,1,1.0,0.7,1,"24","15100c",0],
+"peetgreekblok1":[1100001329,"Bloco Victoriano Branco",2,1,0.51,1.0,0,"0246","a5a5a5",0],
+"peetblokje3":[1100001322,"Bloco Decorado Verde",1,1,1.07,1.7,0,"02","171b09",0],
+"classic7_floor":[843532416,"Piso Lounge Estrelas",2,2,0.0,0.0,1,"02","",2],
+"classic7_stage":[843532410,"Palco Lounge Estrelas",2,2,1.15,1.7,1,"02","732380",0],
+"xmas_c16_creature9":[843532260,"Dragão do Sol",1,1,1.0,4.2,0,"02","ad4844",1],
+"xmas_c16_egg":[843532246,"Ovo Dourado",1,1,1.0,2.2,0,"02","d09715",38],
+"classic5_speaker":[843532207,"Auto Falante Ice",1,1,0.0,5.3,1,"24","b3c3d3",3],
+"stage16_speakerja":[843532193,"Caixas Suspensas",1,1,0.0,11.9,1,"24","1d1d1d",2],
+"spotlighh":[843532191,"Refletor de LED 1",1,1,0.0,3.5,0,"0246","383839",6],
+"prison_hv008":[843532188,"Holofote Azul",1,1,2.9,7.0,0,"0246","5c5c5c",2],
+"st_lightbox":[843532187,"Caixa de LED",1,1,1.3,1.8,0,"0246","313231",5],
+"prison_hv006":[843532186,"Holofote Rosa",1,1,2.9,7.0,0,"0246","5c5c5c",2],
+"anc_c15_table":[843532114,"Mesa Antiga",1,2,0.4,0.9,0,"06","715f34",0,["mesaCafe"]],
+"africa_c15_bongos":[843532110,"Bongos",1,1,1.7,1.4,0,"0246","866b51",2],
+"dino_c15_volcano":[438465625,"Lava Geyser",1,1,2.1,1.4,2,"0246","837f7d",2],
+"wildwest_sheriff":[88824508,"Cadeia do Xerife",1,3,1.0,7.1,0,"02","633f2b",0],
+"wildwest_weed":[88824503,"Bola de Palha",1,1,0.0,0.8,1,"01234567","88531c",7],
+"wildwest_stageb":[88824497,"Palco Pequeno de Madeira Marrom",1,1,0.33,0.8,1,"02","5e462f",0],
+"wildwest_light":[88824492,"Poste para Lanterna",1,1,0.1,4.1,0,"0246","533c1e",1,["poste"]],
+"wildwest_stocks":[88824491,"Berlinda de Cowboy",2,1,1.0,2.9,0,"02","6b5d4f",2],
+"wildwest_wagon":[88824478,"Carruagem Coberta",2,2,2.5,4.2,2,"0246","978061",2],
+"attic15_shelf":[88824416,"Prateleira Sombria",1,1,1.0,3.3,0,"24","736962",0],
+"cpunk_c15_searchlight":[88473308,"Luz da Procura",1,1,1.0,2.6,0,"0246","313e4c",1],
+"bathroom_toiletroll":[68245808,"Porta-Papel Higiênico",1,1,1.0,2.0,0,"02","929395",2],
+"bathroom_floortile2":[68245706,"Piso de Banheiro Cinza Escuro",2,2,0.1,0.6,1,"0","7e7d77",2,["piso"]],
+"bathroom_floortile1":[68245705,"Piso de Banheiro Cinza Claro",2,2,0.1,0.6,1,"0","bab9b4",2,["piso"]],
+"xmas14_festivehut":[46879881,"Barraca de Praia Baladeira",2,2,0.1,5.9,1,"24","674d26",4],
+"bc_block_glass*9":[46501623,"GlasBloco S 9",1,1,1.0,1.6,1,"02","915294",0],
+"bc_block_glass*8":[46501622,"GlasBloco S 8",1,1,1.0,1.6,1,"02","7dad3c",0],
+"bc_block_glass*7":[46501621,"GlasBloco S 7",1,1,1.0,1.6,1,"02","0e6428",0],
+"bc_block_glass*6":[46501620,"GlasBloco S 6",1,1,1.0,1.6,1,"02","5b2d1c",0],
+"bc_block_glass*5":[46501619,"GlasBloco S 5",1,1,1.0,1.6,1,"02","b94020",0],
+"bc_block_glass*4":[46501618,"GlasBloco S 4",1,1,1.0,1.6,1,"02","d0829d",0],
+"bc_block_glass*3":[46501617,"GlasBloco S 3",1,1,1.0,1.6,1,"02","d0820e",0],
+"bc_block_glass*2":[46501616,"GlasBloco S 2",1,1,1.0,1.6,1,"02","d0b237",0],
+"bc_block_glass*14":[46501615,"GlasBloco S 14",1,1,1.0,1.6,1,"02","d0d0d0",0],
+"bc_block_glass*13":[46501614,"GlasBloco S 13",1,1,1.0,1.6,1,"02","4c4c4c",0],
+"bc_block_glass*12":[46501613,"GlasBloco S 12",1,1,1.0,1.6,1,"02","90acae",0],
+"bc_block_glass*11":[46501612,"GlasBloco S 11",1,1,1.0,1.6,1,"02","558fca",0],
+"bc_block_glass*10":[46501611,"GlasBloco S 10",1,1,1.0,1.6,1,"02","715294",0],
+"bc_block_glass*1":[46501610,"GlasBloco S 1",1,1,1.0,1.6,1,"02","cac19d",0],
+"bc_block_marble*9":[46501602,"Bloco de Mármore 9",1,1,1.0,1.6,1,"02","7e4281",0],
+"bc_block_marble*8":[46501601,"Bloco de Mármore 8",1,1,1.0,1.6,1,"02","6b992c",0],
+"bc_block_marble*7":[46501600,"Bloco de Mármore 7",1,1,1.0,1.6,1,"02","005319",0],
+"bc_block_marble*6":[46501599,"Bloco de Mármore 6",1,1,1.0,1.6,1,"02","4b1e0e",0],
+"bc_block_marble*5":[46501598,"Bloco de Mármore 5",1,1,1.0,1.6,1,"02","a53011",0],
+"bc_block_marble*4":[46501597,"Bloco de Mármore 4",1,1,1.0,1.6,1,"02","bb7089",0],
+"bc_block_marble*3":[46501596,"Bloco de Mármore 3",1,1,1.0,1.6,1,"02","bb7000",0],
+"bc_block_marble*2":[46501595,"Bloco de Mármore 2",1,1,1.0,1.6,1,"02","bb9e28",0],
+"bc_block_marble*14":[46501594,"Bloco de Mármore 14",1,1,1.0,1.6,1,"02","bbbbbb",0],
+"bc_block_marble*13":[46501593,"Bloco de Mármore 13",1,1,1.0,1.6,1,"02","3c3c3c",0],
+"bc_block_marble*12":[46501592,"Bloco de Mármore 12",1,1,1.0,1.6,1,"02","7d9899",0],
+"bc_block_marble*11":[46501591,"Bloco de Mármore 11",1,1,1.0,1.6,1,"02","447cb5",0],
+"bc_block_marble*10":[46501590,"Bloco de Mármore 10",1,1,1.0,1.6,1,"02","604281",0],
+"bc_block_marble*1":[46501589,"Bloco de Mármore 1",1,1,1.0,1.6,1,"02","b5ac89",0],
+"bc_block_grass*7":[46501588,"GrasBloco S 7",1,1,1.0,1.7,1,"02","515251",0],
+"bc_block_grass*6":[46501587,"GrasBloco S 6",1,1,1.0,1.7,1,"02","522700",0],
+"bc_block_grass*5":[46501586,"GrasBloco S 5",1,1,1.0,1.7,1,"02","524511",0],
+"bc_block_grass*4":[46501585,"GrasBloco S 4",1,1,1.0,1.7,1,"02","155202",0],
+"bc_block_grass*3":[46501584,"GrasBloco S 3",1,1,1.0,1.7,1,"02","315242",0],
+"bc_block_grass*2":[46501583,"GrasBloco S 2",1,1,1.0,1.7,1,"02","283c15",0],
+"bc_block_grass*1":[46501582,"GrasBloco S 1",1,1,1.0,1.7,1,"02","444908",0],
+"bc_block_metalgrip*5":[46501581,"Bloco Metálico 5",1,1,1.0,1.7,1,"02","303549",0],
+"bc_block_metalgrip*4":[46501580,"Bloco Metálico 4",1,1,1.0,1.7,1,"02","474e4e",0],
+"bc_block_metalgrip*3":[46501579,"Bloco Metálico 3",1,1,1.0,1.7,1,"02","202529",0],
+"bc_block_metalgrip*2":[46501578,"Bloco Metálico 2",1,1,1.0,1.7,1,"02","342c2a",0],
+"bc_block_metalgrip*1":[46501577,"Bloco Metálico 1",1,1,1.0,1.7,1,"02","333728",0],
+"bc_block_industrial*5":[46501562,"Bloco Industrial 5",1,1,1.0,1.6,1,"02","252939",0],
+"bc_block_industrial*4":[46501561,"Bloco Industrial 4",1,1,1.0,1.6,1,"02","373c3c",0],
+"bc_block_industrial*3":[46501560,"Bloco Industrial 3",1,1,1.0,1.6,1,"02","191d20",0],
+"bc_block_industrial*2":[46501559,"Bloco Industrial 2",1,1,1.0,1.6,1,"02","282221",0],
+"bc_block_industrial*1":[46501558,"Bloco Industrial 1",1,1,1.0,1.6,1,"02","272b1f",0],
+"bc_sphere*9":[44392068,"Bloco Esfera 9",1,1,1.0,1.2,0,"06","7c4180",0],
+"bc_sphere*8":[44392067,"Bloco Esfera 8",1,1,1.0,1.2,0,"06","69972c",0],
+"bc_sphere*7":[44392066,"Bloco Esfera 7",1,1,1.0,1.2,0,"06","005219",0],
+"bc_sphere*69":[44392065,"Bloco Esfera 69",1,1,1.0,1.2,0,"06","244949",0],
+"bc_sphere*68":[44392064,"Bloco Esfera 68",1,1,1.0,1.2,0,"06","002e40",0],
+"bc_sphere*67":[44392063,"Bloco Esfera 67",1,1,1.0,1.2,0,"06","00626b",0],
+"bc_sphere*66":[44392062,"Bloco Esfera 66",1,1,1.0,1.2,0,"06","00a7a5",0],
+"bc_sphere*65":[44392061,"Bloco Esfera 65",1,1,1.0,1.2,0,"06","00b2b6",0],
+"bc_sphere*64":[44392060,"Bloco Esfera 64",1,1,1.0,1.2,0,"06","7dad9b",0],
+"bc_sphere*63":[44392059,"Bloco Esfera 63",1,1,1.0,1.2,0,"06","38b46e",0],
+"bc_sphere*62":[44392058,"Bloco Esfera 62",1,1,1.0,1.2,0,"06","007930",0],
+"bc_sphere*61":[44392057,"Bloco Esfera 61",1,1,1.0,1.2,0,"06","004000",0],
+"bc_sphere*60":[44392056,"Bloco Esfera 60",1,1,1.0,1.2,0,"06","092808",0],
+"bc_sphere*6":[44392055,"Bloco Esfera 6",1,1,1.0,1.2,0,"06","4a1d0d",0],
+"bc_sphere*59":[44392054,"Bloco Esfera 59",1,1,1.0,1.2,0,"06","637d00",0],
+"bc_sphere*58":[44392053,"Bloco Esfera 58",1,1,1.0,1.2,0,"06","83b451",0],
+"bc_sphere*57":[44392052,"Bloco Esfera 57",1,1,1.0,1.2,0,"06","3b9d39",0],
+"bc_sphere*56":[44392051,"Bloco Esfera 56",1,1,1.0,1.2,0,"06","007a00",0],
+"bc_sphere*55":[44392050,"Bloco Esfera 55",1,1,1.0,1.2,0,"06","214721",0],
+"bc_sphere*54":[44392049,"Bloco Esfera 54",1,1,1.0,1.2,0,"06","005700",0],
+"bc_sphere*53":[44392048,"Bloco Esfera 53",1,1,1.0,1.2,0,"06","008600",0],
+"bc_sphere*52":[44392047,"Bloco Esfera 52",1,1,1.0,1.2,0,"06","86b400",0],
+"bc_sphere*51":[44392046,"Bloco Esfera 51",1,1,1.0,1.2,0,"06","9eb350",0],
+"bc_sphere*50":[44392045,"Bloco Esfera 50",1,1,1.0,1.2,0,"06","6f8800",0],
+"bc_sphere*5":[44392044,"Bloco Esfera 5",1,1,1.0,1.2,0,"06","a22f11",0],
+"bc_sphere*49":[44392043,"Bloco Esfera 49",1,1,1.0,1.2,0,"06","b69c5b",0],
+"bc_sphere*48":[44392042,"Bloco Esfera 48",1,1,1.0,1.2,0,"06","7d5d00",0],
+"bc_sphere*47":[44392041,"Bloco Esfera 47",1,1,1.0,1.2,0,"06","3a2300",0],
+"bc_sphere*46":[44392040,"Bloco Esfera 46",1,1,1.0,1.2,0,"06","651000",0],
+"bc_sphere*45":[44392039,"Bloco Esfera 45",1,1,1.0,1.2,0,"06","a64500",0],
+"bc_sphere*44":[44392038,"Bloco Esfera 44",1,1,1.0,1.2,0,"06","b7742c",0],
+"bc_sphere*43":[44392037,"Bloco Esfera 43",1,1,1.0,1.2,0,"06","b6a280",0],
+"bc_sphere*42":[44392036,"Bloco Esfera 42",1,1,1.0,1.2,0,"06","b09781",0],
+"bc_sphere*41":[44392035,"Bloco Esfera 41",1,1,1.0,1.2,0,"06","b8563b",0],
+"bc_sphere*40":[44392034,"Bloco Esfera 40",1,1,1.0,1.2,0,"06","b82700",0],
+"bc_sphere*4":[44392033,"Bloco Esfera 4",1,1,1.0,1.2,0,"06","b86e87",0],
+"bc_sphere*39":[44392032,"Bloco Esfera 39",1,1,1.0,1.2,0,"06","7d001a",0],
+"bc_sphere*38":[44392031,"Bloco Esfera 38",1,1,1.0,1.2,0,"06","a60044",0],
+"bc_sphere*37":[44392030,"Bloco Esfera 37",1,1,1.0,1.2,0,"06","b83c70",0],
+"bc_sphere*36":[44392029,"Bloco Esfera 36",1,1,1.0,1.2,0,"06","b08aa2",0],
+"bc_sphere*35":[44392028,"Bloco Esfera 35",1,1,1.0,1.2,0,"06","b783b7",0],
+"bc_sphere*34":[44392027,"Bloco Esfera 34",1,1,1.0,1.2,0,"06","b752b8",0],
+"bc_sphere*33":[44392026,"Bloco Esfera 33",1,1,1.0,1.2,0,"06","a0009b",0],
+"bc_sphere*32":[44392025,"Bloco Esfera 32",1,1,1.0,1.2,0,"06","6c0066",0],
+"bc_sphere*31":[44392024,"Bloco Esfera 31",1,1,1.0,1.2,0,"06","2d138f",0],
+"bc_sphere*30":[44392023,"Bloco Esfera 30",1,1,1.0,1.2,0,"06","4b2db8",0],
+"bc_sphere*3":[44392022,"Bloco Esfera 3",1,1,1.0,1.2,0,"06","b86e00",0],
+"bc_sphere*29":[44392021,"Bloco Esfera 29",1,1,1.0,1.2,0,"06","7053b8",0],
+"bc_sphere*28":[44392020,"Bloco Esfera 28",1,1,1.0,1.2,0,"06","9f83b7",0],
+"bc_sphere*27":[44392019,"Bloco Esfera 27",1,1,1.0,1.2,0,"06","8783b8",0],
+"bc_sphere*26":[44392018,"Bloco Esfera 26",1,1,1.0,1.2,0,"06","495fb8",0],
+"bc_sphere*25":[44392017,"Bloco Esfera 25",1,1,1.0,1.2,0,"06","005fb8",0],
+"bc_sphere*24":[44392016,"Bloco Esfera 24",1,1,1.0,1.2,0,"06","000090",0],
+"bc_sphere*23":[44392015,"Bloco Esfera 23",1,1,1.0,1.2,0,"06","0000b8",0],
+"bc_sphere*22":[44392014,"Bloco Esfera 22",1,1,1.0,1.2,0,"06","0053b8",0],
+"bc_sphere*21":[44392013,"Bloco Esfera 21",1,1,1.0,1.2,0,"06","1f8ab8",0],
+"bc_sphere*20":[44392012,"Bloco Esfera 20",1,1,1.0,1.2,0,"06","74a7b6",0],
+"bc_sphere*2":[44392011,"Bloco Esfera 2",1,1,1.0,1.2,0,"06","b89b27",0],
+"bc_sphere*19":[44392010,"Bloco Esfera 19",1,1,1.0,1.2,0,"06","878a8d",0],
+"bc_sphere*18":[44392009,"Bloco Esfera 18",1,1,1.0,1.2,0,"06","555c5f",0],
+"bc_sphere*17":[44392008,"Bloco Esfera 17",1,1,1.0,1.2,0,"06","502c08",0],
+"bc_sphere*16":[44392007,"Bloco Esfera 16",1,1,1.0,1.2,0,"06","494900",0],
+"bc_sphere*15":[44392006,"Bloco Esfera 15",1,1,1.0,1.2,0,"06","6eb893",0],
+"bc_sphere*14":[44392005,"Bloco Esfera 14",1,1,1.0,1.2,0,"06","b8b8b8",0],
+"bc_sphere*13":[44392004,"Bloco Esfera 13",1,1,1.0,1.2,0,"06","3b3b3b",0],
+"bc_sphere*12":[44392003,"Bloco Esfera 12",1,1,1.0,1.2,0,"06","7b9697",0],
+"bc_sphere*11":[44392002,"Bloco Esfera 11",1,1,1.0,1.2,0,"06","447ab2",0],
+"bc_sphere*10":[44392001,"Bloco Esfera 10",1,1,1.0,1.2,0,"06","5e4180",0],
+"bc_sphere*1":[44392000,"Bloco Esfera",1,1,1.0,1.2,0,"06","b2a987",0],
+"bc_triangularprism*9":[44391968,"Prisma Triangular 9",1,1,1.0,1.1,0,"06","824486",2],
+"bc_triangularprism*8":[44391967,"Prisma Triangular 8",1,1,1.0,1.1,0,"06","6e9e2e",2],
+"bc_triangularprism*7":[44391966,"Prisma Triangular 7",1,1,1.0,1.1,0,"06","00561a",2],
+"bc_triangularprism*69":[44391965,"Prisma Triangular 69",1,1,1.0,1.1,0,"06","264d4d",2],
+"bc_triangularprism*68":[44391964,"Prisma Triangular 68",1,1,1.0,1.1,0,"06","002f43",2],
+"bc_triangularprism*67":[44391963,"Prisma Triangular 67",1,1,1.0,1.1,0,"06","006770",2],
+"bc_triangularprism*66":[44391962,"Prisma Triangular 66",1,1,1.0,1.1,0,"06","00b0ad",2],
+"bc_triangularprism*65":[44391961,"Prisma Triangular 65",1,1,1.0,1.1,0,"06","00bbc0",2],
+"bc_triangularprism*64":[44391960,"Prisma Triangular 64",1,1,1.0,1.1,0,"06","83b5a3",2],
+"bc_triangularprism*63":[44391959,"Prisma Triangular 63",1,1,1.0,1.1,0,"06","3bbd74",2],
+"bc_triangularprism*62":[44391958,"Prisma Triangular 62",1,1,1.0,1.1,0,"06","008032",2],
+"bc_triangularprism*61":[44391957,"Prisma Triangular 61",1,1,1.0,1.1,0,"06","004300",2],
+"bc_triangularprism*60":[44391956,"Prisma Triangular 60",1,1,1.0,1.1,0,"06","092908",2],
+"bc_triangularprism*6":[44391955,"Prisma Triangular 6",1,1,1.0,1.1,0,"06","4d1e0d",2],
+"bc_triangularprism*59":[44391954,"Prisma Triangular 59",1,1,1.0,1.1,0,"06","688300",2],
+"bc_triangularprism*58":[44391953,"Prisma Triangular 58",1,1,1.0,1.1,0,"06","8abd54",2],
+"bc_triangularprism*57":[44391952,"Prisma Triangular 57",1,1,1.0,1.1,0,"06","3da53c",2],
+"bc_triangularprism*56":[44391951,"Prisma Triangular 56",1,1,1.0,1.1,0,"06","008100",2],
+"bc_triangularprism*55":[44391950,"Prisma Triangular 55",1,1,1.0,1.1,0,"06","224b22",2],
+"bc_triangularprism*54":[44391949,"Prisma Triangular 54",1,1,1.0,1.1,0,"06","005b00",2],
+"bc_triangularprism*53":[44391948,"Prisma Triangular 53",1,1,1.0,1.1,0,"06","008d00",2],
+"bc_triangularprism*52":[44391947,"Prisma Triangular 52",1,1,1.0,1.1,0,"06","8dbd00",2],
+"bc_triangularprism*51":[44391946,"Prisma Triangular 51",1,1,1.0,1.1,0,"06","a5bc53",2],
+"bc_triangularprism*50":[44391945,"Prisma Triangular 50",1,1,1.0,1.1,0,"06","758f00",2],
+"bc_triangularprism*5":[44391944,"Prisma Triangular 5",1,1,1.0,1.1,0,"06","aa3111",2],
+"bc_triangularprism*49":[44391943,"Prisma Triangular 49",1,1,1.0,1.1,0,"06","c0a45f",2],
+"bc_triangularprism*48":[44391942,"Prisma Triangular 48",1,1,1.0,1.1,0,"06","836100",2],
+"bc_triangularprism*47":[44391941,"Prisma Triangular 47",1,1,1.0,1.1,0,"06","3d2400",2],
+"bc_triangularprism*46":[44391940,"Prisma Triangular 46",1,1,1.0,1.1,0,"06","6a1000",2],
+"bc_triangularprism*45":[44391939,"Prisma Triangular 45",1,1,1.0,1.1,0,"06","af4800",2],
+"bc_triangularprism*44":[44391938,"Prisma Triangular 44",1,1,1.0,1.1,0,"06","c1792e",2],
+"bc_triangularprism*43":[44391937,"Prisma Triangular 43",1,1,1.0,1.1,0,"06","c0aa86",2],
+"bc_triangularprism*42":[44391936,"Prisma Triangular 42",1,1,1.0,1.1,0,"06","b99e87",2],
+"bc_triangularprism*41":[44391935,"Prisma Triangular 41",1,1,1.0,1.1,0,"06","c15a3d",2],
+"bc_triangularprism*40":[44391934,"Prisma Triangular 40",1,1,1.0,1.1,0,"06","c12900",2],
+"bc_triangularprism*4":[44391933,"Prisma Triangular 4",1,1,1.0,1.1,0,"06","c1748e",2],
+"bc_triangularprism*39":[44391932,"Prisma Triangular 39",1,1,1.0,1.1,0,"06","83001b",2],
+"bc_triangularprism*38":[44391931,"Prisma Triangular 38",1,1,1.0,1.1,0,"06","af0047",2],
+"bc_triangularprism*37":[44391930,"Prisma Triangular 37",1,1,1.0,1.1,0,"06","c13f75",2],
+"bc_triangularprism*36":[44391929,"Prisma Triangular 36",1,1,1.0,1.1,0,"06","b991aa",2],
+"bc_triangularprism*35":[44391928,"Prisma Triangular 35",1,1,1.0,1.1,0,"06","c18ac1",2],
+"bc_triangularprism*34":[44391927,"Prisma Triangular 34",1,1,1.0,1.1,0,"06","c156c1",2],
+"bc_triangularprism*33":[44391926,"Prisma Triangular 33",1,1,1.0,1.1,0,"06","a800a3",2],
+"bc_triangularprism*32":[44391925,"Prisma Triangular 32",1,1,1.0,1.1,0,"06","71006b",2],
+"bc_triangularprism*31":[44391924,"Prisma Triangular 31",1,1,1.0,1.1,0,"06","2f1497",2],
+"bc_triangularprism*30":[44391923,"Prisma Triangular 30",1,1,1.0,1.1,0,"06","4e2fc1",2],
+"bc_triangularprism*3":[44391922,"Prisma Triangular 3",1,1,1.0,1.1,0,"06","c17400",2],
+"bc_triangularprism*29":[44391921,"Prisma Triangular 29",1,1,1.0,1.1,0,"06","7557c1",2],
+"bc_triangularprism*28":[44391920,"Prisma Triangular 28",1,1,1.0,1.1,0,"06","a78ac1",2],
+"bc_triangularprism*27":[44391919,"Prisma Triangular 27",1,1,1.0,1.1,0,"06","8e8ac1",2],
+"bc_triangularprism*26":[44391918,"Prisma Triangular 26",1,1,1.0,1.1,0,"06","4d64c1",2],
+"bc_triangularprism*25":[44391917,"Prisma Triangular 25",1,1,1.0,1.1,0,"06","0064c1",2],
+"bc_triangularprism*24":[44391916,"Prisma Triangular 24",1,1,1.0,1.1,0,"06","000097",2],
+"bc_triangularprism*23":[44391915,"Prisma Triangular 23",1,1,1.0,1.1,0,"06","0000c1",2],
+"bc_triangularprism*22":[44391914,"Prisma Triangular 22",1,1,1.0,1.1,0,"06","0057c1",2],
+"bc_triangularprism*21":[44391913,"Prisma Triangular 21",1,1,1.0,1.1,0,"06","2191c1",2],
+"bc_triangularprism*20":[44391912,"Prisma Triangular 20",1,1,1.0,1.1,0,"06","79afc0",2],
+"bc_triangularprism*2":[44391911,"Prisma Triangular 2",1,1,1.0,1.1,0,"06","c1a329",2],
+"bc_triangularprism*19":[44391910,"Prisma Triangular 19",1,1,1.0,1.1,0,"06","8e9194",2],
+"bc_triangularprism*18":[44391909,"Prisma Triangular 18",1,1,1.0,1.1,0,"06","596063",2],
+"bc_triangularprism*17":[44391908,"Prisma Triangular 17",1,1,1.0,1.1,0,"06","532e08",2],
+"bc_triangularprism*16":[44391907,"Prisma Triangular 16",1,1,1.0,1.1,0,"06","4d4d00",2],
+"bc_triangularprism*15":[44391906,"Prisma Triangular 15",1,1,1.0,1.1,0,"06","74c19a",2],
+"bc_triangularprism*14":[44391905,"Prisma Triangular 14",1,1,1.0,1.1,0,"06","c1c1c1",2],
+"bc_triangularprism*13":[44391904,"Prisma Triangular 13",1,1,1.0,1.1,0,"06","3d3d3d",2],
+"bc_triangularprism*12":[44391903,"Prisma Triangular 12",1,1,1.0,1.1,0,"06","819d9f",2],
+"bc_triangularprism*11":[44391902,"Prisma Triangular 11",1,1,1.0,1.1,0,"06","4681bb",2],
+"bc_triangularprism*10":[44391901,"Prisma Triangular 10",1,1,1.0,1.1,0,"06","634486",2],
+"bc_triangularprism*1":[44391900,"Prisma Triangular",1,1,1.0,1.1,0,"06","bbb28e",2],
+"bc_block_1*69":[44391854,"Blocão 69",1,1,1.0,1.6,1,"02","244949",5],
+"bc_block_1*68":[44391853,"Blocão 68",1,1,1.0,1.6,1,"02","002e40",5],
+"bc_block_1*67":[44391852,"Blocão 67",1,1,1.0,1.6,1,"02","00626b",5],
+"bc_block_1*66":[44391851,"Blocão 66",1,1,1.0,1.6,1,"02","00a8a5",5],
+"bc_block_1*65":[44391850,"Blocão 65",1,1,1.0,1.6,1,"02","00b3b7",5],
+"bc_block_1*64":[44391849,"Blocão 64",1,1,1.0,1.6,1,"02","7dad9c",5],
+"bc_block_1*63":[44391848,"Blocão 63",1,1,1.0,1.6,1,"02","38b46e",5],
+"bc_block_1*62":[44391847,"Blocão 62",1,1,1.0,1.6,1,"02","007a30",5],
+"bc_block_1*61":[44391846,"Blocão 61",1,1,1.0,1.6,1,"02","004000",5],
+"bc_block_1*60":[44391845,"Blocão 60",1,1,1.0,1.6,1,"02","092808",5],
+"bc_block_1*59":[44391844,"Blocão 59",1,1,1.0,1.6,1,"02","637d00",5],
+"bc_block_1*58":[44391843,"Blocão 58",1,1,1.0,1.6,1,"02","83b451",5],
+"bc_block_1*57":[44391842,"Blocão 57",1,1,1.0,1.6,1,"02","3a9e39",5],
+"bc_block_1*56":[44391841,"Blocão 56",1,1,1.0,1.6,1,"02","007a00",5],
+"bc_block_1*55":[44391840,"Blocão 55",1,1,1.0,1.6,1,"02","204720",5],
+"bc_block_1*54":[44391839,"Blocão 54",1,1,1.0,1.6,1,"02","005700",5],
+"bc_block_1*53":[44391838,"Blocão 53",1,1,1.0,1.6,1,"02","008600",5],
+"bc_block_1*52":[44391837,"Blocão 52",1,1,1.0,1.6,1,"02","86b400",5],
+"bc_block_1*51":[44391836,"Blocão 51",1,1,1.0,1.6,1,"02","9eb450",5],
+"bc_block_1*50":[44391835,"Blocão 50",1,1,1.0,1.6,1,"02","6f8800",5],
+"bc_block_1*49":[44391834,"Blocão 49",1,1,1.0,1.6,1,"02","b79d5b",5],
+"bc_block_1*48":[44391833,"Blocão 48",1,1,1.0,1.6,1,"02","7d5c00",5],
+"bc_block_1*47":[44391832,"Blocão 47",1,1,1.0,1.6,1,"02","3a2300",5],
+"bc_block_1*46":[44391831,"Blocão 46",1,1,1.0,1.6,1,"02","660f00",5],
+"bc_block_1*45":[44391830,"Blocão 45",1,1,1.0,1.6,1,"02","a74500",5],
+"bc_block_1*44":[44391829,"Blocão 44",1,1,1.0,1.6,1,"02","b7742c",5],
+"bc_block_1*43":[44391828,"Blocão 43",1,1,1.0,1.6,1,"02","b7a280",5],
+"bc_block_1*42":[44391827,"Blocão 42",1,1,1.0,1.6,1,"02","b19781",5],
+"bc_block_1*41":[44391826,"Blocão 41",1,1,1.0,1.6,1,"02","b8563a",5],
+"bc_block_1*40":[44391825,"Blocão 40",1,1,1.0,1.6,1,"02","b82700",5],
+"bc_block_1*39":[44391824,"Blocão 39",1,1,1.0,1.6,1,"02","7d001a",5],
+"bc_block_1*38":[44391823,"Blocão 38",1,1,1.0,1.6,1,"02","a70044",5],
+"bc_block_1*37":[44391822,"Blocão 37",1,1,1.0,1.6,1,"02","b83c70",5],
+"bc_block_1*36":[44391821,"Blocão 36",1,1,1.0,1.6,1,"02","b18aa2",5],
+"bc_block_1*35":[44391820,"Blocão 35",1,1,1.0,1.6,1,"02","b783b7",5],
+"bc_block_1*34":[44391819,"Blocão 34",1,1,1.0,1.6,1,"02","b752b8",5],
+"bc_block_1*33":[44391818,"Blocão 33",1,1,1.0,1.6,1,"02","a0009b",5],
+"bc_block_1*32":[44391817,"Blocão 32",1,1,1.0,1.6,1,"02","6c0066",5],
+"bc_block_1*31":[44391816,"Blocão 31",1,1,1.0,1.6,1,"02","2e1390",5],
+"bc_block_1*30":[44391815,"Blocão 30",1,1,1.0,1.6,1,"02","4b2db8",5],
+"bc_block_1*29":[44391814,"Blocão 29",1,1,1.0,1.6,1,"02","7053b8",5],
+"bc_block_1*28":[44391813,"Blocão 28",1,1,1.0,1.6,1,"02","9f83b7",5],
+"bc_block_1*27":[44391812,"Blocão 27",1,1,1.0,1.6,1,"02","8784b8",5],
+"bc_block_1*26":[44391811,"Blocão 26",1,1,1.0,1.6,1,"02","4960b8",5],
+"bc_block_1*25":[44391810,"Blocão 25",1,1,1.0,1.6,1,"02","0060b8",5],
+"bc_block_1*24":[44391809,"Blocão 24",1,1,1.0,1.6,1,"02","000090",5],
+"bc_block_1*23":[44391808,"Blocão 23",1,1,1.0,1.6,1,"02","0000b8",5],
+"bc_block_1*22":[44391807,"Blocão 22",1,1,1.0,1.6,1,"02","0053b8",5],
+"bc_block_1*21":[44391806,"Blocão 21",1,1,1.0,1.6,1,"02","208ab8",5],
+"bc_block_1*20":[44391805,"Blocão 20",1,1,1.0,1.6,1,"02","74a7b7",5],
+"bc_block_1*19":[44391804,"Blocão 19",1,1,1.0,1.6,1,"02","878a8d",5,["degrau"]],
+"bc_block_1*18":[44391803,"Blocão 18",1,1,1.0,1.6,1,"02","555c5f",5,["degrau"]],
+"bc_block_1*17":[44391802,"Blocão 17",1,1,1.0,1.6,1,"02","502c08",5],
+"bc_block_1*16":[44391801,"Blocão 16",1,1,1.0,1.6,1,"02","494900",5],
+"bc_block_1*15":[44391800,"Blocão 15",1,1,1.0,1.6,1,"02","6eb893",5],
+"bc_standingtriangularprism*9":[44391768,"Prisma Retangular Erguida 9",1,1,1.0,1.6,1,"0246","7e4282",5],
+"bc_standingtriangularprism*8":[44391767,"Prisma Retangular Erguida 8",1,1,1.0,1.6,1,"0246","6a9a2c",5],
+"bc_standingtriangularprism*7":[44391766,"Prisma Retangular Erguida 7",1,1,1.0,1.6,1,"0246","005319",5],
+"bc_standingtriangularprism*69":[44391765,"Prisma Retangular Erguida 69",1,1,1.0,1.6,1,"0246","254a4a",5],
+"bc_standingtriangularprism*68":[44391764,"Prisma Retangular Erguida 68",1,1,1.0,1.6,1,"0246","002e41",5],
+"bc_standingtriangularprism*67":[44391763,"Prisma Retangular Erguida 67",1,1,1.0,1.6,1,"0246","00646d",5],
+"bc_standingtriangularprism*66":[44391762,"Prisma Retangular Erguida 66",1,1,1.0,1.6,1,"0246","00aba8",5],
+"bc_standingtriangularprism*65":[44391761,"Prisma Retangular Erguida 65",1,1,1.0,1.6,1,"0246","00b6ba",5],
+"bc_standingtriangularprism*64":[44391760,"Prisma Retangular Erguida 64",1,1,1.0,1.6,1,"0246","7fb09f",5],
+"bc_standingtriangularprism*63":[44391759,"Prisma Retangular Erguida 63",1,1,1.0,1.6,1,"0246","38b870",5],
+"bc_standingtriangularprism*62":[44391758,"Prisma Retangular Erguida 62",1,1,1.0,1.6,1,"0246","007c31",5],
+"bc_standingtriangularprism*61":[44391757,"Prisma Retangular Erguida 61",1,1,1.0,1.6,1,"0246","004100",5],
+"bc_standingtriangularprism*60":[44391756,"Prisma Retangular Erguida 60",1,1,1.0,1.6,1,"0246","092808",5],
+"bc_standingtriangularprism*6":[44391755,"Prisma Retangular Erguida 6",1,1,1.0,1.6,1,"0246","4b1d0d",5],
+"bc_standingtriangularprism*59":[44391754,"Prisma Retangular Erguida 59",1,1,1.0,1.6,1,"0246","657f00",5],
+"bc_standingtriangularprism*58":[44391753,"Prisma Retangular Erguida 58",1,1,1.0,1.6,1,"0246","86b852",5],
+"bc_standingtriangularprism*57":[44391752,"Prisma Retangular Erguida 57",1,1,1.0,1.6,1,"0246","3ba03a",5],
+"bc_standingtriangularprism*56":[44391751,"Prisma Retangular Erguida 56",1,1,1.0,1.6,1,"0246","007d00",5],
+"bc_standingtriangularprism*55":[44391750,"Prisma Retangular Erguida 55",1,1,1.0,1.6,1,"0246","214821",5],
+"bc_standingtriangularprism*54":[44391749,"Prisma Retangular Erguida 54",1,1,1.0,1.6,1,"0246","005800",5],
+"bc_standingtriangularprism*53":[44391748,"Prisma Retangular Erguida 53",1,1,1.0,1.6,1,"0246","008900",5],
+"bc_standingtriangularprism*52":[44391747,"Prisma Retangular Erguida 52",1,1,1.0,1.6,1,"0246","89b800",5],
+"bc_standingtriangularprism*51":[44391746,"Prisma Retangular Erguida 51",1,1,1.0,1.6,1,"0246","a0b751",5],
+"bc_standingtriangularprism*50":[44391745,"Prisma Retangular Erguida 50",1,1,1.0,1.6,1,"0246","718b00",5],
+"bc_standingtriangularprism*5":[44391744,"Prisma Retangular Erguida 5",1,1,1.0,1.6,1,"0246","a53011",5],
+"bc_standingtriangularprism*49":[44391743,"Prisma Retangular Erguida 49",1,1,1.0,1.6,1,"0246","baa05c",5],
+"bc_standingtriangularprism*48":[44391742,"Prisma Retangular Erguida 48",1,1,1.0,1.6,1,"0246","7f5e00",5],
+"bc_standingtriangularprism*47":[44391741,"Prisma Retangular Erguida 47",1,1,1.0,1.6,1,"0246","3b2300",5],
+"bc_standingtriangularprism*46":[44391740,"Prisma Retangular Erguida 46",1,1,1.0,1.6,1,"0246","671000",5],
+"bc_standingtriangularprism*45":[44391739,"Prisma Retangular Erguida 45",1,1,1.0,1.6,1,"0246","aa4600",5],
+"bc_standingtriangularprism*44":[44391738,"Prisma Retangular Erguida 44",1,1,1.0,1.6,1,"0246","bb762c",5],
+"bc_standingtriangularprism*43":[44391737,"Prisma Retangular Erguida 43",1,1,1.0,1.6,1,"0246","baa582",5],
+"bc_standingtriangularprism*42":[44391736,"Prisma Retangular Erguida 42",1,1,1.0,1.6,1,"0246","b49a83",5],
+"bc_standingtriangularprism*41":[44391735,"Prisma Retangular Erguida 41",1,1,1.0,1.6,1,"0246","bc573b",5],
+"bc_standingtriangularprism*40":[44391734,"Prisma Retangular Erguida 40",1,1,1.0,1.6,1,"0246","bc2700",5],
+"bc_standingtriangularprism*4":[44391733,"Prisma Retangular Erguida 4",1,1,1.0,1.6,1,"0246","bc708a",5],
+"bc_standingtriangularprism*39":[44391732,"Prisma Retangular Erguida 39",1,1,1.0,1.6,1,"0246","7f001a",5],
+"bc_standingtriangularprism*38":[44391731,"Prisma Retangular Erguida 38",1,1,1.0,1.6,1,"0246","aa0045",5],
+"bc_standingtriangularprism*37":[44391730,"Prisma Retangular Erguida 37",1,1,1.0,1.6,1,"0246","bc3d72",5],
+"bc_standingtriangularprism*36":[44391729,"Prisma Retangular Erguida 36",1,1,1.0,1.6,1,"0246","b48ca5",5],
+"bc_standingtriangularprism*35":[44391728,"Prisma Retangular Erguida 35",1,1,1.0,1.6,1,"0246","bb86bb",5],
+"bc_standingtriangularprism*34":[44391727,"Prisma Retangular Erguida 34",1,1,1.0,1.6,1,"0246","bb53bc",5],
+"bc_standingtriangularprism*33":[44391726,"Prisma Retangular Erguida 33",1,1,1.0,1.6,1,"0246","a3009e",5],
+"bc_standingtriangularprism*32":[44391725,"Prisma Retangular Erguida 32",1,1,1.0,1.6,1,"0246","6e0068",5],
+"bc_standingtriangularprism*31":[44391724,"Prisma Retangular Erguida 31",1,1,1.0,1.6,1,"0246","2e1392",5],
+"bc_standingtriangularprism*30":[44391723,"Prisma Retangular Erguida 30",1,1,1.0,1.6,1,"0246","4c2dbc",5],
+"bc_standingtriangularprism*3":[44391722,"Prisma Retangular Erguida 3",1,1,1.0,1.6,1,"0246","bc7000",5],
+"bc_standingtriangularprism*29":[44391721,"Prisma Retangular Erguida 29",1,1,1.0,1.6,1,"0246","7254bc",5],
+"bc_standingtriangularprism*28":[44391720,"Prisma Retangular Erguida 28",1,1,1.0,1.6,1,"0246","a286bb",5],
+"bc_standingtriangularprism*27":[44391719,"Prisma Retangular Erguida 27",1,1,1.0,1.6,1,"0246","8a86bc",5],
+"bc_standingtriangularprism*26":[44391718,"Prisma Retangular Erguida 26",1,1,1.0,1.6,1,"0246","4a61bc",5],
+"bc_standingtriangularprism*25":[44391717,"Prisma Retangular Erguida 25",1,1,1.0,1.6,1,"0246","0061bc",5],
+"bc_standingtriangularprism*24":[44391716,"Prisma Retangular Erguida 24",1,1,1.0,1.6,1,"0246","000093",5],
+"bc_standingtriangularprism*23":[44391715,"Prisma Retangular Erguida 23",1,1,1.0,1.6,1,"0246","0000bc",5],
+"bc_standingtriangularprism*22":[44391714,"Prisma Retangular Erguida 22",1,1,1.0,1.6,1,"0246","0055bc",5],
+"bc_standingtriangularprism*21":[44391713,"Prisma Retangular Erguida 21",1,1,1.0,1.6,1,"0246","208cbc",5],
+"bc_standingtriangularprism*20":[44391712,"Prisma Retangular Erguida 20",1,1,1.0,1.6,1,"0246","76abba",5],
+"bc_standingtriangularprism*2":[44391711,"Prisma Retangular Erguida 2",1,1,1.0,1.6,1,"0246","bc9f27",5],
+"bc_standingtriangularprism*19":[44391710,"Prisma Retangular Erguida 19",1,1,1.0,1.6,1,"0246","8a8c90",5],
+"bc_standingtriangularprism*18":[44391709,"Prisma Retangular Erguida 18",1,1,1.0,1.6,1,"0246","575d61",5],
+"bc_standingtriangularprism*17":[44391708,"Prisma Retangular Erguida 17",1,1,1.0,1.6,1,"0246","512c08",5],
+"bc_standingtriangularprism*16":[44391707,"Prisma Retangular Erguida 16",1,1,1.0,1.6,1,"0246","4a4a00",5],
+"bc_standingtriangularprism*15":[44391706,"Prisma Retangular Erguida 15",1,1,1.0,1.6,1,"0246","70bc96",5],
+"bc_standingtriangularprism*14":[44391705,"Prisma Retangular Erguida 14",1,1,1.0,1.6,1,"0246","bcbcbb",5],
+"bc_standingtriangularprism*13":[44391704,"Prisma Retangular Erguida 13",1,1,1.0,1.6,1,"0246","3b3b3b",5],
+"bc_standingtriangularprism*12":[44391703,"Prisma Retangular Erguida 12",1,1,1.0,1.6,1,"0246","7d999a",5],
+"bc_standingtriangularprism*11":[44391702,"Prisma Retangular Erguida 11",1,1,1.0,1.6,1,"0246","457db6",5],
+"bc_standingtriangularprism*10":[44391701,"Prisma Retangular Erguida 10",1,1,1.0,1.6,1,"0246","604282",5],
+"bc_standingtriangularprism*1":[44391700,"Prisma Retangular Erguida",1,1,1.0,1.6,1,"0246","b5ad8a",5],
+"bc_cylinder*9":[44391668,"Bloco Cilindro 9",1,1,1.0,1.5,1,"06","7c4180",5],
+"bc_cylinder*8":[44391667,"Bloco Cilindro 8",1,1,1.0,1.5,1,"06","69972b",5],
+"bc_cylinder*7":[44391666,"Bloco Cilindro 7",1,1,1.0,1.5,1,"06","005219",5],
+"bc_cylinder*69":[44391665,"Bloco Cilindro 69",1,1,1.0,1.5,1,"06","244949",5],
+"bc_cylinder*68":[44391664,"Bloco Cilindro 68",1,1,1.0,1.5,1,"06","002d40",5],
+"bc_cylinder*67":[44391663,"Bloco Cilindro 67",1,1,1.0,1.5,1,"06","00626b",5],
+"bc_cylinder*66":[44391662,"Bloco Cilindro 66",1,1,1.0,1.5,1,"06","00a8a5",5],
+"bc_cylinder*65":[44391661,"Bloco Cilindro 65",1,1,1.0,1.5,1,"06","00b3b7",5],
+"bc_cylinder*64":[44391660,"Bloco Cilindro 64",1,1,1.0,1.5,1,"06","7dad9c",5],
+"bc_cylinder*63":[44391659,"Bloco Cilindro 63",1,1,1.0,1.5,1,"06","38b46e",5],
+"bc_cylinder*62":[44391658,"Bloco Cilindro 62",1,1,1.0,1.5,1,"06","007a30",5],
+"bc_cylinder*61":[44391657,"Bloco Cilindro 61",1,1,1.0,1.5,1,"06","004000",5],
+"bc_cylinder*60":[44391656,"Bloco Cilindro 60",1,1,1.0,1.5,1,"06","092808",5],
+"bc_cylinder*6":[44391655,"Bloco Cilindro 6",1,1,1.0,1.5,1,"06","4a1d0d",5],
+"bc_cylinder*59":[44391654,"Bloco Cilindro 59",1,1,1.0,1.5,1,"06","637d00",5],
+"bc_cylinder*58":[44391653,"Bloco Cilindro 58",1,1,1.0,1.5,1,"06","83b450",5],
+"bc_cylinder*57":[44391652,"Bloco Cilindro 57",1,1,1.0,1.5,1,"06","3a9e39",5],
+"bc_cylinder*56":[44391651,"Bloco Cilindro 56",1,1,1.0,1.5,1,"06","007b00",5],
+"bc_cylinder*55":[44391650,"Bloco Cilindro 55",1,1,1.0,1.5,1,"06","204720",5],
+"bc_cylinder*54":[44391649,"Bloco Cilindro 54",1,1,1.0,1.5,1,"06","005700",5],
+"bc_cylinder*53":[44391648,"Bloco Cilindro 53",1,1,1.0,1.5,1,"06","008600",5],
+"bc_cylinder*52":[44391647,"Bloco Cilindro 52",1,1,1.0,1.5,1,"06","86b400",5],
+"bc_cylinder*51":[44391646,"Bloco Cilindro 51",1,1,1.0,1.5,1,"06","9eb450",5],
+"bc_cylinder*50":[44391645,"Bloco Cilindro 50",1,1,1.0,1.5,1,"06","6f8800",5],
+"bc_cylinder*5":[44391644,"Bloco Cilindro 5",1,1,1.0,1.5,1,"06","a22f11",5],
+"bc_cylinder*49":[44391643,"Bloco Cilindro 49",1,1,1.0,1.5,1,"06","b79d5b",5],
+"bc_cylinder*48":[44391642,"Bloco Cilindro 48",1,1,1.0,1.5,1,"06","7d5d00",5],
+"bc_cylinder*47":[44391641,"Bloco Cilindro 47",1,1,1.0,1.5,1,"06","3a2300",5],
+"bc_cylinder*46":[44391640,"Bloco Cilindro 46",1,1,1.0,1.5,1,"06","650f00",5],
+"bc_cylinder*45":[44391639,"Bloco Cilindro 45",1,1,1.0,1.5,1,"06","a74500",5],
+"bc_cylinder*44":[44391638,"Bloco Cilindro 44",1,1,1.0,1.5,1,"06","b8742b",5],
+"bc_cylinder*43":[44391637,"Bloco Cilindro 43",1,1,1.0,1.5,1,"06","b7a280",5],
+"bc_cylinder*42":[44391636,"Bloco Cilindro 42",1,1,1.0,1.5,1,"06","b19781",5],
+"bc_cylinder*41":[44391635,"Bloco Cilindro 41",1,1,1.0,1.5,1,"06","b9563a",5],
+"bc_cylinder*40":[44391634,"Bloco Cilindro 40",1,1,1.0,1.5,1,"06","b92600",5],
+"bc_cylinder*4":[44391633,"Bloco Cilindro 4",1,1,1.0,1.5,1,"06","b96e88",5],
+"bc_cylinder*39":[44391632,"Bloco Cilindro 39",1,1,1.0,1.5,1,"06","7d001a",5],
+"bc_cylinder*38":[44391631,"Bloco Cilindro 38",1,1,1.0,1.5,1,"06","a70044",5],
+"bc_cylinder*37":[44391630,"Bloco Cilindro 37",1,1,1.0,1.5,1,"06","b93c70",5],
+"bc_cylinder*36":[44391629,"Bloco Cilindro 36",1,1,1.0,1.5,1,"06","b18aa2",5],
+"bc_cylinder*35":[44391628,"Bloco Cilindro 35",1,1,1.0,1.5,1,"06","b883b8",5],
+"bc_cylinder*34":[44391627,"Bloco Cilindro 34",1,1,1.0,1.5,1,"06","b852b9",5],
+"bc_cylinder*33":[44391626,"Bloco Cilindro 33",1,1,1.0,1.5,1,"06","a0009b",5],
+"bc_cylinder*32":[44391625,"Bloco Cilindro 32",1,1,1.0,1.5,1,"06","6c0066",5],
+"bc_cylinder*31":[44391624,"Bloco Cilindro 31",1,1,1.0,1.5,1,"06","2d1390",5],
+"bc_cylinder*30":[44391623,"Bloco Cilindro 30",1,1,1.0,1.5,1,"06","4b2cb9",5],
+"bc_cylinder*3":[44391622,"Bloco Cilindro 3",1,1,1.0,1.5,1,"06","b96e00",5],
+"bc_cylinder*29":[44391621,"Bloco Cilindro 29",1,1,1.0,1.5,1,"06","7053b9",5],
+"bc_cylinder*28":[44391620,"Bloco Cilindro 28",1,1,1.0,1.5,1,"06","9f83b8",5],
+"bc_cylinder*27":[44391619,"Bloco Cilindro 27",1,1,1.0,1.5,1,"06","8884b9",5],
+"bc_cylinder*26":[44391618,"Bloco Cilindro 26",1,1,1.0,1.5,1,"06","4960b9",5],
+"bc_cylinder*25":[44391617,"Bloco Cilindro 25",1,1,1.0,1.5,1,"06","0060b9",5],
+"bc_cylinder*24":[44391616,"Bloco Cilindro 24",1,1,1.0,1.5,1,"06","000091",5],
+"bc_cylinder*23":[44391615,"Bloco Cilindro 23",1,1,1.0,1.5,1,"06","0000b9",5],
+"bc_cylinder*22":[44391614,"Bloco Cilindro 22",1,1,1.0,1.5,1,"06","0053b9",5],
+"bc_cylinder*21":[44391613,"Bloco Cilindro 21",1,1,1.0,1.5,1,"06","1f8ab9",5],
+"bc_cylinder*20":[44391612,"Bloco Cilindro 20",1,1,1.0,1.5,1,"06","74a7b7",5],
+"bc_cylinder*2":[44391611,"Bloco Cilindro 2",1,1,1.0,1.5,1,"06","b99c27",5],
+"bc_cylinder*19":[44391610,"Bloco Cilindro 19",1,1,1.0,1.5,1,"06","888a8d",5],
+"bc_cylinder*18":[44391609,"Bloco Cilindro 18",1,1,1.0,1.5,1,"06","555c5f",5],
+"bc_cylinder*17":[44391608,"Bloco Cilindro 17",1,1,1.0,1.5,1,"06","502b08",5],
+"bc_cylinder*16":[44391607,"Bloco Cilindro 16",1,1,1.0,1.5,1,"06","494900",5],
+"bc_cylinder*15":[44391606,"Bloco Cilindro 15",1,1,1.0,1.5,1,"06","6eb993",5],
+"bc_cylinder*14":[44391605,"Bloco Cilindro 14",1,1,1.0,1.5,1,"06","b9b9b8",5],
+"bc_cylinder*13":[44391604,"Bloco Cilindro 13",1,1,1.0,1.5,1,"06","3a3a3a",5],
+"bc_cylinder*12":[44391603,"Bloco Cilindro 12",1,1,1.0,1.5,1,"06","7b9697",5],
+"bc_cylinder*11":[44391602,"Bloco Cilindro 11",1,1,1.0,1.5,1,"06","437bb3",5],
+"bc_cylinder*10":[44391601,"Bloco Cilindro 10",1,1,1.0,1.5,1,"06","5e4180",5],
+"bc_cylinder*1":[44391600,"Bloco Cilindro",1,1,1.0,1.5,1,"06","b2aa88",5],
+"bc_block_0*69":[44391554,"Bloquinho 69",1,1,1.0,1.4,1,"0246","244949",5],
+"bc_block_0*68":[44391553,"Bloquinho 68",1,1,1.0,1.4,1,"0246","002d40",5],
+"bc_block_0*67":[44391552,"Bloquinho 67",1,1,1.0,1.4,1,"0246","00616b",5],
+"bc_block_0*66":[44391551,"Bloquinho 66",1,1,1.0,1.4,1,"0246","00a7a4",5],
+"bc_block_0*65":[44391550,"Bloquinho 65",1,1,1.0,1.4,1,"0246","00b1b5",5],
+"bc_block_0*64":[44391549,"Bloquinho 64",1,1,1.0,1.4,1,"0246","7cac9a",5],
+"bc_block_0*63":[44391548,"Bloquinho 63",1,1,1.0,1.4,1,"0246","37b36d",5],
+"bc_block_0*62":[44391547,"Bloquinho 62",1,1,1.0,1.4,1,"0246","007930",5],
+"bc_block_0*61":[44391546,"Bloquinho 61",1,1,1.0,1.4,1,"0246","004000",5],
+"bc_block_0*60":[44391545,"Bloquinho 60",1,1,1.0,1.4,1,"0246","092708",5],
+"bc_block_0*59":[44391544,"Bloquinho 59",1,1,1.0,1.4,1,"0246","627c00",5],
+"bc_block_0*58":[44391543,"Bloquinho 58",1,1,1.0,1.4,1,"0246","82b350",5],
+"bc_block_0*57":[44391542,"Bloquinho 57",1,1,1.0,1.4,1,"0246","3a9c39",5],
+"bc_block_0*56":[44391541,"Bloquinho 56",1,1,1.0,1.4,1,"0246","007900",5],
+"bc_block_0*55":[44391540,"Bloquinho 55",1,1,1.0,1.4,1,"0246","204720",5],
+"bc_block_0*54":[44391539,"Bloquinho 54",1,1,1.0,1.4,1,"0246","005600",5],
+"bc_block_0*53":[44391538,"Bloquinho 53",1,1,1.0,1.4,1,"0246","008500",5],
+"bc_block_0*52":[44391537,"Bloquinho 52",1,1,1.0,1.4,1,"0246","85b300",5],
+"bc_block_0*51":[44391536,"Bloquinho 51",1,1,1.0,1.4,1,"0246","9cb24f",5],
+"bc_block_0*50":[44391535,"Bloquinho 50",1,1,1.0,1.4,1,"0246","6e8700",5],
+"bc_block_0*49":[44391534,"Bloquinho 49",1,1,1.0,1.4,1,"0246","b59b5a",5],
+"bc_block_0*48":[44391533,"Bloquinho 48",1,1,1.0,1.4,1,"0246","7c5c00",5],
+"bc_block_0*47":[44391532,"Bloquinho 47",1,1,1.0,1.4,1,"0246","3a2300",5],
+"bc_block_0*46":[44391531,"Bloquinho 46",1,1,1.0,1.4,1,"0246","650f00",5],
+"bc_block_0*45":[44391530,"Bloquinho 45",1,1,1.0,1.4,1,"0246","a54400",5],
+"bc_block_0*44":[44391529,"Bloquinho 44",1,1,1.0,1.4,1,"0246","b6732b",5],
+"bc_block_0*43":[44391528,"Bloquinho 43",1,1,1.0,1.4,1,"0246","b5a17f",5],
+"bc_block_0*42":[44391527,"Bloquinho 42",1,1,1.0,1.4,1,"0246","af9680",5],
+"bc_block_0*41":[44391526,"Bloquinho 41",1,1,1.0,1.4,1,"0246","b7563a",5],
+"bc_block_0*40":[44391525,"Bloquinho 40",1,1,1.0,1.4,1,"0246","b72600",5],
+"bc_block_0*39":[44391524,"Bloquinho 39",1,1,1.0,1.4,1,"0246","7c001a",5],
+"bc_block_0*38":[44391523,"Bloquinho 38",1,1,1.0,1.4,1,"0246","a50044",5],
+"bc_block_0*37":[44391522,"Bloquinho 37",1,1,1.0,1.4,1,"0246","b73c6f",5],
+"bc_block_0*36":[44391521,"Bloquinho 36",1,1,1.0,1.4,1,"0246","af89a1",5],
+"bc_block_0*35":[44391520,"Bloquinho 35",1,1,1.0,1.4,1,"0246","b682b6",5],
+"bc_block_0*34":[44391519,"Bloquinho 34",1,1,1.0,1.4,1,"0246","b651b7",5],
+"bc_block_0*33":[44391518,"Bloquinho 33",1,1,1.0,1.4,1,"0246","9f009a",5],
+"bc_block_0*32":[44391517,"Bloquinho 32",1,1,1.0,1.4,1,"0246","6b0065",5],
+"bc_block_0*31":[44391516,"Bloquinho 31",1,1,1.0,1.4,1,"0246","2d138f",5],
+"bc_block_0*30":[44391515,"Bloquinho 30",1,1,1.0,1.4,1,"0246","4a2cb7",5],
+"bc_block_0*29":[44391514,"Bloquinho 29",1,1,1.0,1.4,1,"0246","6f52b7",5],
+"bc_block_0*28":[44391513,"Bloquinho 28",1,1,1.0,1.4,1,"0246","9e82b6",5],
+"bc_block_0*27":[44391512,"Bloquinho 27",1,1,1.0,1.4,1,"0246","8683b7",5],
+"bc_block_0*26":[44391511,"Bloquinho 26",1,1,1.0,1.4,1,"0246","495fb7",5],
+"bc_block_0*25":[44391510,"Bloquinho 25",1,1,1.0,1.4,1,"0246","005fb7",5],
+"bc_block_0*24":[44391509,"Bloquinho 24",1,1,1.0,1.4,1,"0246","00008f",5],
+"bc_block_0*23":[44391508,"Bloquinho 23",1,1,1.0,1.4,1,"0246","0000b7",5],
+"bc_block_0*22":[44391507,"Bloquinho 22",1,1,1.0,1.4,1,"0246","0053b7",5],
+"bc_block_0*21":[44391506,"Bloquinho 21",1,1,1.0,1.4,1,"0246","1f89b7",5],
+"bc_block_0*20":[44391505,"Bloquinho 20",1,1,1.0,1.4,1,"0246","73a6b5",5],
+"bc_block_0*19":[44391504,"Bloquinho 19",1,1,1.0,1.4,1,"0246","86898c",5],
+"bc_block_0*18":[44391503,"Bloquinho 18",1,1,1.0,1.4,1,"0246","555b5e",5],
+"bc_block_0*17":[44391502,"Bloquinho 17",1,1,1.0,1.4,1,"0246","4f2b08",5],
+"bc_block_0*16":[44391501,"Bloquinho 16",1,1,1.0,1.4,1,"0246","494900",5],
+"bc_block_0*15":[44391500,"Bloquinho 15",1,1,1.0,1.4,1,"0246","6db792",5],
+"bc_wedge*9":[44391468,"Bloco Canto 9",1,1,1.0,2.2,1,"0246","854588",3],
+"bc_wedge*8":[44391467,"Bloco Canto 8",1,1,1.0,2.2,1,"0246","70a22f",3],
+"bc_wedge*7":[44391466,"Bloco Canto 7",1,1,1.0,2.2,1,"0246","00581b",3],
+"bc_wedge*69":[44391465,"Bloco Canto 69",1,1,1.0,2.2,1,"0246","274e4e",3],
+"bc_wedge*68":[44391464,"Bloco Canto 68",1,1,1.0,2.2,1,"0246","003144",3],
+"bc_wedge*67":[44391463,"Bloco Canto 67",1,1,1.0,2.2,1,"0246","006973",3],
+"bc_wedge*66":[44391462,"Bloco Canto 66",1,1,1.0,2.2,1,"0246","00b4b1",3],
+"bc_wedge*65":[44391461,"Bloco Canto 65",1,1,1.0,2.2,1,"0246","00c0c4",3],
+"bc_wedge*64":[44391460,"Bloco Canto 64",1,1,1.0,2.2,1,"0246","86b9a7",3],
+"bc_wedge*63":[44391459,"Bloco Canto 63",1,1,1.0,2.2,1,"0246","3cc176",3],
+"bc_wedge*62":[44391458,"Bloco Canto 62",1,1,1.0,2.2,1,"0246","008233",3],
+"bc_wedge*61":[44391457,"Bloco Canto 61",1,1,1.0,2.2,1,"0246","004400",3],
+"bc_wedge*60":[44391456,"Bloco Canto 60",1,1,1.0,2.2,1,"0246","092a08",3],
+"bc_wedge*6":[44391455,"Bloco Canto 6",1,1,1.0,2.2,1,"0246","4f1f0e",3],
+"bc_wedge*59":[44391454,"Bloco Canto 59",1,1,1.0,2.2,1,"0246","6a8600",3],
+"bc_wedge*58":[44391453,"Bloco Canto 58",1,1,1.0,2.2,1,"0246","8dc156",3],
+"bc_wedge*57":[44391452,"Bloco Canto 57",1,1,1.0,2.2,1,"0246","3ea93e",3],
+"bc_wedge*56":[44391451,"Bloco Canto 56",1,1,1.0,2.2,1,"0246","008300",3],
+"bc_wedge*55":[44391450,"Bloco Canto 55",1,1,1.0,2.2,1,"0246","234c23",3],
+"bc_wedge*54":[44391449,"Bloco Canto 54",1,1,1.0,2.2,1,"0246","005d00",3],
+"bc_wedge*53":[44391448,"Bloco Canto 53",1,1,1.0,2.2,1,"0246","009000",3],
+"bc_wedge*52":[44391447,"Bloco Canto 52",1,1,1.0,2.2,1,"0246","90c100",3],
+"bc_wedge*51":[44391446,"Bloco Canto 51",1,1,1.0,2.2,1,"0246","a9c155",3],
+"bc_wedge*50":[44391445,"Bloco Canto 50",1,1,1.0,2.2,1,"0246","779200",3],
+"bc_wedge*5":[44391444,"Bloco Canto 5",1,1,1.0,2.2,1,"0246","ae3212",3],
+"bc_wedge*49":[44391443,"Bloco Canto 49",1,1,1.0,2.2,1,"0246","c4a861",3],
+"bc_wedge*48":[44391442,"Bloco Canto 48",1,1,1.0,2.2,1,"0246","866300",3],
+"bc_wedge*47":[44391441,"Bloco Canto 47",1,1,1.0,2.2,1,"0246","3e2500",3],
+"bc_wedge*46":[44391440,"Bloco Canto 46",1,1,1.0,2.2,1,"0246","6d1000",3],
+"bc_wedge*45":[44391439,"Bloco Canto 45",1,1,1.0,2.2,1,"0246","b34a00",3],
+"bc_wedge*44":[44391438,"Bloco Canto 44",1,1,1.0,2.2,1,"0246","c57c2f",3],
+"bc_wedge*43":[44391437,"Bloco Canto 43",1,1,1.0,2.2,1,"0246","c4ae88",3],
+"bc_wedge*42":[44391436,"Bloco Canto 42",1,1,1.0,2.2,1,"0246","bea28a",3],
+"bc_wedge*41":[44391435,"Bloco Canto 41",1,1,1.0,2.2,1,"0246","c65c3e",3],
+"bc_wedge*40":[44391434,"Bloco Canto 40",1,1,1.0,2.2,1,"0246","c62900",3],
+"bc_wedge*4":[44391433,"Bloco Canto 4",1,1,1.0,2.2,1,"0246","c67691",3],
+"bc_wedge*39":[44391432,"Bloco Canto 39",1,1,1.0,2.2,1,"0246","86001b",3],
+"bc_wedge*38":[44391431,"Bloco Canto 38",1,1,1.0,2.2,1,"0246","b30049",3],
+"bc_wedge*37":[44391430,"Bloco Canto 37",1,1,1.0,2.2,1,"0246","c64078",3],
+"bc_wedge*36":[44391429,"Bloco Canto 36",1,1,1.0,2.2,1,"0246","be94ae",3],
+"bc_wedge*35":[44391428,"Bloco Canto 35",1,1,1.0,2.2,1,"0246","c58dc5",3],
+"bc_wedge*34":[44391427,"Bloco Canto 34",1,1,1.0,2.2,1,"0246","c558c6",3],
+"bc_wedge*33":[44391426,"Bloco Canto 33",1,1,1.0,2.2,1,"0246","ac00a6",3],
+"bc_wedge*32":[44391425,"Bloco Canto 32",1,1,1.0,2.2,1,"0246","74006d",3],
+"bc_wedge*31":[44391424,"Bloco Canto 31",1,1,1.0,2.2,1,"0246","31149a",3],
+"bc_wedge*30":[44391423,"Bloco Canto 30",1,1,1.0,2.2,1,"0246","5030c6",3],
+"bc_wedge*3":[44391422,"Bloco Canto 3",1,1,1.0,2.2,1,"0246","c67600",3],
+"bc_wedge*29":[44391421,"Bloco Canto 29",1,1,1.0,2.2,1,"0246","7859c6",3],
+"bc_wedge*28":[44391420,"Bloco Canto 28",1,1,1.0,2.2,1,"0246","ab8dc5",3],
+"bc_wedge*27":[44391419,"Bloco Canto 27",1,1,1.0,2.2,1,"0246","918dc6",3],
+"bc_wedge*26":[44391418,"Bloco Canto 26",1,1,1.0,2.2,1,"0246","4e67c6",3],
+"bc_wedge*25":[44391417,"Bloco Canto 25",1,1,1.0,2.2,1,"0246","0067c6",3],
+"bc_wedge*24":[44391416,"Bloco Canto 24",1,1,1.0,2.2,1,"0246","00009b",3],
+"bc_wedge*23":[44391415,"Bloco Canto 23",1,1,1.0,2.2,1,"0246","0000c6",3],
+"bc_wedge*22":[44391414,"Bloco Canto 22",1,1,1.0,2.2,1,"0246","0059c6",3],
+"bc_wedge*21":[44391413,"Bloco Canto 21",1,1,1.0,2.2,1,"0246","2294c6",3],
+"bc_wedge*20":[44391412,"Bloco Canto 20",1,1,1.0,2.2,1,"0246","7cb3c4",3],
+"bc_wedge*2":[44391411,"Bloco Canto 2",1,1,1.0,2.2,1,"0246","c6a72a",3],
+"bc_wedge*19":[44391410,"Bloco Canto 19",1,1,1.0,2.2,1,"0246","919497",3],
+"bc_wedge*18":[44391409,"Bloco Canto 18",1,1,1.0,2.2,1,"0246","5b6266",3],
+"bc_wedge*17":[44391408,"Bloco Canto 17",1,1,1.0,2.2,1,"0246","552f08",3],
+"bc_wedge*16":[44391407,"Bloco Canto 16",1,1,1.0,2.2,1,"0246","4e4e00",3],
+"bc_wedge*15":[44391406,"Bloco Canto 15",1,1,1.0,2.2,1,"0246","76c69e",3],
+"bc_wedge*14":[44391405,"Bloco Canto 14",1,1,1.0,2.2,1,"0246","c6c6c5",3],
+"bc_wedge*13":[44391404,"Bloco Canto 13",1,1,1.0,2.2,1,"0246","3e3e3e",3],
+"bc_wedge*12":[44391403,"Bloco Canto 12",1,1,1.0,2.2,1,"0246","84a1a2",3],
+"bc_wedge*11":[44391402,"Bloco Canto 11",1,1,1.0,2.2,1,"0246","4883c0",3],
+"bc_wedge*10":[44391401,"Bloco Canto 10",1,1,1.0,2.2,1,"0246","654588",3],
+"bc_wedge*1":[44391400,"Bloco Canto",1,1,1.0,2.2,1,"0246","bfb691",3],
+"bc_glasspanel*9":[44391368,"Painel de Vidro 9",2,1,2.0,2.4,0,"06","854688",0],
+"bc_glasspanel*8":[44391367,"Painel de Vidro 8",2,1,2.0,2.4,0,"06","71a12f",0],
+"bc_glasspanel*7":[44391366,"Painel de Vidro 7",2,1,2.0,2.4,0,"06","01581c",0],
+"bc_glasspanel*69":[44391365,"Painel de Vidro 69",2,1,2.0,2.4,0,"06","284f4f",0],
+"bc_glasspanel*68":[44391364,"Painel de Vidro 68",2,1,2.0,2.4,0,"06","013245",0],
+"bc_glasspanel*67":[44391363,"Painel de Vidro 67",2,1,2.0,2.4,0,"06","016973",0],
+"bc_glasspanel*66":[44391362,"Painel de Vidro 66",2,1,2.0,2.4,0,"06","03b4b1",0],
+"bc_glasspanel*65":[44391361,"Painel de Vidro 65",2,1,2.0,2.4,0,"06","01bfc3",0],
+"bc_glasspanel*64":[44391360,"Painel de Vidro 64",2,1,2.0,2.4,0,"06","86b9a7",0],
+"bc_glasspanel*63":[44391359,"Painel de Vidro 63",2,1,2.0,2.4,0,"06","3dc176",0],
+"bc_glasspanel*62":[44391358,"Painel de Vidro 62",2,1,2.0,2.4,0,"06","018334",0],
+"bc_glasspanel*61":[44391357,"Painel de Vidro 61",2,1,2.0,2.4,0,"06","014501",0],
+"bc_glasspanel*60":[44391356,"Painel de Vidro 60",2,1,2.0,2.4,0,"06","0a2b0a",0],
+"bc_glasspanel*6":[44391355,"Painel de Vidro 6",2,1,2.0,2.4,0,"06","50200f",0],
+"bc_glasspanel*59":[44391354,"Painel de Vidro 59",2,1,2.0,2.4,0,"06","6b8601",0],
+"bc_glasspanel*58":[44391353,"Painel de Vidro 58",2,1,2.0,2.4,0,"06","8dc157",0],
+"bc_glasspanel*57":[44391352,"Painel de Vidro 57",2,1,2.0,2.4,0,"06","3fa83e",0],
+"bc_glasspanel*56":[44391351,"Painel de Vidro 56",2,1,2.0,2.4,0,"06","018401",0],
+"bc_glasspanel*55":[44391350,"Painel de Vidro 55",2,1,2.0,2.4,0,"06","244c24",0],
+"bc_glasspanel*54":[44391349,"Painel de Vidro 54",2,1,2.0,2.4,0,"06","015e01",0],
+"bc_glasspanel*53":[44391348,"Painel de Vidro 53",2,1,2.0,2.4,0,"06","019001",0],
+"bc_glasspanel*52":[44391347,"Painel de Vidro 52",2,1,2.0,2.4,0,"06","90c101",0],
+"bc_glasspanel*51":[44391346,"Painel de Vidro 51",2,1,2.0,2.4,0,"06","a9c056",0],
+"bc_glasspanel*50":[44391345,"Painel de Vidro 50",2,1,2.0,2.4,0,"06","779201",0],
+"bc_glasspanel*5":[44391344,"Painel de Vidro 5",2,1,2.0,2.4,0,"06","ad3313",0],
+"bc_glasspanel*49":[44391343,"Painel de Vidro 49",2,1,2.0,2.4,0,"06","c3a861",0],
+"bc_glasspanel*48":[44391342,"Painel de Vidro 48",2,1,2.0,2.4,0,"06","866401",0],
+"bc_glasspanel*47":[44391341,"Painel de Vidro 47",2,1,2.0,2.4,0,"06","3f2601",0],
+"bc_glasspanel*46":[44391340,"Painel de Vidro 46",2,1,2.0,2.4,0,"06","6d1101",0],
+"bc_glasspanel*45":[44391339,"Painel de Vidro 45",2,1,2.0,2.4,0,"06","b24b01",0],
+"bc_glasspanel*44":[44391338,"Painel de Vidro 44",2,1,2.0,2.4,0,"06","c47c2f",0],
+"bc_glasspanel*43":[44391337,"Painel de Vidro 43",2,1,2.0,2.4,0,"06","c3ad88",0],
+"bc_glasspanel*42":[44391336,"Painel de Vidro 42",2,1,2.0,2.4,0,"06","bda18a",0],
+"bc_glasspanel*41":[44391335,"Painel de Vidro 41",2,1,2.0,2.4,0,"06","c55d3f",0],
+"bc_glasspanel*40":[44391334,"Painel de Vidro 40",2,1,2.0,2.4,0,"06","c52a01",0],
+"bc_glasspanel*4":[44391333,"Painel de Vidro 4",2,1,2.0,2.4,0,"06","c57691",0],
+"bc_glasspanel*39":[44391332,"Painel de Vidro 39",2,1,2.0,2.4,0,"06","86011c",0],
+"bc_glasspanel*38":[44391331,"Painel de Vidro 38",2,1,2.0,2.4,0,"06","b2014a",0],
+"bc_glasspanel*37":[44391330,"Painel de Vidro 37",2,1,2.0,2.4,0,"06","c54179",0],
+"bc_glasspanel*36":[44391329,"Painel de Vidro 36",2,1,2.0,2.4,0,"06","bd93ad",0],
+"bc_glasspanel*35":[44391328,"Painel de Vidro 35",2,1,2.0,2.4,0,"06","c48dc4",0],
+"bc_glasspanel*34":[44391327,"Painel de Vidro 34",2,1,2.0,2.4,0,"06","c458c5",0],
+"bc_glasspanel*33":[44391326,"Painel de Vidro 33",2,1,2.0,2.4,0,"06","ab01a6",0],
+"bc_glasspanel*32":[44391325,"Painel de Vidro 32",2,1,2.0,2.4,0,"06","74016e",0],
+"bc_glasspanel*31":[44391324,"Painel de Vidro 31",2,1,2.0,2.4,0,"06","31159a",0],
+"bc_glasspanel*30":[44391323,"Painel de Vidro 30",2,1,2.0,2.4,0,"06","5030c5",0],
+"bc_glasspanel*3":[44391322,"Painel de Vidro 3",2,1,2.0,2.4,0,"06","c57601",0],
+"bc_glasspanel*29":[44391321,"Painel de Vidro 29",2,1,2.0,2.4,0,"06","7959c5",0],
+"bc_glasspanel*28":[44391320,"Painel de Vidro 28",2,1,2.0,2.4,0,"06","aa8dc4",0],
+"bc_glasspanel*27":[44391319,"Painel de Vidro 27",2,1,2.0,2.4,0,"06","918dc5",0],
+"bc_glasspanel*26":[44391318,"Painel de Vidro 26",2,1,2.0,2.4,0,"06","4f67c5",0],
+"bc_glasspanel*25":[44391317,"Painel de Vidro 25",2,1,2.0,2.4,0,"06","0167c5",0],
+"bc_glasspanel*24":[44391316,"Painel de Vidro 24",2,1,2.0,2.4,0,"06","01019b",0],
+"bc_glasspanel*23":[44391315,"Painel de Vidro 23",2,1,2.0,2.4,0,"06","0101c5",0],
+"bc_glasspanel*22":[44391314,"Painel de Vidro 22",2,1,2.0,2.4,0,"06","015ac5",0],
+"bc_glasspanel*21":[44391313,"Painel de Vidro 21",2,1,2.0,2.4,0,"06","2293c5",0],
+"bc_glasspanel*20":[44391312,"Painel de Vidro 20",2,1,2.0,2.4,0,"06","7cb3c3",0],
+"bc_glasspanel*2":[44391311,"Painel de Vidro 2",2,1,2.0,2.4,0,"06","c5a72b",0],
+"bc_glasspanel*19":[44391310,"Painel de Vidro 19",2,1,2.0,2.4,0,"06","919497",0],
+"bc_glasspanel*18":[44391309,"Painel de Vidro 18",2,1,2.0,2.4,0,"06","5c6366",0],
+"bc_glasspanel*17":[44391308,"Painel de Vidro 17",2,1,2.0,2.4,0,"06","562f0a",0],
+"bc_glasspanel*16":[44391307,"Painel de Vidro 16",2,1,2.0,2.4,0,"06","4f4f01",0],
+"bc_glasspanel*15":[44391306,"Painel de Vidro 15",2,1,2.0,2.4,0,"06","76c59e",0],
+"bc_glasspanel*14":[44391305,"Painel de Vidro 14",2,1,2.0,2.4,0,"06","c5c5c4",0],
+"bc_glasspanel*13":[44391304,"Painel de Vidro 13",2,1,2.0,2.4,0,"06","3f3f3f",0],
+"bc_glasspanel*12":[44391303,"Painel de Vidro 12",2,1,2.0,2.4,0,"06","84a0a2",0],
+"bc_glasspanel*11":[44391302,"Painel de Vidro 11",2,1,2.0,2.4,0,"06","4984bf",0],
+"bc_glasspanel*10":[44391301,"Painel de Vidro 10",2,1,2.0,2.4,0,"06","654688",0],
+"bc_glasspanel*1":[44391300,"Painel de Vidro",2,1,2.0,2.4,0,"06","beb591",0],
+"bc_quarterring*9":[44391268,"Bloco Quarto de Anel 9",1,1,1.0,1.6,0,"06","7d4181",3],
+"bc_quarterring*8":[44391267,"Bloco Quarto de Anel 8",1,1,1.0,1.6,0,"06","6a982c",3],
+"bc_quarterring*7":[44391266,"Bloco Quarto de Anel 7",1,1,1.0,1.6,0,"06","005219",3],
+"bc_quarterring*69":[44391265,"Bloco Quarto de Anel 69",1,1,1.0,1.6,0,"06","244a4a",3],
+"bc_quarterring*68":[44391264,"Bloco Quarto de Anel 68",1,1,1.0,1.6,0,"06","002e40",3],
+"bc_quarterring*67":[44391263,"Bloco Quarto de Anel 67",1,1,1.0,1.6,0,"06","00636c",3],
+"bc_quarterring*66":[44391262,"Bloco Quarto de Anel 66",1,1,1.0,1.6,0,"06","00a9a6",3],
+"bc_quarterring*65":[44391261,"Bloco Quarto de Anel 65",1,1,1.0,1.6,0,"06","00b4b8",3],
+"bc_quarterring*64":[44391260,"Bloco Quarto de Anel 64",1,1,1.0,1.6,0,"06","7eaf9d",3],
+"bc_quarterring*63":[44391259,"Bloco Quarto de Anel 63",1,1,1.0,1.6,0,"06","38b66f",3],
+"bc_quarterring*62":[44391258,"Bloco Quarto de Anel 62",1,1,1.0,1.6,0,"06","007b30",3],
+"bc_quarterring*61":[44391257,"Bloco Quarto de Anel 61",1,1,1.0,1.6,0,"06","004000",3],
+"bc_quarterring*60":[44391256,"Bloco Quarto de Anel 60",1,1,1.0,1.6,0,"06","092808",3],
+"bc_quarterring*6":[44391255,"Bloco Quarto de Anel 6",1,1,1.0,1.6,0,"06","4a1d0d",3],
+"bc_quarterring*59":[44391254,"Bloco Quarto de Anel 59",1,1,1.0,1.6,0,"06","647e00",3],
+"bc_quarterring*58":[44391253,"Bloco Quarto de Anel 58",1,1,1.0,1.6,0,"06","85b651",3],
+"bc_quarterring*57":[44391252,"Bloco Quarto de Anel 57",1,1,1.0,1.6,0,"06","3b9f3a",3],
+"bc_quarterring*56":[44391251,"Bloco Quarto de Anel 56",1,1,1.0,1.6,0,"06","007c00",3],
+"bc_quarterring*55":[44391250,"Bloco Quarto de Anel 55",1,1,1.0,1.6,0,"06","214821",3],
+"bc_quarterring*54":[44391249,"Bloco Quarto de Anel 54",1,1,1.0,1.6,0,"06","005800",3],
+"bc_quarterring*53":[44391248,"Bloco Quarto de Anel 53",1,1,1.0,1.6,0,"06","008700",3],
+"bc_quarterring*52":[44391247,"Bloco Quarto de Anel 52",1,1,1.0,1.6,0,"06","87b600",3],
+"bc_quarterring*51":[44391246,"Bloco Quarto de Anel 51",1,1,1.0,1.6,0,"06","9fb550",3],
+"bc_quarterring*50":[44391245,"Bloco Quarto de Anel 50",1,1,1.0,1.6,0,"06","708900",3],
+"bc_quarterring*5":[44391244,"Bloco Quarto de Anel 5",1,1,1.0,1.6,0,"06","a42f11",3],
+"bc_quarterring*49":[44391243,"Bloco Quarto de Anel 49",1,1,1.0,1.6,0,"06","b89e5c",3],
+"bc_quarterring*48":[44391242,"Bloco Quarto de Anel 48",1,1,1.0,1.6,0,"06","7e5d00",3],
+"bc_quarterring*47":[44391241,"Bloco Quarto de Anel 47",1,1,1.0,1.6,0,"06","3b2300",3],
+"bc_quarterring*46":[44391240,"Bloco Quarto de Anel 46",1,1,1.0,1.6,0,"06","660f00",3],
+"bc_quarterring*45":[44391239,"Bloco Quarto de Anel 45",1,1,1.0,1.6,0,"06","a84500",3],
+"bc_quarterring*44":[44391238,"Bloco Quarto de Anel 44",1,1,1.0,1.6,0,"06","b9752c",3],
+"bc_quarterring*43":[44391237,"Bloco Quarto de Anel 43",1,1,1.0,1.6,0,"06","b8a481",3],
+"bc_quarterring*42":[44391236,"Bloco Quarto de Anel 42",1,1,1.0,1.6,0,"06","b29882",3],
+"bc_quarterring*41":[44391235,"Bloco Quarto de Anel 41",1,1,1.0,1.6,0,"06","ba573b",3],
+"bc_quarterring*40":[44391234,"Bloco Quarto de Anel 40",1,1,1.0,1.6,0,"06","ba2700",3],
+"bc_quarterring*4":[44391233,"Bloco Quarto de Anel 4",1,1,1.0,1.6,0,"06","ba6f89",3],
+"bc_quarterring*39":[44391232,"Bloco Quarto de Anel 39",1,1,1.0,1.6,0,"06","7e001a",3],
+"bc_quarterring*38":[44391231,"Bloco Quarto de Anel 38",1,1,1.0,1.6,0,"06","a80045",3],
+"bc_quarterring*37":[44391230,"Bloco Quarto de Anel 37",1,1,1.0,1.6,0,"06","ba3d71",3],
+"bc_quarterring*36":[44391229,"Bloco Quarto de Anel 36",1,1,1.0,1.6,0,"06","b28ba4",3],
+"bc_quarterring*35":[44391228,"Bloco Quarto de Anel 35",1,1,1.0,1.6,0,"06","b985b9",3],
+"bc_quarterring*34":[44391227,"Bloco Quarto de Anel 34",1,1,1.0,1.6,0,"06","b952ba",3],
+"bc_quarterring*33":[44391226,"Bloco Quarto de Anel 33",1,1,1.0,1.6,0,"06","a1009c",3],
+"bc_quarterring*32":[44391225,"Bloco Quarto de Anel 32",1,1,1.0,1.6,0,"06","6d0067",3],
+"bc_quarterring*31":[44391224,"Bloco Quarto de Anel 31",1,1,1.0,1.6,0,"06","2e1391",3],
+"bc_quarterring*30":[44391223,"Bloco Quarto de Anel 30",1,1,1.0,1.6,0,"06","4b2dba",3],
+"bc_quarterring*3":[44391222,"Bloco Quarto de Anel 3",1,1,1.0,1.6,0,"06","ba6f00",3],
+"bc_quarterring*29":[44391221,"Bloco Quarto de Anel 29",1,1,1.0,1.6,0,"06","7153ba",3],
+"bc_quarterring*28":[44391220,"Bloco Quarto de Anel 28",1,1,1.0,1.6,0,"06","a185b9",3],
+"bc_quarterring*27":[44391219,"Bloco Quarto de Anel 27",1,1,1.0,1.6,0,"06","8985ba",3],
+"bc_quarterring*26":[44391218,"Bloco Quarto de Anel 26",1,1,1.0,1.6,0,"06","4a60ba",3],
+"bc_quarterring*25":[44391217,"Bloco Quarto de Anel 25",1,1,1.0,1.6,0,"06","0060ba",3],
+"bc_quarterring*24":[44391216,"Bloco Quarto de Anel 24",1,1,1.0,1.6,0,"06","000092",3],
+"bc_quarterring*23":[44391215,"Bloco Quarto de Anel 23",1,1,1.0,1.6,0,"06","0000ba",3],
+"bc_quarterring*22":[44391214,"Bloco Quarto de Anel 22",1,1,1.0,1.6,0,"06","0054ba",3],
+"bc_quarterring*21":[44391213,"Bloco Quarto de Anel 21",1,1,1.0,1.6,0,"06","1f8bba",3],
+"bc_quarterring*20":[44391212,"Bloco Quarto de Anel 20",1,1,1.0,1.6,0,"06","75a9b8",3],
+"bc_quarterring*2":[44391211,"Bloco Quarto de Anel 2",1,1,1.0,1.6,0,"06","ba9d27",3],
+"bc_quarterring*19":[44391210,"Bloco Quarto de Anel 19",1,1,1.0,1.6,0,"06","898b8e",3],
+"bc_quarterring*18":[44391209,"Bloco Quarto de Anel 18",1,1,1.0,1.6,0,"06","565c60",3],
+"bc_quarterring*17":[44391208,"Bloco Quarto de Anel 17",1,1,1.0,1.6,0,"06","502c08",3],
+"bc_quarterring*16":[44391207,"Bloco Quarto de Anel 16",1,1,1.0,1.6,0,"06","4a4a00",3],
+"bc_quarterring*15":[44391206,"Bloco Quarto de Anel 15",1,1,1.0,1.6,0,"06","6fba94",3],
+"bc_quarterring*14":[44391205,"Bloco Quarto de Anel 14",1,1,1.0,1.6,0,"06","babab9",3],
+"bc_quarterring*13":[44391204,"Bloco Quarto de Anel 13",1,1,1.0,1.6,0,"06","3b3b3b",3],
+"bc_quarterring*12":[44391203,"Bloco Quarto de Anel 12",1,1,1.0,1.6,0,"06","7c9798",3],
+"bc_quarterring*11":[44391202,"Bloco Quarto de Anel 11",1,1,1.0,1.6,0,"06","447cb4",3],
+"bc_quarterring*10":[44391201,"Bloco Quarto de Anel 10",1,1,1.0,1.6,0,"06","5f4181",3],
+"bc_quarterring*1":[44391200,"Bloco Quarto de Anel",1,1,1.0,1.6,0,"06","b4ab89",3],
+"bc_halfcylinder*9":[44391168,"Meio Cilindro 9",1,1,1.0,0.9,0,"0246","7a407e",1],
+"bc_halfcylinder*8":[44391167,"Meio Cilindro 8",1,1,1.0,0.9,0,"0246","67952b",1],
+"bc_halfcylinder*7":[44391166,"Meio Cilindro 7",1,1,1.0,0.9,0,"0246","005118",1],
+"bc_halfcylinder*69":[44391165,"Meio Cilindro 69",1,1,1.0,0.9,0,"0246","244848",1],
+"bc_halfcylinder*68":[44391164,"Meio Cilindro 68",1,1,1.0,0.9,0,"0246","002d3f",1],
+"bc_halfcylinder*67":[44391163,"Meio Cilindro 67",1,1,1.0,0.9,0,"0246","00606a",1],
+"bc_halfcylinder*66":[44391162,"Meio Cilindro 66",1,1,1.0,0.9,0,"0246","00a6a3",1],
+"bc_halfcylinder*65":[44391161,"Meio Cilindro 65",1,1,1.0,0.9,0,"0246","00b0b4",1],
+"bc_halfcylinder*64":[44391160,"Meio Cilindro 64",1,1,1.0,0.9,0,"0246","7baa99",1],
+"bc_halfcylinder*63":[44391159,"Meio Cilindro 63",1,1,1.0,0.9,0,"0246","37b26c",1],
+"bc_halfcylinder*62":[44391158,"Meio Cilindro 62",1,1,1.0,0.9,0,"0246","00782f",1],
+"bc_halfcylinder*61":[44391157,"Meio Cilindro 61",1,1,1.0,0.9,0,"0246","003f00",1],
+"bc_halfcylinder*60":[44391156,"Meio Cilindro 60",1,1,1.0,0.9,0,"0246","092708",1],
+"bc_halfcylinder*6":[44391155,"Meio Cilindro 6",1,1,1.0,0.9,0,"0246","491c0d",1],
+"bc_halfcylinder*59":[44391154,"Meio Cilindro 59",1,1,1.0,0.9,0,"0246","627b00",1],
+"bc_halfcylinder*58":[44391153,"Meio Cilindro 58",1,1,1.0,0.9,0,"0246","81b24f",1],
+"bc_halfcylinder*57":[44391152,"Meio Cilindro 57",1,1,1.0,0.9,0,"0246","3a9b38",1],
+"bc_halfcylinder*56":[44391151,"Meio Cilindro 56",1,1,1.0,0.9,0,"0246","007900",1],
+"bc_halfcylinder*55":[44391150,"Meio Cilindro 55",1,1,1.0,0.9,0,"0246","204620",1],
+"bc_halfcylinder*54":[44391149,"Meio Cilindro 54",1,1,1.0,0.9,0,"0246","005500",1],
+"bc_halfcylinder*53":[44391148,"Meio Cilindro 53",1,1,1.0,0.9,0,"0246","008400",1],
+"bc_halfcylinder*52":[44391147,"Meio Cilindro 52",1,1,1.0,0.9,0,"0246","84b200",1],
+"bc_halfcylinder*51":[44391146,"Meio Cilindro 51",1,1,1.0,0.9,0,"0246","9bb14e",1],
+"bc_halfcylinder*50":[44391145,"Meio Cilindro 50",1,1,1.0,0.9,0,"0246","6d8600",1],
+"bc_halfcylinder*5":[44391144,"Meio Cilindro 5",1,1,1.0,0.9,0,"0246","a02e10",1],
+"bc_halfcylinder*49":[44391143,"Meio Cilindro 49",1,1,1.0,0.9,0,"0246","b49a59",1],
+"bc_halfcylinder*48":[44391142,"Meio Cilindro 48",1,1,1.0,0.9,0,"0246","7b5b00",1],
+"bc_halfcylinder*47":[44391141,"Meio Cilindro 47",1,1,1.0,0.9,0,"0246","392200",1],
+"bc_halfcylinder*46":[44391140,"Meio Cilindro 46",1,1,1.0,0.9,0,"0246","640f00",1],
+"bc_halfcylinder*45":[44391139,"Meio Cilindro 45",1,1,1.0,0.9,0,"0246","a44400",1],
+"bc_halfcylinder*44":[44391138,"Meio Cilindro 44",1,1,1.0,0.9,0,"0246","b5722b",1],
+"bc_halfcylinder*43":[44391137,"Meio Cilindro 43",1,1,1.0,0.9,0,"0246","b4a07e",1],
+"bc_halfcylinder*42":[44391136,"Meio Cilindro 42",1,1,1.0,0.9,0,"0246","ae957f",1],
+"bc_halfcylinder*41":[44391135,"Meio Cilindro 41",1,1,1.0,0.9,0,"0246","b6553a",1],
+"bc_halfcylinder*40":[44391134,"Meio Cilindro 40",1,1,1.0,0.9,0,"0246","b62600",1],
+"bc_halfcylinder*4":[44391133,"Meio Cilindro 4",1,1,1.0,0.9,0,"0246","b66c86",1],
+"bc_halfcylinder*39":[44391132,"Meio Cilindro 39",1,1,1.0,0.9,0,"0246","7b0019",1],
+"bc_halfcylinder*38":[44391131,"Meio Cilindro 38",1,1,1.0,0.9,0,"0246","a40043",1],
+"bc_halfcylinder*37":[44391130,"Meio Cilindro 37",1,1,1.0,0.9,0,"0246","b63b6f",1],
+"bc_halfcylinder*36":[44391129,"Meio Cilindro 36",1,1,1.0,0.9,0,"0246","ae88a0",1],
+"bc_halfcylinder*35":[44391128,"Meio Cilindro 35",1,1,1.0,0.9,0,"0246","b581b5",1],
+"bc_halfcylinder*34":[44391127,"Meio Cilindro 34",1,1,1.0,0.9,0,"0246","b551b6",1],
+"bc_halfcylinder*33":[44391126,"Meio Cilindro 33",1,1,1.0,0.9,0,"0246","9e0099",1],
+"bc_halfcylinder*32":[44391125,"Meio Cilindro 32",1,1,1.0,0.9,0,"0246","6a0064",1],
+"bc_halfcylinder*31":[44391124,"Meio Cilindro 31",1,1,1.0,0.9,0,"0246","2c138e",1],
+"bc_halfcylinder*30":[44391123,"Meio Cilindro 30",1,1,1.0,0.9,0,"0246","492cb6",1],
+"bc_halfcylinder*3":[44391122,"Meio Cilindro 3",1,1,1.0,0.9,0,"0246","b66c00",1],
+"bc_halfcylinder*29":[44391121,"Meio Cilindro 29",1,1,1.0,0.9,0,"0246","6f51b6",1],
+"bc_halfcylinder*28":[44391120,"Meio Cilindro 28",1,1,1.0,0.9,0,"0246","9d81b5",1],
+"bc_halfcylinder*27":[44391119,"Meio Cilindro 27",1,1,1.0,0.9,0,"0246","8682b6",1],
+"bc_halfcylinder*26":[44391118,"Meio Cilindro 26",1,1,1.0,0.9,0,"0246","485eb6",1],
+"bc_halfcylinder*25":[44391117,"Meio Cilindro 25",1,1,1.0,0.9,0,"0246","005eb6",1],
+"bc_halfcylinder*24":[44391116,"Meio Cilindro 24",1,1,1.0,0.9,0,"0246","00008e",1],
+"bc_halfcylinder*23":[44391115,"Meio Cilindro 23",1,1,1.0,0.9,0,"0246","0000b6",1],
+"bc_halfcylinder*22":[44391114,"Meio Cilindro 22",1,1,1.0,0.9,0,"0246","0052b6",1],
+"bc_halfcylinder*21":[44391113,"Meio Cilindro 21",1,1,1.0,0.9,0,"0246","1f88b6",1],
+"bc_halfcylinder*20":[44391112,"Meio Cilindro 20",1,1,1.0,0.9,0,"0246","72a5b4",1],
+"bc_halfcylinder*2":[44391111,"Meio Cilindro 2",1,1,1.0,0.9,0,"0246","b69927",1],
+"bc_halfcylinder*19":[44391110,"Meio Cilindro 19",1,1,1.0,0.9,0,"0246","86888b",1],
+"bc_halfcylinder*18":[44391109,"Meio Cilindro 18",1,1,1.0,0.9,0,"0246","545b5d",1],
+"bc_halfcylinder*17":[44391108,"Meio Cilindro 17",1,1,1.0,0.9,0,"0246","4e2b08",1],
+"bc_halfcylinder*16":[44391107,"Meio Cilindro 16",1,1,1.0,0.9,0,"0246","484800",1],
+"bc_halfcylinder*15":[44391106,"Meio Cilindro 15",1,1,1.0,0.9,0,"0246","6cb691",1],
+"bc_halfcylinder*14":[44391105,"Meio Cilindro 14",1,1,1.0,0.9,0,"0246","b6b6b5",1],
+"bc_halfcylinder*13":[44391104,"Meio Cilindro 13",1,1,1.0,0.9,0,"0246","3a3a3a",1],
+"bc_halfcylinder*12":[44391103,"Meio Cilindro 12",1,1,1.0,0.9,0,"0246","799495",1],
+"bc_halfcylinder*11":[44391102,"Meio Cilindro 11",1,1,1.0,0.9,0,"0246","4279b0",1],
+"bc_halfcylinder*10":[44391101,"Meio Cilindro 10",1,1,1.0,0.9,0,"0246","5d407e",1],
+"bc_halfcylinder*1":[44391100,"Meio Cilindro",1,1,1.0,0.9,0,"0246","b0a786",1],
+"bc_hemisphere*9":[44391068,"Bloco Hemisférico 9",1,1,1.0,0.9,0,"06","854588",4],
+"bc_hemisphere*8":[44391067,"Bloco Hemisférico 8",1,1,1.0,0.9,0,"06","70a12e",4],
+"bc_hemisphere*7":[44391066,"Bloco Hemisférico 7",1,1,1.0,0.9,0,"06","00581a",4],
+"bc_hemisphere*69":[44391065,"Bloco Hemisférico 69",1,1,1.0,0.9,0,"06","264e4e",4],
+"bc_hemisphere*68":[44391064,"Bloco Hemisférico 68",1,1,1.0,0.9,0,"06","003144",4],
+"bc_hemisphere*67":[44391063,"Bloco Hemisférico 67",1,1,1.0,0.9,0,"06","006872",4],
+"bc_hemisphere*66":[44391062,"Bloco Hemisférico 66",1,1,1.0,0.9,0,"06","00b3b1",4],
+"bc_hemisphere*65":[44391061,"Bloco Hemisférico 65",1,1,1.0,0.9,0,"06","00bfc3",4],
+"bc_hemisphere*64":[44391060,"Bloco Hemisférico 64",1,1,1.0,0.9,0,"06","86b9a6",4],
+"bc_hemisphere*63":[44391059,"Bloco Hemisférico 63",1,1,1.0,0.9,0,"06","3bc076",4],
+"bc_hemisphere*62":[44391058,"Bloco Hemisférico 62",1,1,1.0,0.9,0,"06","008233",4],
+"bc_hemisphere*61":[44391057,"Bloco Hemisférico 61",1,1,1.0,0.9,0,"06","004400",4],
+"bc_hemisphere*60":[44391056,"Bloco Hemisférico 60",1,1,1.0,0.9,0,"06","092b09",4],
+"bc_hemisphere*6":[44391055,"Bloco Hemisférico 6",1,1,1.0,0.9,0,"06","4f1f0e",4],
+"bc_hemisphere*59":[44391054,"Bloco Hemisférico 59",1,1,1.0,0.9,0,"06","6a8600",4],
+"bc_hemisphere*58":[44391053,"Bloco Hemisférico 58",1,1,1.0,0.9,0,"06","8cc056",4],
+"bc_hemisphere*57":[44391052,"Bloco Hemisférico 57",1,1,1.0,0.9,0,"06","3fa83d",4],
+"bc_hemisphere*56":[44391051,"Bloco Hemisférico 56",1,1,1.0,0.9,0,"06","008300",4],
+"bc_hemisphere*55":[44391050,"Bloco Hemisférico 55",1,1,1.0,0.9,0,"06","234c23",4],
+"bc_hemisphere*54":[44391049,"Bloco Hemisférico 54",1,1,1.0,0.9,0,"06","005d00",4],
+"bc_hemisphere*53":[44391048,"Bloco Hemisférico 53",1,1,1.0,0.9,0,"06","008f00",4],
+"bc_hemisphere*52":[44391047,"Bloco Hemisférico 52",1,1,1.0,0.9,0,"06","8fc000",4],
+"bc_hemisphere*51":[44391046,"Bloco Hemisférico 51",1,1,1.0,0.9,0,"06","a9c055",4],
+"bc_hemisphere*50":[44391045,"Bloco Hemisférico 50",1,1,1.0,0.9,0,"06","769200",4],
+"bc_hemisphere*5":[44391044,"Bloco Hemisférico 5",1,1,1.0,0.9,0,"06","ad3212",4],
+"bc_hemisphere*49":[44391043,"Bloco Hemisférico 49",1,1,1.0,0.9,0,"06","c3a761",4],
+"bc_hemisphere*48":[44391042,"Bloco Hemisférico 48",1,1,1.0,0.9,0,"06","856300",4],
+"bc_hemisphere*47":[44391041,"Bloco Hemisférico 47",1,1,1.0,0.9,0,"06","3e2500",4],
+"bc_hemisphere*46":[44391040,"Bloco Hemisférico 46",1,1,1.0,0.9,0,"06","6c1000",4],
+"bc_hemisphere*45":[44391039,"Bloco Hemisférico 45",1,1,1.0,0.9,0,"06","b24a00",4],
+"bc_hemisphere*44":[44391038,"Bloco Hemisférico 44",1,1,1.0,0.9,0,"06","c47c2e",4],
+"bc_hemisphere*43":[44391037,"Bloco Hemisférico 43",1,1,1.0,0.9,0,"06","c3ad88",4],
+"bc_hemisphere*42":[44391036,"Bloco Hemisférico 42",1,1,1.0,0.9,0,"06","bda18a",4],
+"bc_hemisphere*41":[44391035,"Bloco Hemisférico 41",1,1,1.0,0.9,0,"06","c55c3f",4],
+"bc_hemisphere*40":[44391034,"Bloco Hemisférico 40",1,1,1.0,0.9,0,"06","c52900",4],
+"bc_hemisphere*4":[44391033,"Bloco Hemisférico 4",1,1,1.0,0.9,0,"06","c57691",4],
+"bc_hemisphere*39":[44391032,"Bloco Hemisférico 39",1,1,1.0,0.9,0,"06","86001b",4],
+"bc_hemisphere*38":[44391031,"Bloco Hemisférico 38",1,1,1.0,0.9,0,"06","b20049",4],
+"bc_hemisphere*37":[44391030,"Bloco Hemisférico 37",1,1,1.0,0.9,0,"06","c54078",4],
+"bc_hemisphere*36":[44391029,"Bloco Hemisférico 36",1,1,1.0,0.9,0,"06","bd93ad",4],
+"bc_hemisphere*35":[44391028,"Bloco Hemisférico 35",1,1,1.0,0.9,0,"06","c48cc4",4],
+"bc_hemisphere*34":[44391027,"Bloco Hemisférico 34",1,1,1.0,0.9,0,"06","c458c5",4],
+"bc_hemisphere*33":[44391026,"Bloco Hemisférico 33",1,1,1.0,0.9,0,"06","ab00a5",4],
+"bc_hemisphere*32":[44391025,"Bloco Hemisférico 32",1,1,1.0,0.9,0,"06","73006d",4],
+"bc_hemisphere*31":[44391024,"Bloco Hemisférico 31",1,1,1.0,0.9,0,"06","301499",4],
+"bc_hemisphere*30":[44391023,"Bloco Hemisférico 30",1,1,1.0,0.9,0,"06","502fc5",4],
+"bc_hemisphere*3":[44391022,"Bloco Hemisférico 3",1,1,1.0,0.9,0,"06","c57600",4],
+"bc_hemisphere*29":[44391021,"Bloco Hemisférico 29",1,1,1.0,0.9,0,"06","7858c5",4],
+"bc_hemisphere*28":[44391020,"Bloco Hemisférico 28",1,1,1.0,0.9,0,"06","aa8cc4",4],
+"bc_hemisphere*27":[44391019,"Bloco Hemisférico 27",1,1,1.0,0.9,0,"06","918dc5",4],
+"bc_hemisphere*26":[44391018,"Bloco Hemisférico 26",1,1,1.0,0.9,0,"06","4e66c5",4],
+"bc_hemisphere*25":[44391017,"Bloco Hemisférico 25",1,1,1.0,0.9,0,"06","0066c5",4],
+"bc_hemisphere*24":[44391016,"Bloco Hemisférico 24",1,1,1.0,0.9,0,"06","00009a",4],
+"bc_hemisphere*23":[44391015,"Bloco Hemisférico 23",1,1,1.0,0.9,0,"06","0000c5",4],
+"bc_hemisphere*22":[44391014,"Bloco Hemisférico 22",1,1,1.0,0.9,0,"06","0059c5",4],
+"bc_hemisphere*21":[44391013,"Bloco Hemisférico 21",1,1,1.0,0.9,0,"06","2193c5",4],
+"bc_hemisphere*20":[44391012,"Bloco Hemisférico 20",1,1,1.0,0.9,0,"06","7cb3c3",4],
+"bc_hemisphere*2":[44391011,"Bloco Hemisférico 2",1,1,1.0,0.9,0,"06","c5a62a",4],
+"bc_hemisphere*19":[44391010,"Bloco Hemisférico 19",1,1,1.0,0.9,0,"06","919397",4],
+"bc_hemisphere*18":[44391009,"Bloco Hemisférico 18",1,1,1.0,0.9,0,"06","5b6265",4],
+"bc_hemisphere*17":[44391008,"Bloco Hemisférico 17",1,1,1.0,0.9,0,"06","552e09",4],
+"bc_hemisphere*16":[44391007,"Bloco Hemisférico 16",1,1,1.0,0.9,0,"06","4e4e00",4],
+"bc_hemisphere*15":[44391006,"Bloco Hemisférico 15",1,1,1.0,0.9,0,"06","76c59d",4],
+"bc_hemisphere*14":[44391005,"Bloco Hemisférico 14",1,1,1.0,0.9,0,"06","c5c5c4",4],
+"bc_hemisphere*13":[44391004,"Bloco Hemisférico 13",1,1,1.0,0.9,0,"06","3f3f3f",4],
+"bc_hemisphere*12":[44391003,"Bloco Hemisférico 12",1,1,1.0,0.9,0,"06","84a0a2",4],
+"bc_hemisphere*11":[44391002,"Bloco Hemisférico 11",1,1,1.0,0.9,0,"06","4883bf",4],
+"bc_hemisphere*10":[44391001,"Bloco Hemisférico 10",1,1,1.0,0.9,0,"06","654588",4],
+"bc_hemisphere*1":[44391000,"Bloco Hemisférico",1,1,1.0,0.9,0,"06","beb591",4],
+"bc_standinghalfcylinder*9":[44390968,"Meio Cilindro Erguido 9",1,1,1.0,1.5,1,"0246","7c4180",4],
+"bc_standinghalfcylinder*8":[44390967,"Meio Cilindro Erguido 8",1,1,1.0,1.5,1,"0246","69982c",4],
+"bc_standinghalfcylinder*7":[44390966,"Meio Cilindro Erguido 7",1,1,1.0,1.5,1,"0246","005219",4],
+"bc_standinghalfcylinder*69":[44390965,"Meio Cilindro Erguido 69",1,1,1.0,1.5,1,"0246","244949",4],
+"bc_standinghalfcylinder*68":[44390964,"Meio Cilindro Erguido 68",1,1,1.0,1.5,1,"0246","002d40",4],
+"bc_standinghalfcylinder*67":[44390963,"Meio Cilindro Erguido 67",1,1,1.0,1.5,1,"0246","00626c",4],
+"bc_standinghalfcylinder*66":[44390962,"Meio Cilindro Erguido 66",1,1,1.0,1.5,1,"0246","00a9a6",4],
+"bc_standinghalfcylinder*65":[44390961,"Meio Cilindro Erguido 65",1,1,1.0,1.5,1,"0246","00b4b7",4],
+"bc_standinghalfcylinder*64":[44390960,"Meio Cilindro Erguido 64",1,1,1.0,1.5,1,"0246","7eae9c",4],
+"bc_standinghalfcylinder*63":[44390959,"Meio Cilindro Erguido 63",1,1,1.0,1.5,1,"0246","38b56f",4],
+"bc_standinghalfcylinder*62":[44390958,"Meio Cilindro Erguido 62",1,1,1.0,1.5,1,"0246","007a30",4],
+"bc_standinghalfcylinder*61":[44390957,"Meio Cilindro Erguido 61",1,1,1.0,1.5,1,"0246","004000",4],
+"bc_standinghalfcylinder*60":[44390956,"Meio Cilindro Erguido 60",1,1,1.0,1.5,1,"0246","092808",4],
+"bc_standinghalfcylinder*6":[44390955,"Meio Cilindro Erguido 6",1,1,1.0,1.5,1,"0246","4a1d0d",4],
+"bc_standinghalfcylinder*59":[44390954,"Meio Cilindro Erguido 59",1,1,1.0,1.5,1,"0246","637e00",4],
+"bc_standinghalfcylinder*58":[44390953,"Meio Cilindro Erguido 58",1,1,1.0,1.5,1,"0246","84b551",4],
+"bc_standinghalfcylinder*57":[44390952,"Meio Cilindro Erguido 57",1,1,1.0,1.5,1,"0246","3b9e3a",4],
+"bc_standinghalfcylinder*56":[44390951,"Meio Cilindro Erguido 56",1,1,1.0,1.5,1,"0246","007b00",4],
+"bc_standinghalfcylinder*55":[44390950,"Meio Cilindro Erguido 55",1,1,1.0,1.5,1,"0246","214721",4],
+"bc_standinghalfcylinder*54":[44390949,"Meio Cilindro Erguido 54",1,1,1.0,1.5,1,"0246","005700",4],
+"bc_standinghalfcylinder*53":[44390948,"Meio Cilindro Erguido 53",1,1,1.0,1.5,1,"0246","008700",4],
+"bc_standinghalfcylinder*52":[44390947,"Meio Cilindro Erguido 52",1,1,1.0,1.5,1,"0246","87b500",4],
+"bc_standinghalfcylinder*51":[44390946,"Meio Cilindro Erguido 51",1,1,1.0,1.5,1,"0246","9eb450",4],
+"bc_standinghalfcylinder*50":[44390945,"Meio Cilindro Erguido 50",1,1,1.0,1.5,1,"0246","6f8900",4],
+"bc_standinghalfcylinder*5":[44390944,"Meio Cilindro Erguido 5",1,1,1.0,1.5,1,"0246","a32f11",4],
+"bc_standinghalfcylinder*49":[44390943,"Meio Cilindro Erguido 49",1,1,1.0,1.5,1,"0246","b79d5b",4],
+"bc_standinghalfcylinder*48":[44390942,"Meio Cilindro Erguido 48",1,1,1.0,1.5,1,"0246","7d5d00",4],
+"bc_standinghalfcylinder*47":[44390941,"Meio Cilindro Erguido 47",1,1,1.0,1.5,1,"0246","3a2300",4],
+"bc_standinghalfcylinder*46":[44390940,"Meio Cilindro Erguido 46",1,1,1.0,1.5,1,"0246","660f00",4],
+"bc_standinghalfcylinder*45":[44390939,"Meio Cilindro Erguido 45",1,1,1.0,1.5,1,"0246","a74500",4],
+"bc_standinghalfcylinder*44":[44390938,"Meio Cilindro Erguido 44",1,1,1.0,1.5,1,"0246","b8742c",4],
+"bc_standinghalfcylinder*43":[44390937,"Meio Cilindro Erguido 43",1,1,1.0,1.5,1,"0246","b7a380",4],
+"bc_standinghalfcylinder*42":[44390936,"Meio Cilindro Erguido 42",1,1,1.0,1.5,1,"0246","b29881",4],
+"bc_standinghalfcylinder*41":[44390935,"Meio Cilindro Erguido 41",1,1,1.0,1.5,1,"0246","b9563b",4],
+"bc_standinghalfcylinder*40":[44390934,"Meio Cilindro Erguido 40",1,1,1.0,1.5,1,"0246","b92700",4],
+"bc_standinghalfcylinder*4":[44390933,"Meio Cilindro Erguido 4",1,1,1.0,1.5,1,"0246","b96f88",4],
+"bc_standinghalfcylinder*39":[44390932,"Meio Cilindro Erguido 39",1,1,1.0,1.5,1,"0246","7e001a",4],
+"bc_standinghalfcylinder*38":[44390931,"Meio Cilindro Erguido 38",1,1,1.0,1.5,1,"0246","a70044",4],
+"bc_standinghalfcylinder*37":[44390930,"Meio Cilindro Erguido 37",1,1,1.0,1.5,1,"0246","b93c71",4],
+"bc_standinghalfcylinder*36":[44390929,"Meio Cilindro Erguido 36",1,1,1.0,1.5,1,"0246","b28aa3",4],
+"bc_standinghalfcylinder*35":[44390928,"Meio Cilindro Erguido 35",1,1,1.0,1.5,1,"0246","b884b8",4],
+"bc_standinghalfcylinder*34":[44390927,"Meio Cilindro Erguido 34",1,1,1.0,1.5,1,"0246","b852b9",4],
+"bc_standinghalfcylinder*33":[44390926,"Meio Cilindro Erguido 33",1,1,1.0,1.5,1,"0246","a1009c",4],
+"bc_standinghalfcylinder*32":[44390925,"Meio Cilindro Erguido 32",1,1,1.0,1.5,1,"0246","6c0066",4],
+"bc_standinghalfcylinder*31":[44390924,"Meio Cilindro Erguido 31",1,1,1.0,1.5,1,"0246","2d1390",4],
+"bc_standinghalfcylinder*30":[44390923,"Meio Cilindro Erguido 30",1,1,1.0,1.5,1,"0246","4b2cb9",4],
+"bc_standinghalfcylinder*3":[44390922,"Meio Cilindro Erguido 3",1,1,1.0,1.5,1,"0246","b96f00",4],
+"bc_standinghalfcylinder*29":[44390921,"Meio Cilindro Erguido 29",1,1,1.0,1.5,1,"0246","7153b9",4],
+"bc_standinghalfcylinder*28":[44390920,"Meio Cilindro Erguido 28",1,1,1.0,1.5,1,"0246","a084b8",4],
+"bc_standinghalfcylinder*27":[44390919,"Meio Cilindro Erguido 27",1,1,1.0,1.5,1,"0246","8884b9",4],
+"bc_standinghalfcylinder*26":[44390918,"Meio Cilindro Erguido 26",1,1,1.0,1.5,1,"0246","4960b9",4],
+"bc_standinghalfcylinder*25":[44390917,"Meio Cilindro Erguido 25",1,1,1.0,1.5,1,"0246","0060b9",4],
+"bc_standinghalfcylinder*24":[44390916,"Meio Cilindro Erguido 24",1,1,1.0,1.5,1,"0246","000091",4],
+"bc_standinghalfcylinder*23":[44390915,"Meio Cilindro Erguido 23",1,1,1.0,1.5,1,"0246","0000b9",4],
+"bc_standinghalfcylinder*22":[44390914,"Meio Cilindro Erguido 22",1,1,1.0,1.5,1,"0246","0054b9",4],
+"bc_standinghalfcylinder*21":[44390913,"Meio Cilindro Erguido 21",1,1,1.0,1.5,1,"0246","1f8ab9",4],
+"bc_standinghalfcylinder*20":[44390912,"Meio Cilindro Erguido 20",1,1,1.0,1.5,1,"0246","74a8b7",4],
+"bc_standinghalfcylinder*2":[44390911,"Meio Cilindro Erguido 2",1,1,1.0,1.5,1,"0246","b99c27",4],
+"bc_standinghalfcylinder*19":[44390910,"Meio Cilindro Erguido 19",1,1,1.0,1.5,1,"0246","888b8e",4],
+"bc_standinghalfcylinder*18":[44390909,"Meio Cilindro Erguido 18",1,1,1.0,1.5,1,"0246","565c5f",4],
+"bc_standinghalfcylinder*17":[44390908,"Meio Cilindro Erguido 17",1,1,1.0,1.5,1,"0246","502c08",4],
+"bc_standinghalfcylinder*16":[44390907,"Meio Cilindro Erguido 16",1,1,1.0,1.5,1,"0246","494900",4],
+"bc_standinghalfcylinder*15":[44390906,"Meio Cilindro Erguido 15",1,1,1.0,1.5,1,"0246","6fb994",4],
+"bc_standinghalfcylinder*14":[44390905,"Meio Cilindro Erguido 14",1,1,1.0,1.5,1,"0246","b9b9b8",4],
+"bc_standinghalfcylinder*13":[44390904,"Meio Cilindro Erguido 13",1,1,1.0,1.5,1,"0246","3b3b3b",4],
+"bc_standinghalfcylinder*1":[44390900,"Meio Cilindro Erguido",1,1,1.0,1.5,1,"0246","b3aa88",4],
+"bc_cone*9":[44390868,"Bloco Cone 9",1,1,1.0,2.4,0,"06","7b407e",3],
+"bc_cone*8":[44390867,"Bloco Cone 8",1,1,1.0,2.4,0,"06","68952b",3],
+"bc_cone*7":[44390866,"Bloco Cone 7",1,1,1.0,2.4,0,"06","005119",3],
+"bc_cone*69":[44390865,"Bloco Cone 69",1,1,1.0,2.4,0,"06","244949",3],
+"bc_cone*68":[44390864,"Bloco Cone 68",1,1,1.0,2.4,0,"06","002d3f",3],
+"bc_cone*67":[44390863,"Bloco Cone 67",1,1,1.0,2.4,0,"06","00616a",3],
+"bc_cone*66":[44390862,"Bloco Cone 66",1,1,1.0,2.4,0,"06","00a6a4",3],
+"bc_cone*65":[44390861,"Bloco Cone 65",1,1,1.0,2.4,0,"06","00b1b5",3],
+"bc_cone*64":[44390860,"Bloco Cone 64",1,1,1.0,2.4,0,"06","7cab9a",3],
+"bc_cone*63":[44390859,"Bloco Cone 63",1,1,1.0,2.4,0,"06","38b36d",3],
+"bc_cone*62":[44390858,"Bloco Cone 62",1,1,1.0,2.4,0,"06","007930",3],
+"bc_cone*61":[44390857,"Bloco Cone 61",1,1,1.0,2.4,0,"06","003f00",3],
+"bc_cone*60":[44390856,"Bloco Cone 60",1,1,1.0,2.4,0,"06","092808",3],
+"bc_cone*6":[44390855,"Bloco Cone 6",1,1,1.0,2.4,0,"06","491d0d",3],
+"bc_cone*59":[44390854,"Bloco Cone 59",1,1,1.0,2.4,0,"06","637c00",3],
+"bc_cone*58":[44390853,"Bloco Cone 58",1,1,1.0,2.4,0,"06","82b350",3],
+"bc_cone*57":[44390852,"Bloco Cone 57",1,1,1.0,2.4,0,"06","3a9c39",3],
+"bc_cone*56":[44390851,"Bloco Cone 56",1,1,1.0,2.4,0,"06","007a00",3],
+"bc_cone*55":[44390850,"Bloco Cone 55",1,1,1.0,2.4,0,"06","204720",3],
+"bc_cone*54":[44390849,"Bloco Cone 54",1,1,1.0,2.4,0,"06","005600",3],
+"bc_cone*53":[44390848,"Bloco Cone 53",1,1,1.0,2.4,0,"06","008500",3],
+"bc_cone*52":[44390847,"Bloco Cone 52",1,1,1.0,2.4,0,"06","85b300",3],
+"bc_cone*51":[44390846,"Bloco Cone 51",1,1,1.0,2.4,0,"06","9cb24f",3],
+"bc_cone*50":[44390845,"Bloco Cone 50",1,1,1.0,2.4,0,"06","6e8700",3],
+"bc_cone*5":[44390844,"Bloco Cone 5",1,1,1.0,2.4,0,"06","a12f11",3],
+"bc_cone*49":[44390843,"Bloco Cone 49",1,1,1.0,2.4,0,"06","b59b5a",3],
+"bc_cone*48":[44390842,"Bloco Cone 48",1,1,1.0,2.4,0,"06","7c5c00",3],
+"bc_cone*47":[44390841,"Bloco Cone 47",1,1,1.0,2.4,0,"06","3a2300",3],
+"bc_cone*46":[44390840,"Bloco Cone 46",1,1,1.0,2.4,0,"06","651000",3],
+"bc_cone*45":[44390839,"Bloco Cone 45",1,1,1.0,2.4,0,"06","a54500",3],
+"bc_cone*44":[44390838,"Bloco Cone 44",1,1,1.0,2.4,0,"06","b6732b",3],
+"bc_cone*43":[44390837,"Bloco Cone 43",1,1,1.0,2.4,0,"06","b5a17e",3],
+"bc_cone*42":[44390836,"Bloco Cone 42",1,1,1.0,2.4,0,"06","af9580",3],
+"bc_cone*41":[44390835,"Bloco Cone 41",1,1,1.0,2.4,0,"06","b7553a",3],
+"bc_cone*40":[44390834,"Bloco Cone 40",1,1,1.0,2.4,0,"06","b72600",3],
+"bc_cone*4":[44390833,"Bloco Cone 4",1,1,1.0,2.4,0,"06","b76d86",3],
+"bc_cone*39":[44390832,"Bloco Cone 39",1,1,1.0,2.4,0,"06","7c0019",3],
+"bc_cone*38":[44390831,"Bloco Cone 38",1,1,1.0,2.4,0,"06","a50044",3],
+"bc_cone*37":[44390830,"Bloco Cone 37",1,1,1.0,2.4,0,"06","b73c6f",3],
+"bc_cone*36":[44390829,"Bloco Cone 36",1,1,1.0,2.4,0,"06","af88a1",3],
+"bc_cone*35":[44390828,"Bloco Cone 35",1,1,1.0,2.4,0,"06","b682b6",3],
+"bc_cone*34":[44390827,"Bloco Cone 34",1,1,1.0,2.4,0,"06","b651b7",3],
+"bc_cone*33":[44390826,"Bloco Cone 33",1,1,1.0,2.4,0,"06","9e0099",3],
+"bc_cone*32":[44390825,"Bloco Cone 32",1,1,1.0,2.4,0,"06","6b0065",3],
+"bc_cone*31":[44390824,"Bloco Cone 31",1,1,1.0,2.4,0,"06","2d138e",3],
+"bc_cone*30":[44390823,"Bloco Cone 30",1,1,1.0,2.4,0,"06","4a2cb7",3],
+"bc_cone*3":[44390822,"Bloco Cone 3",1,1,1.0,2.4,0,"06","b76d00",3],
+"bc_cone*29":[44390821,"Bloco Cone 29",1,1,1.0,2.4,0,"06","6f52b7",3],
+"bc_cone*28":[44390820,"Bloco Cone 28",1,1,1.0,2.4,0,"06","9e82b6",3],
+"bc_cone*27":[44390819,"Bloco Cone 27",1,1,1.0,2.4,0,"06","8683b7",3],
+"bc_cone*26":[44390818,"Bloco Cone 26",1,1,1.0,2.4,0,"06","495fb7",3],
+"bc_cone*25":[44390817,"Bloco Cone 25",1,1,1.0,2.4,0,"06","005fb7",3],
+"bc_cone*24":[44390816,"Bloco Cone 24",1,1,1.0,2.4,0,"06","00008f",3],
+"bc_cone*23":[44390815,"Bloco Cone 23",1,1,1.0,2.4,0,"06","0000b7",3],
+"bc_cone*22":[44390814,"Bloco Cone 22",1,1,1.0,2.4,0,"06","0053b7",3],
+"bc_cone*21":[44390813,"Bloco Cone 21",1,1,1.0,2.4,0,"06","1f88b7",3],
+"bc_cone*20":[44390812,"Bloco Cone 20",1,1,1.0,2.4,0,"06","73a6b5",3],
+"bc_cone*2":[44390811,"Bloco Cone 2",1,1,1.0,2.4,0,"06","b79a27",3],
+"bc_cone*19":[44390810,"Bloco Cone 19",1,1,1.0,2.4,0,"06","86898c",3],
+"bc_cone*18":[44390809,"Bloco Cone 18",1,1,1.0,2.4,0,"06","555b5e",3],
+"bc_cone*17":[44390808,"Bloco Cone 17",1,1,1.0,2.4,0,"06","4f2b08",3],
+"bc_cone*16":[44390807,"Bloco Cone 16",1,1,1.0,2.4,0,"06","494900",3],
+"bc_cone*15":[44390806,"Bloco Cone 15",1,1,1.0,2.4,0,"06","6db792",3],
+"bc_cone*14":[44390805,"Bloco Cone 14",1,1,1.0,2.4,0,"06","b7b7b6",3],
+"bc_cone*13":[44390804,"Bloco Cone 13",1,1,1.0,2.4,0,"06","3a3a3a",3],
+"bc_cone*12":[44390803,"Bloco Cone 12",1,1,1.0,2.4,0,"06","7a9496",3],
+"bc_cone*11":[44390802,"Bloco Cone 11",1,1,1.0,2.4,0,"06","437ab1",3],
+"bc_cone*10":[44390801,"Bloco Cone 10",1,1,1.0,2.4,0,"06","5e407e",3],
+"bc_cone*1":[44390800,"Bloco Cone 1",1,1,1.0,2.4,0,"06","b0a886",3],
+"bc_pyramidtip*9":[44390768,"Bloco Pirâmide 9",1,1,1.0,0.6,0,"06","814385",3],
+"bc_pyramidtip*8":[44390767,"Bloco Pirâmide 8",1,1,1.0,0.6,0,"06","6d9d2d",3],
+"bc_pyramidtip*7":[44390766,"Bloco Pirâmide 7",1,1,1.0,0.6,0,"06","00551a",3],
+"bc_pyramidtip*69":[44390765,"Bloco Pirâmide 69",1,1,1.0,0.6,0,"06","264c4c",3],
+"bc_pyramidtip*68":[44390764,"Bloco Pirâmide 68",1,1,1.0,0.6,0,"06","002f42",3],
+"bc_pyramidtip*67":[44390763,"Bloco Pirâmide 67",1,1,1.0,0.6,0,"06","006670",3],
+"bc_pyramidtip*66":[44390762,"Bloco Pirâmide 66",1,1,1.0,0.6,0,"06","00afab",3],
+"bc_pyramidtip*65":[44390761,"Bloco Pirâmide 65",1,1,1.0,0.6,0,"06","00babe",3],
+"bc_pyramidtip*64":[44390760,"Bloco Pirâmide 64",1,1,1.0,0.6,0,"06","82b4a2",3],
+"bc_pyramidtip*63":[44390759,"Bloco Pirâmide 63",1,1,1.0,0.6,0,"06","3abc73",3],
+"bc_pyramidtip*62":[44390758,"Bloco Pirâmide 62",1,1,1.0,0.6,0,"06","007e32",3],
+"bc_pyramidtip*61":[44390757,"Bloco Pirâmide 61",1,1,1.0,0.6,0,"06","004200",3],
+"bc_pyramidtip*60":[44390756,"Bloco Pirâmide 60",1,1,1.0,0.6,0,"06","092908",3],
+"bc_pyramidtip*6":[44390755,"Bloco Pirâmide 6",1,1,1.0,0.6,0,"06","4d1e0d",3],
+"bc_pyramidtip*59":[44390754,"Bloco Pirâmide 59",1,1,1.0,0.6,0,"06","678200",3],
+"bc_pyramidtip*58":[44390753,"Bloco Pirâmide 58",1,1,1.0,0.6,0,"06","89bc54",3],
+"bc_pyramidtip*57":[44390752,"Bloco Pirâmide 57",1,1,1.0,0.6,0,"06","3da43c",3],
+"bc_pyramidtip*56":[44390751,"Bloco Pirâmide 56",1,1,1.0,0.6,0,"06","007f00",3],
+"bc_pyramidtip*55":[44390750,"Bloco Pirâmide 55",1,1,1.0,0.6,0,"06","224a22",3],
+"bc_pyramidtip*54":[44390749,"Bloco Pirâmide 54",1,1,1.0,0.6,0,"06","005a00",3],
+"bc_pyramidtip*53":[44390748,"Bloco Pirâmide 53",1,1,1.0,0.6,0,"06","008c00",3],
+"bc_pyramidtip*52":[44390747,"Bloco Pirâmide 52",1,1,1.0,0.6,0,"06","8cbc00",3],
+"bc_pyramidtip*51":[44390746,"Bloco Pirâmide 51",1,1,1.0,0.6,0,"06","a4bb53",3],
+"bc_pyramidtip*50":[44390745,"Bloco Pirâmide 50",1,1,1.0,0.6,0,"06","738e00",3],
+"bc_pyramidtip*5":[44390744,"Bloco Pirâmide 5",1,1,1.0,0.6,0,"06","a93111",3],
+"bc_pyramidtip*49":[44390743,"Bloco Pirâmide 49",1,1,1.0,0.6,0,"06","bea35e",3],
+"bc_pyramidtip*48":[44390742,"Bloco Pirâmide 48",1,1,1.0,0.6,0,"06","826000",3],
+"bc_pyramidtip*47":[44390741,"Bloco Pirâmide 47",1,1,1.0,0.6,0,"06","3d2400",3],
+"bc_pyramidtip*46":[44390740,"Bloco Pirâmide 46",1,1,1.0,0.6,0,"06","6a1000",3],
+"bc_pyramidtip*45":[44390739,"Bloco Pirâmide 45",1,1,1.0,0.6,0,"06","ad4700",3],
+"bc_pyramidtip*44":[44390738,"Bloco Pirâmide 44",1,1,1.0,0.6,0,"06","bf782d",3],
+"bc_pyramidtip*43":[44390737,"Bloco Pirâmide 43",1,1,1.0,0.6,0,"06","bea985",3],
+"bc_pyramidtip*42":[44390736,"Bloco Pirâmide 42",1,1,1.0,0.6,0,"06","b89d86",3],
+"bc_pyramidtip*41":[44390735,"Bloco Pirâmide 41",1,1,1.0,0.6,0,"06","c0593d",3],
+"bc_pyramidtip*40":[44390734,"Bloco Pirâmide 40",1,1,1.0,0.6,0,"06","c02800",3],
+"bc_pyramidtip*4":[44390733,"Bloco Pirâmide 4",1,1,1.0,0.6,0,"06","c0738d",3],
+"bc_pyramidtip*39":[44390732,"Bloco Pirâmide 39",1,1,1.0,0.6,0,"06","82001b",3],
+"bc_pyramidtip*38":[44390731,"Bloco Pirâmide 38",1,1,1.0,0.6,0,"06","ad0047",3],
+"bc_pyramidtip*37":[44390730,"Bloco Pirâmide 37",1,1,1.0,0.6,0,"06","c03e74",3],
+"bc_pyramidtip*36":[44390729,"Bloco Pirâmide 36",1,1,1.0,0.6,0,"06","b890a9",3],
+"bc_pyramidtip*35":[44390728,"Bloco Pirâmide 35",1,1,1.0,0.6,0,"06","bf89bf",3],
+"bc_pyramidtip*34":[44390727,"Bloco Pirâmide 34",1,1,1.0,0.6,0,"06","bf55c0",3],
+"bc_pyramidtip*33":[44390726,"Bloco Pirâmide 33",1,1,1.0,0.6,0,"06","a600a1",3],
+"bc_pyramidtip*32":[44390725,"Bloco Pirâmide 32",1,1,1.0,0.6,0,"06","70006a",3],
+"bc_pyramidtip*31":[44390724,"Bloco Pirâmide 31",1,1,1.0,0.6,0,"06","2f1495",3],
+"bc_pyramidtip*30":[44390723,"Bloco Pirâmide 30",1,1,1.0,0.6,0,"06","4e2ec0",3],
+"bc_pyramidtip*3":[44390722,"Bloco Pirâmide 3",1,1,1.0,0.6,0,"06","c07300",3],
+"bc_pyramidtip*29":[44390721,"Bloco Pirâmide 29",1,1,1.0,0.6,0,"06","7456c0",3],
+"bc_pyramidtip*28":[44390720,"Bloco Pirâmide 28",1,1,1.0,0.6,0,"06","a689bf",3],
+"bc_pyramidtip*27":[44390719,"Bloco Pirâmide 27",1,1,1.0,0.6,0,"06","8d89c0",3],
+"bc_pyramidtip*26":[44390718,"Bloco Pirâmide 26",1,1,1.0,0.6,0,"06","4c63c0",3],
+"bc_pyramidtip*25":[44390717,"Bloco Pirâmide 25",1,1,1.0,0.6,0,"06","0063c0",3],
+"bc_pyramidtip*24":[44390716,"Bloco Pirâmide 24",1,1,1.0,0.6,0,"06","000096",3],
+"bc_pyramidtip*23":[44390715,"Bloco Pirâmide 23",1,1,1.0,0.6,0,"06","0000c0",3],
+"bc_pyramidtip*22":[44390714,"Bloco Pirâmide 22",1,1,1.0,0.6,0,"06","0057c0",3],
+"bc_pyramidtip*21":[44390713,"Bloco Pirâmide 21",1,1,1.0,0.6,0,"06","2190c0",3],
+"bc_pyramidtip*20":[44390712,"Bloco Pirâmide 20",1,1,1.0,0.6,0,"06","78aebe",3],
+"bc_pyramidtip*2":[44390711,"Bloco Pirâmide 2",1,1,1.0,0.6,0,"06","c0a228",3],
+"bc_pyramidtip*19":[44390710,"Bloco Pirâmide 19",1,1,1.0,0.6,0,"06","8d9093",3],
+"bc_pyramidtip*18":[44390709,"Bloco Pirâmide 18",1,1,1.0,0.6,0,"06","595f63",3],
+"bc_pyramidtip*17":[44390708,"Bloco Pirâmide 17",1,1,1.0,0.6,0,"06","532d08",3],
+"bc_pyramidtip*16":[44390707,"Bloco Pirâmide 16",1,1,1.0,0.6,0,"06","4c4c00",3],
+"bc_pyramidtip*15":[44390706,"Bloco Pirâmide 15",1,1,1.0,0.6,0,"06","73c099",3],
+"bc_pyramidtip*14":[44390705,"Bloco Pirâmide 14",1,1,1.0,0.6,0,"06","c0c0bf",3],
+"bc_pyramidtip*13":[44390704,"Bloco Pirâmide 13",1,1,1.0,0.6,0,"06","3d3d3d",3],
+"bc_pyramidtip*12":[44390703,"Bloco Pirâmide 12",1,1,1.0,0.6,0,"06","809c9d",3],
+"bc_pyramidtip*11":[44390702,"Bloco Pirâmide 11",1,1,1.0,0.6,0,"06","467fba",3],
+"bc_pyramidtip*10":[44390701,"Bloco Pirâmide 10",1,1,1.0,0.6,0,"06","624385",3],
+"bc_pyramidtip*1":[44390700,"Bloco Pirâmide Castanho Claro",1,1,1.0,0.6,0,"06","b9b08d",3],
+"army_c15_wiredividr":[44093738,"Cerca de Segurança",2,1,0.0,3.7,0,"0246","444b4f",0],
+"army_c15_wirecrn":[44093737,"Esquina de Cerca de Segurança",1,1,0.0,3.7,0,"0246","434b4f",0],
+"army_c15_watchtwr":[44093736,"Torre de Controle",1,1,3.2,5.6,2,"0246","38382d",2],
+"army_c15_shipcon":[44093731,"Caixote para Frete",3,2,2.0,2.5,1,"02","4f4d31",4],
+"army_c15_screen":[44093730,"TV de Tela Plana",2,1,0.0,4.4,1,"02","467487",4,["tv"]],
+"army_c15_sandbag":[44093729,"Saco de Areia",1,1,0.2,0.6,0,"24","977255",0],
+"army_c15_light":[44093723,"Luz Elevada",1,1,0.0,6.8,1,"24","687479",2],
+"army_c15_leatherchr":[44093722,"Cadeira Giratória Executiva",1,1,1.2,2.7,2,"0246","343a3d",0,["cadeiraEscritorio","poltrona"]],
+"army_c15_jerrycan":[44093721,"Bidão",1,1,1.0,1.2,0,"06","3d4127",2],
+"army_c15_guardcub":[44093718,"Posto de Vigilância",1,1,0.78,4.2,2,"24","747f6e",2],
+"army_c15_crate":[44093708,"Caixote de Madeira",1,1,1.0,1.5,0,"24","705226",3,["bau"]],
+"army_c15_bookshelf":[44093701,"Estante de Metal",2,1,3.1,3.6,0,"24","626867",3,["estante"]],
+"val15_hottub":[35012715,"Ofuro",2,2,1.0,2.7,1,"24","534d4b",1],
+"uni_plushpile":[12750819,"Pilha de Pelúcias",1,1,0.4,1.3,0,"24","8f6a47",5,["brinquedo"]],
+"uni_plush1":[12750817,"Dragão de Pelúcia",1,1,1.0,1.5,0,"02","1e7b2a",0],
+"uni_laptop":[12750806,"Notebook Pro",1,1,0.01,0.9,0,"0246","849590",4,["computador"]],
+"room_wl15_tree":[10973569,"Vaso de Planta Grande",1,1,1.0,4.6,0,"02","3a481f",6,["plantaG"]],
+"room_wl15_pillar":[10973559,"Pilar Iluminado",1,1,5.9,6.4,0,"0","3f5762",4],
+"room_wl15_mag1":[10973557,"Revistas e Livros",1,1,0.0,0.4,0,"01234567","685c48",2],
+"room_hcl15_table2":[10973548,"Mesa Lounge HC",1,2,0.45,1.0,0,"02","a3620c",0],
+"room_hcl15_table1":[10973547,"Mesinha Redonda do Lounge",1,1,0.6,1.8,0,"02","a26722",2,["mesaCafe"]],
+"room_hcl15_gate":[10973545,"Cordão Lounge",2,1,0.0,1.5,0,"02","885207",2],
+"room_hcl15_floor":[10973544,"Piso de Balada Lounge HC",2,2,0.0,0.6,1,"0","266241",4],
+"room_hcl15_div":[10973541,"Canto Cordão Lounge",1,1,0.0,1.3,0,"0246","935608",0],
+"room_hcl15_barchair":[10973540,"Cadeira Lounge HC",1,1,1.3,1.1,2,"0246","a63e27",0],
+"room_hcl15_amp":[10973538,"Amplificador HC",1,1,2.1,2.6,0,"02","353426",0],
+"room_hall15_plant1":[10973536,"Vaso de Flores Chiques",1,1,1.0,0.8,0,"02","303639",6,["flor"]],
+"room_cof15_sofa2":[10973517,"Sofá da Cafeteria",2,1,1.1,1.8,2,"0246","4f8476",0],
+"val14_wchair":[6778419,"Cadeira de Rodas do Spa",1,1,1.1,1.8,2,"0246","4d6966",0],
+"val14_gate":[6778409,"Porta de Vidro Deslizante",2,1,0.0,3.1,0,"02","66969f",4,["porta"]],
+"val14_door":[6778406,"Porta de Vidro Única",1,1,0.0,3.1,0,"0246","6f939a",4],
+"bc_block_wool*4":[4871242,"WooBloco L 4",1,1,1.0,1.7,1,"02","ce7b98",0],
+"bc_block_wool*3":[4871241,"WooBloco L 3",1,1,1.0,1.7,1,"02","ce7b00",0],
+"bc_block_wool*2":[4871240,"WooBloco L 2",1,1,1.0,1.7,1,"02","ceae2c",0],
+"bc_block_wool*14":[4871239,"WooBloco L 14",1,1,1.0,1.7,1,"02","cecece",0],
+"bc_block_wool*13":[4871238,"WooBloco L 13",1,1,1.0,1.7,1,"02","424242",0],
+"bc_block_wool*12":[4871237,"WooBloco L 12",1,1,1.0,1.7,1,"02","8aa8aa",0],
+"bc_block_wool*11":[4871236,"WooBloco L 11",1,1,1.0,1.7,1,"02","4b89c8",0],
+"bc_block_wool*10":[4871235,"WooBloco L 10",1,1,1.0,1.7,1,"02","69488f",0],
+"bc_block_wool*1":[4871234,"WooBloco L 1",1,1,1.0,1.7,1,"02","c7be98",0],
+"bc_metalcrate*9":[4871219,"Bloco Metálico 9",1,1,1.0,1.6,0,"06","512a53",0],
+"bc_metalcrate*8":[4871218,"Bloco Metálico 8",1,1,1.0,1.6,0,"06","44621c",0],
+"bc_metalcrate*7":[4871217,"Bloco Metálico 7",1,1,1.0,1.6,0,"06","003510",0],
+"bc_metalcrate*6":[4871216,"Bloco Metálico 6",1,1,1.0,1.6,0,"06","301208",0],
+"bc_metalcrate*5":[4871215,"Bloco Metálico 5",1,1,1.0,1.6,0,"06","6a1f0a",0],
+"bc_metalcrate*4":[4871214,"Bloco Metálico 4",1,1,1.0,1.6,0,"06","794859",0],
+"bc_metalcrate*3":[4871213,"Bloco Metálico 3",1,1,1.0,1.6,0,"06","794800",0],
+"bc_metalcrate*2":[4871212,"Bloco Metálico 2",1,1,1.0,1.6,0,"06","796619",0],
+"bc_metalcrate*14":[4871211,"Bloco Metálico 14",1,1,1.0,1.6,0,"06","797979",0],
+"bc_metalcrate*13":[4871210,"Bloco Metálico 13",1,1,1.0,1.6,0,"06","262626",0],
+"bc_metalcrate*12":[4871209,"Bloco Metálico 12",1,1,1.0,1.6,0,"06","506263",0],
+"bc_metalcrate*11":[4871208,"Bloco Metálico 11",1,1,1.0,1.6,0,"06","2c5075",0],
+"bc_metalcrate*10":[4871207,"Bloco Metálico 10",1,1,1.0,1.6,0,"06","3d2a53",0],
+"bc_metalcrate*1":[4871206,"Bloco Metálico 1",1,1,1.0,1.6,0,"06","746f59",0],
+"bc_block_wool*9":[4871204,"WooBloco L 9",1,1,1.0,1.7,1,"02","8b488f",0],
+"bc_block_wool*8":[4871203,"WooBloco L 8",1,1,1.0,1.7,1,"02","75a931",0],
+"bc_block_wool*7":[4871202,"WooBloco L 7",1,1,1.0,1.7,1,"02","005b1b",0],
+"bc_block_wool*6":[4871201,"WooBloco L 6",1,1,1.0,1.7,1,"02","53200f",0],
+"bc_block_wool*5":[4871200,"WooBloco L 5",1,1,1.0,1.7,1,"02","b63512",0],
+"xmas_c17_candyshop":[152560,"Loja de Doces Vitoriana",2,1,4.22,4.8,0,"02","5e393c",4],
+"xmas_c17_gate":[152559,"Portão Vitoriano",2,1,0.0,3.4,0,"06","282934",2],
+"xmas_c17_pub1":[152558,"Pub Vitoriano 1",2,1,4.22,4.8,0,"02","3f3130",4],
+"xmas_c17_horse":[152557,"Cavalo Vitoriano",1,1,2.4,3.5,2,"24","4b3e43",2],
+"xmas_c17_bigwindows1":[152554,"Janelas Vitorianas 1",2,1,4.22,4.8,0,"02","443a3c",4],
+"xmas_c17_woman":[152553,"Corista Feminina Contralto",1,1,1.0,2.5,0,"02","7f4c3d",2],
+"xmas_c17_snowygrass":[152549,"Grama Nevada",2,2,0.1,0.7,1,"06","bcd1d5",0,["piso"]],
+"xmas_c17_boy":[152545,"Corista Infantil Tenorino",1,1,1.0,2.0,0,"02","604536",2],
+"xmas_c17_fence":[152541,"Cerca Vitoriana",2,1,0.0,2.9,0,"02","413537",2,["guarda"]],
+"xmas_c17_pillar":[152538,"Pilar Vitoriano",1,1,4.22,5.6,0,"02","53484f",4,["pilar"]],
+"xmas_c17_wall":[152537,"Parede Vitoriana",2,1,4.22,4.9,0,"02","5e4e54",2,["parede"]],
+"xmas_c17_bench":[152535,"Banco Vitoriano",2,1,1.2,2.1,2,"0246","5e4b35",1,["bancoExterno"]],
+"xmas_c17_chestnutstall":[152534,"Carrinho de Castanhas",1,1,1.0,3.4,0,"24","7a6c64",1],
+"xmas_c17_window":[152532,"Basculante Vitoriana",2,1,4.22,4.8,0,"24","5a5055",4],
+"xmas_c17_cobbleroad":[152530,"Paralelepípedos Vitorianos",2,2,0.0,0.6,1,"02","58617a",2,["piso"]],
+"xmas_c17_tree":[152524,"Árvore Seca Nevada",1,1,1.0,5.2,0,"02","515b59",4,["arvore"]],
+"xmas_c17_lamp":[152517,"Poste de Luz Vitoriano",1,1,1.0,4.2,0,"02","413f44",4,["poste"]],
+"xmas_c17_door":[152510,"Porta Vitoriana",2,1,4.22,4.8,0,"02","4f444b",4],
+"xmas_c17_roof":[152509,"Telhado Vitoriano",2,1,4.0,4.5,0,"24","5e5a60",4],
+"xmas_c17_man":[152503,"Corista Masculino Barítono",1,1,0.0,2.9,0,"24","553331",3],
+"xmas_c17_girl":[152502,"Corista Infaltil Sopranina",1,1,1.0,2.0,0,"02","805c51",2],
+"tiki_c15_leigiver":[93472,"Tiki Lei",1,1,1.0,1.0,0,"24","885172",2],
+"hween10_pond1":[93453,"Água Negra (funda)",2,2,0.0,1.1,1,"26","054a45",2],
+"hween14_skelepieces":[93419,"Ossos Perdidos",1,1,0.1,0.5,0,"24","8b7664",6],
+"hween14_gate":[93408,"Portal Amaldiçoado",2,1,0.01,4.3,0,"24","373138",4],
+"hween14_doll9":[93403,"O Ceifador",1,1,1.0,2.3,0,"24","392f30",0],
+"falque_ete9":[85256,"Toalha de Praia Rosa",1,3,1.0,0.6,4,"02","c68cc0",0],
+"falque_ete7":[85254,"Toalha de Praia Vermelha",1,3,1.0,0.6,4,"02","c68d8c",0],
+"falque_ete4":[85251,"Toalha de Praia Azul",1,3,1.0,0.6,4,"02","8ba8c5",0],
+"falque_ete1":[85245,"Rede de Volei",5,1,1.0,2.8,0,"24","5a5a61",2,["esporte"]],
+"room_info15_clouds":[50344,"Nuvens",1,1,0.0,0.0,1,"02","",1],
+"hblooza14_horsecarob":[50318,"Cavalinho Azul de Carrossel",1,1,2.57,2.7,2,"24","6c8678",0],
+"hblooza14_arch":[50316,"Portão Palooza",2,1,0.0,4.1,1,"02","516e4b",0],
+"hblooza14_cafe_p":[50314,"Quiosque Café Pink",2,1,6.0,5.4,0,"24","915e73",0],
+"hblooza14_horsecaroy":[50300,"Cavalinho Amarelo de Carrossel",1,1,2.57,2.7,2,"24","837f5e",0],
+"hblooza14_horsecarop":[50296,"Cavalinho Cor-de-Rosa de Carrossel",1,1,2.57,2.7,2,"24","857979",0],
+"hblooza14_pinata1":[50287,"Pinhata 1",1,1,0.0,8.5,0,"02","3a9689",13],
+"hblooza14_drinkstall":[50279,"Barraquinha de Bebidas",2,1,1.0,4.2,0,"0246","86a777",1],
+"hblooza14_tent":[50278,"Tenda Triunfante",5,5,0.0,5.4,1,"0","af7b2d",2],
+"vikings_tombstone":[50219,"Cruz Viking",1,1,0.0,3.8,0,"24","79694e",0],
+"vikings_gondola3":[50205,"Popa do Barco Viking",2,1,1.1,2.9,2,"0246","49371e",2],
+"vikings_gondola2a":[50202,"Centro do Barco Viking",2,1,1.1,2.0,2,"24","513d29",1],
+"vikings_gondola1":[50201,"Proa de Barco Viking",2,1,1.1,1.7,2,"0246","583b25",2],
+"vikings_floor":[50200,"Chão de Madeira Escura",2,2,0.0,0.5,1,"0","372f1e",2,["piso"]],
+"easter14_metalfloor":[50170,"Piso de Metal Brilhante",2,2,0.0,0.6,1,"2","557476",3],
+"hc_exe_cubelight":[50147,"Cubo Iluminado Executivo HC",1,1,1.0,2.0,0,"24","8e9260",3],
+"xmas13_light":[50126,"Luzinha da Árvore de Natal",1,1,0.0,8.9,0,"02","599e3d",3],
+"hween13_tree":[50026,"Pé de Maçãs Envenenadas",1,1,5.0,5.8,0,"02","52272a",1],
+"hween13_crnr_1":[50022,"Esquina de Metal",1,1,1.0,5.3,0,"02","343a44",2],
+"hween13_gate_1":[50021,"Portão de Metal",2,1,0.0,5.1,0,"24","36373d",4],
+"hween13_castlegarg":[50020,"Gárgula de Castelo",1,1,1.0,1.7,0,"0246","4c5769",2],
+"hween13_stage_l":[50019,"Palco de 2x2",2,2,0.8,1.2,1,"04","4f5868",2],
+"hween13_castledoor":[50018,"Porta do Castelo",1,2,0.0,8.9,0,"02","3a3d46",2,["porta"]],
+"pirate_chest1":[44934,"Arca de Tesouro",2,1,1.0,2.0,0,"02","62544f",2,["bau"]],
+"pirate_swordrack":[44918,"Guarda Espadas",2,1,1.0,3.1,0,"06","523e2d",0,["armadura"]],
+"pirate_sandtrap":[44913,"Armadilha de Areia",1,1,0.1,0.6,1,"0246","b59445",2],
+"modern_c17_speakers":[19541,"Caixas de Som",1,1,0.0,0.8,0,"02","858e8e",0],
+"hblooza_pillar1":[14868,"Torre de Luz",2,1,1.0,10.6,0,"02","2a2927",6],
+"hblooza_stage2*4":[14858,"Palco Preto",2,2,1.1,1.6,1,"02","474849",0],
+"hblooza_stage2*2":[14856,"Palco Azul",2,2,1.1,1.6,1,"02","487c8d",0],
+"hblooza_stage2*1":[14855,"Palco Laranja",2,2,1.1,1.6,1,"02","8d5634",0],
+"hblooza_stage1*4":[14849,"Palco Preto",2,2,1.1,1.6,1,"02","5f6062",0],
+"hblooza_stage1*3":[14848,"Palco Amarelo",2,2,1.1,1.6,1,"02","a48a4d",0],
+"hblooza_stage1*2":[14847,"Palco Azul",2,2,1.1,1.6,1,"02","6094a6",0],
+"hblooza_stage1*1":[14846,"Palco Laranja",2,2,1.1,1.6,1,"02","a46e4d",0],
+"hblooza_popcorn":[14840,"Barraquinha de Pipoca",2,1,4.5,4.2,0,"24","b78a43",1],
+"hblooza_icecream":[14834,"Barraquinha de Sorvete",2,1,4.0,4.2,0,"24","61a7b1",0],
+"hblooza_hotdog":[14833,"Vendedor de Hot Dog",1,1,4.0,3.3,0,"02","8e7150",0],
+"bc_alpha1_c*2":[10036,"Bloco C",1,1,1.0,1.2,0,"02","b59c39",0],
+"olympics_c16_swissball*6":[9869,"Bola de Pilates Roxa",1,1,1.5,1.6,2,"0246","5b3282",3],
+"olympics_c16_swissball*5":[9868,"Bola de Pilates Rosa",1,1,1.5,1.6,2,"0246","a73677",3],
+"olympics_c16_swissball*4":[9867,"Bola de Pilates Preta",1,1,1.5,1.6,2,"0246","4c5d5f",3],
+"olympics_c16_swissball*3":[9866,"Bola de Pilates Laranja",1,1,1.5,1.6,2,"0246","b46509",3],
+"olympics_c16_swissball*2":[9865,"Bola de Pilates Verde",1,1,1.5,1.6,2,"0246","3f7e09",3],
+"olympics_c16_swissball*1":[9864,"Bola de Pilates Azul",1,1,1.5,1.6,2,"0246","137a96",3,["esporte"]],
+"olympics_c16_crosstrainer":[9853,"Hi-tech Crosstrainer",1,1,0.37,1.7,1,"0246","595f68",2,["esporte"]],
+"olympics_c16_trampoline":[9850,"Trampolim de Ginástica",1,1,0.8,1.2,1,"02","586b91",2,["esporte"]],
+"olympics_c16_weightrack":[9828,"Suporte para Halteres",1,1,1.0,2.1,0,"02","445049",2,["esporte"]],
+"jungle_c16_radio":[9783,"Rádio Potátil Selva",1,1,1.0,1.4,0,"02","725747",2],
+"jungle_c16_wall":[9777,"Parede de Bambu",1,2,0.0,4.0,0,"0246","442a17",5,["parede"]],
+"jungle_r16_raft":[9776,"Jangada",2,2,0.2,4.7,1,"02","5b5036",2],
+"jungle_c16_plant":[9774,"Planta Carludovica",1,1,0.0,4.4,0,"02","3a5a1b",0,["planta","plantaG"]],
+"jungle_c16_bush":[9769,"Arbusto Colorido",2,1,1.0,1.5,0,"02","4d6326",0,["guarda","arbusto"]],
+"jungle_c16_rocks":[9766,"Pedra Basalto",1,1,0.25,0.7,1,"02","808080",8],
+"jungle_c16_wall3":[9762,"Parede de Bambu",1,2,0.0,4.0,0,"0246","52483c",5],
+"jungle_c16_wall2":[9753,"Parede de Bambu",1,2,0.0,4.0,0,"0246","342222",5],
+"jungle_c16_pot2":[9751,"Planta Pendurada Rosa",1,1,0.0,8.8,1,"02","331f21",0],
+"jungle_c16_mat":[9745,"Esteira de Raphia",2,3,0.0,0.5,1,"02","886028",0,["tapeteG","tapeteP"]],
+"jungle_c16_pot":[9739,"Planta Pendurada",1,1,0.0,8.8,1,"02","282c1a",0],
+"jungle_c16_light":[9734,"Luz de Pirilampos",1,1,0.0,8.7,1,"0","2b4d46",2],
+"jungle_c16_roof":[9730,"Telhado de Folhas",2,2,0.0,4.9,1,"02","495b13",0],
+"icedblk_c16_sofa*9":[9563,"Sofá Iced Escuro (Vermelho)",2,1,1.0,1.6,2,"0246","89280e",0],
+"icedblk_c16_sofa*8":[9562,"Sofá Iced Escuro (Amarelo)",2,1,1.0,1.6,2,"0246","9c8321",0],
+"icedblk_c16_sofa*7":[9561,"Sofá Iced Escuro (Verde)",2,1,1.0,1.6,2,"0246","4b6b20",0],
+"icedblk_c16_sofa*6":[9560,"Sofá Iced Escuro (Azul)",2,1,1.0,1.6,2,"0246","396797",0],
+"icedblk_c16_sofa*5":[9559,"Sofá Iced Escuro (Rosa)",2,1,1.0,1.6,2,"0246","914c63",0,["sofa"]],
+"icedblk_c16_sofa*4":[9558,"Sofá Iced Escuro (Azul Claro)",2,1,1.0,1.6,2,"0246","687e80",0],
+"icedblk_c16_sofa*3":[9557,"Sofá Iced Escuro (Branco)",2,1,1.0,1.6,2,"0246","9c9c9c",0],
+"icedblk_c16_sofa*2":[9556,"Sofá Iced Escuro (Preto)",2,1,1.0,1.6,2,"0246","313131",0],
+"icedblk_c16_sofa*10":[9555,"Sofá Iced Escuro (Roxo)",2,1,1.0,1.6,2,"0246","472e64",0],
+"icedblk_c16_sofa*0":[9554,"Sofá Iced Escuro (Bege)",2,1,1.0,1.6,2,"0246","968f72",0],
+"easter_r16_gold":[9456,"Tesouro Saqueado",1,1,1.0,1.9,0,"24","866b2b",2],
+"hc16_7":[9356,"Piso de Carvalho Polido",2,2,0.0,0.7,1,"0","c48336",2,["piso"]],
+"xmas_c15_mlight":[9344,"Luz do Luar",2,2,0.0,0.0,1,"06","",2],
+"xmas_c15_snow":[9312,"Chão de Neve Escura",2,2,0.1,0.6,1,"02","779cc3",2],
+"gold_rare_crackable":[9285,"Pote de Ouro Puro",1,1,1.0,1.9,0,"02","c09c35",4],
+"gold_c15_arc_lantern":[9280,"Lanterna Ouro Puro",1,1,1.0,0.9,0,"0","c59a32",2],
+"hween_c15_pavement":[9230,"Calçada Quebrada",2,2,0.2,0.7,1,"01234567","5d6c68",1,["piso"]],
+"hween_c15_sdwater":[9222,"Pantano das Almas Perdidas",2,2,0.0,1.1,1,"02","372f4b",1],
+"hween_c15_road":[9217,"Estrada Varrida pelo Vento",2,2,0.1,0.6,1,"01234567","343b37",2],
+"hween_c15_evilcloud":[9216,"Nuvens do Apocalipse",1,1,0.0,9.3,1,"02","628b93",2],
+"hween_c15_fog":[9215,"Neblina do Apocalipse",2,2,0.0,0.9,1,"06","5e956b",1],
+"hween_c15_corner":[9211,"Pilar Decadente",1,1,3.0,3.2,0,"01234567","3d474f",2],
+"hween_c15_evilcrystal1":[9209,"Cristal das Almas Perdidas Pequeno",1,1,0.48,0.5,0,"06","75539e",0],
+"hween_c15_evilcrystal2":[9206,"Cristal das Almas Perdidas Médio",1,1,0.48,0.9,0,"06","7e56a8",0],
+"hween_c15_tree":[9203,"Carvalho de Esqueletos",1,1,1.0,5.4,0,"02","2e2d24",3,["arvore"]],
+"hween_c15_evilcrystal3":[9197,"Cristal das Almas Perdidas Grande",1,1,0.49,1.0,0,"06","7f57a9",0],
+"hween_c15_angel":[9179,"Anjo da Morte",1,1,0.0,4.2,0,"04","5e7677",3,["estatua"]],
+"garden_grass":[9053,"Grama Cortada para Jardim",2,2,0.1,0.6,1,"02","304819",2],
+"bc_alpha1_p*14":[7721,"Bloco P",1,1,1.0,1.2,0,"02","b6b6b6",0],
+"bc_alpha1_p*13":[7720,"Bloco P",1,1,1.0,1.2,0,"02","494949",0],
+"bc_alpha1_p*12":[7719,"Bloco P",1,1,1.0,1.2,0,"02","819899",0],
+"bc_alpha1_p*11":[7718,"Bloco P",1,1,1.0,1.2,0,"02","5180b1",0],
+"bc_alpha1_p*10":[7717,"Bloco P",1,1,1.0,1.2,0,"02","684f85",0],
+"bc_alpha1_p*9":[7716,"Bloco P",1,1,1.0,1.2,0,"02","824f85",0],
+"bc_alpha1_p*8":[7715,"Bloco P",1,1,1.0,1.2,0,"02","71993c",0],
+"bc_alpha1_p*7":[7714,"Bloco P",1,1,1.0,1.2,0,"02","175d2c",0],
+"bc_alpha1_p*6":[7713,"Bloco P",1,1,1.0,1.2,0,"02","573022",0],
+"bc_alpha1_p*5":[7712,"Bloco P",1,1,1.0,1.2,0,"02","a24025",0],
+"bc_alpha1_p*4":[7711,"Bloco P",1,1,1.0,1.2,0,"02","b6768b",0],
+"bc_alpha1_p*3":[7710,"Bloco P",1,1,1.0,1.2,0,"02","b67617",0],
+"bc_alpha1_p*2":[7709,"Bloco P",1,1,1.0,1.2,0,"02","b69d39",0],
+"bc_alpha1_p*1":[7708,"Bloco P",1,1,1.0,1.2,0,"02","b0a98b",0],
+"bc_alpha1_a*14":[7707,"Bloco A",1,1,1.0,1.2,0,"02","b0b0b0",0],
+"bc_alpha1_a*13":[7706,"Bloco A",1,1,1.0,1.2,0,"02","454545",0],
+"bc_alpha1_a*12":[7705,"Bloco A",1,1,1.0,1.2,0,"02","7c9294",0],
+"bc_alpha1_a*11":[7704,"Bloco A",1,1,1.0,1.2,0,"02","4d7bab",0],
+"bc_alpha1_a*10":[7703,"Bloco A",1,1,1.0,1.2,0,"02","644a7f",0],
+"bc_alpha1_a*9":[7702,"Bloco A",1,1,1.0,1.2,0,"02","7c4a7f",0],
+"bc_alpha1_a*8":[7701,"Bloco A",1,1,1.0,1.2,0,"02","6c9338",0],
+"bc_alpha1_a*7":[7700,"Bloco A",1,1,1.0,1.2,0,"02","135929",0],
+"bc_alpha1_a*6":[7699,"Bloco A",1,1,1.0,1.2,0,"02","522c1f",0],
+"bc_alpha1_a*5":[7698,"Bloco A",1,1,1.0,1.2,0,"02","9d3b22",0],
+"bc_alpha1_a*4":[7697,"Bloco A",1,1,1.0,1.2,0,"02","b07186",0],
+"bc_alpha1_a*3":[7696,"Bloco A",1,1,1.0,1.2,0,"02","b07113",0],
+"bc_alpha1_a*2":[7695,"Bloco A",1,1,1.0,1.2,0,"02","b09735",0],
+"bc_alpha1_a*1":[7694,"Bloco A",1,1,1.0,1.2,0,"02","aaa386",0],
+"bc_alpha1_u*14":[7679,"Bloco U",1,1,1.0,1.2,0,"02","adadad",0],
+"bc_alpha1_u*13":[7678,"Bloco U",1,1,1.0,1.2,0,"02","464646",0],
+"bc_alpha1_u*12":[7677,"Bloco U",1,1,1.0,1.2,0,"02","7b9192",0],
+"bc_alpha1_u*11":[7676,"Bloco U",1,1,1.0,1.2,0,"02","4e7ba8",0],
+"bc_alpha1_u*10":[7675,"Bloco U",1,1,1.0,1.2,0,"02","644b7f",0],
+"bc_alpha1_u*9":[7674,"Bloco U",1,1,1.0,1.2,0,"02","7c4b7f",0],
+"bc_alpha1_u*8":[7673,"Bloco U",1,1,1.0,1.2,0,"02","6c923a",0],
+"bc_alpha1_u*7":[7672,"Bloco U",1,1,1.0,1.2,0,"02","17592b",0],
+"bc_alpha1_u*6":[7671,"Bloco U",1,1,1.0,1.2,0,"02","532e21",0],
+"bc_alpha1_u*5":[7670,"Bloco U",1,1,1.0,1.2,0,"02","9b3d24",0],
+"bc_alpha1_u*4":[7669,"Bloco U",1,1,1.0,1.2,0,"02","ad7085",0],
+"bc_alpha1_u*3":[7668,"Bloco U",1,1,1.0,1.2,0,"02","ad7017",0],
+"bc_alpha1_u*2":[7667,"Bloco U",1,1,1.0,1.2,0,"02","ad9537",0],
+"bc_alpha1_u*1":[7666,"Bloco U",1,1,1.0,1.2,0,"02","a8a185",0],
+"bc_alpha1_n*14":[7637,"Bloco N",1,1,1.0,1.2,0,"02","afafaf",0],
+"bc_alpha1_n*13":[7636,"Bloco N",1,1,1.0,1.2,0,"02","494949",0],
+"bc_alpha1_n*12":[7635,"Bloco N",1,1,1.0,1.2,0,"02","7d9394",0],
+"bc_alpha1_n*11":[7634,"Bloco N",1,1,1.0,1.2,0,"02","507daa",0],
+"bc_alpha1_n*10":[7633,"Bloco N",1,1,1.0,1.2,0,"02","664e81",0],
+"bc_alpha1_n*9":[7632,"Bloco N",1,1,1.0,1.2,0,"02","7e4e81",0],
+"bc_alpha1_n*8":[7631,"Bloco N",1,1,1.0,1.2,0,"02","6e933d",0],
+"bc_alpha1_n*7":[7630,"Bloco N",1,1,1.0,1.2,0,"02","195b2e",0],
+"bc_alpha1_n*6":[7629,"Bloco N",1,1,1.0,1.2,0,"02","553124",0],
+"bc_alpha1_n*5":[7628,"Bloco N",1,1,1.0,1.2,0,"02","9d3f27",0],
+"bc_alpha1_n*4":[7627,"Bloco N",1,1,1.0,1.2,0,"02","af7387",0],
+"bc_alpha1_n*3":[7626,"Bloco N",1,1,1.0,1.2,0,"02","af7319",0],
+"bc_alpha1_n*2":[7625,"Bloco N",1,1,1.0,1.2,0,"02","af9739",0],
+"bc_alpha1_n*1":[7624,"Bloco N",1,1,1.0,1.2,0,"02","aaa387",0],
+"bc_alpha1_d*14":[7623,"D Block",1,1,1.0,1.2,0,"02","b4b4b4",0],
+"bc_alpha1_d*13":[7622,"D Block",1,1,1.0,1.2,0,"02","484848",0],
+"bc_alpha1_d*12":[7621,"D Block",1,1,1.0,1.2,0,"02","7f9697",0],
+"bc_alpha1_d*11":[7620,"D Block",1,1,1.0,1.2,0,"02","507faf",0],
+"bc_alpha1_d*10":[7619,"D Block",1,1,1.0,1.2,0,"02","674e83",0],
+"bc_alpha1_d*9":[7618,"D Block",1,1,1.0,1.2,0,"02","804e83",0],
+"bc_alpha1_d*8":[7617,"D Block",1,1,1.0,1.2,0,"02","70973c",0],
+"bc_alpha1_d*7":[7616,"D Block",1,1,1.0,1.2,0,"02","175c2c",0],
+"bc_alpha1_d*6":[7615,"D Block",1,1,1.0,1.2,0,"02","562f22",0],
+"bc_alpha1_d*5":[7614,"D Block",1,1,1.0,1.2,0,"02","a13f25",0],
+"bc_alpha1_d*4":[7613,"D Block",1,1,1.0,1.2,0,"02","b4748a",0],
+"bc_alpha1_d*3":[7612,"D Block",1,1,1.0,1.2,0,"02","b47417",0],
+"bc_alpha1_d*2":[7611,"D Block",1,1,1.0,1.2,0,"02","b49b38",0],
+"bc_alpha1_d*1":[7610,"D Block",1,1,1.0,1.2,0,"02","aea78a",0],
+"bc_alpha1_e*14":[7581,"Bloco E",1,1,1.0,1.2,0,"023","bcbcbc",0],
+"bc_alpha1_e*13":[7580,"Bloco E",1,1,1.0,1.2,0,"023","4b4b4b",0],
+"bc_alpha1_e*12":[7579,"Bloco E",1,1,1.0,1.2,0,"023","859d9e",0],
+"bc_alpha1_e*11":[7578,"Bloco E",1,1,1.0,1.2,0,"023","5385b7",0],
+"bc_alpha1_e*10":[7577,"Bloco E",1,1,1.0,1.2,0,"023","6b5089",0],
+"bc_alpha1_e*9":[7576,"Bloco E",1,1,1.0,1.2,0,"023","865089",0],
+"bc_alpha1_e*8":[7575,"Bloco E",1,1,1.0,1.2,0,"023","749e3d",0],
+"bc_alpha1_e*7":[7574,"Bloco E",1,1,1.0,1.2,0,"023","16602c",0],
+"bc_alpha1_e*6":[7573,"Bloco E",1,1,1.0,1.2,0,"023","583022",0],
+"bc_alpha1_e*5":[7572,"Bloco E",1,1,1.0,1.2,0,"023","a84025",0],
+"bc_alpha1_e*4":[7571,"Bloco E",1,1,1.0,1.2,0,"023","bc7990",0],
+"bc_alpha1_e*3":[7570,"Bloco E",1,1,1.0,1.2,0,"023","bc7916",0],
+"bc_alpha1_e*2":[7569,"Bloco E",1,1,1.0,1.2,0,"023","bca239",0],
+"bc_alpha1_e*1":[7568,"Bloco E",1,1,1.0,1.2,0,"023","b6af90",0],
+"bc_alpha1_f*14":[7567,"Bloco F",1,1,1.0,1.2,0,"02","b9b9b9",0],
+"bc_alpha1_f*13":[7566,"Bloco F",1,1,1.0,1.2,0,"02","4a4a4a",0],
+"bc_alpha1_f*12":[7565,"Bloco F",1,1,1.0,1.2,0,"02","839a9c",0],
+"bc_alpha1_f*11":[7564,"Bloco F",1,1,1.0,1.2,0,"02","5282b4",0],
+"bc_alpha1_f*10":[7563,"Bloco F",1,1,1.0,1.2,0,"02","6a4f87",0],
+"bc_alpha1_f*9":[7562,"Bloco F",1,1,1.0,1.2,0,"02","844f87",0],
+"bc_alpha1_f*8":[7561,"Bloco F",1,1,1.0,1.2,0,"02","739b3d",0],
+"bc_alpha1_f*7":[7560,"Bloco F",1,1,1.0,1.2,0,"02","165e2c",0],
+"bc_alpha1_f*6":[7559,"Bloco F",1,1,1.0,1.2,0,"02","583022",0],
+"bc_alpha1_f*5":[7558,"Bloco F",1,1,1.0,1.2,0,"02","a54025",0],
+"bc_alpha1_f*4":[7557,"Bloco F",1,1,1.0,1.2,0,"02","b9788e",0],
+"bc_alpha1_f*3":[7556,"Bloco F",1,1,1.0,1.2,0,"02","b97816",0],
+"bc_alpha1_f*2":[7555,"Bloco F",1,1,1.0,1.2,0,"02","b99f39",0],
+"bc_alpha1_f*1":[7554,"Bloco F",1,1,1.0,1.2,0,"02","b3ac8e",0],
+"bc_alpha1_x*14":[7525,"Bloco X",1,1,1.0,1.2,0,"02","b0b0b0",0],
+"bc_alpha1_x*13":[7524,"Bloco X",1,1,1.0,1.2,0,"02","4b4b4b",0],
+"bc_alpha1_x*12":[7523,"Bloco X",1,1,1.0,1.2,0,"02","7f9495",0],
+"bc_alpha1_x*11":[7522,"Bloco X",1,1,1.0,1.2,0,"02","527eab",0],
+"bc_alpha1_x*10":[7521,"Bloco X",1,1,1.0,1.2,0,"02","685082",0],
+"bc_alpha1_x*9":[7520,"Bloco X",1,1,1.0,1.2,0,"02","7f5082",0],
+"bc_alpha1_x*8":[7519,"Bloco X",1,1,1.0,1.2,0,"02","70953f",0],
+"bc_alpha1_x*7":[7518,"Bloco X",1,1,1.0,1.2,0,"02","1c5d30",0],
+"bc_alpha1_x*6":[7517,"Bloco X",1,1,1.0,1.2,0,"02","573326",0],
+"bc_alpha1_x*5":[7516,"Bloco X",1,1,1.0,1.2,0,"02","9e4229",0],
+"bc_alpha1_x*4":[7515,"Bloco X",1,1,1.0,1.2,0,"02","b07488",0],
+"bc_alpha1_x*3":[7514,"Bloco X",1,1,1.0,1.2,0,"02","b0741c",0],
+"bc_alpha1_x*2":[7513,"Bloco X",1,1,1.0,1.2,0,"02","b0993b",0],
+"bc_alpha1_x*1":[7512,"Bloco X",1,1,1.0,1.2,0,"02","aba488",0],
+"bc_alpha1_i*14":[7511,"Bloco I",1,1,1.0,1.2,0,"02","b1b1b1",0],
+"bc_alpha1_i*13":[7510,"Bloco I",1,1,1.0,1.2,0,"02","484848",0],
+"bc_alpha1_i*12":[7509,"Bloco I",1,1,1.0,1.2,0,"02","7e9495",0],
+"bc_alpha1_i*11":[7508,"Bloco I",1,1,1.0,1.2,0,"02","4f7dac",0],
+"bc_alpha1_i*10":[7507,"Bloco I",1,1,1.0,1.2,0,"02","664d81",0],
+"bc_alpha1_i*9":[7506,"Bloco I",1,1,1.0,1.2,0,"02","7e4d81",0],
+"bc_alpha1_i*8":[7505,"Bloco I",1,1,1.0,1.2,0,"02","6e953b",0],
+"bc_alpha1_i*7":[7504,"Bloco I",1,1,1.0,1.2,0,"02","175b2c",0],
+"bc_alpha1_i*6":[7503,"Bloco I",1,1,1.0,1.2,0,"02","552f22",0],
+"bc_alpha1_i*5":[7502,"Bloco I",1,1,1.0,1.2,0,"02","9e3e25",0],
+"bc_alpha1_i*4":[7501,"Bloco I",1,1,1.0,1.2,0,"02","b17388",0],
+"bc_alpha1_i*3":[7500,"Bloco I",1,1,1.0,1.2,0,"02","b17317",0],
+"bc_alpha1_i*2":[7499,"Bloco I",1,1,1.0,1.2,0,"02","b19938",0],
+"bc_alpha1_i*1":[7498,"Bloco I",1,1,1.0,1.2,0,"02","aba488",0],
+"bc_alpha1_m*14":[7497,"Bloco M",1,1,1.0,1.2,0,"02","afafaf",0],
+"bc_alpha1_m*13":[7496,"Bloco M",1,1,1.0,1.2,0,"02","4a4a4a",0],
+"bc_alpha1_m*12":[7495,"Bloco M",1,1,1.0,1.2,0,"02","7e9394",0],
+"bc_alpha1_m*11":[7494,"Bloco M",1,1,1.0,1.2,0,"02","517dab",0],
+"bc_alpha1_m*10":[7493,"Bloco M",1,1,1.0,1.2,0,"02","674e81",0],
+"bc_alpha1_m*9":[7492,"Bloco M",1,1,1.0,1.2,0,"02","7e4e81",0],
+"bc_alpha1_m*8":[7491,"Bloco M",1,1,1.0,1.2,0,"02","6f943e",0],
+"bc_alpha1_m*7":[7490,"Bloco M",1,1,1.0,1.2,0,"02","1a5c2e",0],
+"bc_alpha1_m*6":[7489,"Bloco M",1,1,1.0,1.2,0,"02","563225",0],
+"bc_alpha1_m*5":[7488,"Bloco M",1,1,1.0,1.2,0,"02","9d4028",0],
+"bc_alpha1_m*4":[7487,"Bloco M",1,1,1.0,1.2,0,"02","af7388",0],
+"bc_alpha1_m*3":[7486,"Bloco M",1,1,1.0,1.2,0,"02","af731a",0],
+"bc_alpha1_m*2":[7485,"Bloco M",1,1,1.0,1.2,0,"02","af983a",0],
+"bc_alpha1_m*1":[7484,"Bloco M",1,1,1.0,1.2,0,"02","aaa388",0],
+"bc_alpha1_c*14":[7469,"Bloco C",1,1,1.0,1.2,0,"02","b5b5b5",0],
+"bc_alpha1_c*13":[7468,"Bloco C",1,1,1.0,1.2,0,"02","4a4a4a",0],
+"bc_alpha1_c*12":[7467,"Bloco C",1,1,1.0,1.2,0,"02","819799",0],
+"bc_alpha1_c*11":[7466,"Bloco C",1,1,1.0,1.2,0,"02","5180b0",0],
+"bc_alpha1_c*9":[7464,"Bloco C",1,1,1.0,1.2,0,"02","814f84",0],
+"bc_alpha1_c*8":[7463,"Bloco C",1,1,1.0,1.2,0,"02","71983d",0],
+"bc_alpha1_c*7":[7462,"Bloco C",1,1,1.0,1.2,0,"02","185d2d",0],
+"bc_alpha1_c*6":[7461,"Bloco C",1,1,1.0,1.2,0,"02","573023",0],
+"bc_alpha1_c*5":[7460,"Bloco C",1,1,1.0,1.2,0,"02","a24026",0],
+"bc_alpha1_c*4":[7459,"Bloco C",1,1,1.0,1.2,0,"02","b5768b",0],
+"bc_alpha1_c*3":[7458,"Bloco C",1,1,1.0,1.2,0,"02","b57618",0],
+"bc_alpha1_c*1":[7456,"Bloco C",1,1,1.0,1.2,0,"02","afa88b",0],
+"bc_alpha1_o*14":[7441,"Bloco O",1,1,1.0,1.2,0,"02","b2b2b2",0],
+"bc_alpha1_o*13":[7440,"Bloco O",1,1,1.0,1.2,0,"02","484848",0],
+"bc_alpha1_o*12":[7439,"Bloco O",1,1,1.0,1.2,0,"02","7e9596",0],
+"bc_alpha1_o*11":[7438,"Bloco O",1,1,1.0,1.2,0,"02","4f7ead",0],
+"bc_alpha1_o*10":[7437,"Bloco O",1,1,1.0,1.2,0,"02","664d82",0],
+"bc_alpha1_o*9":[7436,"Bloco O",1,1,1.0,1.2,0,"02","7f4d82",0],
+"bc_alpha1_o*8":[7435,"Bloco O",1,1,1.0,1.2,0,"02","6f953b",0],
+"bc_alpha1_o*7":[7434,"Bloco O",1,1,1.0,1.2,0,"02","175b2c",0],
+"bc_alpha1_o*6":[7433,"Bloco O",1,1,1.0,1.2,0,"02","552f22",0],
+"bc_alpha1_o*5":[7432,"Bloco O",1,1,1.0,1.2,0,"02","9f3e25",0],
+"bc_alpha1_o*4":[7431,"Bloco O",1,1,1.0,1.2,0,"02","b27388",0],
+"bc_alpha1_o*3":[7430,"Bloco O",1,1,1.0,1.2,0,"02","b27317",0],
+"bc_alpha1_o*2":[7429,"Bloco O",1,1,1.0,1.2,0,"02","b29938",0],
+"bc_alpha1_o*1":[7428,"Bloco O",1,1,1.0,1.2,0,"02","aca588",0],
+"bc_alpha1_t*14":[7427,"Bloco T",1,1,1.0,1.2,0,"02","b2b2b2",0],
+"bc_alpha1_t*13":[7426,"Bloco T",1,1,1.0,1.2,0,"02","464646",0],
+"bc_alpha1_t*12":[7425,"Bloco T",1,1,1.0,1.2,0,"02","7d9496",0],
+"bc_alpha1_t*11":[7424,"Bloco T",1,1,1.0,1.2,0,"02","4e7dad",0],
+"bc_alpha1_t*10":[7423,"Bloco T",1,1,1.0,1.2,0,"02","654b81",0],
+"bc_alpha1_t*9":[7422,"Bloco T",1,1,1.0,1.2,0,"02","7e4b81",0],
+"bc_alpha1_t*8":[7421,"Bloco T",1,1,1.0,1.2,0,"02","6e9539",0],
+"bc_alpha1_t*7":[7420,"Bloco T",1,1,1.0,1.2,0,"02","145a29",0],
+"bc_alpha1_t*6":[7419,"Bloco T",1,1,1.0,1.2,0,"02","532d1f",0],
+"bc_alpha1_t*5":[7418,"Bloco T",1,1,1.0,1.2,0,"02","9f3c22",0],
+"bc_alpha1_t*4":[7417,"Bloco T",1,1,1.0,1.2,0,"02","b27288",0],
+"bc_alpha1_t*3":[7416,"Bloco T",1,1,1.0,1.2,0,"02","b27214",0],
+"bc_alpha1_t*2":[7415,"Bloco T",1,1,1.0,1.2,0,"02","b29936",0],
+"bc_alpha1_t*1":[7414,"Bloco T",1,1,1.0,1.2,0,"02","aca588",0],
+"bc_alpha1_s*14":[7399,"Bloco S",1,1,1.0,1.2,0,"02","b5b5b5",0],
+"bc_alpha1_s*13":[7398,"Bloco S",1,1,1.0,1.2,0,"02","4c4c4c",0],
+"bc_alpha1_s*12":[7397,"Bloco S",1,1,1.0,1.2,0,"02","829899",0],
+"bc_alpha1_s*11":[7396,"Bloco S",1,1,1.0,1.2,0,"02","5381b0",0],
+"bc_alpha1_s*10":[7395,"Bloco S",1,1,1.0,1.2,0,"02","6a5185",0],
+"bc_alpha1_s*9":[7394,"Bloco S",1,1,1.0,1.2,0,"02","825185",0],
+"bc_alpha1_s*8":[7393,"Bloco S",1,1,1.0,1.2,0,"02","72993f",0],
+"bc_alpha1_s*7":[7392,"Bloco S",1,1,1.0,1.2,0,"02","1b5f2f",0],
+"bc_alpha1_s*6":[7391,"Bloco S",1,1,1.0,1.2,0,"02","583326",0],
+"bc_alpha1_s*5":[7390,"Bloco S",1,1,1.0,1.2,0,"02","a24229",0],
+"bc_alpha1_s*4":[7389,"Bloco S",1,1,1.0,1.2,0,"02","b5778c",0],
+"bc_alpha1_s*3":[7388,"Bloco S",1,1,1.0,1.2,0,"02","b5771b",0],
+"bc_alpha1_s*2":[7387,"Bloco S",1,1,1.0,1.2,0,"02","b59d3b",0],
+"bc_alpha1_s*1":[7386,"Bloco S",1,1,1.0,1.2,0,"02","b0a88c",0],
+"bc_alpha1_r*14":[7385,"R Block",1,1,1.0,1.2,0,"02","b4b4b4",0],
+"bc_alpha1_r*13":[7384,"R Block",1,1,1.0,1.2,0,"02","494949",0],
+"bc_alpha1_r*12":[7383,"R Block",1,1,1.0,1.2,0,"02","809798",0],
+"bc_alpha1_r*11":[7382,"R Block",1,1,1.0,1.2,0,"02","507faf",0],
+"bc_alpha1_r*10":[7381,"R Block",1,1,1.0,1.2,0,"02","674e83",0],
+"bc_alpha1_r*9":[7380,"R Block",1,1,1.0,1.2,0,"02","814e83",0],
+"bc_alpha1_r*8":[7379,"R Block",1,1,1.0,1.2,0,"02","70973c",0],
+"bc_alpha1_r*7":[7378,"R Block",1,1,1.0,1.2,0,"02","175c2c",0],
+"bc_alpha1_r*6":[7377,"R Block",1,1,1.0,1.2,0,"02","562f22",0],
+"bc_alpha1_r*5":[7376,"R Block",1,1,1.0,1.2,0,"02","a13f25",0],
+"bc_alpha1_r*4":[7375,"R Block",1,1,1.0,1.2,0,"02","b4758a",0],
+"bc_alpha1_r*3":[7374,"R Block",1,1,1.0,1.2,0,"02","b47517",0],
+"bc_alpha1_r*2":[7373,"R Block",1,1,1.0,1.2,0,"02","b49b38",0],
+"bc_alpha1_r*1":[7372,"R Block",1,1,1.0,1.2,0,"02","afa78a",0],
+"bc_alpha1_g*14":[7371,"Bloco G",1,1,1.0,1.2,0,"02","b3b3b3",0],
+"bc_alpha1_g*13":[7370,"Bloco G",1,1,1.0,1.2,0,"02","4a4a4a",0],
+"bc_alpha1_g*12":[7369,"Bloco G",1,1,1.0,1.2,0,"02","809697",0],
+"bc_alpha1_g*11":[7368,"Bloco G",1,1,1.0,1.2,0,"02","527fae",0],
+"bc_alpha1_g*10":[7367,"Bloco G",1,1,1.0,1.2,0,"02","684f83",0],
+"bc_alpha1_g*9":[7366,"Bloco G",1,1,1.0,1.2,0,"02","814f83",0],
+"bc_alpha1_g*8":[7365,"Bloco G",1,1,1.0,1.2,0,"02","71973e",0],
+"bc_alpha1_g*7":[7364,"Bloco G",1,1,1.0,1.2,0,"02","1a5d2e",0],
+"bc_alpha1_g*6":[7363,"Bloco G",1,1,1.0,1.2,0,"02","573224",0],
+"bc_alpha1_g*5":[7362,"Bloco G",1,1,1.0,1.2,0,"02","a04127",0],
+"bc_alpha1_g*4":[7361,"Bloco G",1,1,1.0,1.2,0,"02","b3758a",0],
+"bc_alpha1_g*3":[7360,"Bloco G",1,1,1.0,1.2,0,"02","b3751a",0],
+"bc_alpha1_g*2":[7359,"Bloco G",1,1,1.0,1.2,0,"02","b39b3a",0],
+"bc_alpha1_g*1":[7358,"Bloco G",1,1,1.0,1.2,0,"02","aea68a",0],
+"steampunk_c15_stage":[6776,"Palco Steampunk",2,2,1.0,1.5,1,"02","847967",0],
+"exe_c15_telephone":[6766,"Telefone do Frank",1,1,1.0,0.6,0,"02","535557",2],
+"xmas14_tikibar2":[6743,"Quiosque Tiki",2,1,1.0,4.1,0,"02","654c22",2],
+"xmas14_tikibar":[6742,"Quiosque Tiki Baladeiro",2,1,1.0,4.1,0,"02","624921",2],
+"xmas14_table":[6740,"Mesa Prancha de Surf",2,1,1.1,1.6,0,"24","5e6c99",3,["mesaJantar"]],
+"xmas14_sunbeams":[6739,"Raios de Sol",2,2,0.0,0.0,1,"02","",2],
+"xmas14_stages2":[6737,"PPP (Palco de Palha Praieiro)",1,1,0.2,0.7,1,"0246","755926",3],
+"xmas14_stages1":[6736,"PPP (Palco de Palha Praieiro)",2,1,0.2,0.7,1,"0246","795d27",2],
+"xmas14_divider":[6726,"Cerca Tiki Baladeira",2,1,1.0,2.5,0,"0246","4e3c1a",3],
+"xmas14_chair":[6723,"Cadeira Prancha de Surf",1,1,1.0,0.9,2,"0246","48548a",0,["cadeira"]],
+"xmas14_beachhut":[6722,"Barraca de Palha",2,2,0.1,5.9,1,"24","674d26",4],
+"bc_block_water*6":[5772,"Bloco Água 6",1,1,1.0,1.6,1,"02","a42f11",2],
+"bc_block_water*5":[5771,"Bloco Água 5",1,1,1.0,1.6,1,"02","004c79",2],
+"bc_block_water*4":[5770,"Bloco Água 4",1,1,1.0,1.6,1,"02","6fba95",2],
+"bc_block_water*3":[5769,"Bloco Água 3",1,1,1.0,1.6,1,"02","244a4a",2],
+"bc_block_water*2":[5768,"Bloco Água 2",1,1,1.0,1.6,1,"02","599dba",2],
+"bc_block_water*1":[5767,"Bloco Água",1,1,1.0,1.6,1,"02","447cb5",2],
+"hween13_stage_s":[5295,"Palco de 1x1",1,1,0.8,1.2,1,"04","424b59",2],
+"hween13_fence_1":[5294,"Cerca de Metal",2,1,1.0,4.2,1,"02","2c2e34",2],
+"hween13_castleblock1":[5290,"Parede do Castelo",1,2,3.0,3.5,0,"02","3a4450",4],
+"hween13_castlespike":[5289,"Espiga de Parede de Castelo",1,1,1.0,1.6,0,"02","474d5b",3],
+"hween13_grass":[5288,"Mato Espinhudo",2,2,0.0,0.8,1,"02","2d3b33",2],
+"hween13_castleblock2":[5283,"Parede do Castelo com Janela",1,2,3.0,3.5,0,"02","3a404b",4],
+"val13_grass":[4777,"Grama Escura",2,2,0.0,0.6,1,"0246","2c4b20",3,["piso"]],
+"pixel_chair_red":[4749,"Cadeira Vermelha Base",1,1,1.58,2.4,2,"0246","a2494d",0],
+"pixel_carpet_black":[4730,"Tapete Base Preto",2,3,0.01,0.5,1,"02","8c8d8d",0],
+"hc_knight_1":[4690,"Cavaleiro HC",1,1,1.0,2.8,0,"02","82705d",0],
+"xmas12_floortile":[4655,"Suelo del Castillo",2,2,0.0,0.6,1,"02","5b564c",0,["piso"]],
+"xmas12_fireplace":[4641,"Lareira Medieval",1,3,1.0,5.8,0,"24","645541",2,["lareira"]],
+"hs_lightstrip_blue":[4632,"Luz de chão Azul",1,1,0.0,0.1,1,"0246","383b42",3],
+"hs_stairs_black":[4631,"Escada Preta",1,1,0.5,0.9,1,"0246","424448",2],
+"hs_carpet_blk":[4625,"Tapete Estrela",2,2,0.0,0.5,1,"02","3e4546",2,["tapeteP"]],
+"hs_stage_long_black":[4624,"Palco Escuro Grande",3,1,0.8,1.3,1,"02","404147",2],
+"hs_lightstrip_pink":[4623,"Luzes de chão Rosa",1,1,0.0,0.1,1,"0246","423842",3],
+"hs_dnctile_1":[4622,"Habnam Style",1,1,0.0,0.3,1,"0","535353",2],
+"hs_prop":[4621,"Luz Superior do Palco",2,2,1.0,3.7,0,"0","5c6e6c",2],
+"hs_stage_black":[4619,"Palco Estrela Preto",1,1,0.8,1.3,1,"0","404146",2],
+"hs_circstage":[4618,"Palco Circular",2,2,0.8,1.1,1,"0","7c99a6",4],
+"hs_carpet":[4617,"Tapete Estrela Roxo",2,2,0.0,0.5,1,"02","8472b7",2],
+"hs_smoke":[4616,"Gelo Seco",1,1,1.0,0.3,0,"0","686a70",5],
+"hween12_wolf":[4606,"Lobo",1,1,1.0,2.4,0,"02","594730",1],
+"hween12_cage":[4604,"Gaiola",1,1,0.32,4.4,1,"02","402c23",2],
+"hween12_coffin":[4592,"Caixão do Carrasco",1,1,0.0,3.0,1,"02","4e3829",4],
+"hween12_guillotine":[4590,"Guilhotina",1,3,1.48,3.6,4,"02","5d482f",2],
+"hween12_moon":[4589,"Luz da Lua",1,1,0.01,10.9,1,"24","dbdddd",4],
+"hween12_scarecrow":[4572,"Espantalho",1,1,1.0,2.7,0,"0246","705d2e",2],
+"js_coins":[4567,"Chuva de Moedas",1,1,0.2,0.4,1,"02","918426",2],
+"js_bouncer":[4553,"Segurança",1,1,1.0,2.5,0,"02","433529",1],
+"js_jetski2":[4548,"Jet Ski",1,1,1.4,1.2,2,"24","9b986c",2],
+"jetset_landlow":[4543,"Montinho de Pedra",1,1,0.85,1.0,1,"024","887454",2],
+"js_jetski":[4539,"Jet Ski Moderno",1,1,1.4,1.2,2,"24","57623e",2],
+"matic_wirerig":[4523,"Estrutura Metálica Matic",1,1,1.1,1.7,1,"0","656565",0],
+"track12_ele_podium2":[4496,"Pódio Olímpico Branco",1,1,0.7,1.0,1,"02","aeaeaa",3],
+"pink_flamingo":[4479,"Flamingo",1,1,0.0,3.4,0,"02","a25a55",1,["estatua"]],
+"anc_trophy_obsidian":[4465,"Obelisco de Obsidiana",1,1,1.0,5.2,0,"02","454a5b",0],
+"js_exe_sofa":[4460,"Sofá Branco",3,1,1.0,1.3,2,"0246","a8a19a",0,["sofa"]],
+"js_exe_rug":[4458,"Tapete Branco",3,3,0.0,0.5,1,"0","d7dcd9",0,["tapeteG"]],
+"patch_cloud":[4432,"Nuvem Clara",2,2,0.25,1.0,1,"0246","b8d1d6",2],
+"playa_toa3":[4248,"Piso Preto",2,4,0.0,0.5,1,"02","343434",0],
+"pcnc_tilestone":[4221,"Piso de Pedra",1,1,1.0,0.5,1,"24","494d40",4],
+"lidostage":[4195,"Palco da Piscina",2,2,0.5,1.0,1,"24","c1d6eb",1],
+"theatre_spotlight":[4175,"theatre_spotlight",1,1,0.0,0.0,1,"0","",1],
+"dragonblancocus":[4159,"Dragão Albino",1,1,0.0,1.9,0,"24","c3bfbb",2],
+"dark_merdragon":[4117,"Leviathan Preto",1,3,0.0,2.8,0,"02","2e3323",2],
+"maniqui_de_bodas":[4089,"Manequim da Noiva",1,1,1.0,5.8,0,"24","a29e98",0],
+"goldenGargoyle":[4066,"Gargola de Ouro",1,1,0.01,3.1,0,"24","6e4f0c",0],
+"bgry_marble":[4048,"Piso de Tabuleiro Preto",1,1,0.15,0.5,1,"0246","3a3939",0],
+"space_lift_off":[3949,"Plataforma Espacial",1,1,0.01,3.1,0,"24","958388",0],
+"tmls_dragonlamp*3":[3920,"Dragão de Prata Especial",1,1,0.0,1.9,0,"24","6a6a6a",2],
+"tmls_dragonlamp*1":[3919,"Dragão Azul Especial",1,1,0.0,1.9,0,"24","2a3d6a",2],
+"tmls_dragonlamp*6":[3918,"Dragão de Ouro Especial",1,1,0.0,1.9,0,"24","6a551a",2],
+"tmls_dragonlamp*7":[3917,"Dragão Azul Claro Especial",1,1,0.0,1.9,0,"24","43506a",2],
+"tmls_dragonlamp*9":[3916,"Dragão Roxo Especial",1,1,0.0,1.9,0,"24","52356a",2],
+"tmls_dragonlamp*8":[3915,"Dragão de Bronze Especial",1,1,0.0,1.9,0,"24","6a381a",2],
+"tmls_dragonlamp*2":[3914,"Dragão Jade Especial",1,1,0.0,1.9,0,"24","1a543d",2],
+"tmls_dragonlamp*5":[3913,"Dragão Verde Especial",1,1,0.0,1.9,0,"24","354a1b",2],
+"tmls_dragonlamp*0":[3912,"Dragão Vermelho Especial",1,1,0.0,1.9,0,"24","68281a",2],
+"tmls_dragonlamp*4":[3911,"Dragão Negro Especial",1,1,0.0,1.9,0,"24","2d2d2e",2],
+"desk_junk":[3901,"Mesa Lixosa",1,1,0.1,0.2,0,"0246","9a9b88",3],
+"bowl":[3899,"Tigela",1,1,1.0,0.1,0,"24","6e6b4e",2],
+"dracocelestial":[3883,"Dragon Celestial",1,1,3.23,3.6,0,"02","909086",2],
+"klfm_fi":[3871,"Fornalha Queima-Ossos",1,1,0.0,2.8,0,"0246","864b2b",2],
+"dragoncomekeko":[3833,"Dragão Carnivoro",1,1,3.23,3.6,0,"02","2d3011",2],
+"cohetedelanasa":[3832,"Foguete da Nasa",1,1,3.23,3.6,0,"02","abb7bb",2],
+"ho_spitalberi4":[3828,"Heliponto",1,1,0.01,3.1,0,"24","977343",0],
+"antorcha_llama":[3812,"Tocha",1,1,3.23,3.6,0,"02","3f2d2d",2],
+"bocina_de_disco":[3776,"Caixa de Som",1,1,1.0,4.1,0,"02","76542e",1,["caixaSom"]],
+"sims3_tile04":[3769,"Piso Sims Preto",2,2,0.0,0.6,1,"02","6b6b6b",0],
+"baby1":[3653,"Dragão Bebe",1,1,0.0,1.3,0,"0","4e6031",0],
+"sm_tresureineo":[3636,"Tesouro",1,1,0.01,3.1,0,"24","664921",0],
+"jak_siemy_trophy":[3574,"Troféu Dragão Dourado",1,1,1.0,5.8,0,"24","935f1e",0],
+"fireworkdrag":[3562,"Dragão Lança-Fogos",1,1,1.0,2.2,0,"0","62554b",3],
+"Am_amariamaama":[3530,"Dragão de Natal",1,1,0.01,3.1,0,"24","883f37",0],
+"SpongeBobIcm93":[3520,"Dragão Doidão",1,1,0.01,3.1,0,"24","564d3f",0],
+"val12_marble2":[3481,"Piso Preto",2,2,0.0,0.6,1,"02","2e2e2e",0,["piso"]],
+"val12_marble1":[3480,"Piso Branco",2,2,0.0,0.6,1,"02","c4c8bf",0],
+"hole3":[3472,"Buraco Negro 1x1",1,1,0.0,0.0,0,"0","",2],
+"xmas11_luxsofa3":[3443,"Sofá Luxuoso Preto",2,1,1.2,1.7,2,"0246","464b3d",0],
+"xmas11_luxsofa1":[3432,"Sofá Luxuoso Branco",2,1,1.2,1.7,2,"0246","adb7b0",0,["sofa"]],
+"homework":[3393,"Bagunças",1,1,0.0,0.3,1,"02","828478",2],
+"pstack":[3389,"Bloco de Papel",1,1,0.2,0.3,1,"02","9ba8a8",0],
+"hween11_fountain":[3148,"Estátua Sangrenta",2,2,1.0,2.0,0,"02","8a5650",2],
+"hween11_pumpkin":[3134,"Habbóbora",1,1,0.8,1.3,0,"24","925214",10],
+"dng_ground":[3113,"Terra do Dragão",2,2,0.1,0.6,1,"0246","612911",0],
+"dng_treasure2":[3112,"Pá do Tesouro",1,1,1.0,0.6,1,"02","b28c1e",4],
+"dng_treasure":[3111,"Piso Afortunado",2,2,0.01,0.6,1,"02","bd9a22",2],
+"dng_floor":[3109,"Chão de Vulcânico",2,2,0.01,0.5,1,"0","2d3030",0],
+"dng_block":[3108,"Bloco Drago",1,1,1.0,1.3,1,"24","3b2e2a",0],
+"dng_stairs":[3107,"Escadaria Drago",1,1,0.8,1.3,1,"24","412e27",0],
+"dng_pillar":[3106,"Pilar do Dragão",1,1,1.0,4.2,0,"02","44362b",0],
+"dng_throne":[3105,"Trono do Dragão",1,1,1.7,6.3,2,"24","432e20",1],
+"horse_hayfloor":[3097,"Chão de Feno",1,1,0.1,0.6,1,"02","cda83a",2],
+"sofa_polyfon*20":[3048,"Sofá Mode Azul Claro",1,1,1.2,1.4,0,"0246","888888",0],
+"waasa_rug5":[2933,"Tapete de Listras Preto",2,4,0.0,0.5,1,"02","87887c",0],
+"studio_lights2":[2871,"Canhão de Luzes",1,1,0.0,9.1,1,"02","5c5c59",2],
+"studio_amp1":[2865,"Amplificador",2,1,2.0,2.6,0,"02","2c2f2d",0,["caixaSom"]],
+"studio_amp2":[2863,"Amplificador 2",2,1,2.0,2.6,0,"02","2e312f",0],
+"studio_guitar":[2862,"Violão",1,1,1.0,2.7,0,"02","775f4a",2,["instrumento"]],
+"studio_monitor":[2859,"Monitor de Áudio",1,1,1.0,0.7,0,"24","434345",0],
+"school_floor":[2838,"Piso de Escola",2,2,0.0,0.6,1,"0","96b4af",0],
+"usva2_rug":[2801,"Tapete USVA Preto",2,2,0.0,0.6,1,"0","625f5c",3,["tapeteP"]],
+"usva_rug":[2800,"Tapete USVA Branca",2,2,0.0,0.6,1,"0","efe9df",3,["tapeteP"]],
+"coco_divan":[2775,"Divã",2,1,1.5,1.8,2,"24","a1a68d",0],
+"bb_dragon":[2701,"Dragão Banzai",3,1,1.0,1.0,0,"06","614058",4],
+"es_exit":[2406,"Piso de Saída",1,1,0.03,0.6,1,"02","51512b",2],
+"exe_seccam":[2400,"Câmera de Segurança",1,1,0.0,7.4,1,"02","515656",2],
+"exe_glassdvdr":[2398,"Balcão de Vidro",2,1,1.0,3.3,0,"02","749095",2],
+"exe_copier":[2397,"Copiadora",1,1,1.9,2.0,2,"24","898a8b",2],
+"es_bench":[2384,"Banco de Praça",2,1,1.25,2.0,2,"0246","695539",2,["bancoExterno"]],
+"es_tagging":[2381,"Luz de Saída",1,1,0.0,2.9,0,"2","765a48",1],
+"hween10_fog":[2332,"Neblina do Pântano",2,2,0.0,1.3,1,"06","cee1e6",2],
+"cine_ticket_booth":[2290,"Bilheteria",1,1,1.6,4.5,2,"0246","5c5156",0],
+"cine_bench_g":[2289,"Assento Verde",3,1,1.0,1.3,2,"0246","1e5a5b",2],
+"cine_star":[2277,"Calçada da Fama",1,1,0.15,0.5,1,"02","6a6456",0],
+"hosptl_skele":[2213,"Esqueleto",1,1,1.0,2.8,0,"02","8f8070",1],
+"hosptl_seat":[2212,"Mesa de Exames",2,1,1.6,1.6,2,"0246","94a9a3",1],
+"hosptl_curtain":[2209,"Cortina Hospitalar",3,1,3.0,2.8,0,"06","83a093",1],
+"hosptl_cab2":[2208,"Estante de Remédios",2,1,3.0,3.5,0,"02","89ae98",2],
+"hosptl_cab1":[2207,"Armário de Remédios",1,1,3.0,3.5,0,"02","88ae98",2],
+"hosptl_bed":[2206,"Cama de Hospital",1,3,1.9,3.0,4,"02","858f87",1],
+"fball_audbench":[2137,"Arquibancada",4,1,1.4,2.3,2,"24","744738",3],
+"fball_goal_b":[2126,"Trave Azul",3,0,1.0,3.3,1,"0246","535660",1],
+"prison_crnr":[2106,"Canto de Cela",1,1,1.0,3.3,0,"0246","789291",1],
+"prison_tower":[2105,"Torre de Prisão",1,1,2.9,7.0,1,"0246","7e817d",2],
+"prison_stone":[2104,"Pedra de Xilindró",1,1,1.0,0.9,0,"02","8c7f66",4],
+"prison_dvdr1":[2103,"Grade de Cela",1,1,1.0,3.8,0,"02","748988",1],
+"prison_gate":[2102,"Portão de Cadeia",1,1,0.0,3.8,0,"02","748989",2],
+"prison_dvdr2":[2101,"Muro Penitenciário",2,1,1.0,4.3,0,"02","8e7e65",4],
+"summer_chair*9":[2059,"Cadeira de Praia Vermelha",1,1,0.99,2.2,2,"24","a37556",0],
+"summer_chair*8":[2058,"Cadeira de Praia Amarela",1,1,0.99,2.2,2,"24","a9925c",0],
+"summer_chair*7":[2057,"Cadeira de Praia Verde",1,1,0.99,2.2,2,"24","93905e",0],
+"summer_chair*6":[2056,"Cadeira de Praia Azull",1,1,0.99,2.2,2,"24","898982",0],
+"summer_chair*5":[2055,"Cadeira de Praia Bege",1,1,0.99,2.2,2,"24","a79576",0],
+"summer_chair*4":[2054,"Cadeira de Praia Branca",1,1,0.99,2.2,2,"24","a99983",0],
+"summer_chair*3":[2053,"Cadeira de Praia Preta",1,1,0.99,2.2,2,"24","877861",0],
+"summer_chair*2":[2052,"Cadeira de Praia Rosa",1,1,0.99,2.2,2,"24","a98676",0],
+"summer_chair*1":[2051,"Cadeira de Praia Aqua",1,1,0.99,2.2,2,"24","98907a",0],
+"tile_brown":[2046,"Mármore Rosso",1,1,0.15,0.5,1,"0246","845e3f",0],
+"pura_mdl1*9":[2014,"Módulo Direito Vermelho",1,1,1.0,1.5,2,"0246","925545",0],
+"pura_mdl1*8":[2013,"Módulo Direito Amarelo",1,1,1.0,1.5,2,"0246","9e8f51",0],
+"pura_mdl1*7":[2012,"Módulo Direito Verde",1,1,1.0,1.5,2,"0246","748c53",0],
+"pura_mdl1*6":[2011,"Módulo Direito Azul",1,1,1.0,1.5,2,"0246","607d9b",0],
+"pura_mdl1*5":[2010,"Módulo Direito Bege",1,1,1.0,1.5,2,"0246","9b9684",0],
+"pura_mdl1*4":[2009,"Módulo Direito Branco",1,1,1.0,1.5,2,"0246","9e9e9e",0],
+"pura_mdl1*3":[2008,"Módulo Direito Preto",1,1,1.0,1.5,2,"0246","5b5b5b",0],
+"pura_mdl1*2":[2007,"Módulo Direito Rosa",1,1,1.0,1.5,2,"0246","9e7784",0],
+"pura_mdl1*1":[2006,"Módulo Direito Azul Claro",1,1,1.0,1.5,2,"0246","7d8c8d",0],
+"pura_mdl2*9":[2005,"Módulo Esquerdo Vermelho",1,1,1.0,1.6,2,"0246","925444",0],
+"pura_mdl2*8":[2004,"Módulo Esquerdo Amarelo",1,1,1.0,1.6,2,"0246","9e8f50",0],
+"pura_mdl2*7":[2003,"Módulo Esquerdo Verde",1,1,1.0,1.6,2,"0246","738c53",0],
+"pura_mdl2*6":[2002,"Módulo Esquerdo Azul",1,1,1.0,1.6,2,"0246","5f7d9b",0],
+"pura_mdl2*5":[2001,"Módulo Esquerdo Bege",1,1,1.0,1.6,2,"0246","9b9684",0],
+"pura_mdl2*4":[2000,"Módulo Esquerdo Branco",1,1,1.0,1.6,2,"0246","9e9e9e",0],
+"pura_mdl2*3":[1999,"Módulo Esquerdo Preto",1,1,1.0,1.6,2,"0246","5b5b5b",0],
+"pura_mdl2*2":[1998,"Módulo Esquerdo Rosa",1,1,1.0,1.6,2,"0246","9e7684",0],
+"pura_mdl2*1":[1997,"Módulo Esquerdo Azul Claro",1,1,1.0,1.6,2,"0246","7d8c8c",0],
+"pura_mdl3*9":[1996,"Módulo Reto Vermelho",1,1,1.0,1.6,2,"0246","8e3a23",0],
+"pura_mdl3*8":[1995,"Módulo Reto Amarelo",1,1,1.0,1.6,2,"0246","9f8a34",0],
+"pura_mdl3*7":[1994,"Módulo Reto Verde",1,1,1.0,1.6,2,"0246","648637",0],
+"pura_mdl3*6":[1993,"Módulo Reto Azul",1,1,1.0,1.6,2,"0246","49719b",0],
+"pura_mdl3*5":[1992,"Módulo Reto Bege",1,1,1.0,1.6,2,"0246","9a947b",0],
+"pura_mdl3*4":[1991,"Módulo Reto Branco",1,1,1.0,1.6,2,"0246","9f9f9f",0],
+"pura_mdl3*3":[1990,"Módulo Reto Preto",1,1,1.0,1.6,2,"0246","424242",0],
+"pura_mdl3*2":[1989,"Módulo Reto Rosa",1,1,1.0,1.6,2,"0246","9f687b",0,["poltrona"]],
+"pura_mdl3*1":[1988,"Módulo Reto Azul Claro",1,1,1.0,1.6,2,"0246","718586",0],
+"pura_mdl4*9":[1987,"Módulo Canto Vermelho",1,1,1.0,1.6,2,"0246","8f361f",0],
+"pura_mdl4*8":[1986,"Módulo Canto Amarelo",1,1,1.0,1.6,2,"0246","a18b30",0],
+"pura_mdl4*7":[1985,"Módulo Canto Verde",1,1,1.0,1.6,2,"0246","638734",0],
+"pura_mdl4*6":[1984,"Módulo Canto Azul",1,1,1.0,1.6,2,"0246","46719d",0],
+"pura_mdl4*5":[1983,"Módulo Canto Bege",1,1,1.0,1.6,2,"0246","9c957b",0],
+"pura_mdl4*4":[1982,"Módulo Canto Branco",1,1,1.0,1.6,2,"0246","a1a1a1",0],
+"pura_mdl4*3":[1981,"Módulo Canto Preto",1,1,1.0,1.6,2,"0246","3f3f3f",0],
+"pura_mdl4*2":[1980,"Módulo Canto Rosa",1,1,1.0,1.6,2,"0246","a1677b",0],
+"pura_mdl4*1":[1979,"Módulo Canto Azul Claro",1,1,1.0,1.6,2,"0246","718687",0],
+"spotlight":[1938,"Holofote",1,1,0.0,3.5,0,"0246","353a3a",6],
+"runway_bigchr_2":[1902,"Poltrona Vermelha",1,1,0.8,2.1,2,"0246","532a39",3,["poltrona"]],
+"hc3_sofa":[1901,"Sofá VIP",2,1,1.1,1.4,2,"0246","696661",0],
+"hc2_sofa":[1892,"Sofá de Couro",2,1,1.0,1.3,2,"0246","3a3330",1,["sofa"]],
+"garden_leaves":[1868,"Vitória Régia",1,1,0.0,1.3,1,"02","286b11",3],
+"teddy_bear":[1787,"Ursinho Teddy",1,1,0.0,1.5,0,"24","776349",2,["brinquedo"]],
+"bling_sofa":[1775,"Sofá de Couro",2,1,1.6,2.2,2,"24","cbbaad",2,["sofa"]],
+"bump_tottero":[1700,"Cone de Segurança",1,1,0.0,0.9,0,"0","8b5048",0],
+"exe_globe":[1697,"Globo Executivo",1,1,1.0,2.1,0,"0","878e60",9],
+"urban_fence":[1688,"Grade",1,2,0.0,3.3,0,"02","444344",0],
+"urban_sidewalk":[1683,"Calçada",2,2,0.2,0.8,1,"0246","757271",4],
+"ads_twi_mist":[1681,"Névoa",1,1,0.0,0.0,1,"0","",2],
+"ads_twi_fountn":[1672,"Fonte Luminosa",2,2,0.0,3.8,0,"0","807d75",2,["fonte"]],
+"hween09_ghost":[1644,"Fantasma",1,1,0.0,0.0,1,"0","",2],
+"hween09_hatch":[1643,"Alçapão Antigo",2,2,0.0,0.4,0,"02","32251e",2],
+"hween09_floor":[1634,"Assoalho de Madeira",2,2,0.0,0.6,1,"02","43382e",4,["piso"]],
+"ktchn_plates":[1461,"Pratos Prontos",1,1,0.0,0.5,0,"02","818a7f",3],
+"summer_icebox":[1440,"Freezer Portátil",1,1,0.0,1.4,0,"24","5895be",2],
+"summer_raft2":[1438,"Bóia de Rafting Azul",1,1,1.01,1.1,2,"0246","51b2b6",2],
+"summer_raft1":[1436,"Bóia de Rafting Rosa",1,1,1.01,1.1,2,"0246","d23a59",2],
+"SF_floor_2":[1425,"Piso Escuro de Nave",2,2,0.0,0.5,1,"02","195165",2],
+"LT_pillar":[1404,"Grande Tocha",1,1,0.0,3.0,0,"0","545141",3],
+"LT_pillar2":[1400,"Pequena Tocha",1,1,0.0,1.9,0,"0","524e3e",2],
+"country_log":[1377,"Tronco de Árvore",2,1,1.3,1.1,2,"0246","755412",0,["bancoExterno"]],
+"country_well":[1366,"Poço dos Desejos",1,1,0.0,3.5,0,"24","554537",2,["fonte"]],
+"tray_champagne":[1348,"Champanhe",1,1,0.0,1.0,0,"0246","6b7d73",0,["bebida"]],
+"exe_light":[1330,"Lustre Executivo",1,1,0.0,5.8,1,"0","655630",4],
+"bump_road":[1322,"Pista de Asfalto",2,2,0.0,0.6,1,"0246","bdb9ae",4],
+"xmas08_geysir":[1209,"Gêiser",2,2,0.0,0.7,2,"02","91c8d9",1],
+"campfire":[1196,"Fogueira",1,1,0.0,0.8,0,"02","644a18",3],
+"party_ravel":[1175,"Laser Neon",1,1,0.0,3.3,0,"24","6d7575",4],
+"party_block":[1174,"Palco Pequeno de Piso",1,1,0.8,1.3,1,"0","565b69",0],
+"hween08_trll":[1168,"Mesa de Instrumentos",1,1,1.1,1.6,0,"02","737473",0],
+"hween08_manhole":[1167,"Bueiro",1,1,0.0,0.6,1,"02","675c44",2],
+"greek_block":[1134,"Bloco Grego",2,1,0.51,1.0,1,"0246","a3a8a4",0],
+"tiki_bardesk":[1005,"Mesa de Palha e Bambu",1,1,0.99,1.5,0,"0246","5a4420",0,["balcao"]],
+"tiki_bench":[1004,"Banco de Bambu",1,1,1.4,1.1,2,"0246","6f5429",0,["banqueta"]],
+"tiki_corner":[1002,"Canto de Bambu",1,1,0.99,1.5,0,"0246","5c4925",0],
+"tiki_parasol":[1000,"Guarda-Sol de Bambu",1,1,0.0,5.3,0,"0","554019",2,["guardaSol"]],
+"tiki_statue":[998,"Totem",1,1,0.0,2.8,0,"24","694c2a",2,["estatua"]],
+"tiki_torch":[997,"Tocha Indígena",1,1,0.0,2.8,0,"24","4c4a22",2,["tocha"]],
+"tiki_toucan":[996,"Tucano",1,1,2.0,2.6,0,"02","625444",1],
+"tiki_tray1":[994,"Cesta de Frutas",1,1,0.0,0.9,0,"02","665343",0],
+"tiki_tray3":[992,"Peixa Assado",1,1,0.0,0.9,0,"02","624e25",0],
+"tiki_tray4":[991,"Leitão à Pururuca",1,1,0.0,1.2,0,"02","6a4b19",0],
+"arabian_tray2":[968,"Lanterna Marroquina",1,1,0.0,1.8,0,"02","7f6f36",2],
+"val_teddy*6":[933,"Urso de Pelúcia Azul",1,1,0.9,2.6,2,"0246","879189",0],
+"val_teddy*5":[932,"Urso de Pelúcia Amarelo",1,1,0.9,2.6,2,"0246","b39537",0],
+"val_teddy*4":[931,"Urso de Pelúcia Marrom",1,1,0.9,2.6,2,"0246","7c4e25",0,["brinquedo"]],
+"val_teddy*3":[930,"Urso de Pelúcia Verde",1,1,0.9,2.6,2,"0246","6e8136",0],
+"val_teddy*2":[929,"Urso de Pelúcia Rosa",1,1,0.9,2.6,2,"0246","aa6671",0,["brinquedo"]],
+"val_teddy*1":[928,"Urso de Pelúcia Cinza",1,1,0.9,2.6,2,"0246","91887f",0],
+"hal_grave":[862,"Tumba",1,1,0.0,1.7,0,"24","4b4033",2],
+"habboween_crypt":[859,"Cripta",1,3,1.6,2.9,4,"02","6c7b82",2],
+"grand_piano*1":[822,"Piano Rosa",2,2,0.0,1.8,0,"0246","a75b5a",2,["instrumento"]],
+"grand_piano*4":[821,"Piano Dourado",2,2,0.0,1.8,0,"0246","a78219",2],
+"grand_piano*2":[820,"Piano Verde",2,2,0.0,1.8,0,"0246","6c8e43",2],
+"grand_piano*5":[819,"Piano Preto",2,2,0.0,1.8,0,"0246","262a2f",2,["instrumento"]],
+"grand_piano*3":[818,"Piano Azul",2,2,0.0,1.8,0,"0246","3f8787",2],
+"gothic_stool":[817,"Cadeira Gótica Branca",1,1,1.2,2.1,2,"0246","6a5f57",0],
+"gothic_chair":[815,"Trono Gótico Branco",1,1,1.2,3.8,2,"0246","5f534b",0],
+"gothic_carpet2":[814,"Alçapão",2,4,0.0,0.6,1,"02","4e5256",0],
+"carpet_valentine":[812,"Tapete Vermelho",2,7,0.0,0.5,1,"02","a51d05",0,["tapeteG"]],
+"romantique_pianochair*1":[792,"Banco Clássico Rosa",1,1,1.0,0.9,2,"0246","9d544e",0,["banqueta"]],
+"romantique_pianochair*4":[791,"Banco Clássico Dourada",1,1,1.0,0.9,2,"0246","9d7618",0],
+"romantique_pianochair*2":[790,"Banco Clássico Verde",1,1,1.0,0.9,2,"0246","68803b",0],
+"romantique_pianochair*5":[789,"Banco Clássico Preto",1,1,1.0,0.9,2,"0246","2b292a",0],
+"romantique_pianochair*3":[788,"Banco Clássico Azul",1,1,1.0,0.9,2,"0246","427a74",0],
+"gothic_stool*6":[786,"Cadeira Gótica Azul",1,1,1.2,2.1,2,"0246","3f3f38",0],
+"gothic_chair*6":[784,"Trono Gótico Azul",1,1,1.2,3.8,2,"0246","403c34",0],
+"gothic_stool*5":[783,"Cadeira Gótica Verde",1,1,1.2,2.1,2,"0246","4a3f23",0],
+"gothic_chair*5":[781,"Trono Gótico Verde",1,1,1.2,3.8,2,"0246","473c25",0],
+"gothic_stool*4":[780,"Cadeira Gótica Preta",1,1,1.2,2.1,2,"0246","473c35",0,["cadeira"]],
+"gothic_chair*4":[778,"Trono Gótico Preto",1,1,1.2,3.8,2,"0246","453932",0,["poltrona","trono"]],
+"gothic_stool*3":[777,"Cadeira Gótica Vermelha",1,1,1.2,2.1,2,"0246","632a23",0,["cadeiraEscritorio","cadeira"]],
+"gothic_chair*3":[775,"Trono Gótico Vermelho",1,1,1.2,3.8,2,"0246","5a2d25",0,["trono","poltrona"]],
+"gothic_stool*2":[774,"Cadeira Gótica Laranja",1,1,1.2,2.1,2,"0246","6a4a23",0],
+"gothic_chair*2":[772,"Trono Gótico Laranja",1,1,1.2,3.8,2,"0246","5f4425",0],
+"gothic_stool*1":[771,"Cadeira Gótica Rosa",1,1,1.2,2.1,2,"0246","6a4a42",0],
+"gothic_chair*1":[769,"Trono Gótico Rosa",1,1,1.2,3.8,2,"0246","5f443c",0],
+"hc_djset":[762,"Gramafone",3,1,1.0,3.8,0,"02","775822",0,["instrumento"]],
+"gothrailing":[757,"Grade Gótica",2,1,1.0,2.8,0,"02","4b4f4c",0,["guarda"]],
+"gothiccandelabra":[756,"Candelabro Gótico",1,1,1.0,3.5,0,"02","544c40",2,["abajur"]],
+"glass_sofa*9":[739,"Sofá Cristal Vermelho",2,1,1.2,1.9,2,"0246","796246",0],
+"glass_sofa*8":[738,"Sofá Cristal Amarelo",2,1,1.2,1.9,2,"0246","81894f",0],
+"glass_sofa*7":[737,"Sofá Cristal Verde",2,1,1.2,1.9,2,"0246","5e7f4e",0],
+"glass_sofa*6":[736,"Sofá Cristal Azul",2,1,1.2,1.9,2,"0246","567d81",0],
+"glass_sofa*5":[735,"Sofá Cristal Rosa",2,1,1.2,1.9,2,"0246","7c726b",0],
+"glass_sofa*4":[734,"Sofá Cristal Bege",2,1,1.2,1.9,2,"0246","7e8e71",0],
+"glass_sofa*3":[733,"Sofá Cristal Branco",2,1,1.2,1.9,2,"0246","708372",0],
+"glass_sofa*2":[732,"Sofá Cristal Preto",2,1,1.2,1.9,2,"0246","536655",0],
+"glass_sofa":[714,"Sofá Cristal Azul Claro",2,1,1.2,1.9,2,"0246","819383",0],
+"solarium_norja*9":[659,"Solário Vermelho",1,1,2.0,3.1,0,"24","a6978d",2],
+"solarium_norja*8":[658,"Solário Amarelo",1,1,2.0,3.1,0,"24","a9a690",2],
+"solarium_norja*7":[657,"Solário Verde",1,1,2.0,3.1,0,"24","9da28f",2],
+"solarium_norja*6":[656,"Solário Azul",1,1,2.0,3.1,0,"24","9aa1a2",2],
+"solarium_norja*5":[655,"Solário Rosa",1,1,2.0,3.1,0,"24","a89d9a",2],
+"solarium_norja*3":[654,"Solário Azul Claro",1,1,2.0,3.1,0,"24","a1a59e",2],
+"solarium_norja*2":[653,"Solário Bege",1,1,2.0,3.1,0,"24","a9a79c",2],
+"solarium_norja*1":[652,"Solário Preto",1,1,2.0,3.1,0,"24","999992",2],
+"solarium_norja":[651,"Solário Branco",1,1,2.0,3.1,0,"24","a9a9a2",2],
+"divider_nor2*9":[649,"Divisória Iced Vermelha",2,1,1.0,1.4,0,"06","9c4e3a",0],
+"divider_nor2*8":[648,"Divisória Iced Amarela",2,1,1.0,1.4,0,"06","ac9849",0],
+"divider_nor2*7":[647,"Divisória Iced Verde",2,1,1.0,1.4,0,"06","6b8548",0],
+"divider_nor2*6":[646,"Divisória Iced Azul",2,1,1.0,1.4,0,"06","5c81a8",0],
+"divider_nor2*5":[645,"Divisória Iced Rosa",2,1,1.0,1.4,0,"06","a36c7e",0],
+"divider_nor2*4":[644,"Divisória Iced Azul Claro",2,1,1.0,1.4,0,"06","829495",0],
+"divider_nor2*3":[643,"Divisória Iced Branca",2,1,1.0,1.4,0,"06","acacac",0],
+"divider_nor2*2":[642,"Divisória Iced Preta",2,1,1.0,1.4,0,"06","565656",0],
+"divider_nor3*9":[641,"Porta Iced Vermelho",1,1,0.0,1.4,0,"02","b08c82",2],
+"divider_nor3*8":[640,"Porta Iced Amarelo",1,1,0.0,1.4,0,"02","b7ae89",2],
+"divider_nor3*7":[639,"Porta Iced Verde",1,1,0.0,1.4,0,"02","99a589",2],
+"divider_nor3*6":[638,"Porta Iced Azul",1,1,0.0,1.4,0,"02","92a4b5",2],
+"divider_nor3*5":[637,"Porta Iced Rosa",1,1,0.0,1.4,0,"02","b399a2",2],
+"divider_nor3*4":[636,"Porta Iced Azul Claro",1,1,0.0,1.4,0,"02","a4acad",2],
+"divider_nor3*3":[635,"Porta Iced Branco",1,1,0.0,1.4,0,"02","b7b7b7",2],
+"divider_nor3*2":[634,"Porta Iced Preto",1,1,0.0,1.4,0,"02","8f8f8f",2],
+"sofa_polyfon*9":[588,"Sofá Mode Vermelho",2,1,1.2,1.4,2,"0246","7d4435",0],
+"sofa_polyfon*8":[587,"Sofá Mode Amarelo",2,1,1.2,1.4,2,"0246","887a40",0],
+"sofa_polyfon*7":[586,"Sofá Mode Verde",2,1,1.2,1.4,2,"0246","596c40",0],
+"sofa_polyfon*6":[585,"Sofá Mode Azul",2,1,1.2,1.4,2,"0246","4e6985",0],
+"sofa_polyfon*4":[584,"Sofá Mode Bege",2,1,1.2,1.4,2,"0246","858170",0],
+"sofa_polyfon*3":[583,"Sofá Mode Branco",2,1,1.2,1.4,2,"0246","888888",0],
+"sofa_polyfon*2":[582,"Sofá Mode Preto",2,1,1.2,1.4,2,"0246","4a4a4a",0],
+"sofa_silo*9":[574,"Sofá Área Vermelho",2,1,1.0,1.6,2,"0246","72341c",0,["sofa"]],
+"sofa_silo*8":[573,"Sofá Área Amarelo",2,1,1.0,1.6,2,"0246","7d6827",0],
+"sofa_silo*7":[572,"Sofá Área Verde",2,1,1.0,1.6,2,"0246","4f5b27",0],
+"sofa_silo*6":[571,"Sofá Área Azul",2,1,1.0,1.6,2,"0246","45586b",0],
+"sofa_silo*5":[570,"Sofá Área Rosa",2,1,1.0,1.6,2,"0246","77494d",0,["sofa"]],
+"sofa_silo*4":[569,"Sofá Área Bege",2,1,1.0,1.6,2,"0246","7a6f56",0],
+"sofa_silo*3":[568,"Sofá Área Branco",2,1,1.0,1.6,2,"0246","7d766e",0],
+"sofa_silo*2":[567,"Sofá Área Preto",2,1,1.0,1.6,2,"0246","403931",0],
+"soft_sofa_norja*9":[518,"Sofá Iced Vermelho",2,1,1.0,1.6,2,"0246","932b0f",0,["sofa"]],
+"soft_sofa_norja*8":[517,"Sofá Iced Amarelo",2,1,1.0,1.6,2,"0246","a78d23",0],
+"soft_sofa_norja*7":[516,"Sofá Iced Verde",2,1,1.0,1.6,2,"0246","517322",0],
+"soft_sofa_norja*6":[515,"Sofá Iced Azul",2,1,1.0,1.6,2,"0246","3d6fa3",0],
+"soft_sofa_norja*5":[514,"Sofá Iced Rosa",2,1,1.0,1.6,2,"0246","9b526b",0,["sofa"]],
+"soft_sofa_norja*4":[513,"Sofá Iced Azul Claro",2,1,1.0,1.6,2,"0246","708889",0,["sofa"]],
+"soft_sofa_norja*3":[512,"Sofá Iced Branco",2,1,1.0,1.6,2,"0246","a7a7a7",0,["sofa"]],
+"soft_sofa_norja*2":[511,"Sofá Iced Preto",2,1,1.0,1.6,2,"0246","353535",0,["sofa"]],
+"divider_nor1*9":[510,"Canto Iced Vermelho",1,1,1.0,1.7,0,"06","bf8f83",0],
+"divider_nor1*8":[509,"Canto Iced Amarelo",1,1,1.0,1.7,0,"06","c9bd8c",0],
+"divider_nor1*7":[508,"Canto Iced Verde",1,1,1.0,1.7,0,"06","a1b18b",0],
+"divider_nor1*6":[507,"Canto Iced Azul",1,1,1.0,1.7,0,"06","98afc7",0],
+"divider_nor1*5":[506,"Canto Iced Rosa",1,1,1.0,1.7,0,"06","c3a1ad",0],
+"divider_nor1*4":[505,"Canto Iced Azul Claro",1,1,1.0,1.7,0,"06","afbabb",0],
+"divider_nor1*3":[504,"Canto Iced Branco",1,1,1.0,1.7,0,"06","c9c9c9",0],
+"divider_nor1*2":[503,"Canto Iced Preto",1,1,1.0,1.7,0,"06","949494",0],
+"chair_norja*9":[502,"Cadeira Vermelha",1,1,1.0,1.5,2,"0246","975645",0,["cadeira"]],
+"chair_norja*8":[501,"Cadeira Amarela",1,1,1.0,1.5,2,"0246","a39351",0],
+"chair_norja*7":[500,"Cadeira Verde",1,1,1.0,1.5,2,"0246","6d8351",0],
+"chair_norja*6":[499,"Cadeira Azul",1,1,1.0,1.5,2,"0246","6180a0",0],
+"chair_norja*5":[498,"Cadeira Rosa",1,1,1.0,1.5,2,"0246","9c6e7e",0,["cadeira"]],
+"chair_norja*4":[497,"Cadeira Azul Claro",1,1,1.0,1.5,2,"0246","819091",0,["cadeira"]],
+"chair_norja*3":[496,"Cadeira Branca",1,1,1.0,1.5,2,"0246","a3a3a3",0,["cadeira"]],
+"chair_norja*2":[495,"Cadeira Preta",1,1,1.0,1.5,2,"0246","5c5c5c",0],
+"barrier*3":[469,"Barreira Vermelha",1,2,1.0,1.8,0,"0246","64595c",2],
+"barrier*1":[467,"Barreira Amarela",1,2,1.0,1.8,0,"0246","6b6c5b",2],
+"sporttrack1*2":[446,"Pista de Asfalto",2,2,0.0,0.6,1,"0246","969da0",0],
+"sporttrack1*3":[445,"Pista de Grama",2,2,0.0,0.6,1,"0246","94ac7c",0],
+"sporttrack1*1":[444,"Pista de Saibro",2,2,0.0,0.6,1,"0246","b79388",0],
+"hc_dsk":[309,"Escrivaninha",1,2,1.0,1.8,0,"06","b97929",2,["escrivaninha"]],
+"chair_plasto*16":[284,"Cadeira Pink",1,1,1.1,1.4,2,"0246","7c1e5d",0],
+"chair_plasto*15":[278,"Cadeira Rosa",1,1,1.1,1.4,2,"0246","9c5b71",0],
+"chair_plasto*14":[235,"Cadeira HC",1,1,1.1,1.4,2,"0246","246d92",0],
+"chair_plasto*13":[234,"Cadeira Bege",1,1,1.1,1.4,2,"0246","5d5d00",0],
+"chair_plasto*12":[233,"Cadeira Pink",1,1,1.1,1.4,2,"0246","7c1e5d",0],
+"chair_plasto*11":[230,"Cadeira Aqua",1,1,1.1,1.4,2,"0246","3e9c9c",0],
+"chair_plasto*10":[229,"Cadeira Rosa",1,1,1.1,1.4,2,"0246","9c5d9c",0],
+"divider_nor3*0":[221,"Porta Iced Bege",1,1,0.0,1.4,0,"02","b5b3a8",2],
+"divider_nor2*0":[219,"Divisória Iced Bege",2,1,1.0,1.4,0,"06","a7a28a",0],
+"divider_nor1*0":[217,"Canto Iced Bege",1,1,1.0,1.7,0,"06","c6c3b4",0],
+"ham2":[167,"Prato com Ossos",1,1,0.44,0.9,0,"0","7c746e",0],
+"pumpkin":[178,"Abóbora",1,1,1.0,1.4,0,"06","af6d28",2],
+"soft_sofa_norja*0":[171,"Sofá Iced Bege",2,1,1.0,1.6,2,"0246","a29a7b",0],
+"present_gen6":[193,"Caixa de Presente",1,1,1.0,1.5,0,"0","5c4658",0],
+"present_gen5":[192,"Caixa de Presente",1,1,1.0,1.5,0,"0","854048",0],
+"present_gen4":[191,"Caixa de Presente",1,1,1.0,1.5,0,"0","68732b",0],
+"present_gen3":[190,"Caixa de Presente",1,1,1.0,1.5,0,"0","706525",0],
+"present_gen2":[189,"Caixa de Presente",1,1,1.0,1.5,0,"0","512533",0],
+"present_gen1":[188,"Caixa de Presente",1,1,1.0,1.5,0,"0","37542c",0],
+"plant_pineapple":[138,"Pé de Abacaxi",1,1,1.0,2.6,0,"0","49582e",0],
+"norja_c24_bed*6":[886635354,"Cama de Solteiro Norja Amarela",1,3,1.9,2.1,4,"02","a6913a",0],
+"norja_c24_bed*7":[886635355,"Cama de Solteiro Norja Azul",1,3,1.9,2.1,4,"02","4f78a2",0],
+"norja_c24_bed*8":[886635356,"Cama de Solteiro Norja Bege",1,3,1.9,2.1,4,"02","a29b82",0],
+"norja_c24_bed*5":[886635353,"Cama de Solteiro Norja Celeste",1,3,1.9,2.1,4,"02","788c8e",0],
+"norja_c24_bed*0":[886635348,"Cama de Solteiro Norja Cinza",1,3,1.9,2.1,4,"02","a6a6a6",0],
+"norja_c24_bed*3":[886635351,"Cama de Solteiro Norja Preta",1,3,1.9,2.1,4,"02","484848",0],
+"norja_c24_bed*1":[886635349,"Cama de Solteiro Norja Rosa",1,3,1.9,2.1,4,"02","9d6075",0],
+"norja_c24_bed*2":[886635350,"Cama de Solteiro Norja Verde",1,3,1.9,2.1,4,"02","5f7c39",0],
+"norja_c24_bed*4":[886635352,"Cama de Solteiro Norja Vermelha",1,3,1.9,2.1,4,"02","964029",0],
+"norja_c24_doublebed*6":[886635363,"Cama de Casal Norja Amarela",2,3,1.9,2.1,4,"02","af9738",0],
+"norja_c24_doublebed*7":[886635364,"Cama de Casal Norja Azul",2,3,1.9,2.1,4,"02","4f7cab",0],
+"norja_c24_doublebed*8":[886635365,"Cama de Casal Norja Bege",2,3,1.9,2.1,4,"02","aaa387",0],
+"norja_c24_doublebed*5":[886635362,"Cama de Casal Norja Celeste",2,3,1.9,2.1,4,"02","7d9394",0],
+"norja_c24_doublebed*0":[886635357,"Cama de Casal Norja Cinza",2,3,1.9,2.1,4,"02","afafaf",0],
+"norja_c24_doublebed*3":[886635360,"Cama de Casal Norja Preta",2,3,1.9,2.1,4,"02","484848",0],
+"norja_c24_doublebed*1":[886635358,"Cama de Casal Norja Rosa",2,3,1.9,2.1,4,"02","a46278",0],
+"norja_c24_doublebed*2":[886635359,"Cama de Casal Norja Verde",2,3,1.9,2.1,4,"02","618037",0],
+"norja_c24_doublebed*4":[886635361,"Cama de Casal Norja Vermelha",2,3,1.9,2.1,4,"02","9d3e25",0],
+"lodge_dark_bed":[886654024,"Cama de Solteiro Rústica",1,3,1.8,2.1,4,"02","543d40",0,["camaSolteiro"]],
+"nify_toit_blanc_chalet":[886646128,"Telhado de Madeira Branco",1,1,1.0,1.5,0,"24","b7b7b7",4],
+"nify_toit_bleu_chalet":[886646129,"Telhado de Madeira Azul",1,1,1.0,1.5,0,"24","62798a",4],
+"nify_toit_vert_chalet":[886646123,"Telhado de Madeira Verde",1,1,1.0,1.5,0,"24","80af6b",4],
+"nify_toit_jaune_chalet":[886646125,"Telhado de Madeira Amarelo",1,1,1.0,1.5,0,"24","cabe61",4],
+"cutiezor_roof_recolor_8":[1356480266,"Telhado Rosa do Vilarejo",1,1,1.0,1.6,0,"24","a25c5c",6],
+"aeki_23_tv_01":[886629448,"TV Pequena",1,1,1.0,1.2,0,"0246","2f2f2f",4],
+"lodge_dark_tv":[886654036,"TV Rústica",1,1,1.6,2.2,0,"02","562d25",5],
+"gracie_24_floor_lamp_01":[886643975,"Abajour Moderno",1,1,1.0,2.5,0,"24","7b7b7d",8],
+"olympics_c16_treadmill":[9870,"Esteira",1,1,0.13,1.6,1,"0246","565c65",2],
+"uni_wobench":[12750910,"Banco Supino",1,3,1.3,2.5,4,"02","6a292a",2],
+"Hellsinore_CasaBergstrom_35":[886621367,"Saco de Pancadas",1,1,1.0,8.3,0,"24","2a2a2a",3],
+"Habblet_MR_05":[886647086,"Guarda-roupa de Madeira",2,1,1.0,3.9,0,"24","bb926b",1],
+"gracie_24_stool_01":[886644026,"Banqueta Clássica",1,1,1.0,1.1,2,"0246","a29b98",7],
+"babyboo_23_building_blocks_01":[886610897,"Blocos de Brinquedo",1,1,1.0,1.2,0,"24","81706b",8],
+"flexy_23_sink_01":[886604402,"Armário com Pia Flexy",1,1,1.0,2.0,0,"24","a7907a",7],
+"hween_c22_gothicsofa":[1356482286,"Sofá Gótico",2,1,1.4,1.5,2,"0246","681a35",0,["sofa"]],
+"habbox_sofa_fabien":[1356482461,"Sofá Rústico",2,1,1.2,1.8,2,"24","451d0c",2],
+"xmas_c17_stove":[152514,"Fogão à Lenha",1,1,1.0,2.7,0,"02","44322b",2],
+"Bw_rustictoilet":[886633900,"Sanitário Rústico",1,1,1.37,1.8,0,"24","271e15",0],
+"greek_c19_chair":[1356476452,"Banqueta Grega",1,1,1.2,1.1,2,"0246","825a57",0],
+"olympus_c25_olivetree":[886652406,"Oliveira",1,1,1.0,5.6,0,"02","616e30",0],
+"lodge_dark_desk":[886654030,"Escrivaninha Rústica",3,1,1.1,1.8,0,"02","632a1b",0,["escrivaninha"]]};
+  G.MOBIS = {};
+  for (const c in M) { const m = M[c]; G.MOBIS[c] = { id: m[0], n: m[1], w: m[2], d: m[3], z: m[4], top: m[5], pisa: !!(m[6] & 1), senta: !!(m[6] & 2), deita: !!(m[6] & 4), dirs: m[7].split('').map(Number), cor: m[8], est: m[9], p: m[10] || [] }; }
+  G.TEMAS = {
+ "moderno": {
+  "nome": "Moderno",
+  "sinonimos": [
+   "contemporâneo",
+   "clean",
+   "minimalista",
+   "atual",
+   "urbano",
+   "apartamento",
+   "loft branco"
+  ],
+  "parede": {
+   "c": "concrio_23_wall_01",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "pilha": 1
+  },
+  "paredesAlt": [
+   {
+    "c": "Habblet_haaziq_135",
+    "frente": 4,
+    "lado": 2,
+    "w": 2,
+    "pilha": 1
+   },
+   {
+    "c": "gracie_24_wall_01",
+    "frente": 4,
+    "lado": 2,
+    "w": 1,
+    "pilha": 1
+   },
+   {
+    "c": "bc_block_1*14",
+    "frente": 0,
+    "lado": 2,
+    "w": 1,
+    "pilha": 4,
+    "passo": 1
+   },
+   {
+    "c": "bc_block_1*13",
+    "frente": 0,
+    "lado": 2,
+    "w": 1,
+    "pilha": 4,
+    "passo": 1
+   }
+  ],
+  "divisoria": {
+   "c": "bc_block_1*14",
+   "frente": 0,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "piso": {
+   "padrao": [
+    "belmondfolasade_woodenfloor",
+    "homify_23_floor_01"
+   ],
+   "quarto": [
+    "belmondfolasade_woodenfloor",
+    "hc16_7"
+   ],
+   "cozinha": [
+    "gracie_24_floor_01_01"
+   ],
+   "banheiro": [
+    "bathroom_floortile1",
+    "gracie_24_floor_01_01"
+   ],
+   "externo": [
+    "suelo_concreto",
+    "bathspa_23_floor_01"
+   ],
+   "caminho": [
+    "suelo_concreto"
+   ],
+   "grama": [
+    "kasja_g2_grass",
+    "Habblet_green25_24"
+   ]
+  },
+  "telhado": [
+   {
+    "c": "nify_toit_noir_chalet",
+    "passo": 0.5,
+    "cor": "preto"
+   },
+   {
+    "c": "nify_toit_marron_chalet",
+    "passo": 0.5,
+    "cor": "marrom"
+   }
+  ],
+  "torre": null,
+  "janela": {
+   "c": "Habblet_MR_06",
+   "modo": "frente",
+   "z": 1,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "porta": {
+   "c": "val14_gate",
+   "modo": "vao",
+   "z": 0,
+   "w": 2,
+   "frente": 0,
+   "lado": 2
+  },
+  "guarda": {
+   "c": "Habblet_haaziq_05",
+   "frente": 4,
+   "lado": 2,
+   "w": 2,
+   "alt": 1
+  },
+  "degrau": {
+   "c": "bc_block_1*14",
+   "z": 1
+  },
+  "pilar": {
+   "c": "concrio_23_wall_01"
+  },
+  "papeis": {
+   "cama": [
+    "sleepy_24_bed_01"
+   ],
+   "criado": [
+    "gracie_24_side_table_01_01"
+   ],
+   "guardaRoupa": [
+    "sleepy_24_modular_storage_01",
+    "cartiergrespelhado"
+   ],
+   "tapeteG": [
+    "gracie_24_rug_04_01",
+    "js_exe_rug"
+   ],
+   "tapeteP": [
+    "usva_rug"
+   ],
+   "sofa": [
+    "gracie_24_sofa_01",
+    "hc26_5",
+    "js_exe_sofa"
+   ],
+   "poltrona": [
+    "mivi_23_living_chair_01",
+    "simsek_22_chair_01_01"
+   ],
+   "mesaCentro": [
+    "sleepy_24_coffee_table_01",
+    "flexy_23_table_01",
+    "simsek_22_coffee_table_01"
+   ],
+   "tv": [
+    "gracie_24_tv_01"
+   ],
+   "rack": [
+    "gracie_24_tv_table_01"
+   ],
+   "estante": [
+    "kahan_25_bookshelf_01"
+   ],
+   "mesaJantar": [
+    "Habblet_haaziq_213",
+    "concrio_23_table_01"
+   ],
+   "cadeira": [
+    "simsek_22_chair_02_01",
+    "habbox_chairs_vennuz",
+    "Habblet_haaziq_89"
+   ],
+   "balcao": [
+    "gracie_24_counter_01",
+    "flexy_23_counter_01"
+   ],
+   "pia": [
+    "gracie_24_sink_01"
+   ],
+   "fogao": [
+    "gracie_24_kitchen_range_01"
+   ],
+   "geladeira": [
+    "gracie_24_fridge_01",
+    "Hellsinore_Sierra_37"
+   ],
+   "armarioCozinha": [
+    "gracie_24_cabinet_01",
+    "gracie_24_cabinet_01_01"
+   ],
+   "banqueta": [
+    "sheji_barchair"
+   ],
+   "escrivaninha": [
+    "gracie_24_desk_01"
+   ],
+   "computador": [
+    "gracie_24_pc_01",
+    "uni_laptop"
+   ],
+   "cadeiraEscritorio": [
+    "gracie_24_desk_chair_01"
+   ],
+   "planta": [
+    "concrio_23_plant_02_01",
+    "concrio_23_plant_05_01"
+   ],
+   "plantaG": [
+    "banyo_22_plant_01",
+    "kitchen_kit_22_plant_03_01"
+   ],
+   "churrasqueira": [
+    "concrio_23_bbq_01"
+   ],
+   "espreguicadeira": [
+    "Hellsinore_Sierra_24"
+   ],
+   "carro": [
+    "habblet_sportcar_01",
+    "habblet_sportcar_02"
+   ]
+  },
+  "evita": []
+ },
+ "luxo": {
+  "nome": "Luxo",
+  "sinonimos": [
+   "luxuoso",
+   "rico",
+   "mansão",
+   "chique",
+   "elegante",
+   "milionário",
+   "glamour",
+   "nobre",
+   "dourado"
+  ],
+  "parede": {
+   "c": "cartierparedealta",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "pilha": 1
+  },
+  "paredesAlt": [
+   {
+    "c": "concrio_23_wall_01",
+    "frente": 4,
+    "lado": 2,
+    "w": 1,
+    "pilha": 1
+   },
+   {
+    "c": "goldenwall",
+    "frente": 2,
+    "lado": 0,
+    "w": 2,
+    "pilha": 1
+   }
+  ],
+  "divisoria": {
+   "c": "cartierblocomarmore",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "piso": {
+   "padrao": [
+    "belmondfolasade_floor",
+    "Habblet_persia_23"
+   ],
+   "quarto": [
+    "belmondfolasade_floor"
+   ],
+   "cozinha": [
+    "gracie_24_floor_01_01"
+   ],
+   "banheiro": [
+    "bathroom_floortile1"
+   ],
+   "externo": [
+    "bathspa_23_floor_01"
+   ],
+   "caminho": [
+    "bathspa_23_floor_01"
+   ],
+   "grama": [
+    "kasja_g2_grass",
+    "Habblet_green25_24"
+   ]
+  },
+  "telhado": [
+   {
+    "c": "nify_toit_noir_chalet",
+    "passo": 0.5,
+    "cor": "preto"
+   },
+   {
+    "c": "br_c25_telhabaixa",
+    "passo": 0.5,
+    "cor": "barro"
+   }
+  ],
+  "torre": null,
+  "janela": {
+   "c": "Habblet_MR_06",
+   "modo": "frente",
+   "z": 1,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "porta": {
+   "c": "val14_gate",
+   "modo": "vao",
+   "z": 0,
+   "w": 2,
+   "frente": 0,
+   "lado": 2
+  },
+  "guarda": {
+   "c": "Timeturnerbalustrade",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "degrau": {
+   "c": "bc_block_1*14",
+   "z": 1
+  },
+  "pilar": {
+   "c": "Habblet_haaziq_146"
+  },
+  "papeis": {
+   "cama": [
+    "belmondfolasade_doublebed2"
+   ],
+   "criado": [
+    "gracie_24_side_table_01_01"
+   ],
+   "luzMesa": [
+    "Isa_thegala_velas_01"
+   ],
+   "abajur": [
+    "Bellarose_Chase_candelabro"
+   ],
+   "guardaRoupa": [
+    "cartiergraberto",
+    "cartiergrespelhado",
+    "cartiergr"
+   ],
+   "tapeteG": [
+    "belmondfolasade_rug1"
+   ],
+   "sofa": [
+    "xmas11_luxsofa1",
+    "js_bling11_sofa",
+    "js_exe_sofa"
+   ],
+   "poltrona": [
+    "belmondfolasade_armchair",
+    "belmondblaira_roundarmchair"
+   ],
+   "mesaCentro": [
+    "Habblet_haaziq_228",
+    "hc26_3"
+   ],
+   "mesaJantar": [
+    "Habblet_haaziq_213"
+   ],
+   "cadeira": [
+    "belmondfolasade_chair"
+   ],
+   "balcao": [
+    "gracie_24_counter_01",
+    "Habblet_loveadv_06"
+   ],
+   "estatua": [
+    "Bellarose_Chase_estatua2",
+    "TimeturnerOrnamentAngels"
+   ],
+   "trono": [
+    "hc22_1"
+   ],
+   "planta": [
+    "belmondfolasade_flowers"
+   ],
+   "plantaG": [
+    "belmondfolasade_vase",
+    "banyo_22_plant_01"
+   ],
+   "flor": [
+    "belmondfolasade_flowers",
+    "belmondfolasade_ornatevase"
+   ],
+   "espreguicadeira": [
+    "belmondfolasade_sunlounge"
+   ],
+   "guardaSol": [
+    "belmondfolasade_parasol"
+   ],
+   "instrumento": [
+    "grand_piano*5"
+   ],
+   "vitrine": [
+    "Habblet_carter_07"
+   ],
+   "bebida": [
+    "belmondfolasade_sirdavis",
+    "Habblet_haaziq_14"
+   ],
+   "fonte": [
+    "suncity_r19_glassfountain"
+   ],
+   "carro": [
+    "MB_slr",
+    "MB_g63"
+   ]
+  },
+  "evita": []
+ },
+ "rustico": {
+  "nome": "Rústico",
+  "sinonimos": [
+   "cabana",
+   "fazenda",
+   "campo",
+   "madeira",
+   "chalé",
+   "sítio",
+   "roça",
+   "rancho",
+   "celeiro"
+  ],
+  "parede": {
+   "c": "lodge_brickwall",
+   "frente": 4,
+   "lado": 2,
+   "w": 2,
+   "pilha": 1
+  },
+  "paredesAlt": [
+   {
+    "c": "FT_city_oosoo_celine_mbrique",
+    "frente": 2,
+    "lado": 4,
+    "w": 2,
+    "pilha": 1
+   },
+   {
+    "c": "bc_block_1*6",
+    "frente": 0,
+    "lado": 2,
+    "w": 1,
+    "pilha": 4,
+    "passo": 1
+   }
+  ],
+  "divisoria": {
+   "c": "bc_block_1*6",
+   "frente": 0,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "piso": {
+   "padrao": [
+    "belmondfolasade_woodenfloor",
+    "hc16_7"
+   ],
+   "quarto": [
+    "belmondfolasade_woodenfloor"
+   ],
+   "cozinha": [
+    "hygge_c25_floor1"
+   ],
+   "banheiro": [
+    "hygge_c25_floor1"
+   ],
+   "externo": [
+    "br_c25_stonefloor"
+   ],
+   "caminho": [
+    "br_c25_stonefloor",
+    "hween_c21_stonefloor"
+   ],
+   "grama": [
+    "kasja_g2_grass",
+    "Habblet_green25_24"
+   ]
+  },
+  "telhado": [
+   {
+    "c": "nify_toit_marron_chalet",
+    "passo": 0.5,
+    "cor": "marrom"
+   },
+   {
+    "c": "br_c25_telhabaixa",
+    "passo": 0.5,
+    "cor": "barro"
+   }
+  ],
+  "torre": null,
+  "janela": {
+   "c": "Habblet_MR_06",
+   "modo": "frente",
+   "z": 1,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "porta": {
+   "c": "door_neat_02",
+   "modo": "frente",
+   "z": 0,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "guarda": {
+   "c": "homify_23_railing_01",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "degrau": {
+   "c": "bc_block_1*6",
+   "z": 1
+  },
+  "pilar": {
+   "c": "Bletween26_36"
+  },
+  "papeis": {
+   "cadeiraEscritorio": [
+    "cstm_modern_chair01"
+   ],
+   "camaSolteiro": [
+    "lodge_dark_bed"
+   ],
+   "escrivaninha": [
+    "lodge_dark_desk"
+   ],
+   "cama": [
+    "lodge_dark_doublebed"
+   ],
+   "criado": [
+    "lodge_dark_endtable"
+   ],
+   "abajur": [
+    "lodge_dark_lamp"
+   ],
+   "guardaRoupa": [
+    "lodge_dark_bookcase"
+   ],
+   "tapeteG": [
+    "habbox_couture_grand_tapis"
+   ],
+   "sofa": [
+    "lodge_dark_bench",
+    "Habblet_MR_14"
+   ],
+   "poltrona": [
+    "hvirt_h17_silla4"
+   ],
+   "mesaCentro": [
+    "alaska_arosa_table2"
+   ],
+   "estante": [
+    "lodge_dark_bookcase"
+   ],
+   "lareira": [
+    "lodge_dark_fireplace"
+   ],
+   "mesaJantar": [
+    "lodge_dark_diningtable",
+    "lizzy_table_01"
+   ],
+   "cadeira": [
+    "cstm_modern_chair01"
+   ],
+   "balcao": [
+    "drinky_23_counter_01",
+    "concrio_23_counter_01"
+   ],
+   "banqueta": [
+    "hygge_c25_barstool",
+    "Diofante_BancoII"
+   ],
+   "barril": [
+    "origins_c25_cabin_barrel",
+    "fantasy_c22_barrel"
+   ],
+   "bancoExterno": [
+    "betty_24_bench_01",
+    "country_log"
+   ],
+   "poste": [
+    "wildwest_light"
+   ],
+   "planta": [
+    "babyboo_23_plant_02_01"
+   ]
+  },
+  "evita": [
+   "tv",
+   "rack",
+   "computador",
+   "jogo"
+  ]
+ },
+ "gotico": {
+  "nome": "Gótico",
+  "sinonimos": [
+   "vampiro",
+   "sombrio",
+   "halloween",
+   "assombrado",
+   "dark",
+   "terror",
+   "trevas",
+   "mansão assombrada"
+  ],
+  "parede": {
+   "c": "hygge_c25_wall2",
+   "frente": 2,
+   "lado": 0,
+   "w": 2,
+   "pilha": 1
+  },
+  "paredesAlt": [
+   {
+    "c": "hween_c19_stonewall",
+    "frente": 4,
+    "lado": 2,
+    "w": 2,
+    "pilha": 1
+   },
+   {
+    "c": "hween_c25_oldwall",
+    "frente": 0,
+    "lado": 2,
+    "w": 2,
+    "pilha": 1
+   },
+   {
+    "c": "Bletween26_44",
+    "frente": 4,
+    "lado": 2,
+    "w": 2,
+    "pilha": 1
+   }
+  ],
+  "divisoria": {
+   "c": "hween_c22_gothicblock",
+   "frente": 0,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "piso": {
+   "padrao": [
+    "hween_c22_marblefloor",
+    "val12_marble2"
+   ],
+   "quarto": [
+    "hween_c22_marblefloor"
+   ],
+   "cozinha": [
+    "suelo_marmol"
+   ],
+   "banheiro": [
+    "suelo_marmol"
+   ],
+   "externo": [
+    "hween_c15_pavement"
+   ],
+   "caminho": [
+    "hween_c15_pavement",
+    "hween_c21_stonefloor"
+   ],
+   "grama": [
+    "val13_grass"
+   ]
+  },
+  "telhado": [
+   {
+    "c": "nify_toit_noir_chalet",
+    "passo": 0.5,
+    "cor": "preto"
+   },
+   {
+    "c": "nify_toit_violet_chalet",
+    "passo": 0.5,
+    "cor": "roxo"
+   }
+  ],
+  "torre": null,
+  "janela": {
+   "c": "hween_c22_gothicwindow",
+   "modo": "vao",
+   "z": 0,
+   "w": 2,
+   "frente": 2,
+   "lado": 0
+  },
+  "porta": {
+   "c": "hween13_castledoor",
+   "modo": "vao",
+   "z": 0,
+   "w": 2,
+   "frente": 2,
+   "lado": 0
+  },
+  "guarda": {
+   "c": "gothrailing",
+   "frente": 0,
+   "lado": 2,
+   "w": 2,
+   "alt": 1
+  },
+  "degrau": {
+   "c": "bc_block_1*18",
+   "z": 1
+  },
+  "pilar": {
+   "c": "Bletween26_38"
+  },
+  "papeis": {
+   "cadeiraEscritorio": [
+    "hween_c22_gothicchair"
+   ],
+   "mesaCentro": [
+    "lodge_dark_endtable"
+   ],
+   "camaSolteiro": [
+    "lodge_dark_bed"
+   ],
+   "guardaRoupa": [
+    "lodge_dark_bookcase"
+   ],
+   "escrivaninha": [
+    "lodge_dark_desk"
+   ],
+   "sofa": [
+    "hween_c22_gothicsofa"
+   ],
+   "cama": [
+    "hween_c22_gothicbed"
+   ],
+   "criado": [
+    "lodge_dark_endtable"
+   ],
+   "abajur": [
+    "hween_c22_gothiclamp",
+    "gothiccandelabra"
+   ],
+   "luzMesa": [
+    "hween_c22_darkcandles",
+    "hween_c26_gothcandle",
+    "candelabroprata_gotico"
+   ],
+   "tapeteP": [
+    "hween_c22_gothicrug"
+   ],
+   "tapeteG": [
+    "hween_c22_gothicrug"
+   ],
+   "estante": [
+    "hween_c22_gothicbookshelf"
+   ],
+   "mesaJantar": [
+    "hween_c22_gothictable"
+   ],
+   "cadeira": [
+    "hween_c22_gothicchair",
+    "gothic_stool*4"
+   ],
+   "poltrona": [
+    "gothic_chair*4"
+   ],
+   "trono": [
+    "gothic_chair*4",
+    "gothic_chair*3"
+   ],
+   "estandarte": [
+    "hween_c22_gothicbanner"
+   ],
+   "estatua": [
+    "hween_c22_gothicstatue",
+    "hween_c15_angel",
+    "BW_GargoyleStatue"
+   ],
+   "louca": [
+    "hween_c22_gothicteaset"
+   ],
+   "arvore": [
+    "hween_c15_tree",
+    "yufex_StrangerThings_tree",
+    "hween_c20_crookedtree"
+   ],
+   "instrumento": [
+    "hween_r16_grandpiano"
+   ],
+   "altar": [
+    "olympus_c25_hadesalter"
+   ],
+   "caldeirao": [
+    "hween_c19_bewitchedcauldron"
+   ],
+   "livros": [
+    "hween_c22_bookofdead"
+   ],
+   "poste": [
+    "Stark_antiquity_16"
+   ]
+  },
+  "evita": [
+   "tv",
+   "rack",
+   "computador",
+   "caixaSom",
+   "esporte",
+   "carro",
+   "espreguicadeira",
+   "guardaSol",
+   "vitrine",
+   "jogo",
+   "churrasqueira"
+  ]
+ },
+ "medieval": {
+  "nome": "Medieval",
+  "sinonimos": [
+   "castelo",
+   "rei",
+   "rainha",
+   "reino",
+   "cavaleiro",
+   "fortaleza",
+   "realeza",
+   "viking",
+   "masmorra"
+  ],
+  "parede": {
+   "c": "hween_c19_stonewall",
+   "frente": 4,
+   "lado": 2,
+   "w": 2,
+   "pilha": 1
+  },
+  "paredesAlt": [
+   {
+    "c": "murop_h17_wall2",
+    "frente": 4,
+    "lado": 2,
+    "w": 2,
+    "pilha": 1
+   },
+   {
+    "c": "hygge_c25_wall2",
+    "frente": 2,
+    "lado": 0,
+    "w": 2,
+    "pilha": 1
+   },
+   {
+    "c": "Bletween26_44",
+    "frente": 4,
+    "lado": 2,
+    "w": 2,
+    "pilha": 1
+   }
+  ],
+  "divisoria": {
+   "c": "Mut_bloque_piedra1",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "piso": {
+   "padrao": [
+    "leheart_hogwartspiso2",
+    "leheart_hogwartspiso6",
+    "xmas12_floortile"
+   ],
+   "quarto": [
+    "belmondfolasade_woodenfloor"
+   ],
+   "cozinha": [
+    "hygge_c25_floor1"
+   ],
+   "banheiro": [
+    "hygge_c25_floor1"
+   ],
+   "externo": [
+    "suelo1_castillo1"
+   ],
+   "caminho": [
+    "suelo1_castillo1"
+   ],
+   "grama": [
+    "kasja_g2_grass",
+    "Habblet_green25_24"
+   ]
+  },
+  "telhado": [
+   {
+    "c": "cutiezor_roof_recolor_2",
+    "passo": 0.5,
+    "cor": "vermelho"
+   },
+   {
+    "c": "nify_toit_marron_chalet",
+    "passo": 0.5,
+    "cor": "marrom"
+   }
+  ],
+  "torre": {
+   "c": "Atlanta_Fantasy_Roof_1",
+   "w": 4,
+   "d": 4
+  },
+  "janela": {
+   "c": "Bletween26_37",
+   "modo": "vao",
+   "z": 0,
+   "w": 3,
+   "frente": 4,
+   "lado": 2
+  },
+  "porta": {
+   "c": "asth_wooddoor1",
+   "modo": "vao",
+   "z": 0,
+   "w": 3,
+   "frente": 4,
+   "lado": 2
+  },
+  "guarda": {
+   "c": "Mut_bloque_piedra1",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "degrau": {
+   "c": "bc_block_1*19",
+   "z": 1
+  },
+  "pilar": {
+   "c": "Bletween26_42"
+  },
+  "papeis": {
+   "cadeiraEscritorio": [
+    "gothic_stool*3"
+   ],
+   "mesaCentro": [
+    "lodge_dark_endtable"
+   ],
+   "camaSolteiro": [
+    "lodge_dark_bed"
+   ],
+   "guardaRoupa": [
+    "lodge_dark_bookcase"
+   ],
+   "escrivaninha": [
+    "lodge_dark_desk"
+   ],
+   "estante": [
+    "lodge_dark_bookcase"
+   ],
+   "sofa": [
+    "lodge_dark_bench"
+   ],
+   "cama": [
+    "lodge_dark_doublebed"
+   ],
+   "criado": [
+    "lodge_dark_endtable"
+   ],
+   "abajur": [
+    "gothiccandelabra"
+   ],
+   "luzMesa": [
+    "candelabroprata_gotico",
+    "hween_c26_gothcandle"
+   ],
+   "tapeteG": [
+    "carpet_valentine"
+   ],
+   "tapeteP": [
+    "habbox_couture_tapis_rouge"
+   ],
+   "lareira": [
+    "xmas12_fireplace",
+    "lodge_dark_fireplace"
+   ],
+   "mesaJantar": [
+    "lodge_dark_diningtable"
+   ],
+   "cadeira": [
+    "gothic_stool*3"
+   ],
+   "poltrona": [
+    "gothic_chair*3"
+   ],
+   "trono": [
+    "ads_bej_chair",
+    "hc22_1",
+    "BW_HeadmasterChair"
+   ],
+   "tocha": [
+    "VanTassel_antorcha_Castelo",
+    "bw_walltorch",
+    "xmas12_torch_floor"
+   ],
+   "estandarte": [
+    "Mut_Castle_Banderola",
+    "yufex_gameofthrones_sancak"
+   ],
+   "estatua": [
+    "hogwartsknight",
+    "cstm_j21_golden_lion"
+   ],
+   "armadura": [
+    "Armadura",
+    "co_rinn_as4",
+    "wonderland_c25_armadura"
+   ],
+   "bau": [
+    "pirate_chest1",
+    "yufex_gameofthrones_ymrtsn"
+   ],
+   "barril": [
+    "fantasy_c22_barrel",
+    "Yvess5_Western_Baril"
+   ],
+   "fonte": [
+    "country_well"
+   ],
+   "poste": [
+    "leheart_hogwartsposte1"
+   ]
+  },
+  "evita": [
+   "tv",
+   "rack",
+   "computador",
+   "caixaSom",
+   "esporte",
+   "carro",
+   "espreguicadeira",
+   "guardaSol",
+   "vitrine",
+   "jogo",
+   "churrasqueira"
+  ]
+ },
+ "pirata": {
+  "nome": "Pirata",
+  "sinonimos": [
+   "navio",
+   "barco",
+   "corsário",
+   "tesouro",
+   "taverna",
+   "marujo",
+   "mar",
+   "caribe"
+  ],
+  "parede": {
+   "c": "bc_block_1*6",
+   "frente": 0,
+   "lado": 2,
+   "w": 1,
+   "pilha": 4,
+   "passo": 1
+  },
+  "paredesAlt": [
+   {
+    "c": "lodge_brickwall",
+    "frente": 4,
+    "lado": 2,
+    "w": 2,
+    "pilha": 1
+   },
+   {
+    "c": "hween_c19_stonewall",
+    "frente": 4,
+    "lado": 2,
+    "w": 2,
+    "pilha": 1
+   }
+  ],
+  "divisoria": {
+   "c": "origins_c24_pirate_div",
+   "frente": 2,
+   "lado": 4,
+   "w": 2,
+   "alt": 1
+  },
+  "piso": {
+   "padrao": [
+    "belmondfolasade_woodenfloor",
+    "vikings_floor",
+    "hween09_floor"
+   ],
+   "quarto": [
+    "belmondfolasade_woodenfloor"
+   ],
+   "cozinha": [
+    "hygge_c25_floor1"
+   ],
+   "banheiro": [
+    "hygge_c25_floor1"
+   ],
+   "externo": [
+    "seaside_c26_sand"
+   ],
+   "caminho": [
+    "seaside_c26_sand"
+   ],
+   "grama": [
+    "kasja_g2_grass",
+    "Habblet_green25_24"
+   ]
+  },
+  "telhado": [
+   {
+    "c": "nify_toit_marron_chalet",
+    "passo": 0.5,
+    "cor": "marrom"
+   },
+   {
+    "c": "Atlanta_Japandi_Roof_2",
+    "passo": 0.5,
+    "cor": "palha"
+   }
+  ],
+  "torre": null,
+  "janela": {
+   "c": "Habblet_MR_06",
+   "modo": "frente",
+   "z": 1,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "porta": {
+   "c": "door_neat_02",
+   "modo": "frente",
+   "z": 0,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "guarda": {
+   "c": "origins_c24_pirate_div",
+   "frente": 2,
+   "lado": 4,
+   "w": 2,
+   "alt": 1
+  },
+  "degrau": {
+   "c": "bc_block_1*6",
+   "z": 1
+  },
+  "pilar": {
+   "c": "Bletween26_36"
+  },
+  "papeis": {
+   "cadeiraEscritorio": [
+    "origins_c24_pirate_chair"
+   ],
+   "poltrona": [
+    "cstm_modern_chair01"
+   ],
+   "mesaCentro": [
+    "lodge_dark_endtable"
+   ],
+   "guardaRoupa": [
+    "lodge_dark_bookcase"
+   ],
+   "escrivaninha": [
+    "lodge_dark_desk"
+   ],
+   "sofa": [
+    "origins_c24_pirate_bench",
+    "lodge_dark_bench"
+   ],
+   "cama": [
+    "lodge_dark_doublebed"
+   ],
+   "camaSolteiro": [
+    "origins_c24_pirate_bed_one",
+    "origins_c24_pirate_bed_two"
+   ],
+   "criado": [
+    "origins_c24_pirate_table_small"
+   ],
+   "abajur": [
+    "origins_c24_pirate_lamp"
+   ],
+   "luzMesa": [
+    "origins_c24_pirate_candle"
+   ],
+   "estante": [
+    "lodge_dark_bookcase"
+   ],
+   "mesaJantar": [
+    "origins_c24_pirate_table"
+   ],
+   "cadeira": [
+    "origins_c24_pirate_chair"
+   ],
+   "balcao": [
+    "origins_c24_pirate_bartable"
+   ],
+   "banqueta": [
+    "origins_c24_pirate_stool",
+    "origins_c24_pirate_chair"
+   ],
+   "barril": [
+    "origins_c25_cabin_keg",
+    "origins_c25_cabin_barrel",
+    "origins_c24_pirate_bar"
+   ],
+   "bau": [
+    "coralking_c18_treasureches2",
+    "pirate_chest1",
+    "coralking_r18_goldenchest2"
+   ],
+   "bebida": [
+    "origins_c24_pirate_bar",
+    "origins_c25_cabin_keg"
+   ],
+   "bancoExterno": [
+    "origins_c24_pirate_bench"
+   ],
+   "brinquedo": [
+    "origins_c24_pirate_bunny"
+   ],
+   "armadura": [
+    "pirate_swordrack"
+   ],
+   "estatua": [
+    "coralking_c18_anchor"
+   ],
+   "arvore": [
+    "seasidehabblet_34",
+    "vwave_c21_palm"
+   ]
+  },
+  "evita": [
+   "tv",
+   "rack",
+   "computador",
+   "caixaSom",
+   "esporte",
+   "carro",
+   "vitrine",
+   "jogo",
+   "churrasqueira"
+  ]
+ },
+ "praia": {
+  "nome": "Praia",
+  "sinonimos": [
+   "praiano",
+   "litoral",
+   "verão",
+   "tropical",
+   "havaí",
+   "quiosque",
+   "beira mar",
+   "surf",
+   "ilha"
+  ],
+  "parede": {
+   "c": "bc_block_1*14",
+   "frente": 0,
+   "lado": 2,
+   "w": 1,
+   "pilha": 4,
+   "passo": 1
+  },
+  "paredesAlt": [
+   {
+    "c": "bc_block_1*12",
+    "frente": 0,
+    "lado": 2,
+    "w": 1,
+    "pilha": 4,
+    "passo": 1
+   },
+   {
+    "c": "jungle_c16_wall",
+    "frente": 2,
+    "lado": 0,
+    "w": 2,
+    "pilha": 1
+   }
+  ],
+  "divisoria": {
+   "c": "cstm_luanda23_blue_fence",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "piso": {
+   "padrao": [
+    "belmondfolasade_woodenfloor",
+    "homify_23_floor_01"
+   ],
+   "quarto": [
+    "belmondfolasade_woodenfloor"
+   ],
+   "cozinha": [
+    "gracie_24_floor_01_01"
+   ],
+   "banheiro": [
+    "bathroom_floortile1"
+   ],
+   "externo": [
+    "seaside_c26_sand"
+   ],
+   "caminho": [
+    "seaside_c26_sand"
+   ],
+   "grama": [
+    "kasja_g2_grass",
+    "Habblet_green25_24"
+   ]
+  },
+  "telhado": [
+   {
+    "c": "Atlanta_Japandi_Roof_2",
+    "passo": 0.5,
+    "cor": "palha"
+   },
+   {
+    "c": "br_c25_telhabaixa",
+    "passo": 0.5,
+    "cor": "barro"
+   }
+  ],
+  "torre": null,
+  "janela": {
+   "c": "Habblet_MR_06",
+   "modo": "frente",
+   "z": 1,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "porta": {
+   "c": "br_c25_portabrasileira",
+   "modo": "frente",
+   "z": 0,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "guarda": {
+   "c": "cstm_luanda23_blue_fence",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "degrau": {
+   "c": "bc_block_1*14",
+   "z": 1
+  },
+  "pilar": {
+   "c": "Bletween26_36"
+  },
+  "papeis": {
+   "cama": [
+    "sleepy_24_bed_01"
+   ],
+   "sofa": [
+    "Habblet_MR_14"
+   ],
+   "poltrona": [
+    "seasidehabblet_33"
+   ],
+   "mesaJantar": [
+    "xmas14_table"
+   ],
+   "cadeira": [
+    "xmas14_chair"
+   ],
+   "balcao": [
+    "Yvess5_Pool_Bar",
+    "tiki_bardesk"
+   ],
+   "banqueta": [
+    "seasidehabblet_25",
+    "tiki_bench"
+   ],
+   "tocha": [
+    "tiki_torch"
+   ],
+   "planta": [
+    "Planta_Banano_Cheapy4"
+   ],
+   "plantaG": [
+    "vwave_c21_palm"
+   ],
+   "arvore": [
+    "seasidehabblet_34",
+    "vwave_c21_palm"
+   ],
+   "arbusto": [
+    "seasidehabblet_06"
+   ],
+   "espreguicadeira": [
+    "seasidehabblet_33",
+    "Transat_Recep",
+    "bobbassa_swd_yellowbeachseat"
+   ],
+   "guardaSol": [
+    "styx_plage_parasol",
+    "hbt_summerparasol",
+    "tiki_parasol",
+    "habbox_finley_parasol"
+   ],
+   "bebida": [
+    "styx_plage_cocktail"
+   ],
+   "esporte": [
+    "surff01_blever",
+    "falque_ete1",
+    "Hellsinore_Esportes_05"
+   ],
+   "brinquedo": [
+    "seaside_c26_sandcastle",
+    "seasidehabblet_32",
+    "seasidehabblet_37"
+   ],
+   "estatua": [
+    "tiki_statue"
+   ]
+  },
+  "evita": []
+ },
+ "brasileiro": {
+  "nome": "Brasileiro",
+  "sinonimos": [
+   "brasil",
+   "favela",
+   "colonial",
+   "boteco",
+   "nordeste",
+   "junina",
+   "carnaval",
+   "casinha",
+   "interior",
+   "mineiro"
+  ],
+  "parede": {
+   "c": "bc_block_1*2",
+   "frente": 0,
+   "lado": 2,
+   "w": 1,
+   "pilha": 4,
+   "passo": 1
+  },
+  "paredesAlt": [
+   {
+    "c": "bc_block_1*12",
+    "frente": 0,
+    "lado": 2,
+    "w": 1,
+    "pilha": 4,
+    "passo": 1
+   },
+   {
+    "c": "bc_block_1*3",
+    "frente": 0,
+    "lado": 2,
+    "w": 1,
+    "pilha": 4,
+    "passo": 1
+   },
+   {
+    "c": "FT_city_oosoo_celine_mbrique",
+    "frente": 2,
+    "lado": 4,
+    "w": 2,
+    "pilha": 1
+   }
+  ],
+  "divisoria": {
+   "c": "habbox_hotel_fbnncls_mur2",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "piso": {
+   "padrao": [
+    "bobbassa_swd_dottedfloor",
+    "belmondfolasade_woodenfloor"
+   ],
+   "quarto": [
+    "belmondfolasade_woodenfloor"
+   ],
+   "cozinha": [
+    "bobbassa_swd_dottedfloor"
+   ],
+   "banheiro": [
+    "bathroom_floortile1"
+   ],
+   "externo": [
+    "br_c25_ptfloor"
+   ],
+   "caminho": [
+    "br_c25_ptfloor",
+    "br_c25_stonefloor",
+    "br_c25_wavymosaicfloor"
+   ],
+   "grama": [
+    "kasja_g2_grass",
+    "Habblet_green25_24"
+   ]
+  },
+  "telhado": [
+   {
+    "c": "br_c25_telhabaixa",
+    "passo": 0.5,
+    "cor": "barro"
+   },
+   {
+    "c": "cutiezor_roof_recolor_2",
+    "passo": 0.5,
+    "cor": "vermelho"
+   }
+  ],
+  "torre": null,
+  "janela": {
+   "c": "br_c25_janelabrasileira",
+   "modo": "frente",
+   "z": 1,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "porta": {
+   "c": "br_c25_portabrasileira",
+   "modo": "frente",
+   "z": 0,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "guarda": {
+   "c": "ShokinhoLaint_cerca_metal",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "degrau": {
+   "c": "bc_block_1*2",
+   "z": 1
+  },
+  "pilar": {
+   "c": "bc_block_1*14"
+  },
+  "papeis": {
+   "sofa": [
+    "Habblet_MR_14"
+   ],
+   "poltrona": [
+    "aconchego_nordestino_hammock"
+   ],
+   "mesaJantar": [
+    "bobbassa_swd_plastictable",
+    "lizzy_table_01"
+   ],
+   "cadeira": [
+    "bobbassa_swd_yellowchair",
+    "bobbassa_swd_whitechair",
+    "bobbassa_swd_redchair"
+   ],
+   "banqueta": [
+    "Diofante_BancoII"
+   ],
+   "balcao": [
+    "bobbassa_swd_smoothbarrier"
+   ],
+   "churrasqueira": [
+    "bobbassa_swd_redgrill",
+    "alp_piknik_mangal"
+   ],
+   "bebida": [
+    "bobbassa_swd_redstockbeer",
+    "bobbassa_swd_yellowstockbeer"
+   ],
+   "comida": [
+    "br_c25_comidasbr",
+    "br_c25_sweetfood",
+    "br_c25_fruitstore"
+   ],
+   "planta": [
+    "br_c25_vasogrande"
+   ],
+   "plantaG": [
+    "Planta_Banano_Cheapy4"
+   ],
+   "arbusto": [
+    "br_c25_arbusto"
+   ],
+   "arvore": [
+    "br_c25_cocoatree",
+    "Planta_Banano_Cheapy4"
+   ],
+   "poste": [
+    "br_c25_lamppost"
+   ],
+   "bancoExterno": [
+    "br_c25_stonebench"
+   ],
+   "instrumento": [
+    "studio_guitar",
+    "Tambor_1"
+   ],
+   "caixaSom": [
+    "TeAmoRockDoido_Caixa"
+   ],
+   "carro": [
+    "br_c25_bikes"
+   ],
+   "espreguicadeira": [
+    "bobbassa_swd_yellowbeachseat"
+   ]
+  },
+  "evita": []
+ },
+ "natal": {
+  "nome": "Natal",
+  "sinonimos": [
+   "natalino",
+   "noel",
+   "inverno",
+   "neve",
+   "papai noel",
+   "xmas",
+   "presente"
+  ],
+  "parede": {
+   "c": "lodge_brickwall",
+   "frente": 4,
+   "lado": 2,
+   "w": 2,
+   "pilha": 1
+  },
+  "paredesAlt": [
+   {
+    "c": "xmas_c17_wall",
+    "frente": 0,
+    "lado": 2,
+    "w": 2,
+    "pilha": 1
+   },
+   {
+    "c": "bc_block_1*5",
+    "frente": 0,
+    "lado": 2,
+    "w": 1,
+    "pilha": 4,
+    "passo": 1
+   },
+   {
+    "c": "FT_city_oosoo_celine_mbrique",
+    "frente": 2,
+    "lado": 4,
+    "w": 2,
+    "pilha": 1
+   }
+  ],
+  "divisoria": {
+   "c": "bc_block_1*5",
+   "frente": 0,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "piso": {
+   "padrao": [
+    "belmondfolasade_woodenfloor",
+    "hc16_7"
+   ],
+   "quarto": [
+    "belmondfolasade_woodenfloor"
+   ],
+   "cozinha": [
+    "suelo_marmol"
+   ],
+   "banheiro": [
+    "bathroom_floortile1"
+   ],
+   "externo": [
+    "xmas_c17_cobbleroad"
+   ],
+   "caminho": [
+    "xmas_c17_cobbleroad"
+   ],
+   "grama": [
+    "xmas_c17_snowygrass"
+   ]
+  },
+  "telhado": [
+   {
+    "c": "cutiezor_roof_recolor_2",
+    "passo": 0.5,
+    "cor": "vermelho"
+   },
+   {
+    "c": "nify_toit_marron_chalet",
+    "passo": 0.5,
+    "cor": "marrom"
+   }
+  ],
+  "torre": null,
+  "janela": {
+   "c": "Habblet_MR_06",
+   "modo": "frente",
+   "z": 1,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "porta": {
+   "c": "door_neat_02",
+   "modo": "frente",
+   "z": 0,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "guarda": {
+   "c": "xmas_c17_fence",
+   "frente": 0,
+   "lado": 2,
+   "w": 2,
+   "alt": 1
+  },
+  "degrau": {
+   "c": "bc_block_1*5",
+   "z": 1
+  },
+  "pilar": {
+   "c": "xmas_c17_pillar"
+  },
+  "papeis": {
+   "cadeiraEscritorio": [
+    "cstm_modern_chair01"
+   ],
+   "cadeira": [
+    "cstm_modern_chair01"
+   ],
+   "camaSolteiro": [
+    "lodge_dark_bed"
+   ],
+   "guardaRoupa": [
+    "lodge_dark_bookcase"
+   ],
+   "escrivaninha": [
+    "lodge_dark_desk"
+   ],
+   "cama": [
+    "lodge_dark_doublebed"
+   ],
+   "sofa": [
+    "lodge_dark_bench",
+    "Habblet_MR_14"
+   ],
+   "poltrona": [
+    "hvirt_h17_silla4",
+    "runway_bigchr_2"
+   ],
+   "lareira": [
+    "lodge_dark_fireplace",
+    "xmas12_fireplace"
+   ],
+   "arvore": [
+    "Chase_ArvoreNatalina_arvoreM",
+    "xmas_c25_snowytree",
+    "xmas_c17_tree"
+   ],
+   "plantaG": [
+    "Chase_ArvoreNatalina_arvoreM",
+    "small_xmastree"
+   ],
+   "planta": [
+    "small_xmastree",
+    "xmas_plant_small_cactus"
+   ],
+   "arbusto": [
+    "small_xmastree"
+   ],
+   "brinquedo": [
+    "tn_christmas_cadeau",
+    "kasja_c_present1",
+    "Habblet_natal26_01",
+    "tn_christmas_cadeau3"
+   ],
+   "estante": [
+    "lodge_dark_bookcase"
+   ],
+   "poste": [
+    "xmas_c17_lamp"
+   ],
+   "bancoExterno": [
+    "xmas_c17_bench"
+   ],
+   "estatua": [
+    "xmas_c18_snowman",
+    "hlive_r24_shtrdl_xmasdeer"
+   ],
+   "bebida": [
+    "xmas_drinks"
+   ],
+   "comida": [
+    "Habblet_natal26_44"
+   ]
+  },
+  "evita": []
+ },
+ "oriental": {
+  "nome": "Oriental",
+  "sinonimos": [
+   "japonês",
+   "chinês",
+   "asiático",
+   "zen",
+   "samurai",
+   "dojo",
+   "templo",
+   "onsen",
+   "coreano"
+  ],
+  "parede": {
+   "c": "bc_block_1*1",
+   "frente": 0,
+   "lado": 2,
+   "w": 1,
+   "pilha": 4,
+   "passo": 1
+  },
+  "paredesAlt": [
+   {
+    "c": "jungle_c16_wall",
+    "frente": 2,
+    "lado": 0,
+    "w": 2,
+    "pilha": 1
+   },
+   {
+    "c": "hygge_c25_wall2",
+    "frente": 2,
+    "lado": 0,
+    "w": 2,
+    "pilha": 1
+   }
+  ],
+  "divisoria": {
+   "c": "sheji_divider2",
+   "frente": 0,
+   "lado": 2,
+   "w": 2,
+   "alt": 1
+  },
+  "piso": {
+   "padrao": [
+    "belmondfolasade_woodenfloor",
+    "hc16_7"
+   ],
+   "quarto": [
+    "belmondfolasade_woodenfloor"
+   ],
+   "cozinha": [
+    "hween_c21_stonefloor"
+   ],
+   "banheiro": [
+    "bathroom_floortile1"
+   ],
+   "externo": [
+    "hween_c21_stonefloor"
+   ],
+   "caminho": [
+    "hween_c21_stonefloor"
+   ],
+   "grama": [
+    "kasja_g2_grass",
+    "Habblet_green25_24"
+   ]
+  },
+  "telhado": [
+   {
+    "c": "nify_toit_noir_chalet",
+    "passo": 0.5,
+    "cor": "preto"
+   },
+   {
+    "c": "cutiezor_roof_recolor_2",
+    "passo": 0.5,
+    "cor": "vermelho"
+   },
+   {
+    "c": "Atlanta_Japandi_Roof_2",
+    "passo": 0.5,
+    "cor": "palha"
+   }
+  ],
+  "torre": null,
+  "janela": {
+   "c": "Habblet_MR_06",
+   "modo": "frente",
+   "z": 1,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "porta": {
+   "c": "asth_wooddoor1",
+   "modo": "vao",
+   "z": 0,
+   "w": 3,
+   "frente": 4,
+   "lado": 2
+  },
+  "guarda": {
+   "c": "sheji_singledivider",
+   "frente": 0,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "degrau": {
+   "c": "bc_block_1*6",
+   "z": 1
+  },
+  "pilar": {
+   "c": "asth_pilar2"
+  },
+  "papeis": {
+   "cama": [
+    "hfdiy_Draftbed_Azzicat"
+   ],
+   "criado": [
+    "sheji_table_small"
+   ],
+   "abajur": [
+    "hfdiy_Lilylightwhite_azzicat",
+    "sheji_cnlamp"
+   ],
+   "luzMesa": [
+    "city_haaziq_lanterne3",
+    "Sprfestival_lantern_Fufu"
+   ],
+   "sofa": [
+    "sheji_cnsofa",
+    "sheji_sofa"
+   ],
+   "poltrona": [
+    "sheji_sofachair"
+   ],
+   "mesaCentro": [
+    "sheji_table_med"
+   ],
+   "estante": [
+    "sheji_shelves"
+   ],
+   "mesaJantar": [
+    "sheji_table_med"
+   ],
+   "cadeira": [
+    "sheji_cnchair",
+    "sheji_chair"
+   ],
+   "banqueta": [
+    "sheji_barchair"
+   ],
+   "louca": [
+    "habbox_izakaya_tea_cups"
+   ],
+   "planta": [
+    "habbox_hotel_fbnncls_bambou4",
+    "city_haaziq_planteblanche"
+   ],
+   "plantaG": [
+    "habbox_hotel_fbnncls_bambou4"
+   ],
+   "arbusto": [
+    "kasja_sghibli_shrub"
+   ],
+   "arvore": [
+    "hween_c21_giantbamboo"
+   ],
+   "estatua": [
+    "china_dragonstatue"
+   ],
+   "piscina": [
+    "kasja_sghibli_bathtub"
+   ]
+  },
+  "evita": []
+ },
+ "floresta": {
+  "nome": "Floresta",
+  "sinonimos": [
+   "mata",
+   "selva",
+   "natureza",
+   "elfo",
+   "duende",
+   "cabana na floresta",
+   "jângal",
+   "bosque",
+   "jurássico"
+  ],
+  "parede": {
+   "c": "jungle_c16_wall",
+   "frente": 2,
+   "lado": 0,
+   "w": 2,
+   "pilha": 1
+  },
+  "paredesAlt": [
+   {
+    "c": "bc_block_1*6",
+    "frente": 0,
+    "lado": 2,
+    "w": 1,
+    "pilha": 4,
+    "passo": 1
+   },
+   {
+    "c": "bc_block_1*7",
+    "frente": 0,
+    "lado": 2,
+    "w": 1,
+    "pilha": 4,
+    "passo": 1
+   }
+  ],
+  "divisoria": {
+   "c": "bc_block_1*6",
+   "frente": 0,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "piso": {
+   "padrao": [
+    "belmondfolasade_woodenfloor",
+    "hween_c25_mossyfloor"
+   ],
+   "quarto": [
+    "belmondfolasade_woodenfloor"
+   ],
+   "cozinha": [
+    "hygge_c25_floor1"
+   ],
+   "banheiro": [
+    "hygge_c25_floor1"
+   ],
+   "externo": [
+    "br_c25_stonefloor"
+   ],
+   "caminho": [
+    "br_c25_stonefloor",
+    "hween_c21_stonefloor"
+   ],
+   "grama": [
+    "kasja_g2_grass",
+    "Habblet_green25_24"
+   ]
+  },
+  "telhado": [
+   {
+    "c": "Atlanta_Japandi_Roof_2",
+    "passo": 0.5,
+    "cor": "palha"
+   },
+   {
+    "c": "nify_toit_marron_chalet",
+    "passo": 0.5,
+    "cor": "marrom"
+   }
+  ],
+  "torre": null,
+  "janela": {
+   "c": "Habblet_MR_06",
+   "modo": "frente",
+   "z": 1,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "porta": {
+   "c": "door_neat_02",
+   "modo": "frente",
+   "z": 0,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "guarda": {
+   "c": "jungle_c16_bush",
+   "frente": 0,
+   "lado": 2,
+   "w": 2,
+   "alt": 1
+  },
+  "degrau": {
+   "c": "bc_block_1*6",
+   "z": 1
+  },
+  "pilar": {
+   "c": "Bletween26_36"
+  },
+  "papeis": {
+   "estante": [
+    "lodge_dark_bookcase"
+   ],
+   "cadeiraEscritorio": [
+    "cstm_modern_chair01"
+   ],
+   "camaSolteiro": [
+    "lodge_dark_bed"
+   ],
+   "guardaRoupa": [
+    "lodge_dark_bookcase"
+   ],
+   "escrivaninha": [
+    "lodge_dark_desk"
+   ],
+   "cama": [
+    "lodge_dark_doublebed"
+   ],
+   "tapeteG": [
+    "jungle_c16_mat"
+   ],
+   "tapeteP": [
+    "jungle_c16_mat"
+   ],
+   "sofa": [
+    "lodge_dark_bench"
+   ],
+   "cadeira": [
+    "cstm_modern_chair01"
+   ],
+   "banqueta": [
+    "boite_bois"
+   ],
+   "bancoExterno": [
+    "country_log"
+   ],
+   "planta": [
+    "jungle_c16_plant"
+   ],
+   "plantaG": [
+    "jungle_c16_plant",
+    "Planta_Banano_Cheapy4"
+   ],
+   "arvore": [
+    "W08_Palmeira_Jurassica",
+    "hween_c19_birchtree",
+    "br_c25_cocoatree"
+   ],
+   "arbusto": [
+    "jungle_c16_bush",
+    "kasja_sghibli_shrub",
+    "br_c25_arbusto"
+   ],
+   "flor": [
+    "jungle_c16_flowerd1",
+    "jungle_c16_flowerd2"
+   ],
+   "fonte": [
+    "Habblet_blue25_25",
+    "country_well"
+   ],
+   "tocha": [
+    "tiki_torch",
+    "fest_c19_brazier"
+   ],
+   "piscina": [
+    "Atlanta_Japandi_Pool_1"
+   ]
+  },
+  "evita": [
+   "tv",
+   "rack",
+   "computador",
+   "jogo",
+   "caixaSom",
+   "esporte",
+   "carro"
+  ]
+ },
+ "magia": {
+  "nome": "Magia",
+  "sinonimos": [
+   "mágico",
+   "bruxo",
+   "bruxa",
+   "feiticeiro",
+   "hogwarts",
+   "harry potter",
+   "poção",
+   "encantado"
+  ],
+  "parede": {
+   "c": "hween_c19_stonewall",
+   "frente": 4,
+   "lado": 2,
+   "w": 2,
+   "pilha": 1
+  },
+  "paredesAlt": [
+   {
+    "c": "Bletween26_44",
+    "frente": 4,
+    "lado": 2,
+    "w": 2,
+    "pilha": 1
+   },
+   {
+    "c": "hygge_c25_wall2",
+    "frente": 2,
+    "lado": 0,
+    "w": 2,
+    "pilha": 1
+   }
+  ],
+  "divisoria": {
+   "c": "leheart_hogwartstijolo2",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "piso": {
+   "padrao": [
+    "leheart_hogwartspiso2",
+    "leheart_hogwartspiso4",
+    "leheart_hogwartspiso5"
+   ],
+   "quarto": [
+    "belmondfolasade_woodenfloor"
+   ],
+   "cozinha": [
+    "leheart_hogwartspiso5"
+   ],
+   "banheiro": [
+    "leheart_hogwartspiso5"
+   ],
+   "externo": [
+    "leheart_hogwartspiso3"
+   ],
+   "caminho": [
+    "leheart_hogwartspiso3",
+    "hogwarts_floor2"
+   ],
+   "grama": [
+    "kasja_g2_grass",
+    "Habblet_green25_24"
+   ]
+  },
+  "telhado": [
+   {
+    "c": "nify_toit_violet_chalet",
+    "passo": 0.5,
+    "cor": "roxo"
+   },
+   {
+    "c": "nify_toit_noir_chalet",
+    "passo": 0.5,
+    "cor": "preto"
+   }
+  ],
+  "torre": {
+   "c": "Atlanta_Fantasy_Roof_1",
+   "w": 4,
+   "d": 4
+  },
+  "janela": {
+   "c": "Bletween26_37",
+   "modo": "vao",
+   "z": 0,
+   "w": 3,
+   "frente": 4,
+   "lado": 2
+  },
+  "porta": {
+   "c": "asth_wooddoor1",
+   "modo": "vao",
+   "z": 0,
+   "w": 3,
+   "frente": 4,
+   "lado": 2
+  },
+  "guarda": {
+   "c": "leheart_hogwartstijolo2",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "degrau": {
+   "c": "bc_block_1*19",
+   "z": 1
+  },
+  "pilar": {
+   "c": "Bletween26_42"
+  },
+  "papeis": {
+   "cadeiraEscritorio": [
+    "hween_c22_gothicchair"
+   ],
+   "poltrona": [
+    "gothic_chair*4"
+   ],
+   "criado": [
+    "lodge_dark_endtable"
+   ],
+   "mesaCentro": [
+    "lodge_dark_endtable"
+   ],
+   "camaSolteiro": [
+    "lodge_dark_bed"
+   ],
+   "guardaRoupa": [
+    "lodge_dark_bookcase"
+   ],
+   "escrivaninha": [
+    "lodge_dark_desk"
+   ],
+   "sofa": [
+    "hween_c22_gothicsofa"
+   ],
+   "cama": [
+    "hween_c22_gothicbed",
+    "lodge_dark_doublebed"
+   ],
+   "abajur": [
+    "gothiccandelabra"
+   ],
+   "luzMesa": [
+    "hween_c19_bewitchedcandles"
+   ],
+   "estante": [
+    "hween_c22_gothicbookshelf",
+    "lodge_dark_bookcase"
+   ],
+   "cadeira": [
+    "hween_c22_gothicchair",
+    "gothic_stool*4"
+   ],
+   "mesaJantar": [
+    "hween_c22_gothictable"
+   ],
+   "trono": [
+    "BW_HeadmasterChair",
+    "Diofante_CadeiraBruxo"
+   ],
+   "estatua": [
+    "leheart_hogwartsestatue4",
+    "leheart_hogwartsestatue1",
+    "patty10"
+   ],
+   "armadura": [
+    "wonderland_c25_armadura",
+    "Armadura"
+   ],
+   "tocha": [
+    "bw_walltorch",
+    "hp_bigtorch"
+   ],
+   "estandarte": [
+    "leheart_hogwartsflagslytherin1"
+   ],
+   "caldeirao": [
+    "hween_c19_bewitchedcauldron",
+    "caldero_hirviendo"
+   ],
+   "livros": [
+    "hp_bookstack",
+    "patty38",
+    "patty36"
+   ],
+   "altar": [
+    "hween_c19_witchcraft"
+   ],
+   "vitrine": [
+    "hween_c19_potions",
+    "hween_c19_crystalball"
+   ],
+   "poste": [
+    "leheart_hogwartsposte1"
+   ],
+   "bau": [
+    "hp_stonechest"
+   ],
+   "balcao": [
+    "ktchn11_block"
+   ]
+  },
+  "evita": [
+   "tv",
+   "rack",
+   "computador",
+   "caixaSom",
+   "esporte",
+   "carro",
+   "espreguicadeira",
+   "guardaSol",
+   "vitrine",
+   "jogo",
+   "churrasqueira"
+  ]
+ },
+ "grego": {
+  "nome": "Grego",
+  "sinonimos": [
+   "grécia",
+   "olimpo",
+   "romano",
+   "mármore",
+   "templo grego",
+   "deuses",
+   "mitologia"
+  ],
+  "parede": {
+   "c": "concrio_23_wall_01",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "pilha": 1
+  },
+  "paredesAlt": [
+   {
+    "c": "cartierparedealta",
+    "frente": 4,
+    "lado": 2,
+    "w": 1,
+    "pilha": 1
+   },
+   {
+    "c": "bc_block_1*14",
+    "frente": 0,
+    "lado": 2,
+    "w": 1,
+    "pilha": 4,
+    "passo": 1
+   }
+  ],
+  "divisoria": {
+   "c": "greek_block_realm",
+   "frente": 0,
+   "lado": 2,
+   "w": 2,
+   "alt": 1
+  },
+  "piso": {
+   "padrao": [
+    "belmondfolasade_floor",
+    "Habblet_persia_23"
+   ],
+   "quarto": [
+    "belmondfolasade_floor"
+   ],
+   "cozinha": [
+    "olympus_c25_floor1"
+   ],
+   "banheiro": [
+    "olympus_c25_floor1"
+   ],
+   "externo": [
+    "olympus_c25_floor1"
+   ],
+   "caminho": [
+    "olympus_c25_floor1"
+   ],
+   "grama": [
+    "kasja_g2_grass",
+    "Habblet_green25_24"
+   ]
+  },
+  "telhado": [
+   {
+    "c": "br_c25_telhabaixa",
+    "passo": 0.5,
+    "cor": "barro"
+   },
+   {
+    "c": "cutiezor_roof_recolor_2",
+    "passo": 0.5,
+    "cor": "vermelho"
+   }
+  ],
+  "torre": null,
+  "janela": {
+   "c": "Habblet_MR_06",
+   "modo": "frente",
+   "z": 1,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "porta": {
+   "c": "greek_gate_realm",
+   "modo": "vao",
+   "z": 0,
+   "w": 2,
+   "frente": 0,
+   "lado": 6
+  },
+  "guarda": {
+   "c": "greek_block_realm",
+   "frente": 0,
+   "lado": 2,
+   "w": 2,
+   "alt": 1
+  },
+  "degrau": {
+   "c": "bc_block_1*14",
+   "z": 1
+  },
+  "pilar": {
+   "c": "greek_corner_realm"
+  },
+  "papeis": {
+   "cama": [
+    "belmondfolasade_doublebed2"
+   ],
+   "mesaJantar": [
+    "greek_table2_realm"
+   ],
+   "mesaCentro": [
+    "greek_table_realm"
+   ],
+   "criado": [
+    "greek_stool_realm"
+   ],
+   "banqueta": [
+    "greek_stool_realm"
+   ],
+   "planta": [
+    "greek_vase_realm",
+    "greek_vase_thebes"
+   ],
+   "plantaG": [
+    "belmondfolasade_vase"
+   ],
+   "tocha": [
+    "Habblet_detalhegrego_13",
+    "fest_c19_brazier"
+   ],
+   "estatua": [
+    "eglise_ange",
+    "hp_icarus",
+    "TimeturnerOrnamentAngels"
+   ],
+   "altar": [
+    "Habblet_grego_16",
+    "olympus_c25_plinth"
+   ],
+   "armadura": [
+    "Apo_Grec_Bouclier",
+    "Habblet_detalhegrego_09"
+   ],
+   "fonte": [
+    "suncity_r19_glassfountain"
+   ],
+   "trono": [
+    "hc22_1"
+   ],
+   "comida": [
+    "olympus_c25_pomegranate"
+   ]
+  },
+  "evita": [
+   "tv",
+   "rack",
+   "computador",
+   "caixaSom",
+   "esporte",
+   "carro",
+   "espreguicadeira",
+   "guardaSol",
+   "vitrine",
+   "jogo",
+   "churrasqueira"
+  ]
+ },
+ "retro": {
+  "nome": "Retrô",
+  "sinonimos": [
+   "anos 80",
+   "anos 70",
+   "vintage",
+   "lanchonete",
+   "diner",
+   "antigo",
+   "disco",
+   "clássico"
+  ],
+  "parede": {
+   "c": "bc_block_1*12",
+   "frente": 0,
+   "lado": 2,
+   "w": 1,
+   "pilha": 4,
+   "passo": 1
+  },
+  "paredesAlt": [
+   {
+    "c": "bc_block_1*3",
+    "frente": 0,
+    "lado": 2,
+    "w": 1,
+    "pilha": 4,
+    "passo": 1
+   },
+   {
+    "c": "habbox_linette_mur_briques",
+    "frente": 4,
+    "lado": 2,
+    "w": 2,
+    "pilha": 1
+   }
+  ],
+  "divisoria": {
+   "c": "habbox_demi_mur_linette",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "piso": {
+   "padrao": [
+    "suelo_marmol",
+    "lizzy_floor_01_01"
+   ],
+   "quarto": [
+    "belmondfolasade_woodenfloor"
+   ],
+   "cozinha": [
+    "suelo_marmol"
+   ],
+   "banheiro": [
+    "suelo_marmol"
+   ],
+   "externo": [
+    "suelo_concreto"
+   ],
+   "caminho": [
+    "suelo_concreto"
+   ],
+   "grama": [
+    "kasja_g2_grass",
+    "Habblet_green25_24"
+   ]
+  },
+  "telhado": [
+   {
+    "c": "cutiezor_roof_recolor_2",
+    "passo": 0.5,
+    "cor": "vermelho"
+   },
+   {
+    "c": "br_c25_telhabaixa",
+    "passo": 0.5,
+    "cor": "barro"
+   }
+  ],
+  "torre": null,
+  "janela": {
+   "c": "Habblet_MR_06",
+   "modo": "frente",
+   "z": 1,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "porta": {
+   "c": "br_c25_portabrasileira",
+   "modo": "frente",
+   "z": 0,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "guarda": {
+   "c": "ShokinhoLaint_cerca_metal",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "degrau": {
+   "c": "bc_block_1*14",
+   "z": 1
+  },
+  "pilar": {
+   "c": "bc_block_1*14"
+  },
+  "papeis": {
+   "sofa": [
+    "soft_sofa_norja*9",
+    "sofa_silo*9",
+    "soft_sofa_norja*4"
+   ],
+   "poltrona": [
+    "runway_bigchr_2"
+   ],
+   "cadeira": [
+    "chair_norja*9",
+    "chair_norja*4"
+   ],
+   "balcao": [
+    "habbox_xiaomin_70s_bloc1",
+    "classic8_bar"
+   ],
+   "banqueta": [
+    "classic8_chair"
+   ],
+   "tv": [
+    "EquipamentoVintage"
+   ],
+   "computador": [
+    "emerald_typewriter_rip"
+   ],
+   "tapeteP": [
+    "hs_carpet_blk"
+   ],
+   "jogo": [
+    "falling_furni_arcade",
+    "AChase_Omerta_Sinuca",
+    "Hellsinore_Sierra_54"
+   ],
+   "caixaSom": [
+    "living_boxes1",
+    "bocina_de_disco"
+   ],
+   "instrumento": [
+    "hc_djset",
+    "hblooza_guitar11"
+   ],
+   "bebida": [
+    "origins_funky_cola_orange",
+    "Habblet_HN_05"
+   ],
+   "carro": [
+    "hween_c25_retrocar1"
+   ],
+   "geladeira": [
+    "habbox_fridge_xiaomin"
+   ]
+  },
+  "evita": []
+ },
+ "kawaii": {
+  "nome": "Kawaii",
+  "sinonimos": [
+   "fofo",
+   "rosa",
+   "cute",
+   "princesa",
+   "boneca",
+   "doce",
+   "pastel",
+   "infantil"
+  ],
+  "parede": {
+   "c": "bc_block_1*4",
+   "frente": 0,
+   "lado": 2,
+   "w": 1,
+   "pilha": 4,
+   "passo": 1
+  },
+  "paredesAlt": [
+   {
+    "c": "bc_block_1*14",
+    "frente": 0,
+    "lado": 2,
+    "w": 1,
+    "pilha": 4,
+    "passo": 1
+   },
+   {
+    "c": "bc_block_1*12",
+    "frente": 0,
+    "lado": 2,
+    "w": 1,
+    "pilha": 4,
+    "passo": 1
+   }
+  ],
+  "divisoria": {
+   "c": "bc_block_1*4",
+   "frente": 0,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "piso": {
+   "padrao": [
+    "norja_c24_floor*1",
+    "belmondfolasade_woodenfloor"
+   ],
+   "quarto": [
+    "norja_c24_floor*1"
+   ],
+   "cozinha": [
+    "norja_c24_floor*1"
+   ],
+   "banheiro": [
+    "bathroom_floortile1"
+   ],
+   "externo": [
+    "bathspa_23_floor_01"
+   ],
+   "caminho": [
+    "bathspa_23_floor_01"
+   ],
+   "grama": [
+    "kasja_g2_grass",
+    "Habblet_green25_24"
+   ]
+  },
+  "telhado": [
+   {
+    "c": "xmas_pink_roof",
+    "passo": 0.5,
+    "cor": "rosa"
+   },
+   {
+    "c": "nify_toit_violet_chalet",
+    "passo": 0.5,
+    "cor": "roxo"
+   }
+  ],
+  "torre": null,
+  "janela": {
+   "c": "Habblet_MR_06",
+   "modo": "frente",
+   "z": 1,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "porta": {
+   "c": "br_c25_portabrasileira",
+   "modo": "frente",
+   "z": 0,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "guarda": {
+   "c": "bc_block_1*4",
+   "frente": 0,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "degrau": {
+   "c": "bc_block_1*4",
+   "z": 1
+  },
+  "pilar": {
+   "c": "bc_block_1*14"
+  },
+  "papeis": {
+   "sofa": [
+    "soft_sofa_norja*5",
+    "sofa_silo*5",
+    "icedblk_c16_sofa*5"
+   ],
+   "cadeira": [
+    "chair_norja*5"
+   ],
+   "tapeteP": [
+    "glaciara_tapis",
+    "mel_kitchen_carpet"
+   ],
+   "tapeteG": [
+    "babyboo_23_rug_01_01"
+   ],
+   "poltrona": [
+    "pura_mdl3*2"
+   ],
+   "brinquedo": [
+    "teddy_bear",
+    "val_teddy*2",
+    "uni_plushpile"
+   ],
+   "instrumento": [
+    "grand_piano*1"
+   ],
+   "planta": [
+    "pink_plants"
+   ],
+   "flor": [
+    "pink_plants",
+    "room_hall15_plant1"
+   ],
+   "comida": [
+    "Isa_thegala_cupcake",
+    "Isa_thegala_bolocasamento"
+   ],
+   "banqueta": [
+    "romantique_pianochair*1"
+   ],
+   "estatua": [
+    "pink_flamingo"
+   ]
+  },
+  "evita": []
+ },
+ "industrial": {
+  "nome": "Industrial",
+  "sinonimos": [
+   "loft",
+   "galpão",
+   "fábrica",
+   "tijolo aparente",
+   "metal",
+   "armazém",
+   "steampunk"
+  ],
+  "parede": {
+   "c": "FT_city_oosoo_celine_mbrique",
+   "frente": 2,
+   "lado": 4,
+   "w": 2,
+   "pilha": 1
+  },
+  "paredesAlt": [
+   {
+    "c": "habbox_hotel_fbnncls_mur1",
+    "frente": 4,
+    "lado": 2,
+    "w": 1,
+    "pilha": 1
+   },
+   {
+    "c": "Habblet_haaziq_135",
+    "frente": 4,
+    "lado": 2,
+    "w": 2,
+    "pilha": 1
+   },
+   {
+    "c": "Habblet_Finesse_82",
+    "frente": 4,
+    "lado": 2,
+    "w": 1,
+    "pilha": 1
+   }
+  ],
+  "divisoria": {
+   "c": "habbox_hotel_fbnncls_mur2",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "piso": {
+   "padrao": [
+    "suelo_concreto",
+    "bathspa_23_floor_01"
+   ],
+   "quarto": [
+    "suelo_concreto",
+    "belmondfolasade_woodenfloor"
+   ],
+   "cozinha": [
+    "bathroom_floortile2"
+   ],
+   "banheiro": [
+    "bathroom_floortile2"
+   ],
+   "externo": [
+    "suelo_concreto"
+   ],
+   "caminho": [
+    "suelo_concreto"
+   ],
+   "grama": [
+    "kasja_g2_grass",
+    "Habblet_green25_24"
+   ]
+  },
+  "telhado": [
+   {
+    "c": "nify_toit_noir_chalet",
+    "passo": 0.5,
+    "cor": "preto"
+   },
+   {
+    "c": "nify_toit_marron_chalet",
+    "passo": 0.5,
+    "cor": "marrom"
+   }
+  ],
+  "torre": null,
+  "janela": {
+   "c": "Habblet_MR_06",
+   "modo": "frente",
+   "z": 1,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "porta": {
+   "c": "door_neat_02",
+   "modo": "frente",
+   "z": 0,
+   "w": 1,
+   "frente": 4,
+   "lado": 2
+  },
+  "guarda": {
+   "c": "ShokinhoLaint_cerca_metal",
+   "frente": 4,
+   "lado": 2,
+   "w": 1,
+   "alt": 1
+  },
+  "degrau": {
+   "c": "bc_block_1*13",
+   "z": 1
+  },
+  "pilar": {
+   "c": "pilarazul_kdh_25"
+  },
+  "papeis": {
+   "sofa": [
+    "hc2_sofa",
+    "bling_sofa",
+    "soft_sofa_norja*2"
+   ],
+   "poltrona": [
+    "army_c15_leatherchr"
+   ],
+   "abajur": [
+    "habbox_finley_lampe"
+   ],
+   "estante": [
+    "army_c15_bookshelf"
+   ],
+   "mesaJantar": [
+    "concrio_23_table_01"
+   ],
+   "cadeira": [
+    "simsek_22_chair_01_01"
+   ],
+   "balcao": [
+    "concrio_23_counter_01",
+    "drinky_23_counter_01"
+   ],
+   "banqueta": [
+    "hygge_c25_barstool"
+   ],
+   "fogao": [
+    "BW_Stufette",
+    "hvirt_h17_hornolen"
+   ],
+   "geladeira": [
+    "habbox_fridge_xiaomin"
+   ],
+   "barril": [
+    "W2_Barril_de_oleo"
+   ],
+   "caixaSom": [
+    "living_boxes1",
+    "studio_amp1"
+   ],
+   "bau": [
+    "army_c15_crate"
+   ]
+  },
+  "evita": []
+ }
+};
+  G.PAPEIS = {
+ "cama": [
+  "sleepy_24_bed_01",
+  "belmondfolasade_doublebed2",
+  "lodge_dark_doublebed"
+ ],
+ "camaSolteiro": [
+  "origins_c24_pirate_bed_one"
+ ],
+ "criado": [
+  "gracie_24_side_table_01_01",
+  "sheji_table_small",
+  "lodge_dark_endtable"
+ ],
+ "abajur": [
+  "lodge_dark_lamp",
+  "sheji_cnlamp",
+  "habbox_finley_lampe"
+ ],
+ "luzMesa": [
+  "babyboo_23_lamp_01",
+  "Isa_thegala_velas_01",
+  "candelabroprata_gotico"
+ ],
+ "guardaRoupa": [
+  "sleepy_24_modular_storage_01",
+  "cartiergrespelhado",
+  "Leabeauty_Glam_06"
+ ],
+ "tapeteG": [
+  "gracie_24_rug_04_01",
+  "js_exe_rug",
+  "babyboo_23_rug_01_01"
+ ],
+ "tapeteP": [
+  "usva_rug",
+  "hs_carpet_blk",
+  "usva2_rug"
+ ],
+ "sofa": [
+  "gracie_24_sofa_01",
+  "soft_sofa_norja*3",
+  "js_exe_sofa"
+ ],
+ "poltrona": [
+  "mivi_23_living_chair_01",
+  "belmondfolasade_armchair",
+  "hvirt_h17_silla4"
+ ],
+ "mesaCentro": [
+  "sleepy_24_coffee_table_01",
+  "flexy_23_table_01",
+  "Habblet_haaziq_228"
+ ],
+ "tv": [
+  "gracie_24_tv_01",
+  "army_c15_screen",
+  "Hellsinore_Sierra_01"
+ ],
+ "rack": [
+  "gracie_24_tv_table_01",
+  "flexy_23_table_01",
+  "babyboo_23_cabinet_01_01"
+ ],
+ "estante": [
+  "kahan_25_bookshelf_01",
+  "lodge_dark_bookcase",
+  "sheji_shelves"
+ ],
+ "lareira": [
+  "lodge_dark_fireplace",
+  "xmas12_fireplace"
+ ],
+ "mesaJantar": [
+  "concrio_23_table_01",
+  "lizzy_table_01",
+  "Habblet_haaziq_213"
+ ],
+ "cadeira": [
+  "simsek_22_chair_02_01",
+  "chair_norja*3",
+  "cstm_modern_chair01"
+ ],
+ "balcao": [
+  "gracie_24_counter_01",
+  "flexy_23_counter_01",
+  "aeki_23_counter_01"
+ ],
+ "pia": [
+  "gracie_24_sink_01",
+  "Habblet_haaziq_175",
+  "aeki_23_sink_01"
+ ],
+ "fogao": [
+  "gracie_24_kitchen_range_01",
+  "habbox_four_xiaomin"
+ ],
+ "geladeira": [
+  "gracie_24_fridge_01",
+  "aeki_23_fridge_01",
+  "habbox_fridge_xiaomin",
+  "Hellsinore_Sierra_37"
+ ],
+ "armarioCozinha": [
+  "gracie_24_cabinet_01",
+  "aeki_23_cabinet_oven_01",
+  "gracie_24_cabinet_02_01"
+ ],
+ "banqueta": [
+  "sheji_barchair",
+  "hygge_c25_barstool",
+  "belmondblaira_stoolclassic"
+ ],
+ "vasoSanitario": [
+  "badrum_24_toilet_01"
+ ],
+ "piaBanheiro": [
+  "badrum_24_sink_01"
+ ],
+ "banheira": [
+  "badrum_24_bath_01",
+  "Habblet_haaziq_127"
+ ],
+ "chuveiro": [
+  "badrum_24_shower_01",
+  "Atlanta_Japandi_Shower",
+  "habbox_douche_linette"
+ ],
+ "escrivaninha": [
+  "gracie_24_desk_01",
+  "hc_dsk",
+  "aeki_23_table_01"
+ ],
+ "computador": [
+  "gracie_24_pc_01",
+  "uni_laptop"
+ ],
+ "cadeiraEscritorio": [
+  "gracie_24_desk_chair_01",
+  "army_c15_leatherchr"
+ ],
+ "trono": [
+  "hc22_1",
+  "ads_bej_chair",
+  "BW_HeadmasterChair"
+ ],
+ "tocha": [
+  "xmas12_torch_floor",
+  "fest_c19_brazier",
+  "VanTassel_antorcha_Castelo"
+ ],
+ "estandarte": [
+  "yufex_gameofthrones_sancak",
+  "Mut_Castle_Banderola",
+  "hween_c22_gothicbanner"
+ ],
+ "estatua": [
+  "cstm_j21_golden_lion",
+  "eglise_ange",
+  "TimeturnerOrnamentAngels"
+ ],
+ "armadura": [
+  "Armadura",
+  "wonderland_c25_armadura",
+  "co_rinn_as4"
+ ],
+ "bau": [
+  "pirate_chest1",
+  "coralking_c18_treasureches2",
+  "hc22_6"
+ ],
+ "barril": [
+  "fantasy_c22_barrel",
+  "Yvess5_Western_Baril",
+  "origins_c25_cabin_barrel"
+ ],
+ "planta": [
+  "concrio_23_plant_02_01",
+  "babyboo_23_plant_02_01",
+  "br_c25_vasogrande"
+ ],
+ "plantaG": [
+  "banyo_22_plant_01",
+  "kitchen_kit_22_plant_03_01",
+  "room_wl15_tree"
+ ],
+ "arvore": [
+  "br_c25_cocoatree",
+  "Planta_Banano_Cheapy4",
+  "vwave_c21_palm"
+ ],
+ "arbusto": [
+  "br_c25_arbusto",
+  "Atlanta_Japandi_Plant_8",
+  "TimeturnerHedge"
+ ],
+ "flor": [
+  "belmondfolasade_flowers",
+  "room_hall15_plant1",
+  "beautyspot_vase"
+ ],
+ "poste": [
+  "br_c25_lamppost",
+  "Stark_antiquity_16",
+  "leheart_hogwartsposte1"
+ ],
+ "bancoExterno": [
+  "es_bench",
+  "br_c25_stonebench",
+  "xmas_c17_bench"
+ ],
+ "fonte": [
+  "suncity_r19_glassfountain",
+  "ads_twi_fountn",
+  "country_well"
+ ],
+ "piscina": [
+  "Yvess5_Piscine_1",
+  "Yvess5_Piscine_2",
+  "Yvess5_Piscine_3"
+ ],
+ "espreguicadeira": [
+  "Hellsinore_Sierra_24",
+  "Transat_Recep",
+  "belmondfolasade_sunlounge"
+ ],
+ "guardaSol": [
+  "styx_plage_parasol",
+  "belmondfolasade_parasol",
+  "hbt_summerparasol"
+ ],
+ "churrasqueira": [
+  "alp_piknik_mangal",
+  "Hellsinore_Sierra_31",
+  "concrio_23_bbq_01"
+ ],
+ "carro": [
+  "habblet_sportcar_01",
+  "habblet_sportcar_02",
+  "TokyoDriftBlue_AChase_Habblet"
+ ],
+ "instrumento": [
+  "grand_piano*5",
+  "studio_guitar",
+  "hv_drums2020"
+ ],
+ "caixaSom": [
+  "living_boxes1",
+  "TeAmoRockDoido_Caixa",
+  "studio_amp1"
+ ],
+ "mesaCafe": [
+  "room_hcl15_table1",
+  "FbnNcls_InteriorRustico_21",
+  "anc_c15_table"
+ ],
+ "vitrine": [
+  "Habblet_carter_07",
+  "Leabeauty_Glam_08",
+  "Habblet_haaziq_222"
+ ],
+ "livros": [
+  "gracie_24_books_01",
+  "kahan_25_books_01",
+  "betty_24_books_02_01"
+ ],
+ "bebida": [
+  "Habblet_haaziq_14",
+  "Isa_thegala_bandejadrink",
+  "tray_champagne"
+ ],
+ "louca": [
+  "gracie_24_mugs_01",
+  "city_haaziq_assiettes1",
+  "cstm_kitchen_bowls"
+ ],
+ "brinquedo": [
+  "teddy_bear",
+  "val_teddy*4",
+  "uni_plushpile"
+ ],
+ "esporte": [
+  "olympics_c16_crosstrainer",
+  "olympics_c16_weightrack",
+  "olympics_c16_swissball*1",
+  "olympics_c16_trampoline"
+ ],
+ "jogo": [
+  "AChase_Omerta_Sinuca",
+  "Hellsinore_Sierra_54",
+  "falling_furni_arcade"
+ ],
+ "altar": [
+  "Habblet_grego_16",
+  "olympus_c25_hadesalter"
+ ],
+ "caldeirao": [
+  "hween_c19_bewitchedcauldron",
+  "caldero_hirviendo"
+ ],
+ "comida": [
+  "Hellsinore_Culinaria_01",
+  "cstm_cait_broodmandje",
+  "Isab_blet_20",
+  "Hellsinore_Culinaria_11"
+ ]
+};
+  // opções de um papel: as do tema primeiro, depois as neutras, sem repetir
+  G.papel = function (tema, papel) { const t = typeof tema === 'string' ? G.TEMAS[tema] : tema; return [...new Set([...((t && t.papeis && t.papeis[papel]) || []), ...((t && t.evita || []).includes(papel) ? [] : G.PAPEIS[papel] || [])])]; };
+
+})(GQ);
+
+;
+/* Arquitetura 3D: planta, andares, paredes, escadas, janelas, telhados e terreno.
+   Ideia: casa de boneca. Cada andar de cima recua para o fundo, então nada fica escondido; atrás de tudo vem o corpo fechado com telhado. */
+(function (G) {
+  'use strict';
+  const K = G.chave;
+  // área livre desejada e altura preferida (0 = térreo, 1 = andar de cima)
+  const COM = {
+    sala: [56, 0], quarto: [42, 1], quartoInfantil: [36, 1], cozinha: [36, 0], jantar: [40, 0], banheiro: [20, 1], escritorio: [30, 1], biblioteca: [42, 1], closet: [20, 1], corredor: [16, 0],
+    varanda: [28, 2], salaTrono: [90, 0], salao: [90, 0], taverna: [70, 0], masmorra: [40, 0], arsenal: [36, 0], laboratorio: [40, 1], loja: [60, 0], cafe: [60, 0], bar: [48, 0], palco: [70, 0],
+    academia: [48, 1], jogos: [48, 1], recepcao: [42, 0], capela: [72, 0], deposito: [20, 0], spa: [42, 1],
+  };
+  const area = (t) => (COM[t] || [36, 0])[0];
+  const pref = (t) => (COM[t] || [36, 0])[1];
+  G.ARQUETIPOS = ['retangulo', 'L', 'abraco', 'degraus', 'U', 'patio', 'torres', 'T', 'mezanino', 'pavilhoes'];
+
+  // ---------- cômodos por andar ----------
+  function distribuir(spec, rng) {
+    const n = Math.max(1, Math.min(4, spec.andares || 1)), por = Array.from({ length: n }, () => []), livres = [];
+    for (const c of spec.comodos || []) for (let i = 0; i < (c.qtd || 1); i++) {
+      if (c.andar != null && c.andar >= 0 && c.andar < n) por[c.andar].push(c.tipo); else livres.push(c.tipo);
+    }
+    if (!livres.length && !por.some((p) => p.length)) livres.push('sala', 'cozinha', 'quarto');
+    livres.sort((a, b) => pref(a) - pref(b));
+    const tot = livres.concat(...por).reduce((s, t) => s + area(t), 0), alvo = Array.from({ length: n }, (_, i) => tot * (n - i) / (n * (n + 1) / 2));
+    let a = 0;
+    livres.forEach((t, i) => {
+      const cheio = por[a].reduce((s, q) => s + area(q), 0), faltam = livres.length - i, vazios = por.slice(a + 1).filter((p) => !p.length).length;
+      if (a < n - 1 && por[a].length && (cheio + area(t) / 2 > alvo[a] || faltam <= vazios)) a++;
+      por[a].push(t);
+    });
+    const extra = { casa: ['varanda', 'escritorio', 'biblioteca', 'jogos'] }, pool = rng.baralha(extra.casa);
+    for (let i = 0; i < n; i++) if (!por[i].length) por[i].push(i === n - 1 ? 'varanda' : pool.pop());
+    return por;
+  }
+
+  // divide um retângulo entre cômodos, cortando sempre o lado maior
+  function cortar(r, tipos, saida, rng) {
+    if (tipos.length === 1 || (r.w < 8 && r.h < 8)) { saida.push({ x: r.x, y: r.y, w: r.w, h: r.h, tipo: tipos[0], andar: r.andar, sobra: tipos.slice(1) }); return; }
+    let m = Math.ceil(tipos.length / 2), A = tipos.slice(0, m), B = tipos.slice(m);
+    if (rng.sim(0.5)) [A, B] = [B, A];
+    const s = (l) => l.reduce((q, t) => q + area(t), 0), f = s(A) / (s(A) + s(B)), emX = r.w * 1.15 >= r.h;
+    const lado = emX ? r.w : r.h, c = Math.max(4, Math.min(lado - 4, Math.round(lado * f)));
+    if (emX) { cortar({ x: r.x, y: r.y, w: c, h: r.h, andar: r.andar }, A, saida, rng); cortar({ x: r.x + c, y: r.y, w: r.w - c, h: r.h, andar: r.andar }, B, saida, rng); }
+    else { cortar({ x: r.x, y: r.y, w: r.w, h: c, andar: r.andar }, A, saida, rng); cortar({ x: r.x, y: r.y + c, w: r.w, h: r.h - c, andar: r.andar }, B, saida, rng); }
+  }
+  // reparte a lista de cômodos entre vários retângulos do mesmo andar, pela área
+  function repartir(rets, tipos, saida, rng) {
+    rets = rets.filter((r) => r.w >= 4 && r.h >= 4).sort((a, b) => b.w * b.h - a.w * a.h);
+    const falta = rets.map((r) => r.w * r.h), listas = rets.map(() => []);
+    tipos.slice().sort((a, b) => area(b) - area(a)).forEach((t) => { let k = 0; falta.forEach((v, i) => { if (v > falta[k]) k = i; }); const vazio = listas.findIndex((l) => !l.length); if (falta[k] < 0 && vazio >= 0) k = vazio; listas[k].push(t); falta[k] -= area(t) * 1.35; });
+    const reserva = ['corredor', 'varanda', 'sala', 'biblioteca'];
+    rets.forEach((r, i) => { if (!listas[i].length) listas[i].push(r.w * r.h < 34 ? 'corredor' : reserva[1 + i % 3]); cortar(r, listas[i], saida, rng); });
+  }
+
+  // ---------- formas da casa ----------
+  // cada forma devolve retângulos {x,y,w,h,andar} (y=0 é o fundo da parte aberta) e pátios externos
+  function forma(tipo, A, rng, esc) {
+    const n = A.length, T = A.reduce((a, b) => a + b, 0), r = [], patios = [], lim = (v, a, b) => Math.max(a, Math.min(b, Math.round(v)));
+    let W = lim(Math.sqrt(T) * (1.25 + rng() * 0.5), 14, 44), y = 0, torres = [], alas = null;
+    const faixas = (w, de) => { for (let k = n - 1; k >= (de || 0); k--) { const h = lim(A[k] / w, 7, 18); r.push({ x: 0, y, w, h, andar: k }); y += h; } };
+    if (tipo === 'retangulo' || tipo === 'torres' || tipo === 'mezanino' || tipo === 'T') {
+      faixas(W, 0);
+      if (tipo === 'torres') torres = rng.sim(0.5) ? ['O', 'L'] : [rng.um(['O', 'L'])];
+      if (tipo === 'T') alas = { x: lim(W * 0.28, 5, 12), w: lim(W * 0.45, 7, 20) };
+    } else if (tipo === 'L' || tipo === 'degraus') {
+      // retângulos aninhados: o de cima fica no canto do fundo, os de baixo abraçam pela direita e pela frente
+      let w = 0, h = 0;
+      for (let k = n - 1; k >= 0; k--) {
+        if (k === n - 1 && n > 1) { w = lim(Math.sqrt(A[k] * (tipo === 'L' ? 1.1 : 1.5)), 8, 26); h = lim(A[k] / w, 7, 22); r.push({ x: 0, y: 0, w, h, andar: k }); continue; }
+        if (n === 1) { // térrea em L: corpo no fundo e ala na direita ou na esquerda
+          const w1 = lim(Math.sqrt(A[0]) * 1.2, 12, 34), h1 = lim(A[0] * 0.62 / w1, 7, 16), w2 = lim(w1 * 0.45, 6, 14), h2 = lim(A[0] * 0.38 / w2, 6, 16), esq = rng.sim(0.5);
+          r.push({ x: 0, y: 0, w: w1, h: h1, andar: 0 }, { x: esq ? 0 : w1 - w2, y: h1, w: w2, h: h2, andar: 0 }); patios.push({ x: esq ? w2 : 0, y: h1, w: w1 - w2, h: h2 }); w = w1; h = h1 + h2; break;
+        }
+        const dw = lim(A[k] / (h * 2.4), tipo === 'L' ? 7 : 6, 16), resto = A[k] - dw * h, dh = lim(resto / (w + dw), 6, 14);
+        r.push({ x: w, y: 0, w: dw, h, andar: k }, { x: 0, y: h, w: w + dw, h: dh, andar: k }); w += dw; h += dh;
+      }
+      W = w; y = h;
+    } else if (tipo === 'abraco') {
+      if (n === 1) return forma('U', A, rng, esc);
+      let k = n - 1; for (; k >= 2; k--) { const h = lim(A[k] / W, 7, 14); r.push({ x: 0, y, w: W, h, andar: k }); y += h; }
+      const lw = lim(W * 0.36, 7, 13), df = lim(A[0] / (W - lw), 8, 20), db = lim((A[1] - lw * df) / W, 7, 14);
+      r.push({ x: 0, y, w: W, h: db, andar: 1 }, { x: 0, y: y + db, w: lw, h: df, andar: 1 }, { x: lw, y: y + db, w: W - lw, h: df, andar: 0 }); y += db + df;
+    } else if (tipo === 'U' || tipo === 'patio') {
+      W = Math.max(W, 24); if (n > 1) faixas(W, 1);
+      const a0 = A[0], lw = lim(W * 0.3, 7, 12), c = W - 2 * lw; let resto = a0;
+      if (n === 1) { const h = lim(a0 * 0.45 / W, 7, 12); r.push({ x: 0, y, w: W, h, andar: 0 }); y += h; resto -= W * h; }
+      const hf = tipo === 'patio' ? 6 : 0; resto -= W * hf; const h = lim(resto / (2 * lw), 8, 18);
+      r.push({ x: 0, y, w: lw, h, andar: 0 }, { x: W - lw, y, w: lw, h, andar: 0 }); patios.push({ x: lw, y, w: c, h, dentro: tipo === 'patio' }); y += h;
+      if (hf) { r.push({ x: 0, y, w: W, h: hf, andar: 0 }); y += hf; }
+    } else if (tipo === 'pavilhoes') { // bloco principal ao fundo e anexos térreos separados por jardim
+      const a0 = A[0] * 0.55; faixas(W, 1); if (n === 1) { const h = lim(a0 / W, 7, 12); r.push({ x: 0, y, w: W, h, andar: 0 }); y += h; } else { const h = lim(a0 / W, 7, 12); r.push({ x: 0, y, w: W, h, andar: 0 }); y += h; }
+      const w2 = lim(W * 0.36, 7, 13), h2 = lim(A[0] * 0.45 / (2 * w2), 7, 12), v = 4;
+      patios.push({ x: 0, y, w: W, h: v }); r.push({ x: 0, y: y + v, w: w2, h: h2, andar: 0, solto: true }, { x: W - w2, y: y + v, w: w2, h: h2, andar: 0, solto: true }); patios.push({ x: w2, y: y + v, w: W - 2 * w2, h: h2 }); y += v + h2;
+    }
+    return { W, D: y, rets: r, patios, torres, alas };
+  }
+
+  // ---------- peças ----------
+  const distCor = (a, b) => { if (!a || !b) return 999; const p = (h) => [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16)); const x = p(a), y = p(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+  const CORES = { creme: 'e8dcc0', bege: 'd8c6a0', amarelo: 'e8c83c', laranja: 'e08030', rosa: 'f0a0c0', vermelho: 'b03028', marrom: '7a5230', verde: '4c9040', lima: 'a0d040', roxo: '704090', violeta: 'a070c0', lilas: 'b898d8', azul: '3860b0', 'azul-claro': '88c0e8', turquesa: '40b0a8', cinza: '909090', branco: 'f0f0f0', preto: '282828', dourado: 'd0a040' };
+  const BLOCO = { creme: 1, bege: 1, amarelo: 2, dourado: 2, laranja: 3, rosa: 4, vermelho: 5, marrom: 6, verde: 7, lima: 8, roxo: 9, violeta: 10, lilas: 10, azul: 11, 'azul-claro': 12, turquesa: 12, cinza: 13, preto: 13, branco: 14 };
+  const bloco = (cor) => 'bc_block_1*' + (typeof cor === 'number' ? cor : BLOCO[cor] || 13);
+  const altPeca = (p) => { if (p.alt) return p.alt; const m = G.mobi(p.c) || {}; return Math.max(1, (p.pilha || 1) * Math.max(m.z || 0, p.pilha > 1 ? 0 : (m.top || 4.6) - 0.6)); };
+  function pecas(T, spec, rng) {
+    const cor = spec.cores || {}, op = [T.parede].concat(T.paredesAlt || []).filter((p) => p && G.mobi(p.c));
+    let parede = rng.sim(0.5) ? op[0] : rng.um(op);
+    if (cor.parede) { const b = op.map((p) => [distCor((G.mobi(p.c) || {}).cor, CORES[cor.parede]), p]).sort((x, y) => x[0] - y[0])[0]; parede = b && b[0] < 70 ? b[1] : { c: bloco(cor.parede), frente: 4, lado: 2, w: 1, pilha: 4, alt: 4 }; }
+    if (!parede) parede = { c: bloco('cinza'), frente: 4, lado: 2, w: 1, pilha: 4, alt: 4 };
+    const tel = (T.telhado || []).filter((t) => G.mobi(t.c));
+    let telhado = tel.length ? rng.um(tel) : null;
+    if (cor.telhado && tel.length) {
+      const todos = Object.values(G.TEMAS).flatMap((t) => t.telhado || []).filter((t) => G.mobi(t.c));
+      telhado = todos.find((t) => t.cor === cor.telhado) || todos.map((t) => [distCor(G.mobi(t.c).cor, CORES[cor.telhado]), t]).sort((a, b) => a[0] - b[0])[0][1];
+    }
+    const corP = (G.mobi(parede.c) || {}).cor, corBloco = [...new Set(Object.values(BLOCO))].filter((n) => G.mobi('bc_block_1*' + n)).map((n) => [distCor(corP, G.mobi('bc_block_1*' + n).cor), n]).sort((a, b) => a[0] - b[0])[0][1];
+    // bloco colorido: um giro só, para a cor das duas faces ficar igual
+    const giroUnico = (q) => (q && /^bc_block/.test(q.c) ? { ...q, frente: 2, lado: 2 } : q); parede = giroUnico(parede);
+    return { parede, telhado, div: T.divisoria && G.mobi(T.divisoria.c) ? giroUnico(T.divisoria) : { c: bloco(corBloco), frente: 4, lado: 2, w: 1, alt: 1 }, guarda: T.guarda && G.mobi(T.guarda.c) ? giroUnico(T.guarda) : null, degrau: T.degrau && G.mobi(T.degrau.c) ? T.degrau.c : bloco(corBloco), bloco: bloco(corBloco), pilar: T.pilar && G.mobi(T.pilar.c) && G.mobi(T.pilar.c).w === 1 && G.mobi(T.pilar.c).d === 1 && G.mobi(T.pilar.c).top > 3.3 ? T.pilar.c : null, janela: T.janela && G.mobi(T.janela.c) ? T.janela : null, porta: T.porta && G.mobi(T.porta.c) ? T.porta : null };
+  }
+
+  // ---------- planta ----------
+  G.planta = function (spec, rng) {
+    let p = null; for (let i = 0; i < 7; i++) { p = planta(i < 5 ? { ...spec, folga: 1 + i * 0.08 } : { ...spec, arquetipo: 'retangulo', folga: 1.1 }, rng); if (p.fechada || p.escadas >= p.andares - 1) return p; }
+    return p;
+  };
+  // fachada fechada: volumes com todos os andares empilhados, telhado inteiro
+  function formaFechada(arq, n, total, rng) {
+    const lim = (v, a, b) => Math.max(a, Math.min(b, Math.round(v))), W = lim(Math.sqrt(total / n) * (1.5 + rng() * 0.4), 14, 34), D = lim(W * 0.42, 7, 11), v = [{ x: 0, y: 0, w: W, h: D, n }], m = Math.max(1, n - 1); let h = D;
+    const aw = lim(W * 0.32, 5, 10), ah = lim(D * 0.7, 4, 7);
+    if (arq === 'L') { v.push({ x: rng.sim(0.5) ? 0 : W - aw, y: D, w: aw, h: ah, n: m }); h += ah; }
+    else if (arq === 'U' || arq === 'patio' || arq === 'abraco') { v.push({ x: 0, y: D, w: aw, h: ah, n: m }, { x: W - aw, y: D, w: aw, h: ah, n: m }); h += ah; }
+    else if (arq === 'T') { const c = lim(W * 0.36, 6, 11), y = lim(D * 0.4, 3, 4); v.push({ x: (W - c) >> 1, y: D, w: c, h: y, n }); h += y; }
+    else if (arq === 'torres') { v.push({ x: 0, y: D - 4, w: 5, h: 6, n: n + 1 }, { x: W - 5, y: D - 4, w: 5, h: 6, n: n + 1 }); h += 2; }
+    else if (arq === 'degraus' || arq === 'mezanino') { const c = lim(W * 0.6, 8, 20); v.push({ x: rng.sim(0.5) ? 0 : W - c, y: D, w: c, h: 5, n: 1 }); h += 5; }
+    else if (arq === 'pavilhoes') { v.push({ x: 0, y: D + 4, w: aw, h: 6, n: 1 }); h += 10; }
+    return { W, D: h, rets: [], patios: [], torres: [], alas: null, vol: v };
+  }
+  function planta(spec, rng) {
+    const T = G.TEMAS[spec.tema] || Object.values(G.TEMAS)[0], P = pecas(T, spec, rng), esc = { p: 0.95, m: 1.2, g: 1.6 }[spec.tamanho] || 1.2, nAnd = Math.max(1, Math.min(4, spec.andares || 1));
+    const fechada = spec.modo === 'fechada', ext = spec.exterior || {};
+    let arq = G.ARQUETIPOS.includes(spec.arquetipo) ? spec.arquetipo : rng.um(G.ARQUETIPOS.filter((a) => !(a === 'mezanino' && (spec.andares || 1) < 2) && !(a === 'abraco' && (spec.andares || 1) < 2)));
+    const por = distribuir(spec, rng), aP = altPeca(P.parede);
+    let HA = Math.max(3, Math.min(5, Math.floor(aP + 0.3))); if (arq === 'mezanino' && !fechada) HA = 2;
+    const HP = arq === 'mezanino' && !fechada ? Math.max(3, Math.min(5, Math.floor(aP + 0.3))) : HA;      // altura da parede do corpo do fundo
+    let F, s = esc * (spec.folga || 1);
+    const AREA = () => por.map((l) => l.reduce((a, t) => a + area(t) * 1.35 * s, 0));
+    let brutas = [], andaresUsados = [];
+    if (fechada) { F = formaFechada(arq, nAnd, AREA().reduce((a, b) => a + b, 0), rng); andaresUsados = [0]; }
+    for (let i = 0; i < 16 && !fechada; i++) {
+      const st = G.sorteio(Math.floor(rng() * 1e9)); F = forma(arq, AREA(), st, s); if (F.W > 50 || F.D > 46) { s *= 0.88; continue; }
+      brutas = []; andaresUsados = [...new Set(F.rets.map((q) => q.andar))]; for (const k of andaresUsados) repartir(F.rets.filter((q) => q.andar === k), por[k], brutas, rng);
+      if (!brutas.some((b) => b.sobra && b.sobra.length)) break; s *= 1.12;       // algum cômodo não coube: aumenta a casa
+    }
+    const R = spec.telhado === 'nenhum' || fechada ? 0 : Math.max(3, Math.min(6, Math.round(F.W / 7)));   // profundidade do corpo com telhado
+    const temExt = Object.keys(ext).filter((k) => ext[k]), nExt = temExt.length;
+    const frente = nExt ? Math.min(13, 8 + Math.round(rng() * 2) + (nExt > 2 ? 2 : 0)) : 3;
+    let dir = nExt > 1 && F.W < 34 ? rng.int(7, 10) : (nExt && rng.sim(0.4) ? rng.int(5, 7) : 2);
+    const X0 = 0, Y0 = R ? R : 0;
+    let W = Math.min(64, F.W + dir), H = Math.min(64, Y0 + F.D + frente);
+    dir = W - F.W;
+    const alt = [], S = [], dono = [];                                                          // S = altura cheia (chão ou topo do corpo fechado)
+    for (let y = 0; y < H; y++) { alt.push(new Array(W).fill(0)); S.push(new Array(W).fill(0)); dono.push(new Array(W).fill(null)); }
+    const itens = [], ocupado = {}, reservado = {}, salas = [], corpo = [];
+    const por2 = (c, x, y, z, rot, grupo, sala, st) => { const it = { c, x, y, z: Math.round(z * 1000) / 1000, rot: G.giro(c, rot), grupo }; if (sala) it.sala = sala; if (st) it.st = st; itens.push(it); return it; };
+
+    // cômodos
+    brutas.forEach((b, i) => {
+      const r = { x: X0 + b.x, y: Y0 + b.y, w: b.w, h: b.h }, nivel = b.andar * HA;
+      const sl = { id: 's' + i, tipo: b.tipo, externo: false, andar: b.andar, nivel, bruto: r, ret: { x: r.x + 1, y: r.y + 1, w: r.w - 1, h: r.h - 1 }, parede: { N: false, O: false, S: false, L: false }, passagens: [] };
+      if (b.sobra && b.sobra.length) sl.junto = b.sobra;
+      salas.push(sl);
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { alt[y][x] = nivel; S[y][x] = nivel; dono[y][x] = sl; }
+    });
+    const doFundo = (x) => { for (let y = Y0; y < H; y++) if (dono[y] && dono[y][x]) return dono[y][x].bruto.y === Y0 ? dono[y][x] : null; return null; };
+    // corpo do fundo, fechado, com telhado em cima
+    if (R) for (let x = 0; x < F.W; x++) { const d = doFundo(x); if (!d) continue; let z = d.nivel + HP; if (F.alas && (x < F.alas.x || x >= F.alas.x + F.alas.w)) z = d.nivel + Math.max(2, HP - 1); for (let y = 0; y < Y0; y++) { S[y][x] = z; alt[y][x] = d.nivel; dono[y][x] = 'corpo'; } }
+    for (const t of F.torres) { const tw = Math.min(R + 1, 5), x0 = t === 'O' ? 0 : F.W - tw; for (let y = 0; y < Y0; y++) for (let x = x0; x < x0 + tw; x++) if (dono[y][x] === 'corpo') { S[y][x] += HP; } }
+    if (fechada) for (const q of F.vol) for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) { S[y][x] = Math.max(dono[y][x] ? S[y][x] : 0, q.n * HP); dono[y][x] = 'corpo'; }
+    const dentro = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+    const casa = (x, y) => dentro(x, y) && !!dono[y][x];
+    const altoDe = (x, y, d) => { if (dentro(x, y)) return S[y][x]; if (x >= W || y >= H) return 0; return d ? d.nivel + HP : 0; };     // fora do lote, à esquerda/fundo: parede externa
+
+    // faces: tudo que é mais alto que a casa da frente ou da direita ganha parede
+    const cantos = [], faces = { f: {}, l: {} }, baixas = { f: {}, l: {} }, por1 = (o, k, v) => { (o[k] = o[k] || []).push(v); };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const d = dono[y][x], sl = d && d !== 'corpo' ? d : null, base = S[y][x];
+      const n = altoDe(x, y - 1, sl), o = altoDe(x - 1, y, sl), no = altoDe(x - 1, y - 1, sl);
+      const bN = sl && y === sl.bruto.y, bO = sl && x === sl.bruto.x;
+      if (n > base) { por1(faces.f, y + '|' + base + '|' + n, x); if (sl && bN) sl.parede.N = true; ocupado[K(x, y)] = true; }
+      if (o > base) { por1(faces.l, x + '|' + base + '|' + o, y); if (sl && bO) sl.parede.O = true; ocupado[K(x, y)] = true; }
+      const topo = Math.max(base, n, o); if (no > topo + 1.5) { cantos.push([x, y, topo, no]); ocupado[K(x, y)] = true; }        // canto de fora
+      if (sl && !ocupado[K(x, y)]) {
+        if (bN && !(n > base)) { por1(baixas.f, y + '|' + base, x); ocupado[K(x, y)] = true; }
+        else if (bO && !(o > base)) { por1(baixas.l, x + '|' + base, y); ocupado[K(x, y)] = true; }
+      }
+    }
+    const abertas = {};   // casas de parede abertas para porta ou escada
+    const livreIn = (sl, x, y) => x >= sl.ret.x && y >= sl.ret.y && x < sl.ret.x + sl.ret.w && y < sl.ret.y + sl.ret.h;
+
+    // portas entre cômodos do mesmo andar
+    const pai = {}; const raiz = (a) => (pai[a] === undefined || pai[a] === a ? a : (pai[a] = raiz(pai[a])));
+    const lig = [];
+    for (const a of salas) for (const b of salas) if (a !== b && a.andar === b.andar) {
+      const c = [];
+      if (a.bruto.y + a.bruto.h === b.bruto.y) for (let x = b.ret.x; x < b.ret.x + b.ret.w; x++) if (livreIn(a, x, b.bruto.y - 1)) c.push([x, b.bruto.y]);
+      if (a.bruto.x + a.bruto.w === b.bruto.x) for (let y = b.ret.y; y < b.ret.y + b.ret.h; y++) if (livreIn(a, b.bruto.x - 1, y)) c.push([b.bruto.x, y]);
+      if (c.length) lig.push({ a, b, c });
+    }
+    for (const l of rng.baralha(lig)) {
+      const ra = raiz(l.a.id), rb = raiz(l.b.id); if (ra === rb && !rng.sim(0.25)) continue; pai[ra] = rb;
+      const v = l.c.length >= 4 ? 2 : 1, emX = l.c[0][1] === l.c[l.c.length - 1][1] && l.c.length > 1 ? true : l.b.bruto.y === l.c[0][1];
+      // porta perto da frente quando é parede lateral: assim o fundo fica livre para os móveis
+      let i = emX ? Math.floor((l.c.length - v) / 2) + (l.c.length > 6 ? rng.int(-1, 1) : 0) : l.c.length - v; i = Math.max(0, i);
+      for (let k = 0; k < v; k++) { const [x, y] = l.c[i + k]; abertas[K(x, y)] = l.b; delete ocupado[K(x, y)]; reservado[K(x, y)] = true; const q = emX ? [[x, y - 1, l.a], [x, y + 1, l.b]] : [[x - 1, y, l.a], [x + 1, y, l.b]]; for (const [px, py, sl] of q) { reservado[K(px, py)] = true; sl.passagens.push([px, py]); } }
+    }
+    // escadas
+    const escadas = [];
+    for (let k = 1; k < andaresUsados.length + 1; k++) {
+      const op = [];
+      for (const b of salas.filter((q) => q.andar === k - 1)) for (const a of salas.filter((q) => q.andar === k)) {
+        if (a.bruto.y + a.bruto.h === b.bruto.y) for (let x = b.ret.x; x + 1 < b.ret.x + b.ret.w; x++) if (livreIn(a, x, b.bruto.y - 1) && livreIn(a, x + 1, b.bruto.y - 1) && b.ret.h >= HA) op.push({ a, b, x, y: b.bruto.y, dx: 0, dy: 1, p: Math.min(x - b.ret.x, b.ret.x + b.ret.w - 2 - x) * 3 + (b.tipo === 'banheiro' ? 30 : 0) + (a.tipo === 'banheiro' ? 30 : 0) + rng() * 4 });
+        if (a.bruto.x + a.bruto.w === b.bruto.x) for (let y = b.ret.y; y + 1 < b.ret.y + b.ret.h; y++) if (livreIn(a, b.bruto.x - 1, y) && livreIn(a, b.bruto.x - 1, y + 1) && b.ret.w >= HA) op.push({ a, b, x: b.bruto.x, y, dx: 1, dy: 0, p: (b.ret.y + b.ret.h - 2 - y) * 2 + (b.tipo === 'banheiro' ? 30 : 0) + (a.tipo === 'banheiro' ? 30 : 0) + rng() * 8 });
+      }
+      op.sort((q, w) => q.p - w.p);
+      const e = op.find((o) => { for (let i = -1; i <= HA; i++) for (let j = 0; j < 2; j++) { const x = o.x + o.dx * i + o.dy * j, y = o.y + o.dy * i + o.dx * j; if (i > 0 && (reservado[K(x, y)] || ocupado[K(x, y)])) return false; } return true; }) || op[0];
+      if (!e) continue; escadas.push(e);
+      for (let j = 0; j < 2; j++) {
+        for (let i = 0; i < HA; i++) { const x = e.x + e.dx * i + e.dy * j, y = e.y + e.dy * i + e.dx * j; abertas[K(x, y)] = e.b; ocupado[K(x, y)] = true; reservado[K(x, y)] = true; for (let q = 0; q < HA - i; q++) por2(P.degrau, x, y, e.b.nivel + q, 2, 'escada', e.b.id); }
+        const xt = e.x + e.dy * j - e.dx, yt = e.y + e.dx * j - e.dy, xb = e.x + e.dx * HA + e.dy * j, yb = e.y + e.dy * HA + e.dx * j;
+        reservado[K(xt, yt)] = true; e.a.passagens.push([xt, yt]); if (dentro(xb, yb)) { reservado[K(xb, yb)] = true; e.b.passagens.push([xb, yb]); }
+      }
+    }
+
+    // monta uma faixa contínua com peças de comprimento w (a última recua para terminar certinho)
+    const corrida = (lista) => { lista.sort((a, b) => a - b); const o = []; let i = 0; while (i < lista.length) { let j = i; while (j + 1 < lista.length && lista[j + 1] === lista[j] + 1) j++; o.push([lista[i], lista[j] - lista[i] + 1]); i = j + 1; } return o; };
+    const faixa = (p, emX, fixo, ini, n, z, grupo, sala) => {
+      const w = p.w || 1; if (n < w && P.pilar && altPeca(p) > 2.9) { for (let k = 0; k < n; k++) por2(P.pilar, emX ? ini + k : fixo, emX ? fixo : ini + k, z, 4, grupo, sala); return; }
+      if (n < w) { const b = p.alt && p.alt <= 1.6 ? 1 : Math.round(altPeca(p)); for (let k = 0; k < n; k++) for (let q = 0; q < b; q++) por2(P.bloco, emX ? ini + k : fixo, emX ? fixo : ini + k, z + q, 2, grupo, sala); return; }
+      const m = G.mobi(p.c) || { z: 1 };
+      for (let k = 0; k < n; k += w) { const at = Math.min(k, n - w), e = at < k ? 0.02 : 0; for (let q = 0; q < (p.pilha || 1); q++) por2(p.c, emX ? ini + at : fixo, emX ? fixo : ini + at, z + q * (m.z || 1) + e, emX ? p.frente : p.lado, grupo, sala); }
+    };
+    const parede = (emX, fixo, ini, n, z0, z1) => {
+      let z = z0; while (z1 - z > 0.4) { const falta = z1 - z; if (falta >= Math.min(3, aP - 1.2)) { faixa(P.parede, emX, fixo, ini, n, z, 'parede'); z += Math.min(falta, HP); } else { faixa({ c: P.bloco, frente: 2, lado: 2, w: 1, alt: 1 }, emX, fixo, ini, n, z, 'parede'); z += 1; } }
+    };
+    const janelas = [];
+    for (const [x, y, z0, z1] of cantos) { // canto de fora: uma peça de frente e uma de lado, recuadas sobre as vizinhas
+      const w = P.parede.w || 1, m = G.mobi(P.parede.c) || { z: 1 };
+      for (let z = z0; z1 - z > 0.4; z += HP) for (let q = 0; q < (P.parede.pilha || 1); q++) { const zz = z + q * (m.z || 1) + 0.01; por2(P.parede.c, Math.max(0, x - w + 1), y, zz, P.parede.frente, 'parede'); if (!P.parede.pilha || P.parede.pilha < 2) por2(P.parede.c, x, Math.max(0, y - w + 1), zz, P.parede.lado, 'parede'); }
+    }
+    for (const k of Object.keys(faces.f)) { const [y, z0, z1] = k.split('|').map(Number); for (const [ini, n] of corrida(faces.f[k].filter((x) => !abertas[K(x, y)]))) { parede(true, y, ini, n, z0, z1); janelas.push({ emX: true, fixo: y, ini, n, z0, z1 }); } }
+    for (const k of Object.keys(faces.l)) { const [x, z0, z1] = k.split('|').map(Number); for (const [ini, n] of corrida(faces.l[k].filter((y) => !abertas[K(x, y)] && !itens.some((i) => i.grupo === 'parede' && i.x === x && i.y === y && G.celulas(i).length === 1 && i.z >= z0)))) { parede(false, x, ini, n, z0, z1); janelas.push({ emX: false, fixo: x, ini, n, z0, z1 }); } }
+    const bz = P.div;
+    for (const k of Object.keys(baixas.f)) { const [y, z] = k.split('|').map(Number); for (const [ini, n] of corrida(baixas.f[k].filter((x) => !abertas[K(x, y)]))) faixa(bz, true, y, ini, n, z, 'divisoria'); }
+    for (const k of Object.keys(baixas.l)) { const [x, z] = k.split('|').map(Number); for (const [ini, n] of corrida(baixas.l[k].filter((y) => !abertas[K(x, y)]))) faixa(bz, false, x, ini, n, z, 'divisoria'); }
+
+    // janelas e portas nas paredes altas
+    let portas = 0, colPorta = 1; const semJanela = {};
+    if (fechada) { // porta no meio da frente do corpo principal (ou do avanço central)
+      const q = arq === 'T' ? F.vol[1] : F.vol[0], D = P.porta; colPorta = q.x + (q.w >> 1) - 1; if (arq === 'degraus' || arq === 'mezanino') colPorta = F.vol[1].x + (F.vol[1].w >> 1) - 1;
+      let y = H - 1; while (y > 0 && !dono[y][colPorta]) y--; y++; for (let i = -2; i < 4; i++) semJanela[K(colPorta + i, y)] = true;
+      if (D) { const dw = D.w || 1, fr = D.modo === 'frente'; if (!fr) for (let i = itens.length - 1; i >= 0; i--) if (itens[i].grupo === 'parede' && itens[i].z < HP - 0.6 && G.celulas(itens[i]).every(([a, b]) => b === y && a >= colPorta && a < colPorta + dw)) itens.splice(i, 1); por2(D.c, colPorta, y + (fr ? 1 : 0), D.z || 0, D.frente == null ? 4 : D.frente, 'porta'); }
+    }
+    for (const j of janelas.sort((a, b) => b.n - a.n)) {
+      const J = P.janela; if (!J || j.z1 - j.z0 < 3 || j.n < 3) continue;
+      const fx = j.emX ? j.ini : j.fixo + 1, fy = j.emX ? j.fixo + 1 : j.ini, atras = j.emX ? (j.fixo > 0 ? dono[j.fixo - 1][j.ini] : null) : (j.fixo > 0 ? dono[j.ini][j.fixo - 1] : null);
+      const corpoAtras = atras === 'corpo' || !atras, jw = J.w || 1, andares = Math.max(1, Math.floor((j.z1 - j.z0) / HP + 0.2)), passo = jw + (j.n > 14 ? 3 : 2);
+      const qtd = Math.max(1, Math.floor((j.n - 1) / passo)), sobra = j.n - (qtd * passo - (passo - jw)); let meio = -1;
+      if (corpoAtras && P.porta && j.emX && portas < 2 && dentro(fx, fy) && dono[fy][fx] && dono[fy][fx] !== 'corpo' && P.porta.modo === 'frente') meio = Math.floor(qtd / 2);
+      for (let a = 0; a < andares; a++) for (let q = 0; q < qtd; q++) {
+        const at = j.ini + Math.floor(sobra / 2) + q * passo, x = j.emX ? at : j.fixo + (J.modo === 'frente' ? 1 : 0), y = j.emX ? j.fixo + (J.modo === 'frente' ? 1 : 0) : at;
+        if (a === 0 && j.emX && semJanela[K(at, j.fixo)]) continue;
+        if (!dentro(x, y) || (J.modo === 'frente' && (ocupado[K(x, y)] || S[y][x] > j.z0 + 1))) continue;
+        if (a === 0 && q === meio) { const D = P.porta; por2(D.c, x, y, j.z0 + (D.z || 0), D.frente == null ? 4 : D.frente, 'porta'); reservado[K(x, y)] = true; dono[y][x].passagens.push([x, y]); portas++; continue; }
+        if (J.modo === 'frente') por2(J.c, x, y, j.z0 + a * HP + (J.z == null ? 1 : J.z), j.emX ? (J.frente == null ? 4 : J.frente) : (J.lado == null ? 2 : J.lado), 'janela');
+        else { // no vão: tira os painéis do trecho e põe a janela no lugar
+          const cs = []; for (let i = 0; i < jw; i++) cs.push(j.emX ? K(at + i, j.fixo) : K(j.fixo, at + i));
+          const z = j.z0 + a * HP, sai = itens.filter((i) => i.grupo === 'parede' && Math.abs(i.z - z) < HP - 0.5 && i.z >= z - 0.1 && G.celulas(i).some(([cx, cy]) => cs.includes(K(cx, cy))));
+          const cob = new Set(sai.flatMap((i) => G.celulas(i).map(([cx, cy]) => K(cx, cy)))); if ([...cob].some((c) => !cs.includes(c))) continue;
+          for (const i of sai) itens.splice(itens.indexOf(i), 1);
+          por2(J.c, j.emX ? at : j.fixo, j.emX ? j.fixo : at, z, j.emX ? (J.frente == null ? 4 : J.frente) : (J.lado == null ? 2 : J.lado), 'janela');
+        }
+      }
+    }
+
+    // guarda-corpo na beira dos andares de cima, em cima da parede
+    if (P.guarda) {
+      const beira = { f: {}, l: {} };
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (dentro(x, y - 1) && dono[y - 1][x] && dono[y - 1][x] !== 'corpo' && S[y - 1][x] > S[y][x] && !abertas[K(x, y)]) por1(beira.f, y + '|' + S[y - 1][x], x);
+        if (dentro(x - 1, y) && dono[y][x - 1] && dono[y][x - 1] !== 'corpo' && S[y][x - 1] > S[y][x] && !abertas[K(x, y)]) por1(beira.l, x + '|' + S[y][x - 1], y);
+      }
+      for (const [x, y, , z1] of cantos) { const d = dentro(x - 1, y - 1) && dono[y - 1][x - 1]; if (d && d !== 'corpo' && S[y - 1][x - 1] === z1) por1(beira.f, y + '|' + z1, x); }
+      const topo = (z) => z + Math.max(0, aP - HP) * (aP - HP > 0.9 ? 0 : 1);
+      for (const k of Object.keys(beira.f)) { const [y, z] = k.split('|').map(Number); for (const [i, n] of corrida(beira.f[k])) if (n >= (P.guarda.w || 1)) faixa(P.guarda, true, y, i, n, topo(z), 'guarda'); }
+      for (const k of Object.keys(beira.l)) { const [x, z] = k.split('|').map(Number); for (const [i, n] of corrida(beira.l[k])) if (n >= (P.guarda.w || 1)) faixa(P.guarda, false, x, i, n, topo(z), 'guarda'); }
+    }
+
+    // telhado do corpo do fundo: água para a frente e para a direita, cumeeira no fundo, beirada reta
+    if (R || (fechada && spec.telhado !== 'nenhum')) {
+      const cel = (x, y) => dentro(x, y) && dono[y][x] === 'corpo';
+      const plano = spec.telhado === 'plano' || !P.telhado, ps = P.telhado ? Math.min(0.5, P.telhado.passo || 0.5) : 0.5;
+      const folga = Math.max(0.5, Math.min(1.3, aP - HP + 0.6)), bei = plano ? 1 : 2, sobreposto = (x, y) => { const o = []; for (let j = 0; j <= bei; j++) for (let i = 0; i <= bei; i++) if (cel(x - i, y - j)) o.push(S[y - j][x - i]); return o; };
+      for (let y = 0; y < (fechada ? F.D : Y0) + bei && y < H; y++) for (let x = 0; x < F.W + bei && x < W; x++) {
+        // o telhado cobre o corpo, a parede que o reveste e uma casa de beiral, na frente e na direita
+        const refs = sobreposto(x, y); if (!refs.length) continue;
+        if (plano) { if (cel(x, y)) corpo.push([x, y, S[y][x]]); continue; }
+        const meuZ = cel(x, y) ? S[y][x] : -1, maior = Math.max(...refs);
+        for (const z of meuZ >= 0 && maior > meuZ ? [meuZ, maior] : [maior]) {
+        const meu = (a, b) => !(cel(a, b) && S[b][a] > z) && sobreposto(a, b).includes(z) && a < W;
+        if (!meu(x, y)) continue;
+        let dx = 0, dy = 0, ex = 0; while (dx < 16 && meu(x + dx + 1, y)) dx++; while (dy < 16 && meu(x, y + dy + 1)) dy++;
+        while (ex < 16 && x - ex - 1 >= 0 && meu(x - ex - 1, y)) ex++;
+        if (fechada) { // cumeeira no meio: quatro águas
+          // altura = distância até a beirada mais próxima (também na diagonal, para as calhas fecharem)
+          const fora = (c, d) => c < 0 || d < 0 || !meu(c, d); let q = 0, rot = 4;
+          for (let k = 1; k < 24; k++) { let o = null; for (let i = 0; i <= k && o === null; i++) for (const sg of i ? [i, -i] : [0]) { if (fora(x + sg, y + k)) { o = 4; break; } if (fora(x + k, y + sg)) { o = 2; break; } if (fora(x + sg, y - k)) { o = 0; break; } if (fora(x - k, y + sg)) { o = 6; break; } } if (o !== null) { q = k - 1; rot = o; break; } }
+          por2(P.telhado.c, x, y, z + folga + ps * (q - 1), rot, 'telhado'); if (q > 0 && fora(x + q + 1, y + q + 1) && rot === 4 && fora(x + q + 1, y)) por2(P.telhado.c, x, y, z + folga + ps * (q - 1) + 0.01, 2, 'telhado'); continue;
+        }
+        const livreEsq = x - ex - 1 >= 0 && cel(x - ex - 1, y) && S[y][x - ex - 1] < z;       // torre no meio: também cai para a esquerda
+        const d = Math.min(dx, dy), q = livreEsq ? Math.min(d, ex + 1) : d;
+        por2(P.telhado.c, x, y, z + folga + ps * (q - 1), q === dy ? 4 : q === dx ? 2 : 6, 'telhado');
+        if (dx === dy && q === d) por2(P.telhado.c, x, y, z + folga + ps * (q - 1) + 0.01, 2, 'telhado');      // espigão: as duas águas se encontram
+        }
+      }
+      if (plano) { const pl = {}; corpo.forEach(([x, y, z]) => por1(pl, y + '|' + z, x)); for (const k of Object.keys(pl)) { const [y, z] = k.split('|').map(Number); for (const [i, n] of corrida(pl[k])) faixa({ c: P.bloco, frente: 2, lado: 2, w: 1, alt: 1 }, true, y, i, n, z - 1 + 0.02, 'telhado'); } }
+    }
+
+    // terreno: caminho da porta até a casa, pátios e áreas externas
+    const yCasa = Y0 + F.D, entrada = fechada ? colPorta : (() => { // coluna do caminho: onde o térreo encosta na frente, perto do meio
+      const op = []; for (let x = 1; x + 1 < F.W; x++) { let y = H - 1; while (y >= 0 && !dono[y][x]) y--; let y2 = H - 1; while (y2 >= 0 && !dono[y2][x + 1]) y2--; const d = dono[y] && dono[y][x]; if (d && d !== 'corpo' && d.nivel === 0 && dono[y2] && dono[y2][x + 1] === d && !ocupado[K(x, y)] && !ocupado[K(x + 1, y2)]) op.push([Math.abs(x - F.W / 2) + (d.tipo === 'banheiro' ? 20 : 0) + rng() * 3, x, d]); }
+      op.sort((a, b) => a[0] - b[0]); return op[0] ? op[0][1] : 1;
+    })();
+    const cam = []; for (let j = 0; j < 2; j++) for (let y = H - 1; y >= 0; y--) { const x = entrada + j; if (dono[y][x] || (fechada && ocupado[K(x, y)])) { if (fechada) break; const d = dono[y][x]; if (d.passagens) d.passagens.push([x, y]); reservado[K(x, y)] = true; break; } cam.push([x, y]); reservado[K(x, y)] = true; }
+    const zonas = [], zona = (x, y, w, h, tipo) => { if (w < 2 || h < 2) return; const sl = { id: 'e' + zonas.length, tipo, externo: true, andar: 0, nivel: 0, bruto: { x, y, w, h }, ret: { x, y, w, h }, parede: { N: false, O: false, S: false, L: false }, passagens: [] }; zonas.push(sl); for (let b = y; b < y + h; b++) for (let a = x; a < x + w; a++) if (reservado[K(a, b)]) sl.passagens.push([a, b]); };
+    const tiposExt = []; if (ext.piscina) tiposExt.push('piscina'); if (ext.praia) tiposExt.push('praia'); if (ext.garagem) tiposExt.push('garagem'); if (ext.churrasqueira) tiposExt.push('churrasco'); if (ext.jardim || ext.fonte || !tiposExt.length) tiposExt.push('jardim');
+    const areas = [];
+    if (fechada) { // reentrâncias da frente viram jardim
+      const ult = {}; for (let y = 0; y < F.D; y++) { let x = 0; while (x < F.W) { if (dono[y][x]) { x++; continue; } let w = 0; while (x + w < F.W && !dono[y][x + w]) w++; const k = x + ',' + w; if (ult[k] && ult[k].y + ult[k].h === y) ult[k].h++; else areas.push(ult[k] = { x, y, w, h: 1 }); x += w; } }
+    }
+    for (const p of F.patios) areas.push({ x: X0 + p.x, y: Y0 + p.y, w: p.w, h: p.h, patio: true });
+    if (frente > 4) { areas.push({ x: 0, y: yCasa, w: entrada, h: frente }, { x: entrada + 2, y: yCasa, w: W - entrada - 2, h: frente }); }
+    if (dir >= 2) areas.push({ x: F.W, y: 0, w: dir, h: yCasa });
+    // corta as áreas no caminho e reparte os tipos: os maiores pedidos nos maiores espaços
+    const pec = []; for (const a of areas) { if (a.w >= 5 && a.x < entrada && a.x + a.w > entrada + 2 && cam.some(([x, y]) => x === entrada && y >= a.y && y < a.y + a.h)) { pec.push({ ...a, w: entrada - a.x }, { ...a, x: entrada + 2, w: a.x + a.w - entrada - 2 }); } else pec.push(a); }
+    const gr = pec.filter((a) => a.w >= 2 && a.h >= 2).sort((a, b) => b.w * b.h - a.w * a.h); const fila = tiposExt.slice();
+    for (const a of gr) { if (fila.length > gr.length - gr.indexOf(a) && a.w >= 12) { const m = a.w >> 1; zona(a.x, a.y, m, a.h, fila.shift()); zona(a.x + m, a.y, a.w - m, a.h, fila.shift() || 'jardim'); } else zona(a.x, a.y, a.w, a.h, fila.shift() || 'jardim'); }
+    if (frente <= 4) zona(0, yCasa, W, frente, 'entrada');
+
+    // pisos: peças 2x2 com a última sobreposta, 1x1 nas sobras
+    const pisoDe = (tipo) => { const p = T.piso || {}, l = (p[tipo] && p[tipo].length ? p[tipo] : p.padrao) || []; return l.filter((c) => G.mobi(c)); };
+    const escolha = {}; const umPiso = (tipo) => (escolha[tipo] = escolha[tipo] || (pisoDe(tipo).length ? rng.um(pisoDe(tipo).slice(0, 3)) : null));
+    const forrar = (r, c, z, sala, pula) => {
+      if (!c) return; const [a, b] = G.pegada(c, 2), rot = 2;
+      for (let y = r.y; y < r.y + r.h; y += b) for (let x = r.x; x < r.x + r.w; x += a) {
+        const px = Math.max(r.x, Math.min(x, r.x + r.w - a)), py = Math.max(r.y, Math.min(y, r.y + r.h - b)); if (r.w < a || r.h < b) continue;
+        if (pula && pula(px, py, a, b)) continue; por2(c, px, py, z + (px < x || py < y ? 0.01 : 0), rot, 'piso', sala);
+      }
+    };
+    for (const sl of salas) { const t = sl.tipo, g = /banheiro|spa/.test(t) ? 'banheiro' : /cozinha/.test(t) ? 'cozinha' : /quarto|closet/.test(t) ? 'quarto' : t === 'varanda' ? 'externo' : 'padrao'; forrar(sl.bruto, umPiso(g) || umPiso('padrao'), sl.nivel, sl.id); }
+    const grama = umPiso('grama') || umPiso('externo'), pisoCam = umPiso('caminho') || umPiso('externo');
+    for (const z of zonas) forrar(z.ret, z.tipo === 'jardim' || z.tipo === 'piscina' ? grama : /garagem|churrasco|entrada/.test(z.tipo) ? umPiso('externo') || pisoCam : z.tipo === 'praia' ? umPiso('areia') || grama : grama, 0, z.id, (x, y, a, b) => { for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) if (!reservado[K(x + i, y + j)] && !ocupado[K(x + i, y + j)]) return false; return true; });
+    const ys = cam.filter((c) => c[0] === entrada).map((c) => c[1]).sort((a, b) => a - b);
+    for (let i = 0; i < ys.length; i += 2) { const y = Math.min(ys[i], H - 2); if (pisoCam) { const [a] = G.pegada(pisoCam, 2); if (a === 2) por2(pisoCam, entrada, y, 0.03, 2, 'piso'); else for (let q = 0; q < 4; q++) por2(pisoCam, entrada + (q & 1), y + (q >> 1), 0.03, 2, 'piso'); } }
+    // faixa de um quadradinho que sobra ao lado da casa vira vazio
+    const usado = {}; itens.forEach((i) => G.celulas(i).forEach(([x, y]) => { usado[K(x, y)] = true; })); zonas.forEach((z) => { for (let y = z.ret.y; y < z.ret.y + z.ret.h; y++) for (let x = z.ret.x; x < z.ret.x + z.ret.w; x++) usado[K(x, y)] = true; });
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!dono[y][x] && !usado[K(x, y)] && !reservado[K(x, y)]) alt[y][x] = -1;
+    for (const sl of salas) { const v = {}; sl.passagens = sl.passagens.filter(([x, y]) => (v[K(x, y)] ? false : (v[K(x, y)] = true))); }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (dono[y][x] === 'corpo') ocupado[K(x, y)] = true;
+    const assinatura = [arq, andaresUsados.length, F.rets.map((r) => [r.andar, Math.round(r.w / 3), Math.round(r.h / 3)].join('.')).join('_'), R, fechada ? F.vol.map((q) => [q.w, q.h, q.n].join('.')).join('_') : '', F.torres.join(''), dir > 4 ? 'lado' : '', P.parede.c, P.telhado ? P.telhado.c : ''].join('|');
+    return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, avisos: fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : [], pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
+  }
+
+})(GQ);
+
+;
+/* Decoração: enche cada sala de plano.salas com grupos funcionais (cama + criados + luz + tapete; sofá + mesa + poltrona…).
+   Três partes: Canto (mapa de ocupação e encaixe), GRUPOS (monta cada conjunto em coordenadas locais) e RECEITAS (que conjuntos vão em cada cômodo).
+   Todo conjunto é desenhado encostado na parede do FUNDO (y=0, virado para a frente); encostar na ESQUERDA é a mesma peça transposta (x<->y, rot 4<->2). */
+(function (G) {
+  'use strict';
+  const K = (x, y) => x + ',' + y;
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const soma = (l, f) => l.reduce((a, b) => a + f(b), 0);
+  const ate = (n) => Array.from({ length: Math.max(0, n) }, (_, i) => i);
+
+  // ---------- papéis ----------
+  const GRUPO = {};   // papel -> grupo do item
+  const marca = (g, l) => l.split(' ').forEach((p) => { GRUPO[p] = g; });
+  marca('luz', 'abajur luzMesa tocha poste');
+  marca('planta', 'planta plantaG arvore arbusto flor');
+  marca('tapete', 'tapeteG tapeteP');
+  marca('enfeite', 'livros bebida louca comida estandarte estatua brinquedo computador');
+  marca('externo', 'bancoExterno fonte piscina espreguicadeira guardaSol churrasqueira carro');
+  const SEM_LADO = new Set('abajur luzMesa tocha poste planta plantaG arvore arbusto flor tapeteG tapeteP bebida louca comida livros barril mesaCentro mesaJantar mesaCafe fonte piscina guardaSol caldeirao brinquedo'.split(' '));
+  const MIUDO = new Set('luzMesa livros bebida louca comida computador'.split(' '));
+  const PINTAVEL = new Set('cama camaSolteiro criado guardaRoupa tapeteG tapeteP sofa poltrona mesaCentro rack estante mesaJantar cadeira balcao armarioCozinha banqueta escrivaninha cadeiraEscritorio mesaCafe vitrine espreguicadeira guardaSol carro'.split(' '));
+  const CORES = { azul: '3a6fc4', vermelho: 'b5322c', verde: '4a8f3c', amarelo: 'e0b83a', laranja: 'd9772b', roxo: '7a4fa8', lilas: 'b79ad6', rosa: 'e08fb0', branco: 'ececec', preto: '2b2b2e', cinza: '8a8a8c', marrom: '7a5230', bege: 'd8c4a0', dourado: 'c79a3c', prata: 'b4b8bd', turquesa: '3fb5b0', ciano: '4fc3d9', vinho: '6e1f2e', creme: 'eadfc4', madeira: '8a5a33' };
+  // nomes usados em "sem ..." que não batem com o nome do papel
+  const SEM_SIN = { planta: 'planta plantaG', vaso: 'planta plantaG flor', televisao: 'tv', tele: 'tv', luz: 'abajur luzMesa tocha poste', luminaria: 'abajur luzMesa', lampada: 'abajur luzMesa', vela: 'luzMesa', tapete: 'tapeteG tapeteP', mesa: 'mesaCentro mesaJantar mesaCafe', livro: 'livros', pc: 'computador', palmeira: 'arvore', coqueiro: 'arvore', armario: 'guardaRoupa armarioCozinha', quadro: '', banco: 'bancoExterno banqueta', bebida: 'bebida', sombra: '', piano: 'instrumento', urso: 'brinquedo', bandeira: 'estandarte', tochas: 'tocha', poltrona: 'poltrona', cortina: '' };
+
+  const rgb = (h) => [0, 2, 4].map((i) => parseInt((h || '808080').slice(i, i + 2), 16) || 0);
+  const dCor = (a, b) => { const p = rgb(a), q = rgb(b); return Math.sqrt(2 * (p[0] - q[0]) ** 2 + 4 * (p[1] - q[1]) ** 2 + 3 * (p[2] - q[2]) ** 2) / 765; };   // 0..1
+  const prefixo = (c) => { const p = c.split('*')[0].toLowerCase().split('_'); return p.length > 1 ? p.slice(0, /^\d+$/.test(p[1] || '') && p.length > 2 ? 2 : 1).join('_') : p[0].replace(/\d+$/, ''); };
+
+  // giro real para mostrar a peça virada para `rot`; null se o desenho não tem
+  function gira(c, rot, semLado) {
+    const m = G.mobi(c); if (!m) return null;
+    const d = m.dirs && m.dirs.length ? m.dirs : [0, 2, 4, 6], o = (rot + 4) % 8;
+    if (d.includes(rot) && (rot === 4 || rot === 2 || semLado || d.includes(o))) return rot;
+    if (d.includes(o) && (semLado || rot === 4 || rot === 2)) return o;      // só 0/2: o 0 é a frente
+    if (semLado && m.w === m.d) return d[0];
+    return null;
+  }
+  const VOLTA = { 4: 2, 2: 4, 0: 6, 6: 0 }, ESPELHO = { 2: 6, 6: 2, 0: 0, 4: 4 };
+  const pegada4 = (c) => { const m = G.mobi(c); return [m.w, m.d]; };
+  const lado = (c, rot) => { const m = G.mobi(c); return rot % 4 === 2 ? [m.d, m.w] : [m.w, m.d]; };
+  const FRENTE = { 4: [0, 1], 0: [0, -1], 2: [1, 0], 6: [-1, 0] };
+
+  // ---------- conjunto em coordenadas locais ----------
+  class Conj {
+    constructor(S, nome) { this.S = S; this.nome = nome; this.it = []; this.lv = []; this.ok = true; }
+    // peça no chão; o = {opc:'chave' (pode faltar, junto com as da mesma chave), papel}
+    poe(papel, c, x, y, rot, o) {
+      o = o || {}; if (rot === undefined) rot = 4;
+      if (!c) { if (!o.opc) this.ok = false; return null; }
+      const sl = SEM_LADO.has(papel) || o.semLado, r = gira(c, rot, sl);
+      if (r === null) { if (!o.opc) this.ok = false; return null; }
+      const i = { papel, c, x, y, rot, sl, opc: o.opc, st: o.st || 0, tap: GRUPO[papel] === 'tapete', alto: o.alto };
+      this.it.push(i); return i;
+    }
+    // miúdo em cima de outra peça; dx,dy = casa dentro da pegada
+    sobre(papel, c, base, dx, dy, rot) {
+      if (!c || !base) return null;
+      const h = G.altura(base.c), m = G.mobi(base.c), p = G.mobi(c);
+      if (h < 0.3 || h > 2.2 || m.top - h > 1.35 || m.top - h < -0.35 || p.w !== 1 || p.d !== 1) return null;
+      const r = gira(c, rot === undefined ? base.rot : rot, true); if (r === null) return null;
+      const i = { papel, c, x: base.x + (dx || 0), y: base.y + (dy || 0), rot: rot === undefined ? base.rot : rot, sl: true, base, z: h, st: 0 };
+      this.it.push(i); return i;
+    }
+    livre(x, y, w, h, opc) { this.lv.push({ x, y, w, h, opc }); return this; }
+    caixa() { const b = this.it.filter((i) => !i.base && !i.tap).map((i) => [i.x, i.y, ...this.S.med(i)]); if (!b.length) return this.it.filter((i) => i.tap).map((i) => [i.x, i.y, ...this.S.med(i)])[0] || [0, 0, 1, 1]; const x = Math.min(...b.map((q) => q[0])), y = Math.min(...b.map((q) => q[1])); return [x, y, Math.max(...b.map((q) => q[0] + q[2])) - x, Math.max(...b.map((q) => q[1] + q[3])) - y]; }
+    espelha() {   // troca esquerda e direita
+      const n = new Conj(this.S, this.nome), de = new Map(); n.ok = this.ok; n.extra = this.extra;
+      for (const i of this.it) { const a = this.S.med(i)[0], k = { ...i, x: -i.x - a, rot: ESPELHO[i.rot] }; de.set(i, k); n.it.push(k); }
+      for (const k of n.it) if (k.base) k.base = de.get(k.base);
+      n.lv = this.lv.map((l) => ({ ...l, x: -l.x - l.w })); return n;
+    }
+  }
+
+  // ---------- Canto: uma sala com seu mapa ----------
+  class Canto {
+    constructor(plano, sala, spec, rng, glob) {
+      Object.assign(this, { plano, sala, spec, rng, glob, tema: plano.tema || spec.tema || 'moderno' });
+      const r = this.r = sala.ret; this.nivel = sala.nivel || 0; this.feitos = []; this.conta = {}; this.memo = {}; this.acessos = []; this.usados = []; this.saida = 0;
+      this.N = r.w * r.h; this.vale = new Uint8Array(this.N); this.res = new Uint8Array(this.N); this.blo = new Uint8Array(this.N); this.tap = new Uint8Array(this.N); this.liv = new Uint8Array(this.N); this.tamp = new Uint8Array(this.N);
+      const pas = new Set((sala.passagens || []).map((p) => K(p[0], p[1])));
+      for (let j = 0; j < r.h; j++) for (let i = 0; i < r.w; i++) {
+        const x = r.x + i, y = r.y + j, k = K(x, y), n = j * r.w + i, a = (plano.alt[y] || [])[x];
+        this.vale[n] = a === undefined || a < 0 || a !== this.nivel || plano.ocupado[k] || glob.bloq[k] ? 0 : 1;
+        this.res[n] = plano.reservado[k] || pas.has(k) ? 1 : 0;
+        if (glob.tap[k]) this.tap[n] = 1;
+      }
+      this.area = soma([...this.vale.keys()], (n) => (this.vale[n] ? 1 : 0)) || 1;
+      this.util = soma([...this.vale.keys()], (n) => (this.vale[n] && !this.res[n] ? 1 : 0)) || 1;
+      this.entradas = (sala.passagens || []).map((p) => this.n(p[0], p[1])).filter((n) => n >= 0 && this.vale[n]);
+      this.semPassagem = !this.entradas.length;
+      if (this.semPassagem) { const t = []; for (let n = 0; n < this.N; n++) if (this.res[n] && this.vale[n]) t.push(n); this.entradas = t; this.semPassagem = !t.length; }
+      this.alcance0 = this.anda(this.blo);
+      for (const k in glob.janela) { const [x, y] = k.split(',').map(Number); if (x >= r.x && x < r.x + r.w && y < r.y && y >= r.y - 2) (this.janX = this.janX || new Set()).add(x); if (y >= r.y && y < r.y + r.h && x < r.x && x >= r.x - 2) (this.janY = this.janY || new Set()).add(y); }
+    }
+    n(x, y) { const r = this.r, i = x - r.x, j = y - r.y; return i < 0 || j < 0 || i >= r.w || j >= r.h ? -1 : j * r.w + i; }
+    med(i) { return lado(i.c, i.rot); }
+    // casas alcançáveis a pé (passagens; sem passagem, a fileira da frente)
+    anda(blo) {
+      const { w, h } = this.r, v = new Uint8Array(this.N), f = [];
+      const entra = (n) => { if (!v[n] && this.vale[n] && !blo[n]) { v[n] = 1; f.push(n); } };
+      if (this.semPassagem) { for (let j = h - 1; j >= 0 && !f.length; j--) for (let i = 0; i < w; i++) entra(j * w + i); } else entra(this.entradas[0]);
+      while (f.length) { const n = f.pop(), i = n % w; if (i) entra(n - 1); if (i < w - 1) entra(n + 1); if (n >= w) entra(n - w); if (n < this.N - w) entra(n + w); }
+      return v;
+    }
+    proibido(papel) { return this.glob.sem.has(papel); }
+
+    // ---- paleta da sala: a mesma peça sempre que o papel repete ----
+    peca(papel, o) {
+      o = o || {}; if (this.proibido(papel)) return null;
+      const ch = papel + (o.chave || ''), sl = SEM_LADO.has(papel), m0 = this.memo[ch];
+      const serve = (c) => {
+        const m = G.mobi(c); if (!m || m.w < 1 || m.d < 1) return false;
+        const [w, d] = [m.w, m.d];
+        if (o.um && (w !== 1 || d !== 1)) return false;
+        if (w > (o.maxW || 99) || d > (o.maxD || 99) || w < (o.minW || 0)) return false;
+        if (o.baixo && m.top > o.baixo) return false;
+        if (GRUPO[papel] === 'tapete' && !m.pisa) return false;
+        if (o.filtro && !o.filtro(m, c)) return false;
+        return (o.rots || [4]).every((r) => gira(c, r, sl) !== null);
+      };
+      if (m0 && serve(m0) && !(o.evita && o.evita.includes(m0))) return m0;
+      let l = G.papel ? G.papel(this.tema, papel) : []; const doTema = new Set((((G.TEMAS || {})[this.tema] || {}).papeis || {})[papel] || []);
+      const cor = this.glob.cor && PINTAVEL.has(papel) ? this.glob.cor : null;
+      if (cor) { const irm = []; for (const c of l) irm.push(...(this.glob.irmaos(c))); l = [...new Set([...l, ...irm])]; }   // outras cores do mesmo mobi
+      l = l.filter((c) => serve(c) && !(o.evita && o.evita.includes(c))); if (!l.length) return null;
+      const pre = this.prefs || (this.prefs = {}), base = this.corBase;
+      let melhor = null, mp = -1e9;
+      l.forEach((c, i) => {
+        const m = G.mobi(c);
+        let p = -Math.min(i, 8) * 0.3 + this.rng() * 1.5 + (pre[prefixo(c)] ? 1.1 : 0) - (this.glob.gasto[this.sala.tipo + papel + c] || 0) * 0.7;
+        if (doTema.size && !doTema.has(c)) p -= 2.2;
+        if (cor) p -= dCor(m.cor, cor) * 14; else if (base && PINTAVEL.has(papel)) p -= dCor(m.cor, base) * 1.6;
+        if (p > mp) { mp = p; melhor = c; }
+      });
+      if (!m0) this.memo[ch] = melhor;
+      return melhor;
+    }
+    anota(papel, c) {   // peça usada: puxa as próximas para a mesma coleção/cor
+      this.prefs = this.prefs || {}; this.prefs[prefixo(c)] = 1;
+      if (PINTAVEL.has(papel) && GRUPO[papel] !== 'tapete' && !this.corBase) this.corBase = G.mobi(c).cor;
+      const k = this.sala.tipo + papel + c; if (!this.usados.includes(k)) { this.usados.push(k); this.glob.gasto[k] = (this.glob.gasto[k] || 0) + 1; }
+    }
+
+    // ---- encaixe ----
+    vira(conj, eixo) {   // eixo 'N' como foi desenhado; 'O' transposto para a parede da esquerda
+      if (!conj.ok) return null;
+      const T = eixo === 'O', de = new Map(), it = [], caiu = new Set();
+      for (const i of conj.it) {
+        const rot = T ? VOLTA[i.rot] : i.rot, g = gira(i.c, rot, i.sl);
+        let mal = g === null; if (!mal) { const a = lado(i.c, g), b = lado(i.c, rot); mal = a[0] !== b[0]; }
+        if (mal) { if (i.base) continue; if (!i.opc) return null; caiu.add(i.opc); continue; }
+        const k = { ...i, x: T ? i.y : i.x, y: T ? i.x : i.y, olha: rot, rot: g, m: G.mobi(i.c) }; [k.w, k.h] = lado(i.c, g); de.set(i, k); it.push(k);
+      }
+      for (const k of it) if (k.base) k.base = de.get(k.base);
+      return { it: it.filter((k) => !caiu.has(k.opc) && (!k.base || (it.includes(k.base) && !caiu.has(k.base.opc)))), lv: conj.lv.filter((l) => !caiu.has(l.opc)).map((l) => (T ? { x: l.y, y: l.x, w: l.h, h: l.w, opc: l.opc } : l)) };
+    }
+    // confere uma posição; devolve o que entra (sem os opcionais que não couberam) ou null
+    prova(v, ox, oy) {
+      const r = this.r, caiu = new Set(); let pena = 0;
+      const testa = (i) => {
+        const X = ox + i.x, Y = oy + i.y, alto = i.m.top > 3 && !i.tap && i.papel !== 'piscina';
+        if (alto && Y - r.y > 1 && X - r.x > 1) return false;
+        for (let b = 0; b < i.h; b++) for (let a = 0; a < i.w; a++) {
+          const n = this.n(X + a, Y + b); if (n < 0 || !this.vale[n]) return false;
+          if (i.tap) { if (this.tap[n] || this.blo[n]) return false; continue; }
+          if (this.blo[n] || this.res[n] || this.liv[n]) return false;
+        }
+        if (i.m.top > 2.2 && !i.tap && this.sala.externo && i.papel !== 'piscina' && this.glob.tapaCasa(X + i.w - 1, Y + i.h - 1, i.m.top)) return false;
+        if (i.m.senta && !i.deitado && i.papel !== 'vasoSanitario' && !this.frente(v, i, ox, oy)) return false;
+        return true;
+      };
+      for (const i of v.it) { if (i.base || (i.opc && caiu.has(i.opc))) continue; if (!testa(i)) { if (!i.opc) return null; caiu.add(i.opc); pena += i.tap ? 0.5 : 0.8; } }
+      const lv = [];
+      for (const l of v.lv) {
+        if (l.opc && caiu.has(l.opc)) continue; const c = [];
+        for (let b = 0; b < l.h; b++) for (let a = 0; a < l.w; a++) { const n = this.n(ox + l.x + a, oy + l.y + b); if (n < 0 || !this.vale[n] || this.blo[n]) { if (l.opc) { caiu.add(l.opc); break; } return null; } c.push(n); }
+        lv.push({ c, opc: l.opc });
+      }
+      const it = v.it.filter((i) => !caiu.has(i.opc) && !(i.base && caiu.has(i.base.opc)));
+      return { it, lv: lv.filter((l) => !caiu.has(l.opc)), ox, oy, pena };
+    }
+    frente(v, i, ox, oy) {   // o que o assento vê: nunca parede nem móvel de outro conjunto
+      const [fx, fy] = FRENTE[i.olha], X = ox + i.x, Y = oy + i.y;
+      const c = fy ? ate(i.w).map((a) => [X + a, fy > 0 ? Y + i.h : Y - 1]) : ate(i.h).map((b) => [fx > 0 ? X + i.w : X - 1, Y + b]);
+      i.ve = c.map(([x, y]) => this.n(x, y));
+      return i.ve.every((n) => n >= 0 && this.vale[n] && !this.blo[n]);
+    }
+    // confere a passagem com o conjunto no lugar
+    passa(p) {
+      const blo = this.blo.slice(), novos = [], meu = new Uint8Array(this.N);
+      for (const i of p.it) { if (i.tap || i.base) continue; for (let b = 0; b < i.h; b++) for (let a = 0; a < i.w; a++) { const n = this.n(p.ox + i.x + a, p.oy + i.y + b); if (meu[n]) return null; blo[n] = meu[n] = 1; } }
+      for (const l of p.lv) for (const n of l.c) if (meu[n]) return null;
+      const v = this.anda(blo);
+      if (!this.semPassagem) for (const n of this.entradas) if (this.alcance0[n] && !v[n]) return null;
+      for (const i of p.it) if (!i.tap && !i.base && (i.m.senta || i.m.deita || i.papel === 'cama' || i.papel === 'camaSolteiro' || i.uso)) novos.push(this.volta(p.ox + i.x, p.oy + i.y, i.w, i.h));
+      for (const l of p.lv) novos.push(l.c);
+      for (const a of this.acessos) if (!a.some((n) => v[n])) return null;
+      for (const a of novos) if (!a.some((n) => v[n])) return null;
+      let preso = 0; for (let n = 0; n < this.N; n++) if (this.alcance0[n] && !v[n] && !blo[n]) preso++;
+      if (preso > 3 && preso > this.area * 0.08) return null;
+      return { novos, preso, blo };
+    }
+    volta(x, y, w, h) { const o = []; for (let a = 0; a < w; a++) o.push(this.n(x + a, y - 1), this.n(x + a, y + h)); for (let b = 0; b < h; b++) o.push(this.n(x - 1, y + b), this.n(x + w, y + b)); return o.filter((n) => n >= 0 && this.vale[n]); }
+
+    nota(p, pref, eixo, fn) {
+      const r = this.r, b = p.it.filter((i) => !i.tap && !i.base), l = b.length ? b : p.it; let s = -p.pena + this.rng() * 0.6;
+      const x0 = Math.min(...l.map((i) => i.x)) + p.ox, y0 = Math.min(...l.map((i) => i.y)) + p.oy, x1 = Math.max(...l.map((i) => i.x + i.w)) + p.ox, y1 = Math.max(...l.map((i) => i.y + i.h)) + p.oy;
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; p.c = [cx, cy]; p.caixa = [x0, y0, x1, y1];
+      if (pref.centro) s -= pref.centro * (eixo === 'C' ? Math.abs(cx - r.x - r.w / 2) + Math.abs(cy - r.y - r.h / 2) : eixo === 'O' ? Math.abs(cy - r.y - r.h / 2) : Math.abs(cx - r.x - r.w / 2));
+      if (pref.contato) { let t = 0, q = 0; for (const i of b) for (const [x, y] of this.beira(p.ox + i.x, p.oy + i.y, i.w, i.h)) { q++; const n = this.n(x, y); if (n < 0 || !this.vale[n] || this.blo[n]) t++; } s += pref.contato * 3 * t / (q || 1); }
+      if (pref.longe) { let d = 12; for (const f of this.feitos) if (pref.deTodos || f.nome === this.atual) d = Math.min(d, Math.hypot(f.c[0] - cx, f.c[1] - cy)); s += pref.longe * d; }
+      if (pref.frente) s += pref.frente * (y1 - r.y) / r.h; if (pref.fundo) s -= pref.fundo * (y0 - r.y) / r.h;
+      for (const i of b) {
+        const fy = (p.oy + i.y - r.y) / r.h, fx = (p.ox + i.x - r.x) / r.w;
+        if (i.m.top > 2.2 && i.papel !== 'piscina') { s -= 2.5 * Math.min(fy, fx); for (let k = 1; k <= Math.floor(i.m.top - 0.5); k++) { const n = this.n(p.ox + i.x - k, p.oy + i.y - k); if (n >= 0 && this.blo[n]) s -= 0.8; }
+          if (i.m.top > 2.9) { if (this.janX && p.oy + i.y === r.y) for (let a = 0; a < i.w; a++) if (this.janX.has(p.ox + i.x + a)) s -= 0.7; if (this.janY && p.ox + i.x === r.x) for (let a = 0; a < i.h; a++) if (this.janY.has(p.oy + i.y + a)) s -= 0.7; } }
+        for (let q = 0; q < i.h; q++) for (let a = 0; a < i.w; a++) { const n = this.n(p.ox + i.x + a, p.oy + i.y + q); if (this.tap[n]) s -= 0.6; if (this.tamp[n]) s -= 0.5; }
+      }
+      if (fn) s += fn(p, eixo);
+      return s;
+    }
+    beira(x, y, w, h) { const o = []; for (let a = 0; a < w; a++) o.push([x + a, y - 1], [x + a, y + h]); for (let b = 0; b < h; b++) o.push([x - 1, y + b], [x + w, y + b]); return o; }
+
+    // tenta as versões na ordem (da mais rica à mais simples). o = {onde:'N O C S L', pref, fn}
+    tenta(versoes, o) {
+      o = o || {}; versoes = (Array.isArray(versoes) ? versoes : [versoes]).filter((c) => c && c.ok && c.it.length);
+      const r = this.r, onde = (o.onde || 'N O').split(' ');
+      for (const conj of versoes) {
+        this.atual = conj.nome; const cand = [];
+        for (const c of o.espelho ? [conj, conj.espelha()] : [conj]) for (const e of onde) {
+          const v = this.vira(c, e === 'O' || e === 'CO' ? 'O' : 'N'); if (!v) continue;
+          const b = v.it.filter((i) => !i.tap && !i.base), l = b.length ? b : v.it; if (!l.length) continue;
+          const x0 = Math.min(...l.map((i) => i.x)), y0 = Math.min(...l.map((i) => i.y)), x1 = Math.max(...l.map((i) => i.x + i.w)), y1 = Math.max(...l.map((i) => i.y + i.h));
+          const xs = e === 'O' ? [r.x - x0] : e === 'L' ? [r.x + r.w - x1] : ate(r.w - (x1 - x0) + 1).map((a) => r.x - x0 + a);
+          const ys = e === 'N' ? [r.y - y0] : e === 'S' ? [r.y + r.h - y1] : ate(r.h - (y1 - y0) + 1).map((a) => r.y - y0 + a);
+          for (const oy of ys) for (const ox of xs) { const p = this.prova(v, ox, oy); if (p) { p.s = this.nota(p, o.pref || {}, e, o.fn) + ((o.gosto || {})[e] || 0); p.e = e; cand.push(p); } }
+        }
+        cand.sort((a, b) => b.s - a.s); let melhor = null, ms = -1e9;
+        for (const p of cand.slice(0, o.testes || 24)) { if (melhor && p.s <= ms) break; const q = this.passa(p); if (q) { const s = p.s - q.preso * 0.9; if (s > ms) { ms = s; melhor = p; p.q = q; } } }
+        if (melhor && this.grava(conj.nome, melhor)) return melhor;
+      }
+      return null;
+    }
+    grava(nome, p) {
+      const plano = this.plano; if (plano.itens.length + p.it.length > this.glob.limite) { this.cheio = true; return false; }
+      this.glob.num[nome] = (this.glob.num[nome] || 0) + 1; const id = nome + '#' + this.glob.num[nome];
+      const meu = {}; for (const i of p.it) if (!i.tap && !i.base) for (let b = 0; b < i.h; b++) for (let a = 0; a < i.w; a++) meu[this.n(p.ox + i.x + a, p.oy + i.y + b)] = 1;
+      for (const i of p.it) {
+        const X = p.ox + i.x, Y = p.oy + i.y;
+        const z = this.nivel + (i.base ? i.z : i.z0 || 0);
+        plano.itens.push({ c: i.c, x: X, y: Y, z: Math.round(z * 100) / 100, rot: i.rot, st: i.st || 0, grupo: GRUPO[i.papel] || 'movel', sala: this.sala.id, conj: id, papel: i.papel });
+        if (!MIUDO.has(i.papel) || i.base) this.anota(i.papel, i.c);
+        if (i.base) continue;
+        for (let b = 0; b < i.h; b++) for (let a = 0; a < i.w; a++) { const n = this.n(X + a, Y + b); if (i.tap) { this.tap[n] = 1; this.glob.tap[K(X + a, Y + b)] = 1; } else { this.blo[n] = 1; this.glob.bloq[K(X + a, Y + b)] = 1; } }
+        if (i.m.senta && i.papel !== 'vasoSanitario') { const q = { ...i }; this.frente(null, q, p.ox, p.oy); for (const n of q.ve) if (n >= 0 && !meu[n]) this.liv[n] = 1; }
+        if (!i.tap && i.m.top > 2.2) for (let k = 1; k <= Math.floor(i.m.top - 0.5); k++) { const n = this.n(X - k, Y - k); if (n >= 0) this.tamp[n] = 1; }
+      }
+      for (const l of p.lv) for (const n of l.c) this.liv[n] = 1;
+      this.acessos.push(...p.q.novos); this.feitos.push({ nome, id, e: p.e, c: p.c || [0, 0], caixa: p.caixa, p }); this.conta[nome] = (this.conta[nome] || 0) + 1; this.saida += p.it.length;
+      return true;
+    }
+    // repete o mesmo conjunto em malha regular (mesinhas, plateia, aparelhos)
+    grade(conj, o) {
+      o = o || {}; if (!conj || !conj.ok) return 0; const r = this.r; let melhor = null, ms = -1e9; this.atual = conj.nome;
+      for (const e of o.eixos || ['N']) {
+        const v = this.vira(conj, e); if (!v) continue; const b = v.it.filter((i) => !i.tap && !i.base); if (!b.length) continue;
+        const x0 = Math.min(...b.map((i) => i.x)), y0 = Math.min(...b.map((i) => i.y)), w = Math.max(...b.map((i) => i.x + i.w)) - x0, h = Math.max(...b.map((i) => i.y + i.h)) - y0;
+        const [g0, g1] = o.vaoX || [1, 3], [k0, k1] = o.vaoY || [1, 3], y00 = o.y0 || 0;
+        const lin = [];   // guarda a prova de cada casa para não repetir
+        const pr = (x, y) => { const k = y * 200 + x; if (lin[k] === undefined) lin[k] = this.prova(v, x, y); return lin[k]; };
+        for (let gx = g0; gx <= g1; gx++) for (let gy = k0; gy <= k1; gy++) for (let ax = 0; ax < w + gx; ax++) for (let ay = y00; ay < y00 + h + gy; ay++) {
+          const l = []; for (let y = ay; y + h <= r.h; y += h + gy) for (let x = ax; x + w <= r.w; x += w + gx) { const p = pr(r.x + x - x0, r.y + y - y0); if (p) l.push(p); }
+          if (!l.length) continue; const q = Math.min(l.length, o.max || 99);
+          const mx = (Math.min(...l.map((p) => p.ox)) + Math.max(...l.map((p) => p.ox)) + w) / 2 + x0 - r.x - r.w / 2, my = (Math.min(...l.map((p) => p.oy)) + Math.max(...l.map((p) => p.oy)) + h) / 2 + y0 - r.y - r.h / 2;
+          const s = q * 10 - (l.length - q) * 4 - Math.abs(mx) - Math.abs(my) * 0.5 + (gx + gy) * 0.8 - soma(l, (p) => p.pena) + this.rng() * 1.5;
+          if (s > ms) { ms = s; melhor = { l, e }; }
+        }
+      }
+      if (!melhor) return 0; let k = 0;
+      for (const p0 of melhor.l) { if (k >= (o.max || 99)) break; const v = { it: p0.it, lv: [] }, p = this.prova(v, p0.ox, p0.oy); if (!p) continue; p.lv = p0.lv; this.nota(p, {}, 'C'); const q = this.passa(p); if (!q) continue; p.q = q; p.e = melhor.e === 'O' ? 'CO' : 'C'; if (this.grava(conj.nome, p)) k++; }
+      return k;
+    }
+    // uma peça por vez ao longo de um lado, no passo dado
+    fila(nome, lista, o) {
+      const r = this.r, L = o.lado === 'N' || o.lado === 'S' ? r.w : r.h; let k = 0;
+      for (let t = o.de || 0, q = 0; t < L; t += o.passo, q++) {
+        const [papel, c] = lista[q % lista.length]; if (!c) continue; const C = new Conj(this, nome), i = C.poe(papel, c, 0, 0, 4, { semLado: true }); if (!i) continue;
+        const v = this.vira(C, 'N'); if (!v) continue; const [w, h] = [v.it[0].w, v.it[0].h];
+        const x = o.lado === 'O' ? r.x + (o.rec || 0) : o.lado === 'L' ? r.x + r.w - w - (o.rec || 0) : r.x + t, y = o.lado === 'N' ? r.y + (o.rec || 0) : o.lado === 'S' ? r.y + r.h - h - (o.rec || 0) : r.y + t;
+        if (o.se && !o.se(x, y)) continue;
+        const p = this.prova(v, x, y); if (!p) continue; this.nota(p, {}, 'N'); const z = this.passa(p); if (!z || z.preso) continue; p.q = z; p.e = o.lado; if (this.grava(nome, p)) k++;
+      }
+      return k;
+    }
+    cobre() { let a = 0, b = 0; for (let n = 0; n < this.N; n++) if (this.vale[n] && !this.res[n]) { if (this.blo[n]) { b++; a++; } else if (this.tap[n]) a++; } return { tudo: a / this.util, movel: b / this.util }; }
+    tem(nome) { return this.feitos.filter((f) => f.nome === nome); }
+    novo(nome) { return new Conj(this, nome); }
+  }
+
+  // ---------- peças de apoio ----------
+  // tapete centrado no retângulo dado (opcional); escolhe o maior que cabe
+  function tapete(C, S, x, y, w, h, o) {
+    o = o || {}; const cab = (p) => S.peca(p, { filtro: (m) => (m.w <= (o.maxW || w + 2) && m.d <= (o.maxH || h + 2)) && m.w * m.d >= w * h * 0.35 });
+    const c = (w * h >= 6 ? cab('tapeteG') : null) || cab('tapeteP') || cab('tapeteG'); if (!c) return;
+    const [a, b] = pegada4(c); C.poe('tapete' + (G.papel(S.tema, 'tapeteG').includes(c) ? 'G' : 'P'), c, x + Math.floor((w - a) / 2), o.topo !== undefined ? o.topo : y + Math.floor((h - b) / 2), 4, { opc: 'tap' });
+  }
+  // peças lado a lado na parede. seq = [[papel,c],…]
+  function linha(C, S, seq, o) {
+    o = o || {}; let x = 0, fundo = 0; const l = [];
+    for (const [papel, c] of seq) { if (!c) continue; const i = C.poe(papel, c, x, 0, 4, {}); if (!i) return null; const [w, d] = pegada4(c); i.w0 = w; x += w + (o.vao || 0); fundo = Math.max(fundo, d); l.push(i); }
+    if (!l.length) return null; if (!o.semLivre) for (const i of l) C.livre(i.x, pegada4(i.c)[1], i.w0, 1);
+    C.comp = x - (o.vao || 0); C.fundo = fundo; return l;
+  }
+  const miudos = (C, S, base, papeis, p) => { if (!base) return; const [w, d] = pegada4(base.c); for (let i = 0; i < w; i++) { if (!S.rng.sim(p === undefined ? 0.6 : p)) continue; const q = S.rng.um(papeis), c = S.peca(q, { um: 1 }); C.sobre(q, c, base, i, d > 1 ? S.rng.int(0, d - 1) : 0); } };
+  const versoes = (S, nome, ops, f) => ops.map((o) => { const C = S.novo(nome); f(C, o); return C; }).filter((C) => C.ok);
+
+  // ---------- grupos ----------
+  const GR = {};
+  const dorme = (nome, papel) => function (S) {
+    const b = S.peca(papel) || S.peca(papel === 'cama' ? 'camaSolteiro' : 'cama'); if (!b) return null; const cr = S.peca('criado', { um: 1 }), lz = S.peca('luzMesa', { um: 1 }), [w, d] = pegada4(b);
+    const pap = G.papel(S.tema, 'cama').includes(b) ? 'cama' : 'camaSolteiro';
+    const f = (C, n) => {
+      C.poe(pap, b, 0, 0, 4); const l = n === 2 ? [-1, w] : n === 1 ? [w] : [];
+      for (const x of l) { const i = C.poe('criado', cr, x, 0, 4, { opc: l.length > 1 ? 'cr' : undefined }); C.sobre('luzMesa', lz, i); }
+      if (w >= 2) { const t = S.peca('tapeteG', { maxW: w + 3, maxD: d + 2 }) || S.peca('tapeteP'); if (t) { const [a, e] = pegada4(t); C.poe('tapeteG', t, Math.floor((w - a) / 2), Math.max(1, d + 1 - e), 4, { opc: 'tap' }); } } else tapete(C, S, w, 1, 2, 2);
+    };
+    const v = versoes(S, nome, cr ? [2, 1, 0] : [0], f);
+    if (papel === 'cama') { const u = S.peca('camaSolteiro'); if (u) v.push(...versoes(S, nome, cr ? [1, 0] : [0], (C, n) => { const [a] = pegada4(u); C.poe('camaSolteiro', u, 0, 0, 4); if (n) C.sobre('luzMesa', lz, C.poe('criado', cr, a, 0, 4)); })); if (S.area <= 12) v.sort((p, q) => p.it.length - q.it.length); }
+    return S.tenta(v, { onde: 'N O', pref: { centro: 0.5 }, gosto: { N: 1.2 }, espelho: true });
+  };
+  GR.cama = dorme('cama', 'cama'); GR.camaSolteiro = dorme('camaSolteiro', 'camaSolteiro');
+  GR.camasGemeas = function (S) {
+    const b = S.peca('camaSolteiro'); if (!b) return GR.cama(S); const [w, d] = pegada4(b), cr = S.peca('criado', { um: 1 }), lz = S.peca('luzMesa', { um: 1 });
+    const v = versoes(S, 'camasGemeas', [1, 0], (C, t) => { C.poe('camaSolteiro', b, 0, 0, 4); C.sobre('luzMesa', lz, C.poe('criado', cr, w, 0, 4)); C.poe('camaSolteiro', b, w + 1, 0, 4); if (t) tapete(C, S, w - 1, d, 3, 2); });
+    return S.tenta(v, { onde: 'N O', pref: { centro: 0.3 }, gosto: { N: 1 } }) || GR.camaSolteiro(S);
+  };
+  const parede = (nome, papel, ns, op) => function (S) {
+    op = op || {}; const c = S.peca(papel, op.req); if (!c) return null; const [w] = pegada4(c), max = Math.max(S.r.w, S.r.h);
+    return S.tenta(versoes(S, nome, ns.filter((n) => n * w <= max * 0.75 || n === 1), (C, n) => {
+      const l = linha(C, S, ate(n).map(() => [papel, c])); if (l && op.miudos) l.forEach((i) => miudos(C, S, i, op.miudos, 0.5));
+    }), { onde: 'N O', pref: { contato: 1.2 }, ...(op.tenta || {}) });
+  };
+  GR.guardaRoupa = (S) => parede('guardaRoupa', 'guardaRoupa', S.area > 45 ? [4, 3, 2, 1] : S.area > 20 ? [3, 2, 1] : [2, 1])(S);
+  GR.closetParede = (S) => parede('guardaRoupa', 'guardaRoupa', [8, 6, 5, 4, 3, 2, 1])(S);
+  GR.estantes = (S) => parede('estantes', 'estante', S.sala.tipo === 'biblioteca' ? [5, 4, 3, 2, 1] : S.area > 40 ? [3, 2, 1] : [2, 1])(S);
+  GR.vitrines = (S) => parede('vitrines', 'vitrine', [4, 3, 2, 1])(S);
+  GR.armaduras = function (S) { const a = S.peca('armadura', { um: 1 }) || S.peca('estatua', { um: 1 }), e = S.peca('estandarte', { maxD: 1 }); if (!a) return null; return S.tenta(versoes(S, 'armaduras', [4, 3, 2, 1], (C, n) => { linha(C, S, ate(n * 2 - 1).map((i) => (i % 2 && e ? ['estandarte', e] : ['armadura', a]))); }), { onde: 'N O', pref: { contato: 1 } }); };
+
+  // sofá + mesa + poltrona + tapete (+ segundo sofá em L)
+  GR.estar = function (S) {
+    const sf = S.peca('sofa'), me = S.peca('mesaCentro', { maxD: 2 }), po = S.peca('poltrona'), ab = S.peca('abajur', { um: 1 }); if (!sf && !po) return null;
+    const pl = S.peca('planta', { um: 1 }), [sw, sd] = sf ? pegada4(sf) : [2, 1], [mw, md] = me ? pegada4(me) : [1, 1], [pw, pd] = po ? pegada4(po) : [1, 1], mx = Math.floor((sw - mw) / 2), y1 = sd + 1;
+    const ladoR = po && gira(po, 6) !== null, duo = S.area > 45 && sw < 3 ? 2 : 1, W = sw * duo;
+    const base = (C, n, t) => {
+      if (sf) for (const i of ate(n)) C.poe('sofa', sf, i * sw, 0, 4); else { C.poe('poltrona', po, 0, 0, 4); C.poe('poltrona', po, 1, 0, 4); }
+      const w = sw * n, x = me ? Math.floor((w - mw) / 2) : 0; if (me) { const m = C.poe('mesaCentro', me, x, y1, 4); miudos(C, S, m, ['livros', 'bebida', 'louca', 'comida'], 0.55); }
+      if (t) tapete(C, S, -1, sd, w + 2, md + 2, { maxW: w + 3, maxH: md + 3 }); return w;
+    };
+    const ops = [];
+    if (S.area > 40 && sf && ladoR) ops.push('LR'); if (ladoR) ops.push('R', 'R-'); else if (po) ops.push('E'); ops.push('so', 'so-', 'min');
+    const fim = versoes(S, 'estar', ops, (C, o) => {
+      const n = o === 'min' || o === 'so-' ? 1 : duo, w = o === 'min' ? (sf ? C.poe('sofa', sf, 0, 0, 4) : C.poe('poltrona', po, 0, 0, 4), sw) : base(C, n, o !== 'R-' && o !== 'so-');
+      const yp = y1 + Math.floor((md - pw) / 2);
+      if (o[0] === 'R' || o === 'LR') C.poe('poltrona', po, w, Math.max(sd, yp), 6);
+      if (o === 'LR' && gira(po, 2) !== null) C.poe('poltrona', po, -pd, Math.max(sd, yp), 2, { opc: 'p2' });
+      if (o === 'E') C.poe('poltrona', po, -pd, Math.max(sd, yp), 2);
+      if (o !== 'min') { if (ab) C.poe('abajur', ab, w, 0, 4, { opc: 'ab' }); if (pl && S.area > 24) C.poe('planta', pl, -1, 0, 4, { opc: 'pl' }); }
+    });
+    const ant = S.tem('estar').length;
+    return S.tenta(fim, { onde: ant ? 'N O C' : 'N O', pref: ant ? { longe: 0.5, deTodos: 1 } : { centro: 0.45 }, gosto: { N: S.rng.sim(0.7) ? 1.5 : -0.5, C: -1.5 }, espelho: false });
+  };
+  // rack + TV na parede que o sofá enxerga de lado: alinhado com a mesa de centro
+  GR.tv = function (S) {
+    const tv = S.peca('tv', { maxW: 3, maxD: 1, baixo: 4.5 }); if (!tv) return null; const [tw] = pegada4(tv), rk = S.peca('rack', { filtro: (m) => m.w >= tw && m.d === 1 }), cx = S.peca('caixaSom', { um: 1, baixo: 2.4 }), pl = S.peca('planta', { um: 1 });
+    const alvo = S.tem('estar')[0], onde = alvo && alvo.e === 'N' ? 'O' : alvo && alvo.e === 'O' ? 'N' : 'O N';
+    const v = versoes(S, 'tv', [2, 0], (C, n) => {
+      let w = tw; if (rk) { const r = C.poe('rack', rk, 0, 0, 4); w = pegada4(rk)[0]; const t = C.sobre('tv', tv, r, 0, 0); if (!t) { const h = G.altura(rk); C.it.push({ papel: 'tv', c: tv, x: Math.floor((w - tw) / 2), y: 0, rot: 4, base: r, z: h, st: 0 }); } } else C.poe('tv', tv, 0, 0, 4);
+      C.livre(0, 1, w, 1); if (n) { const e = S.area > 50 && cx ? ['caixaSom', cx] : ['planta', pl]; if (e[1]) { C.poe(e[0], e[1], -1, 0, 4, { opc: 'l' }); C.poe(e[0], e[1], w, 0, 4, { opc: 'l' }); } }
+    });
+    return S.tenta(v, { onde, pref: alvo ? {} : { centro: 0.5 }, fn: alvo ? (p, e) => -1.5 * (e === 'O' ? Math.abs(p.c[1] - alvo.c[1] - 0.8) : Math.abs(p.c[0] - alvo.c[0] - 0.8)) : null }) || (alvo ? S.tenta(v, { onde: 'N O', pref: { contato: 1 } }) : null);
+  };
+  GR.lareira = function (S) {
+    const l = S.peca('lareira'), po = S.peca('poltrona', { um: 1 }); if (!l) return null; const [w, d] = pegada4(l), dois = po && gira(po, 6) !== null;
+    return S.tenta(versoes(S, 'lareira', dois ? [2, 1, 0] : [1, 0], (C, n) => { C.poe('lareira', l, 0, 0, 4); C.livre(0, d, w, 1); if (n === 2) { C.poe('poltrona', po, -1, d, 2); C.poe('poltrona', po, w, d, 6); } if (n) tapete(C, S, 0, d, w, 2, { topo: d, maxW: w + 2, maxH: 3 }); }), { onde: 'N O', pref: { centro: 0.3 } });
+  };
+  GR.leitura = function (S) {
+    const po = S.peca('poltrona', { um: 1 }), cr = S.peca('criado', { um: 1 }), lz = S.peca('luzMesa', { um: 1 }), ab = S.peca('abajur', { um: 1 }); if (!po) return null;
+    return S.tenta(versoes(S, 'leitura', [2, 1, 0], (C, n) => { C.poe('poltrona', po, 0, 0, 4); if (n) { if (ab && n === 2) C.poe('abajur', ab, 1, 0, 4); else if (cr) C.sobre('luzMesa', lz, C.poe('criado', cr, 1, 0, 4)); } if (n === 2) tapete(C, S, 0, 1, 2, 2, { topo: 1, maxW: 3, maxH: 3 }); }), { onde: 'N O', pref: { contato: 1, longe: 0.2 }, espelho: true });
+  };
+  GR.conversa = function (S) {   // duas poltronas com mesinha entre elas
+    const po = S.peca('poltrona', { um: 1 }), me = S.peca('criado', { um: 1 }) || S.peca('mesaCafe', { um: 1 }); if (!po || !me) return null;
+    return S.tenta(versoes(S, 'conversa', [1, 0], (C, t) => { C.poe('poltrona', po, 0, 0, 4); miudos(C, S, C.poe('criado', me, 1, 0, 4), ['luzMesa', 'livros', 'bebida'], 1); C.poe('poltrona', po, 2, 0, 4); if (t) tapete(C, S, 0, 1, 3, 2, { topo: 1, maxW: 4, maxH: 3 }); }), { onde: 'N O', pref: { contato: 0.6, longe: 0.3 } });
+  };
+  // mesa com cadeiras viradas para ela
+  function mesaCadeiras(S, nome, pMesa, pCad, o) {
+    o = o || {}; const ca = S.peca(pCad, { um: 1, rots: [4] }), me = S.peca(pMesa, o.req); if (!ca || !me) return []; const [w, d] = pegada4(me);
+    const tem = (r) => gira(ca, r, false) !== null, ops = o.ops || (w + d > 3 ? ['tudo', 'ladosX', 'tras'] : ['quatro', 'dois', 'tras']);
+    return versoes(S, nome, ops, (C, op) => {
+      const m = C.poe(pMesa, me, 0, 0, 4), cad = (x, y, r) => { if (tem(r)) C.poe(pCad, ca, x, y, r); };
+      if (w >= d || op === 'quatro' || op === 'tras') { for (const i of ate(w)) { cad(i, -1, 4); if (op !== 'tras') cad(i, d, 0); } if (op === 'tudo' || op === 'quatro') for (const j of ate(Math.min(d, 2))) { cad(-1, j, 2); cad(w, j, 6); } else if (op === 'tras') for (const j of ate(d)) cad(-1, j, 2); } else { for (const j of ate(d)) { cad(-1, j, 2); cad(w, j, 6); } if (op === 'tudo') for (const i of ate(w)) { cad(i, -1, 4); cad(i, d, 0); } }
+      if (o.sobre) for (const i of ate(w)) for (const j of ate(d)) if (S.rng.sim(o.p || 0.6)) { const q = S.rng.um(o.sobre); C.sobre(q, S.peca(q, { um: 1 }), m, i, j); }
+      if (o.tapete) tapete(C, S, -1, -1, w + 2, d + 2, { maxW: w + 4, maxH: d + 4 });
+    });
+  }
+  GR.mesaJantar = (S) => S.tenta(mesaCadeiras(S, 'mesaJantar', 'mesaJantar', 'cadeira', { sobre: ['louca', 'comida', 'louca', 'flor'].filter((p) => p !== 'flor' || S.peca('flor', { um: 1, baixo: 1.6 })), tapete: 1 }), { onde: 'C CO', pref: S.tem('mesaJantar').length ? { longe: 0.6 } : { centro: S.sala.tipo === 'jantar' ? 1 : 0.3, frente: 1.5 } });
+  GR.mesinha = (S) => S.tenta(mesaCadeiras(S, 'mesinha', 'mesaCafe', 'cadeira', { sobre: ['bebida', 'louca', 'comida'], p: 0.9 }), { onde: 'C', pref: { longe: 0.5, deTodos: 1 } });
+  GR.mesinhas = function (S) { const l = mesaCadeiras(S, 'mesinha', 'mesaCafe', 'cadeira', { sobre: ['bebida', 'louca', 'comida'], p: 0.9, ops: S.area > 24 ? ['dois', 'tras'] : ['tras', 'dois'] }); for (const c of S.rng.sim(0.35) && S.area > 60 ? mesaCadeiras(S, 'mesinha', 'mesaCafe', 'cadeira', { sobre: ['bebida', 'comida'], p: 0.9, ops: ['quatro'] }).concat(l) : l) { const n = S.grade(c, { max: Math.max(1, Math.round(S.area / 16)), vaoX: [1, 3], vaoY: [1, 2] }); if (n) return n; } return null; };
+  GR.mesasTaverna = function (S) { const l = mesaCadeiras(S, 'mesaTaverna', 'mesaJantar', 'cadeira', { sobre: ['bebida', 'comida', 'luzMesa'], p: 0.7, ops: ['ladosX', 'tras'] }); for (const c of l) { const n = S.grade(c, { max: Math.max(1, Math.round(S.area / 24)), vaoX: [1, 3], vaoY: [1, 2] }); if (n) return n; } return GR.mesinhas(S); };
+
+  // cozinha: linha contínua
+  GR.cozinha = function (S) {
+    const p = (x, o) => S.peca(x, { maxD: 1, ...(o || {}) }), ge = p('geladeira'), ba = p('balcao', { um: 1 }), pi = p('pia', { um: 1 }), fo = p('fogao', { um: 1 }), ar = p('armarioCozinha', { um: 1 });
+    const L = Math.max(S.r.w, S.r.h), B = ['balcao', ba], lista = [[['armarioCozinha', ar], ['geladeira', ge], B, ['pia', pi], B, ['fogao', fo], B, ['armarioCozinha', ar]], [['geladeira', ge], B, ['pia', pi], B, ['fogao', fo], ['armarioCozinha', ar]], [['geladeira', ge], B, ['pia', pi], B, ['fogao', fo]], [['geladeira', ge], ['pia', pi], B, ['fogao', fo]], [['geladeira', ge], ['pia', pi], ['fogao', fo]], [['pia', pi], ['fogao', fo]], [['fogao', fo]]];
+    if (L >= 10) lista.unshift([['armarioCozinha', ar], ['geladeira', ge], B, B, ['pia', pi], B, ['fogao', fo], B, B, ['armarioCozinha', ar]]);
+    return S.tenta(lista.map((s) => { const C = S.novo('cozinha'), l = linha(C, S, s); if (!l) C.ok = false; else for (const i of l) if (i.papel === 'balcao') miudos(C, S, i, ['louca', 'comida', 'bebida'], 0.6); return C; }), { onde: 'N O', pref: { contato: 1, centro: 0.15 }, gosto: { N: 1.5 } });
+  };
+  GR.balcaoL = function (S) { const ba = S.peca('balcao', { um: 1 }), ar = S.peca('armarioCozinha', { um: 1 }); if (!ba) return null; return S.tenta(versoes(S, 'balcaoL', [4, 3, 2], (C, n) => { const l = linha(C, S, [...ate(n).map(() => ['balcao', ba]), ['armarioCozinha', ar]]); for (const i of l || []) if (i.papel === 'balcao') miudos(C, S, i, ['louca', 'comida', 'bebida'], 0.6); }), { onde: 'O N', pref: { contato: 1.5 } }); };
+  GR.ilha = function (S) {
+    const ba = S.peca('balcao', { um: 1 }), bq = S.peca('banqueta', { um: 1 }) || S.peca('cadeira', { um: 1 }); if (!ba) return null; const fr = bq && gira(bq, 0) !== null;
+    return S.tenta(versoes(S, 'ilha', [4, 3, 2], (C, n) => { for (const i of ate(n)) { const b = C.poe('balcao', ba, i, 0, 4); miudos(C, S, b, ['louca', 'comida', 'bebida'], 0.5); if (bq) C.poe('banqueta', bq, i, fr ? 1 : -1, fr ? 0 : 4); } C.livre(0, fr ? -1 : 1, n, 1); }), { onde: 'C', pref: { centro: 0.6 } });
+  };
+  // balcão de bar: prateleira atrás, corredor de quem atende, balcão e banquetas
+  GR.bar = function (S) {
+    const ba = S.peca('balcao', { um: 1 }), bq = S.peca('banqueta', { um: 1 }) || S.peca('cadeira', { um: 1 }), es = S.peca('estante', { maxD: 1 }), br = S.peca('barril', { um: 1 }); if (!ba) return null; const [ew] = es ? pegada4(es) : [1], fr = bq && gira(bq, 0) !== null;
+    return S.tenta(versoes(S, 'bar', S.r.w > 9 ? [7, 6, 5, 4, 3] : [5, 4, 3, 2], (C, n) => {
+      let x = 0; if (es) while (x + ew <= n) { C.poe('estante', es, x, 0, 4); x += ew; } while (br && x < n) C.poe('barril', br, x++, 0, 4);
+      C.livre(0, 1, n, 1); for (const i of ate(n)) { miudos(C, S, C.poe('balcao', ba, i, 2, 4), ['bebida', 'louca', 'bebida', 'comida'], 0.65); if (bq && fr && (n < 5 || i % 2 === 0)) C.poe('banqueta', bq, i, 3, 0, { opc: 'bq' + i }); }
+    }), { onde: 'N O', pref: { centro: 0.2 }, gosto: { N: 1 } }) || GR.ilha(S);
+  };
+  GR.caixa = function (S) {   // balcão com caixa/computador e cadeira atrás
+    const ba = S.peca('balcao', { um: 1 }), pc = S.peca('computador', { um: 1 }), ca = S.peca('cadeiraEscritorio', { um: 1 }) || S.peca('cadeira', { um: 1 }), es = S.peca('estante', { maxD: 1, maxW: 2 }); if (!ba) return null;
+    return S.tenta(versoes(S, 'caixa', [3, 2], (C, n) => { if (ca) C.poe('cadeiraEscritorio', ca, n === 3 ? 1 : 0, 0, 4); for (const i of ate(n)) { const b = C.poe('balcao', ba, i, 1, 4); if (i === (n === 3 ? 1 : 0)) C.sobre('computador', pc, b, 0, 0, pc && gira(pc, 0) !== null ? 0 : 4); else miudos(C, S, b, ['flor', 'livros'].filter((p) => S.peca(p, { um: 1, baixo: 1.6 })), 0.5); } C.livre(0, 2, n, 1); }), { onde: 'N O C', pref: { centro: 0.4, fundo: 1.5 } });
+  };
+  GR.banheiro = function (S) {
+    const va = S.peca('vasoSanitario', { um: 1 }), pi = S.peca('piaBanheiro', { um: 1 }), tp = S.peca('tapeteP', { maxW: 2, maxD: 2 });
+    return S.tenta(versoes(S, 'banheiro', [2, 1, 0], (C, n) => { if (!va && !pi) { C.ok = false; return; } if (va) { C.poe('vasoSanitario', va, 0, 0, 4); C.livre(0, 1, 1, 1); } if (pi) { const x = va ? (n === 2 ? 2 : 1) : 0; C.poe('piaBanheiro', pi, x, 0, 4); C.livre(x, 1, 1, 1); if (n && tp) C.poe('tapeteP', tp, x - (pegada4(tp)[0] > 1 ? 1 : 0), 1, 4, { opc: 'tap' }); } }), { onde: 'N O', pref: { contato: 1 }, espelho: true });
+  };
+  GR.banho = function (S) {   // banheira e chuveiro no canto
+    const ba = S.peca('banheira'), ch = S.peca('chuveiro', { um: 1 }); const v = [];
+    if (S.area >= 12 && ba && ch) v.push(...versoes(S, 'banho', [1], (C) => { const [w, d] = pegada4(ba); C.poe('chuveiro', ch, 0, 0, 4); C.livre(0, 1, 1, 1); C.poe('banheira', ba, 1, 0, 4); C.livre(1, d, w, 1); }));
+    for (const [p, c] of S.area < 16 ? [['chuveiro', ch], ['banheira', ba]] : [['banheira', ba], ['chuveiro', ch]]) if (c) v.push(...versoes(S, 'banho', [1], (C) => { const [w, d] = pegada4(c); C.poe(p, c, 0, 0, 4); C.livre(0, d, w, 1); }));
+    return S.tenta(v, { onde: 'N O', pref: { contato: 1.4 } });
+  };
+  // escrivaninha: encostada na parede com a cadeira de costas (aparecem tela e mesa) ou, sem giro, quem senta fica atrás
+  GR.mesaTrabalho = function (S) {
+    const me = S.peca('escrivaninha', { maxD: 2 }), ca = S.peca('cadeiraEscritorio', { um: 1 }) || S.peca('cadeira', { um: 1 }), pc = S.peca('computador', { um: 1 }), lz = S.peca('luzMesa', { um: 1 }), li = S.peca('livros', { um: 1 }); if (!me || !ca) return null; const [w, d] = pegada4(me), mei = Math.floor(w / 2), cos = gira(ca, 0) !== null;
+    const chefe = S.sala.tipo === 'escritorio' && S.r.h >= 5 && pc && gira(pc, 0) !== null && !S.tem('mesaTrabalho').length && S.rng.sim(0.6);
+    const ops = chefe ? ['atras', 'parede'] : cos ? ['parede', 'atras'] : ['atras'];
+    return S.tenta(versoes(S, 'mesaTrabalho', ops, (C, o) => {
+      const at = o === 'atras', y = at ? 2 : 0, m = C.poe('escrivaninha', me, 0, y, 4); C.sobre('computador', pc, m, mei, at ? 0 : d - 1, at ? 0 : 4); if (w > 1) C.sobre('luzMesa', lz, m, 0, 0); if (w > 2) C.sobre('livros', li, m, w - 1, 0);
+      if (at) { C.poe('cadeiraEscritorio', ca, mei, 1, 4); if (S.r.h >= 7) tapete(C, S, -1, 0, w + 2, 4, { topo: 1 }); } else C.poe('cadeiraEscritorio', ca, mei, d, 0);
+    }).map((C) => { if (C.it[0] && C.it[0].y === 2) C.recuo = 1; return C; }), { onde: chefe ? 'C' : cos ? 'N O' : 'C', pref: chefe ? { centro: 0.5, fundo: 4 } : { contato: 0.8, longe: 0.2 } }) || null;
+  };
+  GR.poltronasVisita = function (S) { const m = S.tem('mesaTrabalho')[0], po = S.peca('poltrona', { um: 1, rots: [0] }) || S.peca('cadeira', { um: 1, rots: [0] }); if (!m || m.e !== 'C' || !po) return null; return S.tenta(versoes(S, 'visita', [1], (C) => { C.poe('poltrona', po, 0, 0, 0); C.poe('poltrona', po, 2, 0, 0); }), { onde: 'C', fn: (p) => -2 * Math.abs(p.c[0] - m.c[0]) - 2 * Math.abs(p.caixa[1] - m.caixa[3] - 1) }); };
+  GR.penteadeira = function (S) { const cr = S.peca('escrivaninha', { maxD: 1, maxW: 2 }), po = S.peca('cadeira', { um: 1, rots: [0] }), f = S.peca('flor', { um: 1, baixo: 1.5 }); if (!cr || !po) return null; return S.tenta(versoes(S, 'penteadeira', [1], (C) => { const m = C.poe('escrivaninha', cr, 0, 0, 4); C.sobre('flor', f, m); C.poe('cadeira', po, 0, 1, 0); }), { onde: 'N O', pref: { contato: 1 } }); };
+
+  // trono no centro do fundo, passadeira até a frente, tochas e estandartes simétricos
+  GR.trono = function (S) {
+    const t = S.peca('trono'), to = S.peca('tocha', { um: 1 }), es = S.peca('estandarte', { maxD: 1, maxW: 2 }), ar = S.peca('armadura', { um: 1 }) || S.peca('estatua', { um: 1 }), r = S.r; if (!t) return null; const [w, d] = pegada4(t);
+    const lg = w % 2 === r.w % 2 ? w : w + 1, tps = [...new Set([...G.papel(S.tema, 'tapeteP'), ...G.papel(S.tema, 'tapeteG')])].filter((c) => { const m = G.mobi(c); return m && m.pisa && !S.proibido('tapeteP') && (m.w === lg || m.w === lg + 2) && m.d <= r.h - d && gira(c, 4, true) !== null; });
+    const v = versoes(S, 'trono', tps.length ? [1, 0] : [0], (C, n) => {
+      C.poe('trono', t, 0, 0, 4); C.livre(0, d, w, 1); let k = 0; const par = (p, c, x, y) => { if (!c) return; const [a] = pegada4(c), o = { opc: 'par' + k++ }; C.poe(p, c, -x - a, y, 4, o); C.poe(p, c, w + x, y, 4, o); };
+      par('tocha', to, 0, 0); par('estandarte', es, 1, 0); const x2 = 1 + (es ? pegada4(es)[0] : 0); if (r.w >= 11) par('armadura', ar, x2, 0); if (r.w >= 13 && to) par('tocha', to, x2 + 1, 0);
+      if (n) { const c = S.rng.um(tps), [a, b] = pegada4(c), x = Math.floor((w - a) / 2); for (let y = d, q = 0; y + b <= r.h; y += b, q++) C.poe('tapeteG', c, x, y, 4, { opc: 'tp' + q }); C.lt = (a - w) / 2; }
+      const q0 = Math.ceil((lg - w) / 2) + 1; for (let y = d + 1; y < r.h - 1; y += 2) { const g = (y - d) % 4 === 1 && ar ? ['armadura', ar] : ['tocha', S.peca('tocha', { um: 1, baixo: 3, chave: 'baixa' })]; const m = g[1] && G.mobi(g[1]); if (m && m.top <= 3) par(g[0], g[1], q0, y); }
+    });
+    return S.tenta(v, { onde: 'N', pref: { centro: 3 } }) || S.tenta(v, { onde: 'O', pref: { centro: 2 } });
+  };
+  // fileiras viradas para o fundo com corredor no meio
+  function fileiras(S, nome, papel, c, y0, o) {
+    o = o || {}; if (!c || gira(c, 0) === null) return 0; const r = S.r, [w, d] = pegada4(c), meio = r.w % 2 ? 1 : 2, lado1 = Math.floor((r.w - meio) / 2), n = Math.min(Math.floor((lado1 - (lado1 > 2 ? 1 : 0)) / w), o.max || 4); let k = 0; if (n < 1) return 0;
+    for (let y = y0; y + d <= r.h - (y0 + d < r.h ? 1 : 0) || y === y0; y += d + 1) { if (y + d > r.h) break; for (const q of [-1, 1]) { const C = S.novo(nome); for (const i of ate(n)) C.poe(papel, c, q < 0 ? -(i + 1) * w : i * w, 0, 0); const v = S.vira(C, 'N'); if (!v) return k; const p = S.prova(v, r.x + (q < 0 ? lado1 : lado1 + meio), r.y + y); if (!p) { // solta as pontas que não couberam
+        continue; } S.nota(p, {}, 'C'); const z = S.passa(p); if (!z) continue; p.q = z; p.e = 'C'; if (S.grava(nome, p)) k++; } }
+    return k;
+  }
+  GR.altar = function (S) {
+    const a = S.peca('altar') || S.peca('estatua'), to = S.peca('luzMesa') && S.peca('tocha', { um: 1 }), fl = S.peca('flor', { um: 1 }), es = S.peca('estandarte', { maxD: 1 }), r = S.r; if (!a) return null; const [w, d] = pegada4(a), tp = S.peca('tapeteP', { filtro: (m) => m.w === (r.w % 2 ? 1 : 2) || m.w === w }) || S.peca('tapeteG', { maxW: 3 });
+    return S.tenta(versoes(S, 'altar', [1], (C) => { C.poe('altar', a, 0, 0, 4); C.livre(0, d, w, 1); let k = 0; const par = (p, c, x, y) => { if (!c) return; const [b] = pegada4(c), o = { opc: 'a' + k++ }; C.poe(p, c, -x - b, y, 4, o); C.poe(p, c, w + x, y, 4, o); }; par('flor', fl, 0, 0); par('tocha', to, 1, 0); if (r.w > 7) par('estandarte', es, 2, 0); if (tp) { const [a1, b] = pegada4(tp); for (let y = d, q = 0; y + b <= r.h; y += b, q++) C.poe('tapeteP', tp, Math.floor((w - a1) / 2), y, 4, { opc: 'tp' + q }); } }), { onde: 'N', pref: { centro: 3 } });
+  };
+  GR.bancos = function (S) {
+    const o = { rots: [0, 4], baixo: 3 }, c = S.peca('bancoExterno', o) || S.peca('cadeira', { um: 1, ...o }); const p = G.papel(S.tema, 'cadeira').includes(c) ? 'cadeira' : 'bancoExterno';
+    return fileiras(S, 'bancos', p, c, 3) || fileiras(S, 'bancos', 'cadeira', S.peca('cadeira', { um: 1, ...o }), 2);
+  };
+  GR.palco = function (S) {
+    const r = S.r, cx = S.peca('caixaSom', { um: 1 }), ins = [], es = S.peca('estandarte', { um: 1 }); for (const i of ate(3)) { const c = S.peca('instrumento', { chave: i, evita: ins.slice() }); if (c) ins.push(c); } if (!ins.length && !cx) return null; ins.sort((a, b) => pegada4(b)[1] * 10 + pegada4(b)[0] - pegada4(a)[1] * 10 - pegada4(a)[0]);
+    return S.tenta(versoes(S, 'palco', [3, 2, 1], (C, n) => { if (!ins.length) { C.poe('caixaSom', cx, 0, 0, 4); C.poe('caixaSom', cx, 2, 0, 4); return; } const l = ins.slice(0, n); if (l.length === 3) l.splice(0, 3, l[1], l[0], l[2]); let x = 0, d = 1; for (const c of l) { const [w, e] = pegada4(c); C.poe('instrumento', c, x, 0, 4); C.livre(x, e, w, 1); x += w + 1; d = Math.max(d, e); } x--; if (cx) { C.poe('caixaSom', cx, -1, 0, 4, { opc: 'c1' }); C.poe('caixaSom', cx, x, 0, 4, { opc: 'c1' }); C.poe('caixaSom', cx, -2, 0, 4, { opc: 'c2' }); C.poe('caixaSom', cx, x + 1, 0, 4, { opc: 'c2' }); } if (es && r.w > 10) { C.poe('estandarte', es, -3, 0, 4, { opc: 'e' }); C.poe('estandarte', es, x + 2, 0, 4, { opc: 'e' }); } C.ins = d; }), { onde: 'N O', gosto: { N: 3 }, pref: { centro: 2 } });
+  };
+  GR.plateia = function (S) { const c = S.peca('cadeira', { um: 1, rots: [0, 4], baixo: 2.6 }); const p = S.tem('palco')[0], y = p ? p.caixa[3] - S.r.y + 1 : 3; return fileiras(S, 'plateia', 'cadeira', c, y, { max: 5 }) || GR.mesinhas(S); };
+  GR.aparelhos = function (S) {   // aparelhos de treino em malha, cada um com espaço em volta
+    const u = []; for (const i of ate(S.area > 30 ? 3 : 2)) { const c = S.peca('esporte', { chave: i, evita: u.slice(), baixo: 3 }); if (c) u.push(c); } let t = 0;
+    for (const c of u) { const C = S.novo('aparelhos'); C.poe('esporte', c, 0, 0, 4); if (!C.ok) continue; const [w, d] = pegada4(c); C.it[0].uso = 1; if (!G.mobi(c).senta) C.livre(0, d, w, 1); t += S.grade(C, { max: Math.max(1, Math.round(S.area / 24)), vaoX: [1, 2], vaoY: [1, 2] }); } return t;
+  };
+  GR.jogos = function (S) { const u = []; let t = 0; for (const i of ate(3)) { const c = S.peca('jogo', { chave: i, evita: u.slice() }); if (!c) break; u.push(c); const alto = G.mobi(c).top > 3, C = S.novo('jogos'), [w, d] = pegada4(c); const n = w === 1 && S.area > 24 ? 3 : 1; for (const k of ate(n)) C.poe('jogo', c, k, 0, 4); C.it.forEach((q) => { q.uso = 1; }); C.livre(0, d, w * n, 1); if (S.tenta(C, { onde: alto || w === 1 ? 'N O' : 'C CO N O', pref: alto ? { contato: 1 } : { centro: 0.5 } })) t++; } return t; };
+
+  GR.bancada = function (S) { const ba = S.peca('balcao', { um: 1 }) || S.peca('escrivaninha', { maxD: 1 }); if (!ba) return null; return S.tenta(versoes(S, 'bancada', [4, 3, 2, 1], (C, n) => { const l = linha(C, S, ate(n).map(() => ['balcao', ba])); for (const i of l || []) miudos(C, S, i, ['bebida', 'livros', 'luzMesa', 'bebida'], 0.85); }), { onde: 'N O', pref: { contato: 1 } }); };
+  GR.caldeirao = function (S) { const c = S.peca('caldeirao'), to = S.peca('luzMesa', { um: 1 }); if (!c) return null; const [w, d] = pegada4(c); return S.tenta(versoes(S, 'caldeirao', [1, 0], (C, t) => { C.poe('caldeirao', c, 0, 0, 4); C.livre(0, d, w, 1); if (t) tapete(C, S, -1, -1, w + 2, d + 2); }), { onde: 'C N', pref: { centro: 1 } }); };
+  GR.entulho = function (S) {   // baús e barris agrupados no canto
+    const ba = S.peca('bau'), br = S.peca('barril', { um: 1 }); if (!ba && !br) return null; const [w, d] = ba ? pegada4(ba) : [0, 1];
+    return S.tenta(versoes(S, 'guardados', S.area > 30 ? [3, 2, 1] : [1, 2], (C, n) => { let x = 0; if (br) { C.poe('barril', br, 0, 0, 4); x = 1; if (n === 3) C.poe('barril', br, 0, 1, 4); } if (ba && n > 1) { C.poe('bau', ba, x, 0, 4); C.livre(x, d, w, 1); x += w; } else if (ba && !br) C.poe('bau', ba, 0, 0, 4); if (br && n === 3) C.poe('barril', br, x, 0, 4); }), { onde: 'N O', pref: { contato: 1.4, longe: 0.15 } });
+  };
+  GR.pilhas = function (S) { const br = S.peca('barril', { um: 1 }), ba = S.peca('bau'); if (!br && !ba) return null; return S.grade(versoes(S, 'pilhas', [1], (C) => { if (br) { C.poe('barril', br, 0, 0, 4); C.poe('barril', br, 1, 0, 4); C.poe('barril', br, 0, 1, 4); if (!ba) C.poe('barril', br, 1, 1, 4); } if (ba) C.poe('bau', ba, br ? 2 : 0, 0, 4); })[0], { max: Math.max(1, Math.round(S.area / 26)), vaoX: [1, 2], vaoY: [1, 2] }); };
+  GR.bau = (S) => parede('bau', 'bau', [2, 1])(S);
+
+  const solto = (nome, papeis, o) => function (S) { for (const p of S.rng.baralha(papeis)) { const c = S.peca(p, { um: 1, ...(o && o.req) }); if (!c) continue; const C = S.novo(nome); C.poe(p, c, 0, 0, 4); const r = S.tenta(C, { onde: 'N O', pref: { contato: 1.6, longe: 0.25 }, ...(o && o.tenta) }); if (r) return r; } return null; };
+  GR.planta = solto('planta', ['planta', 'plantaG']); GR.abajur = solto('abajur', ['abajur']); GR.tocha = solto('tocha', ['tocha']); GR.estatua = solto('estatua', ['estatua']); GR.flor = solto('flor', ['flor', 'planta']);
+  GR.parTocha = function (S) { const c = S.peca('tocha', { um: 1 }); if (!c) return null; const m = S.r.w - 2; return S.tenta(versoes(S, 'parTocha', [m, m - 2, m - 4].filter((x) => x >= 2), (C, n) => { C.poe('tocha', c, 0, 0, 4); C.poe('tocha', c, n, 0, 4); }), { onde: 'N', pref: { centro: 2 } }); };
+  GR.plantaFrente = solto('plantaFrente', ['planta', 'flor'], { req: { baixo: 2 }, tenta: { onde: 'S L', pref: { contato: 1.2, longe: 0.4 } } });
+  GR.aparador = function (S) { const c = S.peca('criado', { um: 1 }), lz = S.rng.um(['luzMesa', 'flor', 'livros']); if (!c) return null; return S.tenta(versoes(S, 'aparador', [2, 1], (C, n) => { for (const i of ate(n)) C.sobre(i ? 'livros' : lz, S.peca(i ? 'livros' : lz, { um: 1, baixo: 2 }), C.poe('criado', c, i, 0, 4)); }), { onde: 'N O', pref: { contato: 1, longe: 0.3 } }); };
+  GR.tapetao = function (S) { const C = S.novo('tapetao'); tapete(C, S, 0, 0, Math.min(5, S.r.w - 2), Math.min(4, S.r.h - 2), { maxW: S.r.w, maxH: S.r.h }); return S.tenta(C, { onde: 'C CO', pref: { centro: 1, longe: 0.3 } }); };
+  GR.passadeira = function (S) {   // tapetes em linha no sentido mais comprido
+    const r = S.r, l = r.w >= r.h, m = Math.min(r.w, r.h), c = S.peca('tapeteP', { maxW: m, maxD: m }); if (!c) return null; let k = 0;
+    const C = S.novo('passadeira'), [w, d] = pegada4(c); C.poe('tapeteP', c, 0, 0, 4); const v = S.vira(C, 'N'); if (!v) return null;
+    const L = l ? r.w : r.h, p = l ? w : d, n = Math.floor(L / p), s = Math.floor((L - n * p) / 2);
+    for (const i of ate(n)) { const t = S.prova(v, r.x + (l ? s + i * p : Math.floor((r.w - w) / 2)), r.y + (l ? Math.floor((r.h - d) / 2) : s + i * p)); if (!t) continue; S.nota(t, {}, 'C'); t.q = S.passa(t); t.e = 'C'; if (t.q && S.grava('passadeira', t)) k++; }
+    return k;
+  };
+  GR.brinquedos = function (S) { const u = []; for (const i of ate(3)) { const c = S.peca('brinquedo', { um: 1, chave: i, evita: u.slice(), filtro: (m) => m.top <= 3 }); if (c) u.push(c); } if (!u.length) return null; return S.tenta(versoes(S, 'brinquedos', [1, 0], (C, t) => { u.forEach((c, i) => C.poe('brinquedo', c, i, 0, 4)); if (t) tapete(C, S, 0, 1, Math.max(2, u.length), 2, { topo: 1, maxW: 4, maxH: 3 }); }), { onde: 'N O', pref: { contato: 1 } }); };
+  GR.danca = function (S) { const cx = S.peca('caixaSom', { um: 1 }); if (!cx) return GR.tapetao(S); const m = Math.min(S.r.w - 2, 9); S.tenta(versoes(S, 'som', [m, m - 2, m - 4].filter((x) => x > 1), (C, n) => { C.poe('caixaSom', cx, 0, 0, 4); C.poe('caixaSom', cx, n, 0, 4); }), { onde: 'N', pref: { centro: 2 } }); return GR.tapetao(S); };
+  GR.bufe = function (S) { const me = S.peca('mesaJantar') || S.peca('balcao'); if (!me) return null; const p = G.papel(S.tema, 'mesaJantar').includes(me) ? 'mesaJantar' : 'balcao', [w, d] = pegada4(me); return S.tenta(versoes(S, 'bufe', [3, 2, 1], (C, n) => { for (const i of ate(n)) miudos(C, S, C.poe(p, me, i * w, 0, 4), ['comida', 'bebida', 'louca'], 0.9); C.livre(0, d, w * n, 1); }), { onde: 'N O', pref: { centro: 0.4 } }); };
+  GR.sofaEspera = function (S) { const s = S.peca('sofa') || S.peca('poltrona'), pl = S.peca('planta', { um: 1 }); if (!s) return null; const [w] = pegada4(s), p = G.papel(S.tema, 'sofa').includes(s) ? 'sofa' : 'poltrona'; return S.tenta(versoes(S, 'espera', [2, 1], (C, n) => { for (const i of ate(n)) C.poe(p, s, i * w, 0, 4); if (pl) C.poe('planta', pl, n * w, 0, 4, { opc: 'p' }); }), { onde: 'O N', pref: { contato: 1, longe: 0.3 } }); };
+  GR.ofuro = function (S) { const b = S.peca('piscina') || S.peca('banheira'); if (!b) return null; const p = G.papel(S.tema, 'piscina').includes(b) ? 'piscina' : 'banheira', [w, d] = pegada4(b), nx = p === 'piscina' && S.r.w >= 8 ? 2 : 1, ny = p === 'piscina' && S.r.h >= 8 ? 2 : 1; return S.tenta(versoes(S, 'ofuro', [1], (C) => { for (const i of ate(nx)) for (const j of ate(ny)) C.poe(p, b, i * w, j * d, 4); }), { onde: 'C', pref: { centro: 1 } }); };
+  GR.deitar = function (S) { const e = S.peca('espreguicadeira') || S.peca('poltrona'), cr = S.peca('criado', { um: 1 }); if (!e) return null; const p = G.papel(S.tema, 'espreguicadeira').includes(e) ? 'espreguicadeira' : 'poltrona', [w] = pegada4(e); return S.tenta(versoes(S, 'deitar', [2, 1], (C, n) => { C.poe(p, e, 0, 0, 4); if (cr) miudos(C, S, C.poe('criado', cr, w, 0, 4), ['bebida', 'luzMesa', 'flor'], 1); if (n > 1) C.poe(p, e, w + (cr ? 1 : 0), 0, 4); }), { onde: 'N O', pref: { centro: 0.3 } }); };
+  GR.vitrineCentro = function (S) { const v = S.peca('vitrine', { baixo: 2.6, chave: 'baixa' }) || S.peca('mesaCentro'); if (!v) return null; const C = S.novo('vitrineCentro'), p = 'vitrine', [w, d] = pegada4(v); C.poe(p, v, 0, 0, 4); C.livre(0, d, w, 1); return S.grade(C, { max: Math.max(1, Math.round(S.area / 20)), vaoX: [1, 2], vaoY: [1, 2], y0: 2 }); };
+
+  // ---- fora de casa ----
+  GR.bosque = function (S) {   // árvores e arbustos alternados nas bordas do fundo e da esquerda
+    const a = S.peca('arvore', { um: 1 }), b = S.peca('arbusto', { um: 1, baixo: 2 }), a2 = S.peca('arvore', { um: 1, chave: 2, evita: a ? [a] : [] }) || a, p = S.area > 120 ? 2 : 2; let k = 0;
+    const l = [['arvore', a], ['arbusto', b], ['arvore', S.rng.sim(0.5) ? a2 : a], ['arbusto', b]], d = S.rng.int(0, 1);
+    for (const lado of ['O', 'N']) k += S.fila('bosque', l, { lado, passo: p, de: d }); return k;
+  };
+  GR.cercaViva = function (S) {   // arbusto baixo contornando frente e direita, com vão de passagem
+    const b = S.peca('arbusto', { um: 1, baixo: 1.8 }) || S.peca('flor', { um: 1, baixo: 1.6 }), r = S.r; if (!b) return null; const m = r.x + Math.floor(r.w / 2); let k = 0; const p = S.area > 200 ? 2 : S.area > 60 ? 1 : 2;
+    for (const lado of ['S', 'L']) k += S.fila('cercaViva', [['arbusto', b]], { lado, passo: p, se: (x) => lado === 'L' || !S.semPassagem || Math.abs(x - m) > 1 }); return k;
+  };
+  GR.beiraCaminho = function (S) {   // flores e postes ao longo do caminho reservado
+    const f = S.peca('flor', { um: 1, baixo: 1.8 }) || S.peca('arbusto', { um: 1, baixo: 1.8 }), po = S.peca('poste', { um: 1, baixo: 3 }), r = S.r; if (!f) return null; let k = 0; const fei = [];
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const n = y * r.w + x; if (!this_ok(S, n)) continue; const viz = [x && S.res[n - 1], x < r.w - 1 && S.res[n + 1], y && S.res[n - r.w], y < r.h - 1 && S.res[n + r.w]]; if (!viz.some(Boolean) || (viz[0] || viz[1] ? y : x) % 2) continue; const C = S.novo('beiraCaminho'); C.poe(po && fei.length % 4 === 0 ? 'poste' : 'flor', po && fei.length % 4 === 0 ? po : f, 0, 0, 4); const v = S.vira(C, 'N'), p = v && S.prova(v, r.x + x, r.y + y); if (!p) continue; S.nota(p, {}, 'C'); p.q = S.passa(p); p.e = 'C'; if (p.q && !p.q.preso && S.grava('beiraCaminho', p)) { k++; fei.push(1); } }
+    return k;
+  };
+  const this_ok = (S, n) => S.vale[n] && !S.res[n] && !S.blo[n] && !S.liv[n];
+  GR.canteiro = function (S) {   // retângulo de flores com arbusto no miolo
+    const f = S.peca('flor', { um: 1, baixo: 2 }), b = S.peca('arbusto', { um: 1, baixo: 2 }), f2 = S.peca('flor', { um: 1, baixo: 2, chave: 2, evita: f ? [f] : [] }) || b || f; if (!f && !b) return null;
+    const t = S.area > 220 ? [[6, 3], [5, 3], [4, 2], [3, 2]] : S.area > 70 ? [[4, 3], [4, 2], [3, 2], [2, 2]] : [[3, 2], [3, 1], [2, 1]], m = S.rng.int(0, 2);
+    return S.tenta(versoes(S, 'canteiro', t, (C, [w, h]) => { for (const j of ate(h)) for (const i of ate(w)) { const beira = !i || !j || i === w - 1 || j === h - 1, c = m === 0 ? (beira ? f : b || f) : m === 1 ? ((i + j) % 2 ? f2 : f || b) : (h > 1 ? j % 2 : i % 2) ? b || f : f || b; C.poe(G.papel(S.tema, 'arbusto').includes(c) ? 'arbusto' : 'flor', c, i, j, 4); } }), { onde: 'C CO', pref: { longe: 0.35, contato: 0.6 } });
+  };
+  GR.fonte = function (S) {
+    const f = S.peca('fonte', { baixo: 3.9 }) || S.peca('fonte'), fl = S.peca('flor', { um: 1, baixo: 1.8 }) || S.peca('arbusto', { um: 1, baixo: 1.8 }); if (!f) return null; const m = G.mobi(f), [w, d] = [m.w, m.d];
+    const mk = (n) => { const C = S.novo('fonte'), i = C.poe('fonte', f, 0, 0, 4); if (!i) return C; if (n && fl) for (const [x, y] of [[-1, -1], [w, -1], [-1, d], [w, d]]) C.poe('flor', fl, x, y, 4); C.livre(0, d, w, 1); return C; };
+    return S.tenta([mk(1), mk(0)], { onde: m.top > 3 ? 'C N O' : 'C', pref: { centro: 0.8 } });
+  };
+  GR.bancoPoste = function (S) {
+    const b = S.peca('bancoExterno'), p = S.peca('poste', { um: 1 }), a = S.peca('arbusto', { um: 1, baixo: 2 }) || S.peca('flor', { um: 1 }); if (!b) return null; const [w] = pegada4(b);
+    const v = versoes(S, 'bancoPoste', p ? [2, 1, 0] : [1, 0], (C, n) => { C.poe('bancoExterno', b, 0, 0, 4); if (n === 2) C.poe('poste', p, -1, 0, 4); if (n && a) C.poe('arbusto', a, w, 0, 4); });
+    return S.tenta(v, { onde: 'N O C CO', pref: { longe: 0.4 }, gosto: { C: -0.5, CO: -0.5 }, espelho: true });
+  };
+  GR.arvoreSolta = function (S) { const a = S.peca('arvore', { um: 1 }), b = S.peca('arbusto', { um: 1, baixo: 2 }) || S.peca('flor', { um: 1 }); if (!a) return null; return S.tenta(versoes(S, 'arvore', [1, 0], (C, n) => { C.poe('arvore', a, 0, 0, 4); if (n && b) { C.poe('arbusto', b, 1, 0, 4); C.poe('arbusto', b, 0, 1, 4); } }), { onde: 'O N', pref: { longe: 0.5 } }); };
+  GR.mesaFora = function (S) { return S.tenta(mesaCadeiras(S, 'mesaFora', 'mesaCafe', 'cadeira', { sobre: ['bebida', 'comida'], p: 1 }), { onde: 'C', pref: { longe: 0.4, deTodos: 1 } }); };
+  // lâmina de água única, com a borda livre em volta
+  GR.agua = function (S) {
+    const c = S.peca('piscina'), r = S.r; if (!c) return null; const [w, d] = pegada4(c), e = S.peca('espreguicadeira'), [ew, ed] = e ? pegada4(e) : [1, 3];
+    const fundo = r.h >= d * 2 + ed + 2 && r.w >= 4 ? ed + 1 : 1, esq = fundo === 1 && r.w >= w * 2 + ed + 2 ? ed + 1 : 1, dir = r.w >= 5 ? 1 : 0, fr = 1; let nx = Math.floor((r.w - esq - dir) / w), ny = Math.floor((r.h - fundo - fr) / d); nx = Math.min(nx, Math.floor(14 / w)); ny = Math.min(ny, Math.floor(10 / d));
+    const t = []; for (let a = nx; a >= 1; a--) for (let b = ny; b >= 1; b--) t.push([a, b]); t.sort((p, q) => q[0] * q[1] - p[0] * p[1]);
+    for (const [a, b] of t.slice(0, 40)) { const C = S.novo('agua'); for (const j of ate(b)) for (const i of ate(a)) C.poe('piscina', c, i * w, j * d, 4); const p = S.tenta(C, { onde: 'C', pref: {}, fn: (q) => -Math.abs(q.caixa[0] - r.x - esq) - Math.abs(q.caixa[1] - r.y - fundo) }); if (p) return p; } return null;
+  };
+  GR.solario = function (S) {   // espreguiçadeiras viradas para a água, guarda-sol entre elas
+    const e = S.peca('espreguicadeira'), g = S.peca('guardaSol', { um: 1 }), a = S.tem('agua')[0] || S.tem('mar')[0], r = S.r; if (!e) return null; const [w, d] = pegada4(e);
+    const mk = (n) => { const C = S.novo('solario'); if (n === 2) { C.poe('espreguicadeira', e, 0, 0, 4); C.poe('guardaSol', g, w, 0, 4); C.poe('espreguicadeira', e, w + 1, 0, 4); } else if (n === 1) { C.poe('espreguicadeira', e, 0, 0, 4); C.poe('guardaSol', g, w, 0, 4); } else C.poe('espreguicadeira', e, 0, 0, 4); return C; };
+    const max = Math.max(1, Math.round((a ? Math.max(a.caixa[2] - a.caixa[0], a.caixa[3] - a.caixa[1]) : r.w) / 4)); let k = 0;
+    const perto = (p, x) => { if (!a) return 0; const [x0, y0, x1, y1] = a.caixa; return x === 'O' || x === 'CO' ? (p.caixa[2] <= x0 ? -0.4 * (x0 - p.caixa[2]) : -50) - 0.25 * Math.max(0, y0 - p.caixa[1], p.caixa[3] - y1) : (p.caixa[3] <= y0 ? -0.4 * (y0 - p.caixa[3]) : -50) - 0.25 * Math.max(0, x0 - p.caixa[0], p.caixa[2] - x1); };
+    for (let i = 0; i < max; i++) { if (S.tenta([mk(2), mk(1), mk(0)].filter((c) => c.ok), { onde: 'C CO', pref: { contato: 0.4 }, fn: (p, x) => { const q = perto(p, x); return q < -40 ? -50 : q; } })) { k++; const f = S.feitos[S.feitos.length - 1]; if (a && perto({ caixa: f.caixa }, f.e) < -40) { S.desfaz(); k--; break; } } else break; }
+    return k;
+  };
+  Canto.prototype.desfaz = function () {   // tira o último conjunto gravado
+    const f = this.feitos.pop(); if (!f) return; const p = f.p; this.plano.itens.splice(this.plano.itens.length - p.it.length, p.it.length); this.conta[f.nome]--;
+    for (const i of p.it) if (!i.base) for (let b = 0; b < i.h; b++) for (let a = 0; a < i.w; a++) { const X = p.ox + i.x + a, Y = p.oy + i.y + b, n = this.n(X, Y); if (i.tap) { this.tap[n] = 0; delete this.glob.tap[K(X, Y)]; } else { this.blo[n] = 0; delete this.glob.bloq[K(X, Y)]; } }
+    this.acessos.splice(this.acessos.length - p.q.novos.length, p.q.novos.length);
+  };
+  GR.mar = function (S) {   // faixa de água na frente ou na direita, do lado sem passagem
+    const c = S.peca('piscina'), r = S.r; if (!c) return null; const [w, d] = pegada4(c), op = [];
+    const fx = r.h >= 14 ? 2 : 1, fy = r.w >= 14 ? 2 : 1;
+    if (r.h >= 6) { const C = S.novo('mar'); for (const j of ate(fx)) for (const i of ate(Math.floor(r.w / w))) C.poe('piscina', c, i * w, j * d, 4); op.push([C, 'S']); }
+    if (r.w >= 6) { const C = S.novo('mar'); for (const j of ate(Math.floor(r.h / d))) for (const i of ate(fy)) C.poe('piscina', c, i * w, j * d, 4); op.push([C, 'L']); }
+    for (const [C, l] of op) { const p = S.tenta(C, { onde: l, pref: { centro: 1 } }); if (p) return p; } return null;
+  };
+  GR.carros = function (S) { const t = []; for (const i of ate(2)) { const c = S.peca('carro', { chave: i ? 2 : '', evita: t.slice() }); if (c) t.push(c); } if (!t.length) return null; let k = 0; const max = Math.max(1, Math.min(6, Math.floor(S.area / 26))); for (const c of t) { if (k >= max) break; const C = S.novo('carro'); C.poe('carro', c, 0, 0, 4); C.it.forEach((i) => { i.uso = 1; }); k += S.grade(C, { max: Math.ceil((max - k) / (t.length - t.indexOf(c))), eixos: S.r.w > S.r.h ? ['N', 'O'] : ['O', 'N'], vaoX: [1, 2], vaoY: [1, 2] }); } return k; };
+  GR.oficina = function (S) { const e = S.peca('estante', { maxD: 1 }), ba = S.peca('bau'), br = S.peca('barril', { um: 1 }); return S.tenta(versoes(S, 'oficina', [2, 1], (C, n) => { linha(C, S, n === 2 ? [['estante', e], ['bau', ba], ['barril', br]] : [['barril', br], ['bau', ba]]); }), { onde: 'N O', pref: { contato: 1 } }); };
+  GR.churrasco = function (S) { const c = S.peca('churrasqueira', { maxD: 1 }), ba = S.peca('balcao', { um: 1 }), br = S.peca('barril', { um: 1 }); if (!c) return null; return S.tenta(versoes(S, 'churrasqueira', [2, 1, 0], (C, n) => { const l = linha(C, S, n === 2 ? [['balcao', ba], ['churrasqueira', c], ['balcao', ba], ['barril', br]] : n ? [['churrasqueira', c], ['balcao', ba]] : [['churrasqueira', c]]); for (const i of l || []) if (i.papel === 'balcao') miudos(C, S, i, ['comida', 'bebida', 'louca'], 0.9); }), { onde: 'N O', pref: { centro: 0.4 } }); };
+  GR.mesaChurrasco = function (S) {   // mesa comprida com bancos dos dois lados
+    const me = S.peca('mesaJantar'), b = S.peca('bancoExterno', { maxD: 1 }), g = S.peca('guardaSol', { um: 1 }); if (!me || !b) return GR.mesaJantar(S); const [w, d] = pegada4(me), [bw] = pegada4(b), n = Math.max(1, Math.floor(w / bw)), x = Math.floor((w - n * bw) / 2), fr = gira(b, 0) !== null;
+    if (bw > w) return GR.mesaJantar(S);
+    return S.tenta(versoes(S, 'mesaChurrasco', [1], (C) => { miudos(C, S, C.poe('mesaJantar', me, 0, 0, 4), ['comida', 'bebida', 'louca'], 0.9); for (const i of ate(n)) { C.poe('bancoExterno', b, x + i * bw, -1, 4); if (fr) C.poe('bancoExterno', b, x + i * bw, d, 0); } }), { onde: 'C CO', pref: { centro: 0.5, longe: 0.4 } }) || GR.mesaJantar(S);
+  };
+  GR.ladeia = function (S) {   // pares iguais dos dois lados do caminho de entrada
+    const r = S.r, xs = []; for (let n = 0; n < S.N; n++) if (S.res[n]) xs.push(n % r.w); const e = xs.length ? (Math.min(...xs) + Math.max(...xs) + 1) / 2 : r.w / 2, meia = xs.length ? (Math.max(...xs) + 1 - Math.min(...xs)) / 2 : 1; let k = 0;
+    const l = [['poste', S.peca('poste', { um: 1, baixo: 3 })], ['arbusto', S.peca('arbusto', { um: 1, baixo: 2.6 })], ['flor', S.peca('flor', { um: 1, baixo: 2 })], ['estatua', S.peca('estatua', { um: 1, baixo: 2.8 })]].filter((q) => q[1]); if (!l.length) return null;
+    for (const c of [0, 2]) for (let y = c ? 1 : 0, q = c ? 1 : 0; y < r.h; y += 2, q++) { const [p, m] = l[q % l.length], a = Math.round(e - meia - 1 - c), b = Math.round(e + meia + c); if (a < 0 || b >= r.w) continue; const C = S.novo('ladeia'); C.poe(p, m, a, 0, 4); C.poe(p, m, b, 0, 4); const v = S.vira(C, 'N'), t = v && S.prova(v, r.x, r.y + y); if (!t) continue; S.nota(t, {}, 'C'); t.q = S.passa(t); t.e = 'C'; if (t.q && S.grava('ladeia', t)) k++; } return k;
+  };
+
+  // ---------- receitas: p = principais (nesta ordem), c = complementares "nome*máximo" ou "nome/áreaPorUnidade", ">" = área mínima ----------
+  const R = (p, c, alvo) => ({ p: p.split(' '), c: (c || '').split(' ').filter(Boolean).map((t) => { const m = t.match(/^(\w+)(?:\*(\d+))?(?:\/(\d+))?(?:>(\d+))?$/); return { g: m[1], max: m[2] ? +m[2] : null, por: m[3] ? +m[3] : null, min: m[4] ? +m[4] : 0 }; }), alvo: alvo || [0.38, 0.48] });
+  const RECEITAS = {
+    sala: R('estar tv', 'lareira*1>30 estantes*1>24 planta*2/30 leitura/50>30 aparador/40 estar/70>80 mesaJantar*1>90 conversa/60>50 plantaFrente/30 abajur*1'),
+    quarto: R('cama guardaRoupa', 'mesaTrabalho*1>24 leitura*1>30 planta/24 estantes*1>30 bau*1>20 tv*1>40 penteadeira*1>20 conversa*1>60 guardaRoupa/60 tapetao*1>50 aparador/40 plantaFrente/40 cama/90>100'),
+    quartoInfantil: R('camasGemeas brinquedos', 'guardaRoupa*1 mesaTrabalho*1>20 estantes*1>24 brinquedos/30 tapetao*1>24 planta/30 leitura*1>40 camaSolteiro/60>60 plantaFrente/40'),
+    cozinha: R('cozinha ilha', 'balcaoL*1>16 mesaJantar*1>30 planta/30 estantes*1>45 mesinha/50>50 barrilDespensa*1>40 plantaFrente/40 flor*1'),
+    jantar: R('mesaJantar', 'bufe*1>20 planta/16 aparador/24 estantes*1>30 lareira*1>40 mesaJantar/50>60 conversa*1>50 bar*1>90 plantaFrente/30 abajur*1'),
+    banheiro: R('banheiro banho', 'planta/14 aparador*1>14 guardaRoupa*1>24 banho/40>30 leitura*1>40 deitar*1>50 flor*1 banheiro/40>40 plantaFrente/40'),
+    escritorio: R('mesaTrabalho estantes', 'poltronasVisita*1>24 planta/20 sofaEspera*1>25 estantes/30 mesaTrabalho/30>35 conversa*1>50 aparador/40 leitura*1>30 plantaFrente/40 abajur*1 estar*1>90'),
+    biblioteca: R('estantes leitura', 'estantes/12 mesaTrabalho*1>24 lareira*1>30 conversa/40>30 leitura/30 mesaJantar*1>50 tapetao*1>40 planta/30 plantaFrente/40 estatua/60'),
+    closet: R('closetParede', 'closetParede/14 penteadeira*1>12 vitrineCentro*1>25 conversa*1>20 tapetao*1>12 planta/20 leitura*1 flor*1'),
+    corredor: R('passadeira planta', 'aparador/12 planta/12 estatua/16 flor/16 abajur/30 tapetao*1'),
+    varanda: R('conversa', 'planta/8 bancoPoste*1>14 mesinha/24>16 deitar*1>24 flor/14 plantaFrente/14 conversa/30>30 tapetao*1>16'),
+    salaTrono: R('trono', 'armaduras/40 tocha/24 estandartes/30 bancosTrono*1>60 bau*1 estatua/40 entulho*1>50 sofaEspera*1>70 planta/50 armaduras/30 tocha/30'),
+    salao: R('danca bufe', 'sofaEspera/40 mesinhas*1>50 conversa/40 planta/20 estatua/40 bar*1>80 instrumentos*1>60 estar/90>90 flor/30 plantaFrente/30'),
+    taverna: R('bar mesasTaverna', 'entulho/30 lareira*1>35 tocha/30 mesinha/40 bau*1 estandartes*1>50 conversa*1>60 planta*1'),
+    masmorra: R('entulho parTocha', 'celas/30 caldeirao*1>20 armaduras/40 pilhas*1>30 tocha/16 entulho/20 bau/20 estatua/30'),
+    arsenal: R('armaduras vitrines', 'armaduras/16 entulho/24 estandartes/24 vitrineCentro*1>30 pilhas*1>40 tocha/24 bau/20 mesaTrabalho*1>40 vitrines/30'),
+    laboratorio: R('caldeirao bancada', 'bancada/20 estantes/20 mesaTrabalho*1>24 entulho/40 tocha*2 planta/30 vitrines/30 leitura*1>40 caldeirao/50 pilhas*1>80'),
+    loja: R('caixa vitrines', 'vitrineCentro*1>20 vitrines/18 estantes/30 planta/20 sofaEspera*1>50 tapetao*1>40 estatua*1>40 plantaFrente/30'),
+    cafe: R('bar mesinhas', 'planta/16 sofaEspera*1>30 estantes*1>50 estar*1>80 flor/24 mesinha/30 plantaFrente/24'),
+    bar: R('bar mesinhas', 'entulho/50 jogos*1>50 sofaEspera/50 instrumentos*1>60 planta/30 caixas*1>30 mesinha/30 plantaFrente/30'),
+    palco: R('palco plateia', 'caixas*2>30 planta/24 bar*1>90 estandartes*1>40 sofaEspera/60 flor/30 plantaFrente/30'),
+    academia: R('aparelhos', 'tapetesTreino*1>16 sofaEspera*1>30 tv*1>24 planta/24 aparelhos/60 caixas*1>30 estantes*1>60 plantaFrente/30'),
+    jogos: R('jogos estar', 'tv*1 mesinha/40 planta/24 bar*1>70 jogos/70 caixas*1>30 estantes*1>50 sofaEspera/60 plantaFrente/30'),
+    recepcao: R('caixa sofaEspera', 'planta/12 sofaEspera/30 estar*1>50 estatua*1>30 aparador/30 tapetao*1>24 flor/20 plantaFrente/20 estantes*1>50'),
+    capela: R('altar bancos', 'tocha/24 estatua/30 planta/30 flor/20 estandartes/40 aparador*1>40 plantaFrente/30'),
+    deposito: R('entulho estantes', 'entulho/12 pilhas*1>14 estantes/14 bau/14 tocha*1 mesaTrabalho*1>50 entulho/14'),
+    spa: R('ofuro deitar', 'banho*1 planta/10 deitar/25 flor/16 aparador/24 tapetao*1>30 leitura/40 plantaFrente/16 estatua/40'),
+    jardim: R('fonteGrande bosque beiraCaminho bancoPoste', 'canteiro/24 bancoPoste/60 cercaViva*1 mesaFora/110>60 arvoreSolta/50 canteiro/18 estatua*1>80 canteiro/12', [0.26, 0.32]),
+    piscina: R('agua solario', 'arvoreSolta/24 mesaFora*1>90 canteiro/40 plantaFrente/24 flor/24 cercaViva*1 solario*1>60', [0.45, 0.6]),
+    praia: R('mar solario', 'arvoreSolta/24 mesaFora/60 solario/60 solario/60 brinquedos*1 canteiro/80 cercaVivaN*1 arvoreSolta/20', [0.34, 0.44]),
+    garagem: R('carros', 'oficina*1 entulho/30 planta/40 poste*1 pilhas*1>40 canteiro/60 plantaFrente/40 arvoreSolta/40', [0.35, 0.45]),
+    churrasco: R('churrasco mesaChurrasco', 'planta/30 arvoreSolta/30 guardaSolSo/40 mesaChurrasco/50 mesaFora/40 canteiro/30 entulho*1 flor/24 cercaViva*1>40', [0.32, 0.42]),
+    entrada: R('ladeia', 'bancoPoste/40 canteiro/20 arvoreSolta/30 cercaViva*1>30 canteiro/14 flor/16', [0.25, 0.35]),
+  };
+  GR.fonteGrande = (S) => (S.area >= 60 || (S.spec.exterior || {}).fonte ? GR.fonte(S) : null);
+  GR.estandartes = function (S) { const c = S.peca('estandarte', { maxW: 2, maxD: 2 }); if (!c) return null; const C = S.novo('estandartes'), [w] = pegada4(c); C.poe('estandarte', c, 0, 0, 4); return S.tenta(C, { onde: 'N O', pref: { longe: 0.5, contato: 0.8 } }); };
+  GR.barrilDespensa = (S) => GR.entulho(S); GR.caixas = solto('caixaSom', ['caixaSom']); GR.poste = solto('poste', ['poste']);
+  GR.instrumentos = function (S) { const c = S.peca('instrumento'); if (!c) return null; const [w, d] = pegada4(c), C = S.novo('instrumento'); C.poe('instrumento', c, 0, 0, 4); C.livre(0, d, w, 1); return S.tenta(C, { onde: 'N O', pref: { contato: 1 } }); };
+  GR.bancosTrono = GR.bancos; GR.guardaSolSo = solto('guardaSol', ['guardaSol']);
+  GR.tapetesTreino = function (S) { const c = S.peca('tapeteP'); if (!c) return null; const C = S.novo('tapetesTreino'); C.poe('tapeteP', c, 0, 0, 4); return S.grade(C, { max: Math.max(1, Math.round(S.area / 24)) }); };
+  GR.celas = function (S) { const u = S.peca('camaSolteiro'), br = S.peca('barril', { um: 1 }); if (!u) return GR.entulho(S); const [w] = pegada4(u); return S.tenta(versoes(S, 'cela', [1, 0], (C, n) => { C.poe('camaSolteiro', u, 0, 0, 4); if (n && br) C.poe('barril', br, w, 0, 4); }), { onde: 'N O', pref: { contato: 1 } }); };
+  G.RECEITAS = RECEITAS; G.GRUPOS_DECOR = GR;
+
+  // onde cada papel fica melhor, para os pedidos por nome
+  const LUGAR = { cama: 'quarto', camaSolteiro: 'quartoInfantil quarto', criado: 'quarto', guardaRoupa: 'closet quarto', sofa: 'sala salao', poltrona: 'sala biblioteca', mesaCentro: 'sala', tv: 'sala jogos quarto', rack: 'sala', estante: 'biblioteca escritorio sala', lareira: 'sala taverna', mesaJantar: 'jantar cozinha', cadeira: 'jantar cozinha', balcao: 'cozinha bar loja', pia: 'cozinha', fogao: 'cozinha', geladeira: 'cozinha', armarioCozinha: 'cozinha', banqueta: 'bar cozinha', vasoSanitario: 'banheiro', piaBanheiro: 'banheiro', banheira: 'banheiro spa', chuveiro: 'banheiro spa', escrivaninha: 'escritorio quarto', computador: 'escritorio quarto', cadeiraEscritorio: 'escritorio', trono: 'salaTrono salao', tocha: 'salaTrono masmorra taverna', estandarte: 'salaTrono arsenal', estatua: 'salaTrono salao jardim', armadura: 'arsenal salaTrono', bau: 'deposito masmorra quarto', barril: 'taverna deposito', planta: 'sala varanda', plantaG: 'sala varanda', arvore: 'jardim entrada', arbusto: 'jardim entrada', flor: 'jardim varanda', poste: 'jardim entrada', bancoExterno: 'jardim varanda', fonte: 'jardim entrada', piscina: 'piscina praia spa', espreguicadeira: 'piscina praia', guardaSol: 'piscina praia churrasco', churrasqueira: 'churrasco varanda jardim', carro: 'garagem entrada jardim', instrumento: 'palco salao sala', caixaSom: 'palco salao sala', mesaCafe: 'cafe varanda', vitrine: 'loja closet', brinquedo: 'quartoInfantil quarto', esporte: 'academia jardim', jogo: 'jogos sala', altar: 'capela salaTrono', caldeirao: 'laboratorio masmorra', livros: 'biblioteca', bebida: 'bar cozinha', louca: 'cozinha jantar', comida: 'cozinha jantar' };
+  const papelDe = (c, tema) => { const m = G.mobi(c); if (m && m.p && m.p.length) return m.p.find((p) => LUGAR[p]) || null; for (const p in LUGAR) if (G.papel(tema, p).includes(c)) return p; return null; };
+
+  function poeExtra(cantos, e, plano) {
+    const c = e.c, m = G.mobi(c); if (!m) return 0; const papel = papelDe(c, plano.tema), pede = e.comodo ? norm(e.comodo) : null, bons = (LUGAR[papel] || 'sala salao jogos escritorio quarto').split(' ');
+    const ordem = cantos.map((S) => { const t = S.sala.tipo; return [S, (pede && (norm(t) === pede || S.sala.id === e.comodo) ? 100 : 0) + (bons.includes(t) ? 20 - bons.indexOf(t) * 3 : 0) + (S.sala.externo ? -8 : 0) - S.cobre().movel * 6 + Math.min(S.area, 60) / 30]; }).sort((a, b) => b[1] - a[1]).map((q) => q[0]);
+    let n = 0; const p = papel || (m.pisa && m.top < 0.8 ? 'tapeteG' : 'movel'), miudo = m.w === 1 && m.d === 1 && (MIUDO.has(p) || (m.top < 1.2 && !m.pisa && !papel));
+    for (let k = 0; k < (e.qtd || 1); k++) {
+      let ok = false;
+      for (const S of ordem) {
+        if (miudo && S.poeSobre(p, c)) { ok = true; break; }
+        const C = S.novo('pedido'), i = C.poe(p, c, 0, 0, 4, { semLado: !papel }), [w, d] = pegada4(c); if (!i) { const r = m.dirs[0]; C.ok = true; C.poe(p, c, 0, 0, r, { semLado: true }); } if (!C.it.length) continue;
+        if (!C.it[0].tap && !m.senta && !SEM_LADO.has(p) && S.area > 12) C.livre(0, d, w, 1);
+        if (S.tenta(C, { onde: C.it[0].tap ? 'C CO' : m.top > 3 ? 'N O' : S.sala.externo ? 'C CO' : 'N O C', gosto: { C: -2 }, pref: { contato: 0.6, centro: 0.15, longe: 0.15 }, testes: 60 }) || (C.lv.length && ((C.lv = []), S.tenta(C, { onde: 'N O C CO', testes: 60 })))) { ok = true; break; }
+      }
+      if (ok) n++; else break;
+    }
+    return n;
+  }
+  Canto.prototype.poeSobre = function (papel, c) {   // miúdo em cima de um móvel já posto
+    const cheias = new Set(this.plano.itens.filter((i) => i.sala === this.sala.id && i.z > this.nivel + 0.05).map((i) => K(i.x, i.y)));
+    for (const f of this.feitos) for (const i of f.p.it) {
+      if (i.base || i.tap || !/^(criado|mesa|balcao|rack|escrivaninha|bancada)/.test(i.papel)) continue; const h = G.altura(i.c); if (h < 0.3 || h > 2.2 || i.m.top - h > 1.35) continue;
+      for (const [x, y] of G.celulas({ c: i.c, rot: i.rot, x: f.p.ox + i.x, y: f.p.oy + i.y })) if (!cheias.has(K(x, y)) && this.plano.itens.length < this.glob.limite) { this.plano.itens.push({ c, x, y, z: Math.round((this.nivel + h) * 100) / 100, rot: gira(c, i.olha, true) === null ? G.mobi(c).dirs[0] : gira(c, i.olha, true), st: 0, grupo: GRUPO[papel] || 'enfeite', sala: this.sala.id, conj: f.id, papel }); return true; }
+    }
+    return false;
+  };
+
+  // papéis e cômodos negados em spec.sem
+  function negados(sem) {
+    const s = new Set(), todos = new Set([...Object.keys(GRUPO), ...Object.keys(LUGAR), ...Object.keys(G.PAPEIS || {})]);
+    for (const t of sem || []) { const b = norm(t), u = b.replace(/s$/, ''); for (const k of [b, u]) if (SEM_SIN[k] !== undefined) SEM_SIN[k].split(' ').filter(Boolean).forEach((p) => s.add(p)); for (const p of todos) { const q = norm(p); if (q === b || q === u || (u.length > 3 && q.startsWith(u) && !/^(piscina|banheir|cama$)/.test(u)) || (q.startsWith(u) && /[A-Z]/.test(p[u.length] || ''))) s.add(p); } }
+    return s;
+  }
+
+  G.decorar = function (plano, spec, rng) {
+    spec = spec || {}; rng = rng || G.sorteio(spec.texto || 'decor'); plano.avisos = plano.avisos || [];
+    const tema = plano.tema || spec.tema || 'moderno', dentro = {}, janela = {}, bloq = {}, tap = {};
+    for (const s of plano.salas) if (!s.externo) for (let j = 0; j < s.ret.h; j++) for (let i = 0; i < s.ret.w; i++) dentro[K(s.ret.x + i, s.ret.y + j)] = 1;
+    for (const i of plano.itens) {   // o que a arquitetura já pôs
+      const cs = G.celulas(i); if (i.grupo === 'janela' || i.grupo === 'porta') { cs.forEach(([x, y]) => { janela[K(x, y)] = 1; }); continue; }
+      if (i.grupo === 'piso' || i.grupo === 'telhado') continue; if (i.grupo === 'tapete') { cs.forEach(([x, y]) => { tap[K(x, y)] = 1; }); continue; }
+      cs.forEach(([x, y]) => { const a = (plano.alt[y] || [])[x]; if (a !== undefined && i.z < a + 2.5) bloq[K(x, y)] = 1; });
+    }
+    const familias = {}; let prontas = false;
+    const glob = {
+      bloq, tap, janela, sem: negados(spec.sem), gasto: {}, num: {}, limite: spec.limite || 1500, cor: CORES[norm((spec.cores || {}).moveis)] || null,
+      irmaos(c) { if (!prontas) { prontas = true; for (const k in G.MOBIS) if (k.includes('*')) (familias[k.split('*')[0]] = familias[k.split('*')[0]] || []).push(k); } const m = G.mobi(c); return !m || !c.includes('*') ? [] : (familias[c.split('*')[0]] || []).filter((k) => { const q = G.mobi(k); return q.w === m.w && q.d === m.d && q.senta === m.senta; }); },
+      tapaCasa(x, y, top) { for (let k = 1; k <= Math.floor(top - 0.4); k++) if (dentro[K(x - k, y - k)] || plano.ocupado[K(x - k, y - k)]) return true; return false; },
+    };
+    const semSala = new Set((spec.sem || []).map(norm)), cantos = plano.salas.filter((s) => RECEITAS[s.tipo] && !semSala.has(norm(s.tipo))).map((s) => new Canto(plano, s, { ...spec, tema }, rng, glob));
+    for (const S of cantos) S.tema = tema;
+    // pedido que é de um papel da sala vira a peça daquela sala (sofá pedido = o sofá do conjunto)
+    const pedidos = (spec.extras || []).filter((e) => e && e.c && G.mobi(e.c)), sobram = new Map();
+    for (const e of pedidos) {
+      const p = papelDe(e.c, tema), q = norm(e.comodo); sobram.set(e, e.qtd || 1); if (!p || glob.sem.has(p) || GRUPO[p] === 'enfeite') continue;
+      const S = cantos.find((s) => q && norm(s.sala.tipo) === q) || (!q && (LUGAR[p] || '').split(' ').map((t) => cantos.find((s) => s.sala.tipo === t)).find(Boolean)); if (S && !S.memo[p] && gira(e.c, 4, SEM_LADO.has(p)) !== null) S.memo[p] = e.c;
+    }
+    for (const e of spec.extras || []) if (e && !(e.c && G.mobi(e.c))) plano.avisos.push(`não achei no catálogo: ${e.texto}`);
+    const faz = (S, g) => { if (S.cheio || !GR[g]) return null; try { return GR[g](S); } catch (er) { if (G.DEPURA) throw er; return null; } };
+    for (const S of cantos) { const rc = RECEITAS[S.sala.tipo]; faz(S, rc.p[0]); }
+    for (const e of pedidos) { const ja = plano.itens.filter((i) => i.c === e.c && i.conj).length, falta = (e.qtd || 1) - ja, n = falta > 0 ? poeExtra(cantos, { ...e, qtd: falta }, plano) : 0; if (n < falta) plano.avisos.push(`não coube: ${falta - n}x ${e.texto || G.mobi(e.c).n}`); }
+    for (const S of cantos) for (const g of RECEITAS[S.sala.tipo].p.slice(1)) faz(S, g);
+    // complementares em rodadas: uma peça por sala de cada vez, até encher na medida
+    let vivos = cantos.map((S) => { const rc = RECEITAS[S.sala.tipo], cs = rc.c.filter((q) => S.area >= q.min).map((q, i) => ({ ...q, k: i + rng() * 2.2, resta: (q.max || 0) || (q.por ? Math.max(1, Math.round(S.area / q.por)) : 1) })).sort((a, b) => a.k - b.k); return { S, cs, alvo: rc.alvo[0] + rng() * (rc.alvo[1] - rc.alvo[0]) }; });
+    while (vivos.length) {
+      vivos = vivos.filter((v) => {
+        const { S, cs, alvo } = v, t = S.cobre(); if (S.cheio || t.tudo >= alvo || t.movel >= alvo || !cs.length) return false;
+        const q = cs[0]; if (faz(S, q.g) && --q.resta > 0) { cs.push(cs.shift()); } else cs.shift();
+        return true;
+      });
+    }
+    plano.decor = cantos.map((S) => ({ sala: S.sala.id, tipo: S.sala.tipo, ...S.cobre(), grupos: S.feitos.map((f) => f.id) }));
+    return plano;
+  };
+
+})(GQ);
+
+;
+/* Correção do quarto gerado: acha defeitos, conserta (troca > move > tira) e conta o que fez. Funciona no node e no navegador.
+   G.corrigir(plano, spec, opcoes) → {plano, relatorio} | G.conferir(plano, spec, opcoes) → relatorio (não altera) | G.conferirCopia(json, opcoes)
+   Garantia: para só quando uma rodada inteira não muda nada; por isso a segunda chamada também não muda. */
+(function (G) {
+  'use strict';
+  const FOLGA = 0.15, SUBIDA = 1.1, VAO = 2, RODADAS = 6;
+  const set = (t) => new Set(t.split(' '));
+  const MOVEIS = set('movel luz planta tapete enfeite externo');   // o resto (parede, telhado, escada, divisoria, guarda…) é estrutura
+  const CHATO = set('piso tapete');
+  const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+  // peso de cada problema; grave = não pode sobrar
+  const GRAVES = set('numeroInexistente numeroTrocado medidaErrada mobiTecnico foraDaVenda foraDoQuarto niveisDiferentes alturaInvalida colisao flutuando duplicado portaBloqueada passagemBloqueada salaBloqueada assentoPreso negado acimaDoLimite');
+  const MEDIOS = set('comodoErrado temaErrado tamanhoErrado giroErrado enterrado assentoParaParede degrauSemPisar escondido repetido salaVazia faltaComodo salaSemCaminho');
+  const NOMES = {
+    numeroInexistente: 'número que não existe no hotel', numeroTrocado: 'número não batia com o mobi', medidaErrada: 'tamanho diferente do hotel', mobiTecnico: 'mobi técnico (wired, invisível…)', foraDaVenda: 'fora da venda',
+    foraDoQuarto: 'fora do quarto', niveisDiferentes: 'em cima de um degrau do chão', alturaInvalida: 'altura que o hotel não aceita', colisao: 'dois mobis no mesmo lugar', flutuando: 'flutuando', duplicado: 'repetido em cima de outro igual',
+    portaBloqueada: 'na frente da porta', passagemBloqueada: 'fechando a passagem', salaBloqueada: 'fechando o caminho do cômodo', assentoPreso: 'sem como chegar até ele', negado: 'você pediu sem isso', acimaDoLimite: 'passou do limite de mobis',
+    comodoErrado: 'cômodo errado', temaErrado: 'não combina com o tema', tamanhoErrado: 'grande demais para o cômodo', giroErrado: 'giro que não existe', enterrado: 'enterrado no chão', assentoParaParede: 'virado para a parede', escondido: 'não aparece na tela', degrauSemPisar: 'degrau em que não dá para pisar',
+    repetido: 'repetido demais', vizinhosIguais: 'dois iguais lado a lado', corDestoa: 'cor não combina com o cômodo', tapaVista: 'tapando o que está atrás', luzDemais: 'luz demais',
+    salaVazia: 'cômodo vazio', salaEntulhada: 'cômodo cheio demais', faltaComodo: 'cômodo pedido que faltou', salaSemCaminho: 'cômodo sem caminho a pé',
+  };
+
+  // ---- gosto: o que cada cômodo aceita, quanto pode repetir, o que é o principal ----
+  const FORA = set('jardim piscina praia garagem churrasco entrada varanda');
+  const SO_EM = {
+    vasoSanitario: set('banheiro'), piaBanheiro: set('banheiro spa quarto'), banheira: set('banheiro spa quarto'), chuveiro: set('banheiro spa academia piscina praia'),
+    fogao: set('cozinha taverna cafe bar churrasco laboratorio varanda'), geladeira: set('cozinha taverna cafe bar churrasco loja jantar deposito varanda garagem academia escritorio jogos'), armarioCozinha: set('cozinha taverna cafe bar churrasco jantar deposito'),
+    cama: set('quarto quartoInfantil masmorra spa'), camaSolteiro: set('quarto quartoInfantil masmorra spa taverna'), carro: set('garagem jardim entrada loja praia'),
+    arvore: set('jardim piscina praia churrasco entrada varanda garagem'), churrasqueira: set('churrasco jardim varanda piscina praia'), piscina: set('piscina jardim praia spa'),
+    guardaSol: set('piscina praia jardim varanda churrasco cafe entrada'), espreguicadeira: set('piscina praia jardim varanda spa churrasco'), poste: set('jardim piscina praia garagem churrasco entrada varanda'),
+    guardaRoupa: set('quarto quartoInfantil closet corredor deposito loja arsenal palco'), trono: set('salaTrono salao palco capela masmorra taverna sala quarto'), caldeirao: set('laboratorio masmorra cozinha taverna deposito jardim salao'),
+  };
+  const PRINCIPAL = {
+    sala: 'sofa tv rack', quarto: 'cama camaSolteiro', quartoInfantil: 'cama camaSolteiro', cozinha: 'fogao geladeira pia balcao', jantar: 'mesaJantar cadeira', banheiro: 'vasoSanitario piaBanheiro banheira chuveiro',
+    escritorio: 'escrivaninha cadeiraEscritorio computador', biblioteca: 'estante', closet: 'guardaRoupa', salaTrono: 'trono', salao: 'mesaJantar cadeira', taverna: 'balcao mesaJantar mesaCafe', masmorra: 'camaSolteiro', arsenal: 'armadura',
+    laboratorio: 'caldeirao', loja: 'balcao vitrine', cafe: 'balcao mesaCafe', bar: 'balcao banqueta', palco: 'instrumento caixaSom', academia: 'esporte', jogos: 'jogo', recepcao: 'balcao', capela: 'altar', spa: 'banheira',
+    jardim: 'fonte', piscina: 'piscina', praia: 'guardaSol espreguicadeira piscina', garagem: 'carro', churrasco: 'churrasqueira', deposito: 'barril', varanda: '', corredor: '', entrada: '',
+  };
+  for (const k in PRINCIPAL) PRINCIPAL[k] = set(PRINCIPAL[k]);
+  const FILEIRA = set('estante balcao armarioCozinha pia banqueta cadeira arbusto flor guardaRoupa vitrine piscina rack bancoExterno tocha estandarte');
+  const LIM = { planta: 2, plantaG: 2, enfeite: 2, cadeira: 4, banqueta: 6, estante: 3, abajur: 2, luzMesa: 3, tocha: 6, estandarte: 4, armadura: 4, barril: 4, bau: 3, vitrine: 4, mesaCafe: 8, mesaJantar: 4, criado: 4, cama: 2, camaSolteiro: 4, poltrona: 4, arvore: 4, arbusto: 8, flor: 8, poste: 6, bancoExterno: 4, espreguicadeira: 6, guardaSol: 4, livros: 3, louca: 4, bebida: 4, comida: 4, esporte: 3, jogo: 3, instrumento: 2, escrivaninha: 4, computador: 4, cadeiraEscritorio: 4, caixaSom: 4, guardaRoupa: 4, carro: 2, tapeteP: 3, tapeteG: 2 };
+  const NAO_APOIA = set('planta plantaG arvore arbusto flor poste abajur luzMesa tocha estandarte computador chuveiro guardaSol');
+  const NA_PAREDE = set('estandarte tocha tv livros armarioCozinha vitrine chuveiro estante');
+  const VOLUMOSO = set('guardaRoupa estante geladeira armarioCozinha vitrine lareira caixaSom');
+  const SEM = {
+    planta: 'planta plantaG flor arbusto arvore', plantas: 'planta plantaG flor arbusto arvore', flores: 'flor', arvores: 'arvore', televisao: 'tv', televisor: 'tv', tv: 'tv', tapete: 'tapeteG tapeteP', tapetes: 'tapeteG tapeteP',
+    luz: 'abajur luzMesa tocha poste', luzes: 'abajur luzMesa tocha poste', abajur: 'abajur luzMesa', cama: 'cama camaSolteiro', vaso: 'planta plantaG', privada: 'vasoSanitario', livro: 'livros', bebidas: 'bebida', comidas: 'comida',
+    carros: 'carro', brinquedos: 'brinquedo', jogos: 'jogo', armario: 'guardaRoupa armarioCozinha', estatuas: 'estatua', bandeira: 'estandarte', piscina: 'piscina', cadeiras: 'cadeira', sofas: 'sofa',
+  };
+  const VIZINHOS_TEMA = {
+    moderno: 'luxo industrial brasileiro retro kawaii', luxo: 'moderno grego oriental', rustico: 'medieval floresta brasileiro natal pirata', gotico: 'medieval magia', medieval: 'rustico gotico magia floresta pirata', pirata: 'medieval rustico praia',
+    praia: 'brasileiro pirata floresta', brasileiro: 'praia rustico moderno floresta', natal: 'rustico', oriental: 'floresta luxo', floresta: 'rustico oriental magia brasileiro praia medieval', magia: 'gotico medieval floresta', grego: 'luxo', retro: 'moderno kawaii industrial', kawaii: 'moderno retro', industrial: 'moderno retro',
+  };
+  // época/estilo lido do nome quando o mobi não está em nenhuma lista
+  const EPOCA = [
+    ['natal', /xmas|christmas|natal|papai noel|rena\b/, 'natal'], ['halloween', /hween|halloween|halloween|abobora/, 'gotico magia'], ['pascoa', /easter|pascoa/, 'kawaii'],
+    ['gotico', /goth|gotic|vampir|caixao|coffin/, 'gotico medieval magia'], ['pirata', /pirat/, 'pirata praia medieval'], ['kawaii', /kawaii/, 'kawaii moderno'], ['espaco', /^sf_|espacia|alien/, ''],
+  ];
+  const PELO_NOME = [
+    ['vasoSanitario', /toilet|privada|vaso sanit/], ['fogao', /stove|fogao|\boven/], ['geladeira', /fridge|geladeira|refrigerador/], ['banheira', /bathtub|banheira/], ['chuveiro', /shower|chuveiro/], ['cama', /^bed_|^cama\b|\bbeliche/],
+    ['carro', /(^|_)car(_|\d|$)|^carro\b|retrocar/], ['arvore', /(^|_)tree|^arvore|palmeira|coqueiro/], ['planta', /(^|_)plant|^planta|^vaso de/], ['tv', /(^|_)tv(_|$)|televis/], ['tapeteP', /(^|_)rug|tapete|carpet/], ['sofa', /^sofa/], ['cadeira', /^cadeira|^chair/],
+  ];
+  const TECNICO = /^wf_|wired|tile_stackmagic|tile_walk_magic|^room_invisible|invisible_seat|^roombg|background_color|^bg_|^ads_mpu|^roller|room_gh15_r(tele|banzai)|handitem_tester|hof_parameter|_test$|^clothing|^trax_|^sound_set/i;
+  const NOME_TECNICO = /\bwired\b|invis[ií]ve|pilha m[aá]gica|\$furni/i;
+  const BRILHO = /neon|glow|brilho|(^|_)light|\bluz(es)?\b|lumin/i;
+
+  // ---- cores em Lab ----
+  const labs = new Map();
+  function lab(hex) {
+    if (!/^[0-9a-f]{6}$/i.test(hex || '')) return null;
+    if (labs.has(hex)) return labs.get(hex);
+    const c = [0, 2, 4].map((i) => { const v = parseInt(hex.substr(i, 2), 16) / 255; return v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92; });
+    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    const x = f((c[0] * 0.4124 + c[1] * 0.3576 + c[2] * 0.1805) / 0.95047), y = f(c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722), z = f((c[0] * 0.0193 + c[1] * 0.1192 + c[2] * 0.9505) / 1.08883);
+    const r = [116 * y - 16, 500 * (x - y), 200 * (y - z)]; labs.set(hex, r); return r;
+  }
+  const dLab = (a, b) => (a && b ? Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) : 0);
+  const croma = (a) => (a ? Math.hypot(a[1], a[2]) : 0);
+
+  // ---- catálogo e papéis (guardados entre chamadas) ----
+  const guardaCat = new WeakMap();
+  function catalogo(cat) {
+    if (!cat) return null;
+    if (cat.roomitemtypes) cat = cat.roomitemtypes.furnitype;
+    if (!Array.isArray(cat) || !cat.length) return null;   // sem catálogo: não confere, não apaga nada
+    let m = guardaCat.get(cat);
+    if (!m) { m = new Map(); for (const i of cat) { const l = m.get(i.classname); if (l) l.push(i); else m.set(i.classname, [i]); } guardaCat.set(cat, m); }
+    return m;
+  }
+  const guardaPap = new WeakMap(), VAZIO = { temas: new Set(), neutro: false, papeis: [], porTema: {} };
+  function papeisDe() {
+    const T = G.TEMAS || {}; let idx = guardaPap.get(T);
+    if (idx && idx.neutros === G.PAPEIS) return idx;
+    idx = { m: new Map(), neutros: G.PAPEIS };
+    const poe = (c, papel, tema) => {
+      let r = idx.m.get(c); if (!r) idx.m.set(c, r = { temas: new Set(), neutro: false, papeis: [], porTema: {} });
+      if (!r.papeis.includes(papel)) r.papeis.push(papel);
+      if (tema) { r.temas.add(tema); (r.porTema[tema] = r.porTema[tema] || []).push(papel); } else r.neutro = true;
+    };
+    for (const t in T) for (const p in (T[t].papeis || {})) for (const c of T[t].papeis[p]) poe(c, p, t);
+    for (const p in (G.PAPEIS || {})) for (const c of G.PAPEIS[p]) poe(c, p, null);
+    guardaPap.set(T, idx); return idx;
+  }
+  const opcoesPapel = (tema, papel) => {
+    if (G.papel) { try { return G.papel(tema, papel) || []; } catch (e) { return []; } }
+    const t = (G.TEMAS || {})[tema]; return ((t && t.papeis && t.papeis[papel]) || []).concat((t && t.evita || []).includes(papel) ? [] : (G.PAPEIS || {})[papel] || []);
+  };
+
+  // ==================== estado de trabalho ====================
+  class Estado {
+    constructor(plano, spec, op, livre) {
+      this.p = plano; this.spec = spec || {}; this.op = op || {}; this.livre = !!livre;   // livre = cópia pronta, sem salas
+      this.W = plano.W || (plano.alt[0] || []).length; this.H = plano.H || plano.alt.length;
+      this.alt = plano.alt; this.tema = plano.tema || this.spec.tema || 'moderno';
+      this.cat = catalogo(this.op.catalogo); this.idx = papeisDe().m;
+      const v = this.op.aVenda; this.venda = v ? (v instanceof Set ? v : new Set(v)) : null;
+      this.med = new Map(); this.okCat = new Map();
+      this.forcar = false; this.mud = 0; this.trocas = []; this.removidos = []; this.movidos = []; this.memo = new Map();
+      this.salas = plano.salas || []; this.porId = new Map(this.salas.map((s) => [s.id, s]));
+      this.salaCel = new Array(this.W * this.H).fill(null); this.fixo = new Uint8Array(this.W * this.H); // 1 ocupado, 2 reservado, 4 porta
+      for (const s of this.salas) { const r = s.ret; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (this.dentro(x, y)) this.salaCel[y * this.W + x] = s; }
+      const marca = (x, y, b) => { if (this.dentro(x, y)) this.fixo[y * this.W + x] |= b; };
+      for (const k in (plano.ocupado || {})) if (plano.ocupado[k]) { const a = k.split(','); marca(+a[0], +a[1], 1); }
+      for (const k in (plano.reservado || {})) if (plano.reservado[k]) { const a = k.split(','); marca(+a[0], +a[1], 2); }
+      for (const s of this.salas) for (const c of (s.passagens || [])) marca(c[0], c[1], 2);
+      if (plano.porta) marca(plano.porta.x, plano.porta.y, 4);
+      this.sem = this.lerSem();
+      this.pedidos = (this.spec.extras || []).map((e) => semAcento(e.texto || e.c || e)).filter((t) => t.length > 2);
+      this.cel = Array.from({ length: this.W * this.H }, () => []);
+      this.v = plano.itens.map((it, i) => this.embrulha(Object.assign({}, it), i));
+      for (const P of this.v) this.poe(P);
+    }
+    dentro(x, y) { return x >= 0 && y >= 0 && x < this.W && y < this.H; }
+    nivel(x, y) { return this.dentro(x, y) ? this.alt[y][x] : -1; }
+    lerSem() {
+      const papeis = new Set(), salas = new Set(), grupos = new Set();
+      for (const t of (this.spec.sem || [])) {
+        const n = semAcento(t), a = SEM[n] || SEM[n.replace(/s$/, '')] || t;
+        a.split(' ').forEach((p) => papeis.add(p)); salas.add(t);
+        if (/^tapete/.test(n)) grupos.add('tapete'); if (/^planta/.test(n)) grupos.add('planta'); if (/^luz/.test(n)) grupos.add('luz'); if (/^janela/.test(n)) grupos.add('janela'); if (/^enfeite|^decora/.test(n)) grupos.add('enfeite');
+      }
+      return { papeis, salas, grupos, tem: papeis.size > 0 };
+    }
+    // medidas: kit primeiro, depois o catálogo do hotel
+    medida(c) {
+      let m = this.med.get(c); if (m) return m;
+      const k = (G.MOBIS || {})[c], h = this.cat && this.cat.get(c);
+      const b = k || (h ? { id: h[0].id, n: h[0].name, w: h[0].xdim || 1, d: h[0].ydim || 1, z: 1, top: 1.5, pisa: h[0].canstandon, senta: h[0].cansiton, deita: h[0].canlayon } : null);
+      const x = b || { w: 1, d: 1, z: 1, top: 1.5 }, topo = Math.max(0.05, (x.top == null ? 1.5 : x.top) - 0.5), z = x.z || 0;
+      m = { existe: !!b, kit: !!k, id: x.id, n: x.n || c, w: x.w || 1, d: x.d || 1, z, topo, // topo = altura que se vê
+        h: z < 0.15 ? (x.pisa ? z : topo) : Math.min(z, topo), pisa: !!x.pisa, senta: !!x.senta, deita: !!x.deita, dirs: x.dirs && x.dirs.length ? x.dirs : null, lab: lab(x.cor), nome: semAcento(c + ' ' + (x.n || '')) };
+      m.brilha = BRILHO.test(c) || BRILHO.test(x.n || '');
+      const i = this.idx.get(c); m.lista = i || VAZIO;
+      m.papelNome = i ? null : ((PELO_NOME.find((p) => p[1].test(semAcento(c)) || p[1].test(semAcento(x.n))) || [null])[0]);
+      m.epoca = EPOCA.find((e) => e[1].test(semAcento(c)) || e[1].test(semAcento(x.n))) || null;
+      this.med.set(c, m); return m;
+    }
+    // problema de catálogo do classname (null = tudo certo)
+    defeito(c) {
+      if (this.okCat.has(c)) return this.okCat.get(c);
+      const m = this.medida(c), h = this.cat && this.cat.get(c); let r = null;
+      if (!m.existe || (this.cat && !h)) r = 'numeroInexistente';
+      else if (TECNICO.test(c) || NOME_TECNICO.test(m.n || '')) r = 'mobiTecnico';
+      else if (h && !h.some((i) => (i.xdim || 1) === m.w && (i.ydim || 1) === m.d)) r = 'medidaErrada';
+      else if (!(this.numero(c) > 0)) r = 'mobiTecnico';
+      else if (this.venda && !this.vende(this.numero(c))) r = 'foraDaVenda';
+      this.okCat.set(c, r); return r;
+    }
+    numero(c) { const m = this.medida(c), h = this.cat && this.cat.get(c); return h ? (h.some((i) => i.id === m.id) ? m.id : h[0].id) : m.id; }
+    vende(id) { return this.venda.has(id) || this.venda.has(String(id)) || this.venda.has('floor:' + id); }
+    embrulha(it, ord) {
+      const P = { it, ord, vivo: true, vezes: 0 }; P.g = it.grupo || 'movel'; P.est = !MOVEIS.has(P.g); this.refaz(P); return P;
+    }
+    refaz(P) {
+      const it = P.it, m = P.m = this.medida(it.c), v = it.rot % 4 === 2;
+      P.w = v ? m.d : m.w; P.d = v ? m.w : m.d;
+      P.chato = CHATO.has(P.g) || (m.h < 0.15 && m.topo < 0.45);
+      P.h = P.chato ? Math.min(m.z, 0.1) : Math.max(0.1, m.h);
+      P.cels = [];
+      if (Number.isInteger(it.x) && Number.isInteger(it.y)) for (let j = 0; j < P.d; j++) for (let i = 0; i < P.w; i++) if (this.dentro(it.x + i, it.y + j)) P.cels.push((it.y + j) * this.W + it.x + i);
+      P.fora = P.cels.length !== P.w * P.d;
+      const cx = Math.floor(it.x + (P.w - 1) / 2), cy = Math.floor(it.y + (P.d - 1) / 2);
+      P.sala = (this.dentro(cx, cy) && this.salaCel[cy * this.W + cx]) || (P.cels.length && this.salaCel[P.cels[0]]) || this.porId.get(it.sala) || null;
+      P.conj = it.conj || null; P.tronco = P.conj ? String(P.conj).split('#')[0] : null;
+      P.papel = P.est ? null : this.papel(P);
+      P.pedido = !!(it.extra || it.pedido) || (this.pedidos.length > 0 && !P.est && this.pedidos.some((t) => m.nome.includes(t)));
+      P.prio = this.prioridade(P);
+    }
+    papel(P) {
+      if (P.it.papel) return P.it.papel;
+      const l = P.m.lista, op = l.porTema[this.tema] || l.papeis; if (!op.length) return P.m.papelNome;
+      if (op.length === 1) return op[0];
+      if (P.tronco && op.includes(P.tronco)) return P.tronco;
+      const cab = P.sala && op.find((p) => PRINCIPAL[P.sala.tipo] && PRINCIPAL[P.sala.tipo].has(p)); if (cab) return cab;
+      return op.find((p) => !SO_EM[p] || (P.sala && SO_EM[p].has(P.sala.tipo))) || op[0];
+    }
+    prioridade(P) {
+      if (P.est) return 100;
+      const pr = P.sala && PRINCIPAL[P.sala.tipo];
+      if (pr && pr.has(P.papel)) return 50;
+      if (P.pedido) return 45;
+      if (P.conj && pr && pr.has(P.tronco)) return P.g === 'enfeite' ? 12 : 40;
+      return { movel: 30, externo: 20, luz: 16, tapete: 14, planta: 10, enfeite: 5 }[P.g] || 25;
+    }
+    poe(P) { for (const c of P.cels) this.cel[c].push(P); }
+    tira(P) { for (const c of P.cels) { const l = this.cel[c], i = l.indexOf(P); if (i >= 0) l.splice(i, 1); } }
+    vivos() { return this.v.filter((P) => P.vivo); }
+    chao(P) { let n = -1; for (const c of P.cels) n = Math.max(n, this.alt[(c / this.W) | 0][c % this.W]); return n; }
+    // topo onde outra peça pode apoiar: altura do hotel ou a que se vê
+    apoia(B, z) {
+      const t = B.it.z;
+      if (Math.abs(t + B.m.z - z) <= FOLGA && (B.est || B.chato || !NAO_APOIA.has(B.papel) || Math.abs(B.m.z - B.m.topo) < 0.5)) return true;
+      if (B.est || B.chato) return (B.chato && Math.abs(t - z) <= FOLGA) || Math.abs(t + B.m.topo - z) <= FOLGA;
+      return !NAO_APOIA.has(B.papel) && z > t + 0.3 && z <= t + Math.max(B.m.z, B.m.topo) + FOLGA && z >= t + Math.min(B.m.z, B.m.topo) - FOLGA;
+    }
+    // quem está apoiado em cima de P (e em cima desses)
+    emCima(P) {
+      const r = [], vis = new Set([P]), fila = [P];
+      if (P.chato) return r;
+      while (fila.length) {
+        const A = fila.pop(), topo = A.it.z + A.h - 0.2;
+        for (const c of A.cels) for (const B of this.cel[c]) if (!vis.has(B) && !B.est && !B.chato && B.it.z > A.it.z + 0.1 && B.it.z >= topo && this.apoia(A, B.it.z)) {
+          let outro = false; for (const k of B.cels) for (const D of this.cel[k]) if (D !== B && !vis.has(D) && !D.chato && this.apoia(D, B.it.z) && D.it.z < B.it.z) outro = true;
+          if (!outro) { vis.add(B); r.push(B); fila.push(B); }
+        }
+      }
+      return r;
+    }
+    // ---- as três ferramentas de conserto ----
+    remover(P, motivo, semCima) {
+      if (!P.vivo) return;
+      const cima = semCima ? [] : this.emCima(P);
+      P.vivo = false; this.tira(P); this.mud++; this.removidos.push({ c: P.it.c, motivo: NOMES[motivo] || motivo, sala: P.sala ? P.sala.id : undefined });
+      for (const B of cima) if (B.vivo) this.assenta(B, motivo);
+    }
+    // sem apoio: desce para o chão livre, senão sai
+    assenta(B, motivo) {
+      const z = this.superficie(B);
+      if (z != null && Math.abs(z - B.it.z) > FOLGA && B.prio > 12 && !this.bate(B, B.cels, z)) this.leva(B, B.it.x, B.it.y, B.it.rot, z, motivo);
+      else if (z == null || Math.abs(z - B.it.z) > FOLGA) this.remover(B, motivo);
+    }
+    // muda de lugar levando o que está em cima
+    leva(P, x, y, rot, z, motivo, cima) {
+      if (this.forcar && !P.est) return this.remover(P, motivo);
+      const it = P.it, de = [it.x, it.y, it.z, it.rot]; cima = (cima || []).filter((B) => B.vivo);
+      for (const B of cima) this.tira(B); this.tira(P);
+      const dx = x - it.x, dy = y - it.y, dz = z - it.z; it.x = x; it.y = y; it.rot = rot; it.z = z; P.vezes++; this.refaz(P); if (P.sala && it.sala !== undefined) it.sala = P.sala.id; this.poe(P);
+      for (const B of cima) { const b = B.it; b.x = Math.max(x, Math.min(x + P.w - Math.min(B.w, P.w), b.x + dx)); b.y = Math.max(y, Math.min(y + P.d - Math.min(B.d, P.d), b.y + dy)); b.z = Math.round((b.z + dz) * 100) / 100; this.refaz(B); if (B.sala && b.sala !== undefined) b.sala = B.sala.id; this.poe(B); }
+      this.mud++; this.movidos.push({ c: it.c, de, para: [x, y, z, rot], motivo: NOMES[motivo] || motivo });
+    }
+    poeTroca(P, c, motivo) {
+      if (this.forcar && !P.est) return this.remover(P, motivo);
+      const de = P.it.c, cima = this.emCima(P), z0 = P.m.z; this.tira(P);
+      P.it.c = c; if (P.it.id !== undefined) delete P.it.id; if (P.it.n !== undefined) delete P.it.n; if (P.it.st) P.it.st = 0;
+      const m = this.medida(c); if (!P.est) P.it.rot = this.giro(m, P.it.rot);
+      P.vezes++; this.refaz(P); this.poe(P); this.mud++; this.trocas.push({ de, para: c, motivo: NOMES[motivo] || motivo });
+      for (const B of cima) if (B.vivo) { if (B.cels.some((k) => P.cels.includes(k))) { if (Math.abs(m.z - z0) > 0.01) B.it.z = Math.round((B.it.z + m.z - z0) * 100) / 100; } else this.assenta(B, motivo); }
+    }
+    giro(m, rot) { const d = m.dirs; if (!d || d.includes(rot)) return rot; const o = (rot + 4) % 8; return d.includes(o) ? o : d.find((k) => k % 4 === rot % 4) ?? d[0]; }
+    // apoio mais alto que fica abaixo (ou na altura) da peça; senão o chão
+    superficie(P) {
+      if (!P.cels.length || P.fora) return null;
+      const n = this.chao(P); if (n < 0) return null; let z = n;
+      for (const B of this.cel[P.cels[0]]) { if (B === P || B.chato || NAO_APOIA.has(B.papel) || B.g === 'telhado' || B.g === 'janela') continue; const t = B.it.z + B.m.z; if (t <= P.it.z + FOLGA && t > z && B.m.z > 0.15 && P.cels.filter((c) => B.cels.includes(c)).length * 2 >= P.cels.length) z = t; }
+      return Math.round(z * 100) / 100;
+    }
+    bate(P, cels, z, ign) {
+      const a = z, b = z + P.h;
+      for (const c of cels) for (const B of this.cel[c]) { if (B === P || B.chato || (ign && ign.has(B))) continue; if (a + 0.05 < B.it.z + B.h - FOLGA * 0.7 && B.it.z + 0.05 < b - FOLGA * 0.7) return B; }
+      return null;
+    }
+    casas(x, y, w, d) { const o = []; for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { if (!this.dentro(x + i, y + j)) return null; o.push((y + j) * this.W + x + i); } return o; }
+    // pode ficar aqui no chão?
+    cabe(P, x, y, rot, sala, ign) {
+      const v = rot % 4 === 2, m = P.m, cs = this.casas(x, y, v ? m.d : m.w, v ? m.w : m.d); if (!cs) return null;
+      const n = this.alt[y][x]; if (n < 0) return null;
+      for (const c of cs) if (this.alt[(c / this.W) | 0][c % this.W] !== n || (!P.chato && this.fixo[c]) || (P.chato && this.fixo[c] & 1) || this.salaCel[c] !== sala) return null;
+      if (!P.chato && this.bate(P, cs, n, ign)) return null;
+      return { cs, n };
+    }
+    parede(x, y, n) { return !this.dentro(x, y) || this.alt[y][x] < 0 || this.alt[y][x] > n + 1 || (this.fixo[y * this.W + x] & 1) > 0 || this.cel[y * this.W + x].some((B) => (B.g === 'parede') && B.it.z < n + 1 && B.it.z + B.m.topo > n + 1); }
+    livre1(x, y, ign) { if (!this.dentro(x, y) || this.alt[y][x] < 0) return false; const c = y * this.W + x; if (this.fixo[c] & 1) return false; return !this.cel[c].some((B) => !B.chato && !B.m.pisa && (!ign || !ign.has(B)) && B.it.z < this.alt[y][x] + VAO && B.g !== 'porta' && B.g !== 'janela'); }
+    // a peça nesse lugar corta a circulação em dois pedaços?
+    corta(x, y, w, d, ign) {
+      const volta = []; for (let i = -1; i <= w; i++) volta.push([x + i, y - 1]); for (let j = 0; j <= d; j++) volta.push([x + w, y + j]); for (let i = w - 1; i >= -1; i--) volta.push([x + i, y + d]); for (let j = d - 1; j >= 0; j--) volta.push([x - 1, y + j]);
+      const l = volta.map((c) => this.livre1(c[0], c[1], ign)); let t = 0; for (let i = 0; i < l.length; i++) if (l[i] && !l[(i + 1) % l.length]) t++;
+      return t > 1;
+    }
+    acharLugar(P, op) {
+      op = op || {}; const sala = op.sala || P.sala; if (!sala || P.w * P.d > sala.ret.w * sala.ret.h) return null;
+      const it = P.it, r = sala.ret, cima = new Set(this.emCima(P)); cima.add(P);
+      const n0 = this.dentro(it.x, it.y) ? this.alt[it.y][it.x] : 0, encostado = P.m.topo > 1.2 || this.parede(it.x, it.y - 1, n0) || this.parede(it.x - 1, it.y, n0);
+      const dono = P.conj && P.papel !== P.tronco ? this.vivos().find((B) => B.conj === P.conj && B !== P && B.papel === P.tronco) : null;
+      const rots = [it.rot]; for (const k of [4, 2, 0, 6]) if (!rots.includes(k) && (!P.m.dirs || P.m.dirs.includes(k))) rots.push(k);
+      let melhor = null, nota = 1e9;
+      for (let ri = 0; ri < rots.length; ri++) {
+        const rot = rots[ri], v = rot % 4 === 2, w = v ? P.m.d : P.m.w, d = v ? P.m.w : P.m.d;
+        for (let y = r.y; y + d <= r.y + r.h; y++) for (let x = r.x; x + w <= r.x + r.w; x++) {
+          if (x === it.x && y === it.y && rot === it.rot && sala === P.sala) continue;
+          let s = (Math.abs(x - it.x) + Math.abs(y - it.y)) * (op.sala ? 0.1 : 1) + ri * 1.5;
+          if (dono) { const dx = Math.max(dono.it.x - (x + w - 1), x - (dono.it.x + dono.w - 1), 0), dy = Math.max(dono.it.y - (y + d - 1), y - (dono.it.y + dono.d - 1), 0); if (dx + dy > 2) continue; s += (dx + dy) * 4; }
+          if (s >= nota + 0) continue;
+          const q = this.cabe(P, x, y, rot, sala, cima); if (!q) continue;
+          const N = this.parede(x, y - 1, q.n), O = this.parede(x - 1, y, q.n);
+          if (encostado && !P.chato && !sala.externo) { if (rot === 4 ? !N : rot === 2 ? !O : !(N || O)) s += 6; }
+          if (op.fundo && !(N || O)) continue;
+          if (op.fundo && y > r.y && x > r.x) { /* longe das duas paredes nunca chega aqui */ }
+          if ((P.m.senta || P.m.deita) && !P.m.deita && this.deCara(x, y, w, d, rot, q.n)) continue;
+          if (s >= nota) continue;
+          if (!P.chato && this.corta(x, y, w, d, cima)) continue;
+          if (!P.chato && this.tampaAssento(q.cs, cima)) continue;
+          nota = s; melhor = { x, y, rot, z: q.n, cima: [...cima].filter((B) => B !== P) };
+        }
+      }
+      return melhor;
+    }
+    // ficaria colado na frente de um assento ou no pé da única saída dele?
+    tampaAssento(cs, ign) {
+      for (const c of cs) { const x = c % this.W, y = (c / this.W) | 0; for (const [a, b, rot] of [[x, y + 1, 0], [x - 1, y, 2], [x, y - 1, 4], [x + 1, y, 6]]) if (this.dentro(a, b)) for (const B of this.cel[b * this.W + a]) if (!B.est && B.m.senta && !ign.has(B) && B.it.rot === rot) return true; }
+      return false;
+    }
+    deCara(x, y, w, d, rot, n) {
+      const f = []; if (rot === 0) for (let i = 0; i < w; i++) f.push([x + i, y - 1]); else if (rot === 4) for (let i = 0; i < w; i++) f.push([x + i, y + d]); else if (rot === 2) for (let j = 0; j < d; j++) f.push([x + w, y + j]); else if (rot === 6) for (let j = 0; j < d; j++) f.push([x - 1, y + j]);
+      return f.length > 0 && f.every((c) => this.parede(c[0], c[1], n));
+    }
+    mover(P, motivo, op) {
+      if (P.vezes >= 3) { this.remover(P, motivo); return true; }
+      // em cima de algo: procura outro canto livre do mesmo apoio
+      const n = this.chao(P);
+      if (!op && n >= 0 && P.it.z > n + FOLGA && P.cels.length) {
+        for (const B of this.cel[P.cels[0]].slice()) if (B !== P && !B.chato && B.it.z < P.it.z && this.apoia(B, P.it.z)) for (const c of B.cels) {
+          const x = c % this.W, y = (c / this.W) | 0, cs = this.casas(x, y, P.w, P.d); if (!cs || !cs.every((k) => B.cels.includes(k)) || this.bate(P, cs, P.it.z)) continue;
+          this.leva(P, x, y, P.it.rot, P.it.z, motivo); return true;
+        }
+        if (P.prio < 14) return false;
+      }
+      // o principal leva o conjunto junto
+      if (!op && P.conj && P.papel === P.tronco && P.sala) {
+        const G1 = this.vivos().filter((B) => B.conj === P.conj && !B.est), ig = new Set(G1), r = P.sala.ret; let m = null, nota = 1e9;
+        if (G1.length > 1 && G1.length < 40 && G1.every((B) => B.sala === P.sala && !B.fora)) {
+          const chao = G1.filter((B) => B.it.z <= this.chao(B) + FOLGA);
+          for (let dy = -r.h; dy <= r.h; dy++) for (let dx = -r.w; dx <= r.w; dx++) { const s = Math.abs(dx) + Math.abs(dy); if (!s || s >= nota) continue; if (chao.every((B) => this.cabe(B, B.it.x + dx, B.it.y + dy, B.it.rot, P.sala, ig))) { nota = s; m = [dx, dy]; } }
+          if (m) { if (this.forcar) { this.remover(P, motivo); return true; } const z0 = this.chao(P), z1 = this.alt[P.it.y + m[1]][P.it.x + m[0]]; for (const B of G1) this.leva(B, B.it.x + m[0], B.it.y + m[1], B.it.rot, B.it.z + z1 - z0, motivo); return true; }
+        }
+      }
+      const l = this.acharLugar(P, op); if (!l) return false;
+      this.leva(P, l.x, l.y, l.rot, l.z, motivo, l.cima); return true;
+    }
+    negado(papel, g) { return this.sem.tem && ((papel && this.sem.papeis.has(papel)) || this.sem.grupos.has(g)); }
+    temaOk(m, P) {
+      if (P && P.pedido) return true;
+      const l = m.lista, t = (P && P.sala && P.sala.tema) || this.tema;
+      if (l.neutro || l.temas.has(t)) return true;
+      const viz = set(VIZINHOS_TEMA[t] || '');
+      if (l.temas.size) { for (const k of l.temas) if (viz.has(k)) return !(m.epoca && m.epoca[0] === 'natal' && t !== 'natal'); return false; }
+      return !m.epoca || set(m.epoca[2]).has(t);
+    }
+    grande(m, P) {
+      if (P.est || P.g === 'tapete' || !P.sala || P.papel === 'piscina' || P.g === 'externo') return false;
+      const r = P.sala.ret, a = r.w * r.h, f = m.w * m.d; return f > 2 && f > a * (P.prio >= 50 ? 0.6 : 0.35);
+    }
+    paleta(s) {
+      let q = this.pal && this.pal.get(s); if (q) return q; q = [];
+      for (const P of this.v) if (P.vivo && P.sala === s && P.m.lab && P.g !== 'planta' && P.g !== 'externo') q.push([P, P.est ? 0.4 : P.w * P.d]);
+      (this.pal = this.pal || new Map()).set(s, q); return q;
+    }
+    destoa(m, P) {
+      if (!P.sala || P.sala.externo || P.pedido || !m.lab || !(P.g === 'movel' || P.g === 'tapete') || croma(m.lab) < 35 || m.lista.temas.has(this.tema)) return false;
+      const q = this.paleta(P.sala); let tot = 0, perto = 0, n = 0; for (const [B, peso] of q) { if (B === P || !B.vivo || B.it.c === P.it.c) continue; n++; tot += peso; if (dLab(m.lab, B.m.lab) < 48) perto += peso; }
+      return n >= 4 && perto < tot * 0.06;
+    }
+    // melhor substituto do mesmo papel: mesma medida, cor parecida, sem criar outro defeito
+    substituto(P, op) {
+      op = op || {}; const papel = op.papel || P.papel; let l;
+      if (P.est) l = this.estruturais(P.g); else if (papel) l = opcoesPapel((P.sala && P.sala.tema) || this.tema, papel); else return null;
+      const m = P.m, viv = op.usados; let melhor = null, nota = 1e9; const temCima = !P.est && this.emCima(P).length > 0;
+      for (let i = 0; i < l.length; i++) {
+        const c = l[i]; if (c === P.it.c || this.defeito(c)) continue; const k = this.medida(c);
+        const rot = P.est ? P.it.rot : this.giro(k, P.it.rot); if (P.est ? (k.dirs && !k.dirs.includes(rot)) : rot !== P.it.rot && !op.papel) { if (P.est || k.senta || rot % 4 !== P.it.rot % 4) continue; }
+        const v = rot % 4 === 2, w = v ? k.d : k.w, d = v ? k.w : k.d;
+        if (op.pisa && !k.pisa) continue;
+        if (P.est ? (w !== P.w || d !== P.d || (m.existe && Math.abs(k.z - m.z) > 0.3 && P.g !== 'piso')) : (w > P.w || d > P.d)) continue;
+        if (!P.est) { if (!this.temaOk(k, P) || this.negado(papel, P.g) || this.grande(k, P) || this.destoa(k, P)) continue; if (viv && viv(c)) continue; if (op.baixo && k.topo > op.baixo) continue; if (temCima && (k.z < 0.2 || w * d < P.w * P.d)) continue; if (m.senta && !k.senta && m.existe) continue; }
+        const s = i * 0.6 + (P.w * P.d - w * d) * 4 + (m.lab && k.lab && !op.papel ? dLab(m.lab, k.lab) * 0.12 : 0) + Math.abs(k.topo - m.topo) * 1.5 + (P.est ? 0 : k.lista.temas.has(this.tema) ? 0 : 3);
+        if (s < nota) { nota = s; melhor = c; }
+      }
+      return melhor;
+    }
+    estruturais(g) {
+      const t = (G.TEMAS || {})[this.tema] || {}, o = [], add = (x) => { if (!x) return; if (typeof x === 'string') o.push(x); else if (Array.isArray(x)) x.forEach(add); else if (x.c) o.push(x.c); };
+      if (g === 'parede' || g === 'pilar') { add(t.parede); add(t.paredesAlt); add(t.divisoria); add(t.pilar); } else if (g === 'piso') for (const k in (t.piso || {})) add(t.piso[k]);
+      else if (g === 'telhado') { add(t.telhado); add(t.torre); } else if (g === 'escada') add(t.degrau); else add(t[g]);
+      for (const k in (G.TEMAS || {})) if (k !== this.tema) { const u = G.TEMAS[k]; if (g === 'escada') add(u.degrau); else if (g === 'telhado') add(u.telhado); else if (g === 'guarda' || g === 'janela' || g === 'porta') add(u[g]); else if (g === 'parede') { add(u.parede); add(u.paredesAlt); } else if (g === 'piso' && u.piso) add(u.piso.padrao); }
+      return [...new Set(o)];
+    }
+  }
+
+  // ==================== regras: cada uma acha (f) e conserta (c) ====================
+  const REGRAS = [];
+  const regra = (f, c) => REGRAS.push({ f, c });
+  const trocaOuTira = (E, P, tipo, op) => { const c = E.substituto(P, op); if (c) E.poeTroca(P, c, tipo); else E.remover(P, tipo); };
+
+  // 8. negações de verdade
+  regra((E, o) => { if (E.sem.tem) for (const P of E.v) if (P.vivo && (!P.est || P.g === 'janela') && (E.negado(P.papel, P.g) || (P.m.lista.papeis.length && P.m.lista.papeis.every((p) => E.sem.papeis.has(p))))) o('negado', P); },
+    (E, p) => E.remover(p.P, 'negado'));
+
+  // 1. catálogo
+  regra((E, o) => {
+    for (const P of E.v) if (P.vivo) { const d = E.defeito(P.it.c); if (d) o(d, P); else { const id = P.it.id, n = E.numero(P.it.c); if ((id != null && id !== n) || (id == null && P.m.kit && E.cat && n !== P.m.id)) o('numeroTrocado', P); } }
+  }, (E, p) => {
+    const P = p.P; if (p.t === 'numeroTrocado') { E.trocas.push({ de: P.it.c + ' nº ' + (P.it.id != null ? P.it.id : P.m.id), para: 'nº ' + E.numero(P.it.c), motivo: NOMES.numeroTrocado }); P.it.id = E.numero(P.it.c); E.mud++; return; }
+    const k = P.it.c + '|' + P.g + '|' + P.w + 'x' + P.d + '|' + (P.est ? '' : (P.sala ? P.sala.id : '') + P.papel); let c = E.memo.get(k); if (c === undefined) E.memo.set(k, c = E.substituto(P)); // todas iguais trocam pela mesma
+    if (c) E.poeTroca(P, c, p.t); else E.remover(P, p.t);
+  });
+
+  // giro que existe no desenho
+  regra((E, o) => { for (const P of E.v) if (P.vivo && !P.est && P.m.dirs && (!P.m.dirs.includes(P.it.rot) || !Number.isInteger(P.it.rot)) && E.giro(P.m, P.it.rot) !== P.it.rot) o('giroErrado', P); },
+    (E, p) => { const P = p.P, i = P.it; E.leva(P, i.x, i.y, E.giro(P.m, i.rot), i.z, 'giroErrado'); });
+
+  // degrau precisa ser mobi de pisar, senão ninguém sobe
+  regra((E, o) => { if (!E.livre) for (const P of E.v) if (P.vivo && P.g === 'escada' && !P.m.pisa && P.it.z + P.m.z <= E.chao(P) + 4.5) o('degrauSemPisar', P); },
+    (E, p) => { const P = p.P, k = 'pisa|' + P.it.c; let c = E.memo.get(k); if (c === undefined) E.memo.set(k, c = E.substituto(P, { pisa: true })); if (c) E.poeTroca(P, c, p.t); });
+
+  // 2. fora do quarto, casa vazia, altura e degrau do chão
+  regra((E, o) => {
+    for (const P of E.v) if (P.vivo) {
+      const z = P.it.z; let mn = 99, mx = -2; for (const c of P.cels) { const n = E.alt[(c / E.W) | 0][c % E.W]; if (n < mn) mn = n; if (n > mx) mx = n; }
+      if (P.fora || mn < 0) o('foraDoQuarto', P);
+      else if (typeof z !== 'number' || !(z >= -25 && z <= 63)) o('alturaInvalida', P);
+      else if (!E.livre && mn !== mx && !P.est) o('niveisDiferentes', P);
+      else if (!E.livre && !P.est && P.g !== 'externo' && z < mn - FOLGA) o('enterrado', P);
+    }
+  }, (E, p) => {
+    const P = p.P, it = P.it; if (!P.vivo) return;
+    if (p.t === 'alturaInvalida' || p.t === 'enterrado') { const n = E.chao(P); if (p.t === 'alturaInvalida' && P.est && P.g !== 'piso') return E.remover(P, p.t); return E.leva(P, it.x, it.y, it.rot, n, p.t); }
+    if (P.est) return E.remover(P, p.t);
+    if (!Number.isInteger(it.x) || !Number.isInteger(it.y)) { it.x = Math.round(it.x) || 0; it.y = Math.round(it.y) || 0; E.tira(P); E.refaz(P); E.poe(P); E.mud++; }
+    if (E.mover(P, p.t)) return; const c = E.substituto(P); if (c && E.medida(c).w * E.medida(c).d < P.m.w * P.m.d) { E.poeTroca(P, c, p.t); if (!P.vivo || (!P.fora && P.cels.every((k) => E.alt[(k / E.W) | 0][k % E.W] === E.alt[it.y][it.x] && E.alt[it.y][it.x] >= 0))) return; if (E.mover(P, p.t)) return; }
+    E.remover(P, p.t);
+  });
+
+  // 4b. iguais no mesmo lugar e conjuntos iguais sobrepostos
+  regra((E, o) => {
+    const vis = new Map(), conj = new Map();
+    for (const P of E.v) if (P.vivo) {
+      const i = P.it, k = i.c + '|' + i.x + ',' + i.y + '|' + Math.round(i.z * 10) + (P.est ? '|' + i.rot : ''); if (vis.has(k)) o('duplicado', P); else vis.set(k, P);
+      if (P.conj && !P.est) { const l = conj.get(P.sala ? P.sala.id + P.conj : P.conj); if (l) l.push(P); else conj.set(P.sala ? P.sala.id + P.conj : P.conj, [P]); }
+    }
+    const porCara = new Map();
+    for (const l of conj.values()) { if (l.length < 2) continue; const k = l.map((P) => P.it.c).sort().join(); const g = porCara.get(k); if (g) g.push(l); else porCara.set(k, [l]); }
+    for (const g of porCara.values()) for (let a = 1; a < g.length; a++) for (let b = 0; b < a; b++) {
+      const cs = new Set(); for (const P of g[b]) if (!P.chato) for (const c of P.cels) cs.add(c); let t = 0, j = 0; for (const P of g[a]) if (!P.chato) for (const c of P.cels) { t++; if (cs.has(c)) j++; }
+      if (t && j > t * 0.4) { for (const P of g[a]) o('duplicado', P); break; }
+    }
+  }, (E, p) => E.remover(p.P, 'duplicado', true));
+
+  // 5. cômodo, tema, tamanho e cor
+  regra((E, o) => {
+    if (E.livre) return; E.pal = null;
+    for (const P of E.v) if (P.vivo && !P.est) {
+      const s = P.sala, ok = SO_EM[P.papel];
+      if (ok && s && !P.pedido && !ok.has(s.tipo) && !(s.externo && ok.has('jardim')) && !(P.papel === 'arvore' && E.tema === 'natal' && !/banheiro|cozinha/.test(s.tipo)) && !(P.conj && P.tronco && P.tronco !== P.papel && !/vaso|fogao|cama|carro|arvore/.test(P.papel))) o('comodoErrado', P);
+      else if (!E.temaOk(P.m, P)) o('temaErrado', P); else if (E.grande(P.m, P) && !P.pedido) o('tamanhoErrado', P); else if (E.destoa(P.m, P)) o('corDestoa', P);
+    }
+  }, (E, p) => {
+    const P = p.P;
+    if (p.t !== 'comodoErrado') { const c = E.substituto(P); if (c) return E.poeTroca(P, c, p.t); if (p.t !== 'corDestoa') E.remover(P, p.t); return; }
+    // leva para o cômodo certo se lá ainda não tem um
+    for (const s of E.salas) if (SO_EM[P.papel].has(s.tipo) && !E.v.some((B) => B.vivo && B.sala === s && B.papel === P.papel)) { if (E.mover(P, p.t, { sala: s })) return; }
+    if (!P.it.papel) for (const q of [...(PRINCIPAL[P.sala.tipo] || []), 'estante', 'planta', 'estatua'].slice(-3)) { if (E.negado(q, P.g)) continue; const c = E.substituto(P, { papel: q, usados: (k) => E.v.some((B) => B.vivo && B.it.c === k) }); if (c && !E.medida(c).lista.papeis.some((x) => SO_EM[x])) return E.poeTroca(P, c, p.t); }
+    E.remover(P, p.t);
+  });
+
+  // 2b. colisão: perde quem importa menos
+  const preso = (E, P) => {
+    if (P.g !== 'enfeite' && P.g !== 'luz' && !NA_PAREDE.has(P.papel)) return false;
+    const i = P.it, n = E.chao(P); if (i.z > n + 5) return false;
+    for (let a = 0; a < P.w; a++) if (E.parede(i.x + a, i.y - 1, n)) return true; for (let b = 0; b < P.d; b++) if (E.parede(i.x - 1, i.y + b, n)) return true; return false;
+  };
+  const dentroDaParede = (E, P) => {
+    if (P.est || P.chato) return false;
+    for (const c of P.cels) if (E.fixo[c] & 1) { let topo = -99; for (const B of E.cel[c]) if (B.est && !B.chato) topo = Math.max(topo, B.it.z + Math.min(B.m.z || 9, B.m.topo + 0.2)); if (topo === -99 || P.it.z < topo - FOLGA) return true; }
+    return false;
+  };
+  regra((E, o) => {
+    if (E.livre) return; const ruins = new Set();
+    for (const P of E.v) if (P.vivo && dentroDaParede(E, P)) { ruins.add(P); o('colisao', P); }
+    for (let c = 0; c < E.cel.length; c++) {
+      const l = E.cel[c]; if (l.length < 2) continue;
+      for (let i = 1; i < l.length; i++) for (let j = 0; j < i; j++) {
+        const A = l[i], B = l[j]; if (A.chato || B.chato || (A.est && B.est) || ruins.has(A) || ruins.has(B)) continue;
+        if (!(A.it.z + 0.05 < B.it.z + B.h - FOLGA * 0.7 && B.it.z + 0.05 < A.it.z + A.h - FOLGA * 0.7)) continue;
+        // assento encaixado embaixo da mesa do próprio conjunto é de propósito
+        if (A.conj && A.conj === B.conj && (A.m.senta !== B.m.senta) && (A.papel === 'cadeira' || B.papel === 'cadeira' || A.papel === 'banqueta' || B.papel === 'banqueta')) continue;
+        const pior = A.prio !== B.prio ? (A.prio < B.prio ? A : B) : A.cels.length !== B.cels.length ? (A.cels.length < B.cels.length ? A : B) : (A.ord > B.ord ? A : B);
+        if (pior.est) continue; ruins.add(pior); o('colisao', pior);
+      }
+    }
+  }, (E, p) => {
+    const P = p.P; if (!P.vivo || (!dentroDaParede(E, P) && !E.bate(P, P.cels, P.it.z))) return;
+    if (E.mover(P, 'colisao')) return; const c = E.substituto(P); if (c && E.medida(c).w * E.medida(c).d < P.m.w * P.m.d) { E.poeTroca(P, c, 'colisao'); if (!P.vivo || (!dentroDaParede(E, P) && !E.bate(P, P.cels, P.it.z)) || E.mover(P, 'colisao')) return; }
+    E.remover(P, 'colisao');
+  });
+
+  // 2c. flutuando
+  const flutua = (E, P) => {
+    if (P.est || P.fora) return false; const z = P.it.z; let ok = 0;
+    for (const c of P.cels) { if (z <= E.alt[(c / E.W) | 0][c % E.W] + FOLGA) { ok++; continue; } for (const B of E.cel[c]) if (B !== P && (B.it.z < z - 0.01 || (B.chato && B.it.z <= z)) && !(B.g === 'tapete' && B.it.z > E.chao(P) + FOLGA && B.it.z >= z) && E.apoia(B, z)) { ok++; break; } }
+    return ok * 2 < P.cels.length && !preso(E, P);
+  };
+  regra((E, o) => { if (!E.livre) for (const P of E.v) if (P.vivo && flutua(E, P)) o('flutuando', P); },
+    (E, p) => {
+      const P = p.P; if (!P.vivo || !flutua(E, P)) return; const z = E.superficie(P), i = P.it;
+      if (z != null && z < i.z - 0.05 && !E.bate(P, P.cels, z) && !(E.chao(P) === z && !P.chato && P.cels.some((c) => E.fixo[c]))) { E.leva(P, i.x, i.y, i.rot, z, 'flutuando'); if (!P.vivo || !flutua(E, P)) return; }
+      if (P.prio >= 10 && P.sala) { const l = E.acharLugar(P); if (l && P.vezes < 3) return E.leva(P, l.x, l.y, l.rot, l.z, 'flutuando', l.cima); }
+      E.remover(P, 'flutuando');
+    });
+
+  // ---- mapa de andar a pé ----
+  const atrapalha = (P) => !P.chato && !P.m.pisa && P.g !== 'porta';
+  function andar(E) {
+    const n = E.W * E.H, sup = new Float64Array(n), duro = new Uint8Array(n), quem = new Array(n).fill(null), custo = new Float64Array(n).fill(Infinity), pai = new Int32Array(n).fill(-1);
+    for (let c = 0; c < n; c++) {
+      const a = E.alt[(c / E.W) | 0][c % E.W]; let s = a, d = a < 0 ? 1 : 0, q = null; const l = E.cel[c];
+      if (!d && l.length) {
+        const o = l.length > 1 ? l.slice().sort((A, B) => A.it.z - B.it.z || A.ord - B.ord) : l; let teto = s;
+        for (const P of o) {
+          const z = P.it.z; if (z >= Math.max(s, teto) + VAO || P.g === 'porta') continue;
+          if (P.chato) { if (z + P.h > s && z <= s + 1.1) s = Math.max(s, z); continue; }
+          if (P.m.pisa || P.g === 'escada') { const t = z + P.m.z; if (t >= s) { s = t; if (z >= teto - FOLGA) { d = 0; q = null; } } continue; }
+          if (P.g === 'janela' || (!P.est && z > s + 0.8 && preso(E, P))) continue;
+          teto = Math.max(teto, z + P.h); if (P.est) d = 1; else (q = q || []).push(P);
+        }
+      }
+      if (!l.length && E.fixo[c] & 1) d = 1;
+      sup[c] = s; duro[c] = d; quem[c] = q;
+    }
+    const D = E.p.porta, ini = D && E.dentro(D.x, D.y) ? D.y * E.W + D.x : -1; if (ini < 0 || E.alt[D.y][D.x] < 0) return null;
+    const peso = (c) => { let t = 0; if (quem[c]) for (const P of quem[c]) t += P.prio * 100; return t; }, anda = (c) => !duro[c] && !quem[c];
+    // Dijkstra: o custo é o que precisaria sair da frente
+    const heap = [[0, ini]]; custo[ini] = 0;
+    const sobe = (v) => { heap.push(v); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] < v[0] || (heap[p][0] === v[0] && heap[p][1] <= v[1])) break; heap[i] = heap[p]; i = p; } heap[i] = v; };
+    const menor = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+    const desce = () => { const r = heap[0], v = heap.pop(); if (heap.length) { let i = 0; for (;;) { let f = 2 * i + 1; if (f >= heap.length) break; if (f + 1 < heap.length && menor(heap[f + 1], heap[f])) f++; if (!menor(heap[f], v)) break; heap[i] = heap[f]; i = f; } heap[i] = v; } return r; };
+    while (heap.length) {
+      const [k, c] = desce(); if (k > custo[c]) continue; const x = c % E.W, y = (c / E.W) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if ((!dx && !dy) || !E.dentro(x + dx, y + dy)) continue; const t = c + dy * E.W + dx; if (duro[t] || sup[t] - sup[c] > SUBIDA) continue;
+        if (dx && dy && !anda(c + dx) && !anda(c + dy * E.W)) continue;
+        const v = k + 1e-3 + peso(t); if (v < custo[t] - 1e-9) { custo[t] = v; pai[t] = c; sobe([v, t]); }
+      }
+    }
+    return { sup, duro, quem, custo, pai, ini };
+  }
+  const culpados = (M, c) => { const o = []; while (c >= 0) { if (M.quem[c]) for (const P of M.quem[c]) if (!o.includes(P)) o.push(P); c = M.pai[c]; } return o; };
+
+  // 3. porta, passagens, salas e assentos
+  regra((E, o) => {
+    const D = E.p.porta; if (D && E.dentro(D.x, D.y)) for (const P of E.cel[D.y * E.W + D.x]) if (!P.est && atrapalha(P)) o('portaBloqueada', P);
+    if (E.livre) return;
+    for (const P of E.v) if (P.vivo && !P.est && atrapalha(P) && P.cels.some((c) => E.fixo[c] & 2)) o('passagemBloqueada', P);
+  }, (E, p) => { const P = p.P; if (!P.vivo) return; if (E.mover(P, p.t)) return; E.remover(P, p.t); });
+
+  regra((E, o) => {
+    if (E.livre) return; const M = andar(E); if (!M) return; const ja = new Set(), bota = (t, P) => { if (!ja.has(P)) { ja.add(P); o(t, P); } };
+    for (const s of E.salas) {
+      let m = -1; const r = s.ret; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (E.dentro(x, y)) { const c = y * E.W + x; if (m < 0 || M.custo[c] < M.custo[m]) m = c; }
+      if (m < 0 || M.custo[m] === Infinity) o('salaSemCaminho', null, s); else if (M.custo[m] >= 100) for (const P of culpados(M, m)) bota('salaBloqueada', P);
+    }
+    for (const P of E.v) {
+      if (!P.vivo || P.est || ja.has(P) || !(P.m.senta || P.m.deita) || P.g === 'enfeite' || P.fora || (P.sala && M.semCaminho)) continue;
+      if (P.it.z > E.chao(P) + 1.5) continue;
+      let m = -1, mesmo = false; const i = P.it;
+      const ve = (x, y) => { if (!E.dentro(x, y)) return; const c = y * E.W + x; if (M.duro[c] || i.z - M.sup[c] > SUBIDA) return; if (M.custo[c] < 100) mesmo = true; if (m < 0 || M.custo[c] < M.custo[m]) m = c; };
+      for (let a = 0; a < P.w; a++) { ve(i.x + a, i.y - 1); ve(i.x + a, i.y + P.d); } for (let b = 0; b < P.d; b++) { ve(i.x - 1, i.y + b); ve(i.x + P.w, i.y + b); }
+      if (mesmo) continue;
+      // sala sem caminho por causa da arquitetura: não é culpa do assento
+      if (m < 0 || M.custo[m] === Infinity) { const s = P.sala; let chega = !s; if (s) { const r = s.ret; for (let y = r.y; y < r.y + r.h && !chega; y++) for (let x = r.x; x < r.x + r.w; x++) if (E.dentro(x, y) && M.custo[y * E.W + x] < 100) { chega = true; break; } } if (chega) bota('assentoPreso', P); continue; }
+      const l = culpados(M, m).filter((B) => B !== P); if (!l.length) { bota('assentoPreso', P); continue; }
+      if (l.reduce((t, B) => t + B.prio, 0) >= P.prio + 5 || l.every((B) => B.conj && B.conj === P.conj)) bota('assentoPreso', P); else for (const B of l) bota('assentoPreso', B);
+    }
+  }, (E, p) => { const P = p.P; if (!P || !P.vivo) return; if (E.mover(P, p.t)) return; E.remover(P, p.t); });
+
+  // 6a. assento virado para a parede colada
+  const contraParede = (E, P) => !P.est && P.m.senta && !P.m.deita && P.g !== 'enfeite' && !P.fora && P.papel !== 'piscina' && P.papel !== 'carro' && P.it.z <= E.chao(P) + 1 && E.deCara(P.it.x, P.it.y, P.w, P.d, P.it.rot, E.chao(P));
+  regra((E, o) => { if (!E.livre) for (const P of E.v) if (P.vivo && contraParede(E, P)) o('assentoParaParede', P); },
+    (E, p) => {
+      const P = p.P, i = P.it; if (!P.vivo || !contraParede(E, P)) return; const n = E.chao(P);
+      for (const r of [(i.rot + 4) % 8, (i.rot + 2) % 8, (i.rot + 6) % 8]) if ((!P.m.dirs || P.m.dirs.includes(r)) && (r % 4 === i.rot % 4 || P.m.w === P.m.d) && !E.deCara(i.x, i.y, P.w, P.d, r, n)) return E.leva(P, i.x, i.y, r, i.z, 'assentoParaParede');
+      E.mover(P, 'assentoParaParede');
+    });
+
+  // 6b. o que aparece na tela: faixas por coluna da projeção
+  const colunas = (P, E, f) => { for (const c of P.cels) { const x = c % E.W, y = (c / E.W) | 0, s = (x + y) / 2; f(x - y - 1 + E.H, s); f(x - y + E.H, s); } };
+  function coberto(faixas, s, a, b) { // quanto de [a,b] está tapado por quem está na frente
+    let t = 0, y = a; for (const f of faixas) { if (f[0] <= s || f[2] <= y) continue; if (f[1] >= b) break; const i = Math.max(y, f[1]), j = Math.min(b, f[2]); if (j > i) { t += j - i; y = j; } } return t / (b - a);
+  }
+  regra((E, o) => {
+    if (E.livre || E.spec.modo === 'fechada') return; const col = Array.from({ length: E.W + E.H + 2 }, () => []);
+    const tapa = (P) => P.g === 'parede' || P.g === 'telhado' || (!P.est && !P.chato && P.m.topo >= 1.9 && (VOLUMOSO.has(P.papel)));
+    for (const P of E.v) if (P.vivo && !P.fora && tapa(P)) { const z = P.it.z, h = P.g === 'parede' ? Math.max(P.m.z, P.m.topo) : P.m.topo; colunas(P, E, (k, s) => col[k].push([s, z - s - 0.25, z + h - s + 0.25, P])); }
+    for (const l of col) l.sort((a, b) => a[1] - b[1] || b[2] - a[2]);
+    const alto = E.v.filter((P) => P.vivo && !P.est && tapa(P) && !P.fora);
+    for (const P of E.v) {
+      if (!P.vivo || P.est || P.chato || P.fora || P.pedido) continue; const z = P.it.z; let tot = 0, cob = 0;
+      colunas(P, E, (k, s) => { tot++; cob += coberto(col[k], s, z - s - 0.25, z + P.m.topo - s + 0.25); });
+      if (tot && cob >= tot * 0.995) { o('escondido', P); continue; }
+      // móvel alto do mesmo cômodo tapando um móvel importante
+      if (alto.length && P.prio >= 30 && cob > tot * 0.5) for (const A of alto) if (A !== P && A.sala === P.sala && A.prio <= P.prio + 10 && !(A.conj && A.conj === P.conj)) {
+        let t = 0; colunas(P, E, (k, s) => { t += coberto(col[k].filter((f) => f[3] === A), s, z - s - 0.25, z + P.m.topo - s + 0.25); }); if (t > tot * 0.7) { o('tapaVista', A); break; }
+      }
+    }
+  }, (E, p) => {
+    const P = p.P; if (!P.vivo) return; if (p.t === 'escondido') { if (P.prio >= 45 && E.mover(P, p.t)) return; return E.remover(P, p.t); }
+    if (E.mover(P, p.t, { fundo: true })) return; const c = E.substituto(P, { baixo: 1.6 }); if (c) return E.poeTroca(P, c, p.t); if (P.prio <= 16) E.remover(P, p.t);
+  });
+
+  // 4. repetição: conta conjuntos e fileiras como um só
+  function contagem(E) {
+    const R = { sala: new Map(), tudo: new Map(), lim: new Map() }, mesa = (B) => /^mesa|^balcao|^escrivaninha|^altar/.test(B.papel || '') || (B.m.z > 0.6 && B.m.w * B.m.d > 1 && !B.m.senta && B.g === 'movel');
+    const grupos = new Map();
+    for (const P of E.v) if (P.vivo && !P.est && !P.fora && !P.pedido && !(P.g === 'externo' && (P.m.pisa || !P.papel)) && P.papel !== 'piscina') { const k = (P.sala ? P.sala.id : '-') + '|' + P.it.c; const l = grupos.get(k); if (l) l.push(P); else grupos.set(k, [P]); }
+    const viz = (P, f) => { const i = P.it, t = []; for (let a = 0; a < P.w; a++) t.push([i.x + a, i.y - 1], [i.x + a, i.y + P.d]); for (let b = 0; b < P.d; b++) t.push([i.x - 1, i.y + b], [i.x + P.w, i.y + b]); for (const [x, y] of t) if (E.dentro(x, y)) for (const B of E.cel[y * E.W + x]) if (f(B)) return B; return null; };
+    for (const [k, l] of grupos) {
+      const vis = new Map(), un = []; // unidades que contam
+      for (const P of l) {
+        let chave = P.conj ? 'c' + P.conj : null;
+        if (!chave && P.m.senta) { const M = viz(P, (B) => !B.est && mesa(B)); if (M) chave = 'm' + M.ord; }
+        if (!chave && FILEIRA.has(P.papel)) { const B = viz(P, (B) => B.it.c === P.it.c && B.it.rot === P.it.rot && vis.has(B)); if (B) chave = vis.get(B); }
+        if (!chave) chave = 'u' + P.ord; if (![...vis.values()].includes(chave)) un.push(P); vis.set(P, chave);
+      }
+      R.sala.set(k, un); const c = l[0].it.c, t = R.tudo.get(c); if (t) t.push(...un); else R.tudo.set(c, un.slice());
+    }
+    R.viz = viz; return R;
+  }
+  const limSala = (P) => { const a = P.sala ? P.sala.ret.w * P.sala.ret.h : 60, b = LIM[P.papel] || (P.g === 'enfeite' || P.g === 'planta' ? 2 : 3); return Math.max(b, Math.floor(b * a / 60)); };
+  const limTudo = (E, P) => (P.g === 'planta' || P.g === 'enfeite' ? Math.max(5, E.salas.length * 2) : Math.max(8, E.salas.length * 3)) + (P.sala && P.sala.externo ? limSala(P) : 0);
+  const naOrdemDeSair = (a, b) => a.prio - b.prio || b.ord - a.ord;
+  regra((E, o) => {
+    if (E.livre) return; const R = E.R = contagem(E), ja = new Set();
+    const corta = (l, lim) => { if (l.length > lim) for (const P of l.slice().sort(naOrdemDeSair).slice(0, l.length - lim)) if (!ja.has(P)) { ja.add(P); o('repetido', P); } };
+    for (const l of R.sala.values()) if (l.length) corta(l, limSala(l[0]));
+    for (const l of R.tudo.values()) { const s = l.filter((P) => !ja.has(P)); if (s.length) corta(s, limTudo(E, s[0])); }
+    for (const P of E.v) if (P.vivo && !ja.has(P) && !P.conj && !P.pedido && !P.chato && (P.g === 'planta' || P.g === 'enfeite' || (P.g === 'movel' && P.papel && !FILEIRA.has(P.papel) && !P.m.senta)) && !/^(arbusto|flor|arvore|barril|bau|livros|louca|bebida|comida|criado|mesa|piscina)/.test(P.papel || '') && P.it.z <= E.chao(P) + FOLGA) {
+      if (R.viz(P, (B) => B !== P && B.it.c === P.it.c && !B.conj && B.ord < P.ord && Math.abs(B.it.z - P.it.z) < 0.3 && !ja.has(B))) { ja.add(P); o('vizinhosIguais', P); }
+    }
+  }, (E, p) => {
+    const P = p.P; if (!P.vivo) return; const n = (c) => E.v.reduce((t, B) => t + (B.vivo && B.it.c === c ? (B.sala === P.sala ? 100 : 1) : 0), 0);
+    const c = E.substituto(P, { usados: (k) => { const q = n(k); return Math.floor(q / 100) + 1 > Math.min(2, limSala(P)) || (q % 100) + Math.floor(q / 100) + 1 > limTudo(E, P); } });
+    if (c && P.vezes < 2) return E.poeTroca(P, c, p.t); if (p.t === 'vizinhosIguais') { if (P.prio < 14) E.remover(P, p.t); return; }
+    E.remover(P, p.t);
+  });
+
+  // 6c. luz demais
+  regra((E, o) => {
+    if (E.livre) return; const s = new Map(); for (const P of E.v) if (P.vivo && !P.est && !P.pedido && (P.g === 'luz' || P.m.brilha)) { const l = s.get(P.sala); if (l) l.push(P); else s.set(P.sala, [P]); }
+    for (const [k, l] of s) { const a = k ? k.ret.w * k.ret.h : 60, lim = k && k.externo ? 6 + Math.floor(a / 14) : 4 + Math.floor(a / 14); if (l.length > lim) for (const P of l.slice().sort(naOrdemDeSair).slice(0, l.length - lim)) o('luzDemais', P); }
+  }, (E, p) => E.remover(p.P, 'luzDemais'));
+
+  // 7. limite de mobis
+  regra((E, o) => {
+    const lim = +E.spec.limite; if (!(lim > 0)) return; const v = E.vivos(); let ex = v.length - lim; if (ex <= 0) return;
+    const ordem = { enfeite: 0, planta: 1, externo: 2, luz: 3, tapete: 4, movel: 5 }, l = v.filter((P) => !P.est && P.prio < 40), q = new Map();
+    for (const P of l) q.set(P.sala, (q.get(P.sala) || 0) + 1); // tira primeiro dos cômodos mais cheios
+    const pos = new Map(), cont = new Map(); for (const P of l) { const k = (P.sala ? P.sala.id : '') + P.g; cont.set(k, (cont.get(k) || 0) + 1); pos.set(P, cont.get(k)); }
+    l.sort((a, b) => (ordem[a.g] ?? 5) - (ordem[b.g] ?? 5) || pos.get(b) - pos.get(a) || a.ord - b.ord);
+    for (const P of l.slice(0, ex)) o('acimaDoLimite', P); ex -= l.length; if (ex > 0) o('acimaDoLimite', null, 'A casa tem ' + ex + ' mobis de estrutura e móveis principais acima do limite; para caber, peça uma casa menor.');
+  }, (E, p) => { if (p.P) E.remover(p.P, 'acimaDoLimite'); });
+
+  // só medir: salas vazias/entulhadas e cômodos que faltaram
+  const NOME_SALA = { sala: 'sala', quarto: 'quarto', quartoInfantil: 'quarto infantil', cozinha: 'cozinha', jantar: 'sala de jantar', banheiro: 'banheiro', escritorio: 'escritório', salaTrono: 'sala do trono', salao: 'salão', laboratorio: 'laboratório', cafe: 'café', recepcao: 'recepção', deposito: 'depósito', jogos: 'sala de jogos' };
+  const nomeSala = (t) => NOME_SALA[t] || t;
+  function medirSalas(E, o) {
+    const r = []; if (E.livre) return r;
+    for (const s of E.salas) {
+      const l = E.v.filter((P) => P.vivo && !P.est && P.sala === s), a = s.ret.w * s.ret.h; let f = 0; for (const P of l) if (!P.chato && P.it.z <= s.nivel + FOLGA) f += P.w * P.d;
+      const falta = [...(PRINCIPAL[s.tipo] || [])].filter((p) => !E.negado(p) && !l.some((P) => P.papel === p));
+      if (!E.op.semMobilia && !/corredor|entrada|varanda/.test(s.tipo) && f < a * (s.externo ? 0.02 : 0.06)) { o('salaVazia', null, s); r.push({ sala: s.id, tipo: s.tipo, pedir: 'mais', casas: Math.ceil(a * 0.15 - f), falta }); }
+      else if (f > a * 0.72 && !s.externo && a > 8) { o('salaEntulhada', null, s); r.push({ sala: s.id, tipo: s.tipo, pedir: 'menos', casas: Math.ceil(f - a * 0.6), falta: [] }); }
+    }
+    for (const c of (E.spec.comodos || [])) { const tem = E.salas.filter((s) => s.tipo === c.tipo).length, q = c.qtd || 1; for (let i = tem; i < q; i++) o('faltaComodo', null, c); }
+    const ex = E.spec.exterior || {}, tipo = { jardim: 'jardim', piscina: 'piscina', praia: 'praia', garagem: 'garagem', churrasqueira: 'churrasco', varanda: 'varanda' };
+    for (const k in tipo) if (ex[k] && !E.salas.some((s) => s.tipo === tipo[k]) && !E.v.some((P) => P.vivo && P.papel === k)) o('faltaComodo', null, { tipo: k });
+    for (const t of E.sem.salas) if (E.salas.some((s) => s.tipo === t)) o('faltaComodo', null, { sobra: t });
+    return r;
+  }
+
+  function medir(E) {
+    const q = {}, avisos = [], lista = []; const o = (t, P, x) => {
+      q[t] = (q[t] || 0) + 1; if (P) { lista.push({ problema: t, c: P.it.c, x: P.it.x, y: P.it.y, z: P.it.z, sala: P.sala ? P.sala.id : null }); return; } if (typeof x === 'string') return avisos.push(x);
+      const n = x && nomeSala(x.tipo); avisos.push({ salaVazia: 'O cômodo ' + n + ' está vazio demais.', salaEntulhada: 'O cômodo ' + n + ' está cheio demais.', salaSemCaminho: 'Não dá para chegar a pé em: ' + n + '.', faltaComodo: x && x.sobra ? 'Você pediu sem ' + nomeSala(x.sobra) + ', mas a planta tem.' : 'Faltou: ' + n + '.' }[t] || t);
+    };
+    for (const r of REGRAS) r.f(E, o); const complementos = medirSalas(E, o); return { q, avisos, lista, complementos };
+  }
+  function nota(q, total) { let t = 0; for (const k in q) t += q[k] * (GRAVES.has(k) ? 6 : MEDIOS.has(k) ? 3 : 1); return Math.max(0, Math.round(100 - t * Math.min(1, 150 / Math.max(150, total)))); }
+  const semGrave = (q) => Object.keys(q).every((k) => !GRAVES.has(k));
+  function rodada(E) { const m0 = E.mud; for (const r of REGRAS) { const l = []; r.f(E, (t, P, x) => { if (P) l.push({ t, P, x }); }); for (const p of l) if (p.P.vivo) r.c(E, p); } return E.mud - m0; }
+  const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+  function frase(E, n, dep, total) {
+    const f = []; if (E.trocas.length) f.push('troquei ' + E.trocas.length); if (E.movidos.length) f.push('mudei ' + E.movidos.length + ' de lugar'); if (E.removidos.length) f.push('tirei ' + E.removidos.length);
+    const a = 'Conferi ' + plural(total, 'mobi', 'mobis') + ': ' + (f.length ? f.join(', ').replace(/, ([^,]*)$/, ' e $1') : 'estava tudo certo') + '.';
+    const s = Object.keys(dep); return a + (semGrave(dep) ? (s.length ? ' Pronto para colar, com ' + plural(s.reduce((t, k) => t + dep[k], 0), 'detalhe pequeno', 'detalhes pequenos') + '.' : ' Pronto para colar.') : ' Ainda sobrou: ' + s.filter((k) => GRAVES.has(k)).map((k) => NOMES[k]).join(', ') + '.');
+  }
+
+  G.corrigir = function (plano, spec, opcoes) {
+    const E = new Estado(plano, spec, opcoes), a = medir(E), total = plano.itens.length; let n = 0, r = 0;
+    for (; r < RODADAS - 1; r++) { n = rodada(E); if (!n) break; }
+    if (n) { r++; E.forcar = true; for (let k = 0; k <= total && rodada(E); k++); E.forcar = false; } // última: o que insiste em mudar sai
+    const itens = E.v.filter((P) => P.vivo).map((P) => P.it), d = medir(E), novo = Object.assign({}, plano, { itens });
+    return { plano: novo, relatorio: { ok: semGrave(d.q), nota: nota(d.q, itens.length), antes: a.q, depois: d.q, trocas: E.trocas, removidos: E.removidos, movidos: E.movidos, avisos: [...new Set(d.avisos)], complementos: d.complementos, rodadas: r + (n ? 0 : 1), resumo: frase(E, r, d.q, total) } };
+  };
+  function soMede(E) {
+    const m = medir(E), t = E.v.length; return { ok: semGrave(m.q), nota: nota(m.q, t), antes: m.q, depois: m.q, trocas: [], removidos: [], movidos: [], avisos: [...new Set(m.avisos)], complementos: m.complementos, problemas: m.lista, resumo: frase(E, 0, m.q, t) };
+  }
+  G.conferir = (plano, spec, opcoes) => soMede(new Estado(plano, spec, opcoes));
+  // cópia pronta (sem salas): confere catálogo, limites do quarto, repetidos no mesmo lugar e porta
+  G.conferirCopia = function (json, opcoes) {
+    const j = typeof json === 'string' ? JSON.parse(json) : json, r = j.room || {}, linhas = String(r.heightmap || '').split(/\r\n|\r|\n/).filter((l) => l.length);
+    const alt = linhas.map((l) => [...l].map((c) => (/[0-9a-z]/i.test(c) && c.toLowerCase() !== 'x' ? parseInt(c, 36) : -1))), W = Math.max(0, ...alt.map((l) => l.length)); for (const l of alt) while (l.length < W) l.push(-1);
+    const p = { W, H: alt.length, alt, porta: r.door || null, tema: null, salas: [], ocupado: {}, reservado: {}, itens: (j.floor || []).map((f) => ({ c: f.classname, id: f.spriteId, x: f.x, y: f.y, z: +f.z, rot: f.rot || 0, st: f.state, grupo: 'movel' })) };
+    const e = new Estado(p, { limite: (opcoes || {}).limite }, opcoes, true), q = soMede(e); q.total = p.itens.length; return q;
+  };
+  G.NOMES_PROBLEMAS = NOMES;
+
+})(GQ);
+
+;
+/* Texto: entende o pedido escrito, separa vários pedidos, acha mobis pelo nome e inventa ideias de quarto. */
+(function (G) {
+  'use strict';
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const NUM = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10 }, RN = '(\\d{1,2}|' + Object.keys(NUM).join('|') + ')';
+  const val = (n) => NUM[n] || +n || 1;
+  const tem = (t, l) => l.split('|').find((p) => (' ' + t + ' ').includes(' ' + p + ' '));
+  // [nome, palavras, tema sugerido, cômodos de fábrica]
+  const TP = {
+    casa: ['Casa', 'casa|casinha|sobrado|lar', null, 'sala cozinha quarto banheiro'], mansao: ['Mansão', 'mansao|palacete', 'luxo', 'sala cozinha jantar quarto quarto banheiro escritorio'],
+    castelo: ['Castelo', 'castelo|fortaleza|palacio', 'medieval', 'salaTrono salao quarto arsenal'], apartamento: ['Apartamento', 'apartamento|ape|loft|kitnet|flat', 'moderno', 'sala cozinha quarto banheiro'],
+    cabana: ['Cabana', 'cabana|chale|rancho', 'rustico', 'sala cozinha quarto'], taverna: ['Taverna', 'taverna|estalagem|hospedaria', 'pirata', 'taverna cozinha quarto deposito'],
+    templo: ['Templo', 'templo|santuario|dojo', 'grego', 'capela salao biblioteca'], hotel: ['Hotel', 'hotel|pousada|resort', 'luxo', 'recepcao quarto quarto quarto banheiro'],
+    restaurante: ['Restaurante', 'restaurante|lanchonete|pizzaria|diner|boteco', 'retro', 'jantar cozinha bar'], cafe: ['Café', 'cafeteria|cafe tema|cafe grande|cafe pequeno|cafe', 'retro', 'cafe cozinha'],
+    loja: ['Loja', 'loja tema|loja grande|loja pequeno|loja pequena|loja de|shopping|mercado|boutique', 'moderno', 'loja deposito recepcao'], escola: ['Escola', 'escola|academia de magia|faculdade', 'magia', 'biblioteca laboratorio salao quarto'],
+    boate: ['Boate', 'boate|balada|discoteca|casa de shows', 'retro', 'palco bar salao'], escritorioPredio: ['Empresa', 'empresa|predio comercial|agencia', 'moderno', 'recepcao escritorio escritorio salao'],
+    spaCasa: ['Spa', 'spa tema|spa grande|spa pequeno|casa de banho', 'oriental', 'recepcao spa banheiro'], bibliotecaCasa: ['Biblioteca', 'biblioteca publica|grande biblioteca|biblioteca tema|biblioteca grande|biblioteca pequeno', 'gotico', 'biblioteca escritorio salao'],
+  };
+  G.TIPOS = Object.fromEntries(Object.keys(TP).map((k) => [k, TP[k][0]]));
+  const COM = { salaTrono: 'sala do trono|sala de trono|salas do trono|trono', quartoInfantil: 'quarto infantil|quartos infantis|quarto de crianca|quarto das criancas|quarto de bebe', sala: 'sala de estar|salas de estar|sala de tv|living', jantar: 'sala de jantar|salas de jantar|jantar', jogos: 'sala de jogos|salas de jogos|fliperama', recepcao: 'recepcao|lobby', quarto: 'quartos|quarto|suites|suite|dormitorio|dormitorios', cozinha: 'cozinhas|cozinha', banheiro: 'banheiros|banheiro|lavabo', escritorio: 'escritorios|escritorio|home office', biblioteca: 'bibliotecas|biblioteca', closet: 'closets|closet', salao: 'salao de festas|saloes|salao', masmorra: 'masmorras|masmorra|calabouco|prisao', arsenal: 'arsenal|sala de armas', laboratorio: 'laboratorio|sala de pocoes', academia: 'academia', capela: 'capela|altar', deposito: 'deposito|porao|adega', palco: 'palco|pista de danca', bar: 'bar|bares', taverna: 'taverna', cafe: 'cafeteria', loja: 'loja|lojas', spa: 'spa|ofuro', sala2: 'salas|sala' };
+  const EXT = { jardim: 'jardim|jardins|quintal', piscina: 'piscina|piscinas', praia: 'na praia|beira mar|mar|areia', garagem: 'garagem|carro|carros', churrasqueira: 'churrasqueira|churrasco|area gourmet', varanda: 'varanda|varandas|sacada', fonte: 'fonte|chafariz' };
+  const COR = { 'azul-claro': 'azul claro|azuis claros', azul: 'azul|azuis', vermelho: 'vermelho|vermelha|vermelhos|vermelhas', verde: 'verde|verdes', amarelo: 'amarelo|amarela|amarelos|amarelas', laranja: 'laranja', roxo: 'roxo|roxa|roxos|roxas', rosa: 'rosa|rosas', branco: 'branco|branca|brancos|brancas', preto: 'preto|preta|pretos|pretas', cinza: 'cinza', marrom: 'marrom|marrons', bege: 'bege', dourado: 'dourado|dourada|dourados|douradas', turquesa: 'turquesa' };
+  const NEG = { planta: 'plantas|planta', tv: 'tv|televisao', tapete: 'tapetes|tapete', janela: 'janelas|janela', luz: 'luzes|luz', enfeite: 'enfeites|decoracao', jardim: 'jardim|quintal', cozinha: 'cozinha', banheiro: 'banheiro', telhado: 'telhado', piscina: 'piscina' };
+  const ARQ = { L: 'em l|formato de l', U: 'em u|formato de u', T: 'em t|formato de t', torres: 'torres|torre', patio: 'patio|patio interno', mezanino: 'mezanino', pavilhoes: 'anexos|pavilhoes', degraus: 'terracos|em degraus' };
+
+  G.acharMobi = function (texto, catalogo) {
+    const q = norm(texto), u = q.replace(/s$/, ''); if (u.length < 3) return null; let m = null, n = 0;
+    const nota = (nome, c) => { const a = norm(nome); if (String(c).toLowerCase() === String(texto).trim().toLowerCase()) return 100; if (a === q || a === u) return 90; const p = a.split(' '); if (p[0] === u || p[0] === q) return 70 - p.length; if ((' ' + a + ' ').includes(' ' + u + ' ')) return 50 - p.length; return 0; };
+    for (const c in G.MOBIS || {}) { const k = G.MOBIS[c], s = nota(k.n, c); if (s && s + 5 > n) { n = s + 5; m = { c, id: k.id, n: k.n, w: k.w, d: k.d, canstandon: k.pisa, cansiton: k.senta, canlayon: k.deita }; } }
+    for (const k of catalogo || []) { const s = nota(k.name, k.classname); if (s > n) { n = s; m = k; } }
+    return m;
+  };
+  // um pedido por linha (ou numerado, ou separado por ;)
+  G.separarPedidos = (t) => String(t || '').split(/\n+|;/).map((l) => l.replace(/^\s*(?:\d+\s*[.)-]|[-*•])\s*/, '').trim()).filter((l) => norm(l).length > 2);
+
+  G.interpretar = function (texto) {
+    const todo = norm(texto); let t = todo; const ent = [], ign = [], sem = [], S = { texto, tema: null, tipo: null, tamanho: 'm', andares: 0, comodos: [], exterior: {}, cores: { parede: null, telhado: null, moveis: null }, telhado: 'detalhado', modo: 'aberta', arquetipo: null, limite: 1500, extras: [], sem, entendido: ent, ignorado: ign };
+    t = (' ' + t + ' ').replace(/ (?:sem|nao quero|nada de) (?:o |a |os |as |nenhum |nenhuma )?([a-z]+(?: (?:e|nem|ou)(?: sem)? [a-z]+)*)/g, (x, l) => { let r = ''; for (const p of l.split(/ (?:e|nem|ou)(?: sem)? /)) { const k = Object.keys(NEG).find((n) => tem(p, NEG[n])); if (k) { sem.push(k); ent.push('sem ' + p); } else r += ' ' + p; } return r; });
+    const tira = (p) => { t = (' ' + t + ' ').split(' ' + p + ' ').join(' , '); };
+    let p = t.match(new RegExp(' ' + RN + ' (?:andar|andares|pisos|pavimentos) ')); if (p) { S.andares = Math.max(1, Math.min(4, val(p[1]))); t = t.replace(p[0], ' '); } else if (/ (terreo|terrea) /.test(t)) S.andares = 1; else if (/ sobrado /.test(t)) S.andares = 2;
+    if (p = tem(t, 'pequeno|pequena|mini|compacto|compacta')) { S.tamanho = 'p'; tira(p); } else if (p = tem(t, 'enorme|gigante|grande|imenso|imensa')) { S.tamanho = 'g'; tira(p); } else if (p = tem(t, 'medio|media')) tira(p);
+    if (p = tem(t, 'fachada|por fora|vista de fora|fechada')) { S.modo = 'fechada'; tira(p); ent.push('só a fachada'); }
+    if (sem.includes('telhado')) S.telhado = 'nenhum'; else if (p = tem(t, 'telhado plano|laje')) { S.telhado = 'plano'; tira(p); ent.push('telhado plano'); }
+    for (const k in ARQ) if (p = tem(t, ARQ[k])) { S.arquetipo = k; tira(p); ent.push(G.nomeArquetipo ? G.nomeArquetipo[k] : k); break; }
+    for (const [campo, pal] of [['parede', 'paredes|parede'], ['telhado', 'telhado|teto'], ['moveis', 'moveis|movel|mobilia']]) for (const c in COR) { const r = t.match(new RegExp(' (?:' + pal + ') (?:de cor |na cor |em )?(?:' + COR[c] + ') ')); if (r) { S.cores[campo] = c; t = t.replace(r[0], ' , '); ent.push(campo + ': ' + c); break; } }
+    for (const k in TP) if (p = tem(todo, TP[k][1])) { S.tipo = k; tira(p); tira(p.split(' ')[0]); break; }
+    let semQ = ' ' + t + ' '; for (const x of COM.quartoInfantil.split('|')) semQ = semQ.split(x).join(',');
+    let melhor = 0; for (const k in G.TEMAS) { const T = G.TEMAS[k]; for (const s of [T.nome].concat(T.sinonimos || [])) { const n = norm(s); for (const v of [n, n.replace(/o$/, 'a'), n + 's']) if (n && semQ.includes(' ' + v + ' ') && n.length > melhor) { melhor = n.length; S.tema = k; S._t = v; } } }
+    if (S._t) { if (!/^(praia|mar|beira mar)$/.test(S._t)) tira(S._t); delete S._t; }
+    const vistos = {};
+    for (const k in COM) { const tipo = k === 'sala2' ? 'sala' : k, r = new RegExp(' (?:' + RN + ' )?(?:' + COM[k] + ') '), m = (' ' + t + ' ').match(r); if (m) { t = (' ' + t + ' ').replace(m[0], ' , '); if (!sem.includes(tipo)) { vistos[tipo] = 1; S.comodos.push({ tipo, qtd: Math.min(6, val(m[1])) }); } } }
+    for (const k in EXT) if (p = tem(t, EXT[k])) { S.exterior[k] = true; tira(p); }
+    if (S.tema === 'praia' && S.exterior.jardim == null) S.exterior.praia = true;
+    if (!S.tipo) S.tipo = 'casa'; if (!S.tema) S.tema = TP[S.tipo][2] || 'moderno';
+    const fab = {}; for (const c of TP[S.tipo][3].split(' ')) fab[c] = (fab[c] || 0) + 1;
+    const poucos = S.comodos.reduce((a, c) => a + c.qtd, 0) < 3; if (poucos) for (const c in fab) if (!vistos[c] && !sem.includes(c)) S.comodos.push({ tipo: c, qtd: fab[c] });
+    if (!S.comodos.length) S.comodos.push({ tipo: 'sala', qtd: 1 });
+    const total = S.comodos.reduce((a, c) => a + c.qtd, 0); if (!S.andares) S.andares = total > 7 ? 3 : total > 2 ? 2 : 1;
+    if (!sem.includes('jardim')) S.exterior.jardim = true; if (sem.includes('piscina')) S.exterior.piscina = false;
+    // o que sobrou depois de "com": mobi pedido pelo nome
+    const LIXO = new Set('com e de da do das dos a o as os um uma uns umas em no na nos nas para pra por quero queria gostaria faca crie criar monte montar gere gerar quarto tema estilo bem muito muita muitos muitas que tenha ter tem mais todo toda bonito bonita lindo linda moderno area lugar ao lado perto dentro fora frente cheio cheia'.split(' '));
+    for (const tr of t.split(/ , | e | com /)) { const w = tr.trim().split(' ').filter((x) => x && x !== ',' && !LIXO.has(x)); if (!w.length) continue; let q = 1; if (new RegExp('^' + RN + '$').test(w[0])) q = val(w.shift()); if (!w.length) continue; const nome = w.slice(0, 3).join(' '); if (nome.length > 2 && G.acharMobi(nome, G.CATALOGO)) { S.extras.push({ texto: nome, qtd: Math.min(10, q), comodo: null }); ent.push((q > 1 ? q + ' ' : '') + nome); } else ign.push(nome); }
+    ent.unshift(G.TIPOS[S.tipo], 'tema ' + G.TEMAS[S.tema].nome, S.andares + (S.andares > 1 ? ' andares' : ' andar')); for (const c of S.comodos) ent.push(c.qtd + '× ' + (NOME[c.tipo] || c.tipo)); for (const k in S.exterior) if (S.exterior[k]) ent.push(k);
+    return S;
+  };
+  const NOME = { sala: 'sala', quarto: 'quarto', quartoInfantil: 'quarto infantil', salaTrono: 'sala do trono', jantar: 'sala de jantar', jogos: 'sala de jogos', escritorio: 'escritório', salao: 'salão', laboratorio: 'laboratório', recepcao: 'recepção', deposito: 'depósito' };
+
+  const EXTRAS_C = 'escritorio biblioteca closet jantar jogos academia bar quartoInfantil spa'.split(' '), EX = ['piscina', 'garagem', 'churrasqueira', 'varanda', 'fonte'], CP = ['branco', 'azul', 'amarelo', 'rosa', 'verde', 'bege', 'vermelho'];
+  const COMBINA = { castelo: 'medieval gotico magia', taverna: 'pirata medieval rustico', templo: 'grego oriental', cabana: 'rustico floresta natal', escola: 'magia gotico moderno', spaCasa: 'oriental luxo moderno', boate: 'retro industrial kawaii', apartamento: 'moderno industrial luxo kawaii' };
+  const VELHO = new Set(['medieval', 'gotico', 'magia', 'pirata', 'grego']);
+  G.sugerirPedidos = function (semente, n, f) {
+    f = f || {}; const r = G.sorteio(semente), o = [], ja = new Set();
+    for (let i = 0; o.length < n && i < n * 30; i++) {
+      let tipo = f.tipo, tema = f.tema; if (!tipo) tipo = r.um(tema ? Object.keys(TP).filter((k) => !COMBINA[k] || COMBINA[k].includes(tema)) : Object.keys(TP)); if (!tema) tema = r.um(COMBINA[tipo] ? COMBINA[tipo].split(' ') : Object.keys(G.TEMAS));
+      const andares = f.andares || r.int(1, 3), tamanho = f.tamanho || r.um(['p', 'm', 'm', 'g']), c = {}; for (const x of TP[tipo][3].split(' ')) c[x] = (c[x] || 0) + 1;
+      for (const x of r.baralha(EXTRAS_C.filter((x) => !c[x] && !(VELHO.has(tema) && /jogos|academia|closet/.test(x)))).slice(0, tamanho === 'p' ? 0 : r.int(0, 2))) c[x] = 1;
+      const ext = r.baralha(EX.filter((x) => !(VELHO.has(tema) && /piscina|garagem|churras/.test(x)))).slice(0, r.int(0, 2)), cor = r.sim(0.3) && !VELHO.has(tema) ? r.um(CP) : null;
+      const lista = Object.keys(c).map((x) => (c[x] > 1 ? c[x] + ' ' + (x === 'quarto' ? 'quartos' : (NOME[x] || x) + 's') : NOME[x] || x)).concat(ext, cor ? ['paredes ' + ({ branco: 'brancas', amarelo: 'amarelas', vermelho: 'vermelhas', azul: 'azuis', verde: 'verdes' }[cor] || cor)] : []);
+      const texto = G.TIPOS[tipo] + ' ' + (tamanho === 'p' ? 'pequeno ' : tamanho === 'g' ? 'grande ' : '') + 'tema ' + G.TEMAS[tema].nome.toLowerCase() + ' de ' + andares + (andares > 1 ? ' andares' : ' andar') + ' com ' + lista.slice(0, -1).join(', ') + ' e ' + lista[lista.length - 1];
+      if (ja.has(texto)) continue; ja.add(texto); o.push({ titulo: G.TIPOS[tipo] + ' · ' + G.TEMAS[tema].nome, texto, tema, tipo, tags: [andares + (andares > 1 ? ' andares' : ' andar')].concat(ext), dificuldade: Math.min(3, andares), semente: r.int(1, 2e9) });
+    }
+    return o;
+  };
+  // temas × construções × andares × tamanhos × formatos × cores × pares de cômodos extras × áreas de fora
+  G.totalPossibilidades = () => Object.keys(G.TEMAS).length * Object.keys(TP).length * 4 * 3 * G.ARQUETIPOS.length * (CP.length + 1) * 46 * 16;
+
+})(GQ);
+
+;
+/* Motor: junta tudo. Texto -> entendimento -> arquitetura -> decoração -> correção -> cópia pronta para o app. */
+(function (G) {
+  'use strict';
+  const K = G.chave;
+  // coloca os mobis pedidos pelo nome no catálogo do jogo
+  function resolverExtras(spec, catalogo, rng) {
+    const avisos = [];
+    for (const e of spec.extras || []) {
+      if (e.c) continue;
+      const m = G.acharMobi ? G.acharMobi(e.texto, catalogo || [], rng) : null;
+      if (!m) { avisos.push('Não achei "' + e.texto + '" entre os mobis do hotel.'); continue; }
+      e.c = m.classname || m.c; e.id = m.id; e.nome = m.name || m.n; e.w = m.xdim || m.w || 1; e.d = m.ydim || m.d || 1;
+      if (!G.MOBIS[e.c]) G.MOBIS[e.c] = { id: e.id, n: e.nome, w: e.w, d: e.d, z: 1, top: 2, pisa: !!m.canstandon, senta: !!m.cansiton, deita: !!m.canlayon, dirs: [0, 2, 4, 6], cor: 'a0a0a0', est: 1, p: [], novo: true };
+    }
+    return avisos;
+  }
+  function titulo(spec) {
+    const t = (spec.titulo || '').trim(); if (t) return t;
+    const T = G.TEMAS[spec.tema] || { nome: spec.tema }, tp = String(spec.tipo || 'casa');
+    return tp[0].toUpperCase() + tp.slice(1) + ' · ' + T.nome + (spec.andares > 1 ? ' · ' + spec.andares + ' andares' : '');
+  }
+  G.nomeArquetipo = { retangulo: 'casa comprida', L: 'planta em L', abraco: 'andar de cima abraça a frente', degraus: 'terraços em degraus', U: 'planta em U', patio: 'pátio no meio', torres: 'com torres', T: 'corpo central e alas', mezanino: 'mezanino', pavilhoes: 'anexos separados' };
+
+  function montar(spec, semente, op) {
+    const rng = G.sorteio(semente), avisos = resolverExtras(spec, op.catalogo, rng);
+    const plano = G.planta(spec, rng); plano.avisos = avisos.concat(plano.avisos || []);
+    if (G.decorar) G.decorar(plano, spec, rng);
+    if (!G.corrigir) return { plano, relatorio: null };
+    const r = G.corrigir(plano, spec, { catalogo: op.catalogo, aVenda: op.aVenda });
+    r.relatorio.avisos = (r.plano.avisos || plano.avisos || []).concat(r.relatorio.avisos || []);
+    return r;
+  }
+  // um pedido -> um quarto. Monta até 3 vezes e fica com a melhor nota.
+  G.gerar = function (texto, op) {
+    op = op || {}; const base = op.spec ? JSON.parse(JSON.stringify(op.spec)) : G.interpretar(texto || '');
+    if (op.limite) base.limite = op.limite; if (op.arquetipo) base.arquetipo = op.arquetipo;
+    const s0 = op.semente == null ? G.semente(texto) : op.semente; let melhor = null, erro = null;
+    for (let i = 0; i < (op.tentativas || 3); i++) {
+      const spec = JSON.parse(JSON.stringify(base)), semente = (s0 + i * 7919) >>> 0;
+      try { const r = montar(spec, semente, op), nota = r.relatorio ? r.relatorio.nota : 50; if (!melhor || nota > melhor.nota) melhor = { nota, semente, spec, plano: r.plano, relatorio: r.relatorio }; if (nota >= 92) break; } catch (e) { erro = e; }
+    }
+    if (!melhor) throw erro || new Error('Não consegui montar esse pedido.');
+    const t = op.titulo || titulo(melhor.spec), copia = G.exportar(melhor.plano, t);
+    return { titulo: t, texto, semente: melhor.semente, spec: melhor.spec, plano: melhor.plano, relatorio: melhor.relatorio, copia, total: copia.floor.length, arquitetura: G.nomeArquetipo[melhor.plano.arquetipo] || melhor.plano.arquetipo };
+  };
+  // o mesmo pedido em n arquiteturas diferentes
+  G.variantes = function (texto, n, op) {
+    op = op || {}; const base = op.spec || G.interpretar(texto || ''), s = op.semente == null ? G.semente(texto) : op.semente, rng = G.sorteio(s + 77);
+    let arq = rng.baralha(G.ARQUETIPOS.filter((a) => (base.andares || 1) > 1 || (a !== 'mezanino' && a !== 'abraco')));
+    if (base.arquetipo) arq = [base.arquetipo].concat(arq.filter((a) => a !== base.arquetipo));
+    const saida = [], vistas = new Set();
+    for (let i = 0; saida.length < n && i < n * 4; i++) { const r = G.gerar(texto, { ...op, spec: base, arquetipo: arq[i % arq.length], semente: s + i * 101 }); if (vistas.has(r.plano.assinatura)) continue; vistas.add(r.plano.assinatura); saida.push(r); }
+    return saida;
+  };
+
+})(GQ);
+
+;
+/* Prévia isométrica (casa 64x32, altura 1 = 32 px) em canvas, sem baixar desenhos: cada mobi vira um volume com a cor média dele.
+   G.previa(canvas, copia | plano | resultado, {escala, esconder:['telhado','parede','andar1'…], dx, dy, largura, altura, margem}) → {escala, limites, ms}
+   Ordem: tudo é cortado em casas; desenha por (x+y), depois pela altura. Assim nunca erra quem está na frente. */
+(function (G) {
+  'use strict';
+  const E = 1e-6, CLARO = 1.16, ESQ = 0.9, DIR = 0.68;
+
+  // ---------- cores
+  const hex = (h) => { h = String(h || '').replace('#', ''); if (!/^[0-9a-f]{6}$/i.test(h)) return null; return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
+  const lim = (v) => (v < 0 ? 0 : v > 255 ? 255 : Math.round(v));
+  const rgb = (c, k) => 'rgb(' + lim(c[0] * k) + ',' + lim(c[1] * k) + ',' + lim(c[2] * k) + ')';
+  const mistura = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const BRANCO = [244, 244, 238], ESCURO = [38, 40, 46], MADEIRA = [128, 88, 56], FERRO = [92, 98, 106], AGUA = [64, 164, 214], VIDRO = [176, 222, 240], LUZ = [255, 224, 130], FOGO = [255, 146, 48], FOLHA = [78, 146, 66];
+  function corDe(c, m) {
+    const k = m && hex(m.cor);
+    if (k) return mistura(k, [255, 255, 255], 0.06);          // a média inclui o contorno preto: clareia um pouco
+    const s = G.semente ? G.semente(c) : 7;                   // sem cor medida: um tom calmo, sempre o mesmo
+    return [110 + (s & 63), 110 + ((s >> 6) & 63), 110 + ((s >> 12) & 63)];
+  }
+
+  // ---------- que forma tem cada mobi
+  const PAPEL_FORMA = {
+    cama: 'cama', camaSolteiro: 'cama', criado: 'armario', abajur: 'luz', luzMesa: 'luz', guardaRoupa: 'armario', tapeteG: 'tapete', tapeteP: 'tapete', sofa: 'sofa', poltrona: 'sofa',
+    mesaCentro: 'mesa', tv: 'tela', rack: 'armario', estante: 'estante', lareira: 'lareira', mesaJantar: 'mesa', cadeira: 'cadeira', balcao: 'balcao', pia: 'pia', fogao: 'fogao', geladeira: 'armario',
+    armarioCozinha: 'armario', banqueta: 'banqueta', vasoSanitario: 'vaso', piaBanheiro: 'pia', banheira: 'banheira', chuveiro: 'chuveiro', escrivaninha: 'mesa', computador: 'tela', cadeiraEscritorio: 'cadeira',
+    trono: 'cadeira', tocha: 'luz', estandarte: 'painel', estatua: 'estatua', armadura: 'estatua', bau: 'bau', barril: 'cilindro', planta: 'planta', plantaG: 'planta', arvore: 'arvore', arbusto: 'arbusto', flor: 'flor',
+    poste: 'luz', bancoExterno: 'sofa', fonte: 'fonte', piscina: 'agua', espreguicadeira: 'espreguicadeira', guardaSol: 'guardasol', churrasqueira: 'fogao', carro: 'carro', mesaCafe: 'mesa', vitrine: 'vitrine',
+    livros: 'estante', bebida: 'miudo', louca: 'miudo', comida: 'miudo', altar: 'balcao', caldeirao: 'cilindro',
+  };
+  const PISTAS = [
+    [/roof|telhad|telha\b|telhas|toit/, 'telhado'], [/tapete|carpet|\brug|_rug|tapis/, 'tapete'], [/piso|floor|lajota|gram(a|ado)\b|grass|areia|deck/, 'piso'],
+    [/bc_block|bc_bloc|\bbloco|\bblock/, 'bloco'],
+    [/agua|água|water|piscina|pool\b|\blago/, 'agua'], [/fonte|fountain/, 'fonte'], [/guarda-?sol|parasol|umbrella/, 'guardasol'],
+    [/janela|window/, 'janela'], [/porta\b|_door|door_|portao|portão/, 'porta'], [/parede|_wall|wall_|muro|divis/, 'parede'], [/cerca|fence|grade\b|corrimao|corrimão|guarda-corpo/, 'guarda'],
+    [/arvore|árvore|_tree|tree_|palmeira|coqueiro|pinheiro|palm/, 'arvore'], [/arbusto|bush|hedge|cerca viva/, 'arbusto'], [/planta|plant|vaso de|samambaia|cacto/, 'planta'], [/flor\b|flores|flower|rosas?\b/, 'flor'],
+    [/cama\b|_bed\b|bed_|beliche/, 'cama'], [/sofa|sofá|couch|poltrona|banco\b|bench/, 'sofa'], [/cadeira|chair|trono|throne/, 'cadeira'], [/banqueta|stool|puff|pufe/, 'banqueta'],
+    [/estante|livro|shelf|shelves|book/, 'estante'], [/armario|armário|guarda-roupa|geladeira|fridge|wardrobe|cabinet|comoda|cômoda/, 'armario'], [/mesa|table|desk|escrivaninha/, 'mesa'],
+    [/abajur|lamp|luz|luminaria|luminária|poste|lustre|tocha|torch|vela\b|candle|candelabro/, 'luz'], [/lareira|fireplace|fogueira/, 'lareira'], [/\btv\b|televis|monitor|tela\b|computador/, 'tela'],
+    [/barril|barrel|caldeir|balde/, 'cilindro'], [/pilar|coluna|pillar|column/, 'pilar'], [/estatua|estátua|statue|armadura/, 'estatua'], [/carro\b|_car\b|sportcar|retrocar/, 'carro'],
+  ];
+  const GRUPO_FORMA = { parede: 'parede', telhado: 'telhado', piso: 'piso', guarda: 'guarda', janela: 'janela', porta: 'porta', tapete: 'tapete', luz: 'luz', escada: 'degrau' };
+  const FORMA_GRUPO = { parede: 'parede', telhado: 'telhado', piso: 'piso', guarda: 'guarda', janela: 'janela', porta: 'porta', tapete: 'tapete', luz: 'luz', planta: 'planta', arvore: 'planta', arbusto: 'planta', flor: 'planta', agua: 'externo', miudo: 'enfeite' };
+  let papeis = null, papeisDe = null;
+  function papelDe(c) {                                        // classname → papel, lido uma vez dos temas
+    if (papeisDe !== G.TEMAS || !papeis) {
+      papeis = new Map(); papeisDe = G.TEMAS;
+      const junta = (t) => { for (const p in (t || {})) for (const x of (t[p] || [])) { const k = typeof x === 'string' ? x : x && x.c; if (k && !papeis.has(k)) papeis.set(k, p); } };
+      junta(G.PAPEIS); for (const t in (G.TEMAS || {})) junta(G.TEMAS[t].papeis);
+    }
+    return papeis.get(c) || null;
+  }
+  const formas = new Map();
+  function formaDe(c, m) {
+    const k = c; let f = formas.get(k); if (f && papeisDe === G.TEMAS) return f;
+    const p = papelDe(c) || (m && m.p && m.p[0]); f = p && PAPEL_FORMA[p];
+    if (!f) { const t = (c + ' ' + ((m && m.n) || '')).toLowerCase(); for (const [r, q] of PISTAS) if (r.test(t)) { f = q; break; } }
+    if (!f) f = m && m.deita ? 'cama' : m && m.senta ? 'cadeira' : m && m.pisa && altura(m) < 0.3 ? 'piso' : 'caixa';
+    formas.set(k, f); return f;
+  }
+  // 'top' conta meia casa a mais (o desenho começa no canto de trás da casa)
+  function altura(m) { if (!m) return 1; const t = Number(m.top); const h = Number.isFinite(t) && t > 0 ? t - 0.5 : Number(m.z) || 1; return Math.max(0.04, Math.min(h, 16)); }
+
+  // ---------- peças: caixas (com topo inclinado se precisar), cilindros e bolas, em coordenadas do mobi virado para a frente
+  function pecas(forma, w, d, h, cor, m) {
+    const P = [], cx = (x0, y0, z0, x1, y1, z1, c, o) => P.push(Object.assign({ t: 'cx', x0, y0, z0, x1, y1, z1, c }, o));
+    const cil = (x, y, z0, z1, r, c, o) => P.push(Object.assign({ t: 'cil', x, y, z0, z1, r, c }, o));
+    const bola = (x, y, z, r, c, o) => P.push(Object.assign({ t: 'bola', x, y, z, r, c }, o));
+    const claro = mistura(cor, BRANCO, 0.35), fundo = mistura(cor, ESCURO, 0.45), mx = w / 2, my = d / 2, menor = Math.min(w, d);
+    const portas = (z0, z1, n) => { for (let i = 0; i < n; i++) cx(0.06 + (i * (w - 0.12)) / n + 0.04, d - 0.05, z0, 0.06 + ((i + 1) * (w - 0.12)) / n - 0.04, d - 0.03, z1, claro); };
+    switch (forma) {
+      case 'piso': cx(0, 0, 0, w, d, Math.min(h, 0.06), cor, { liso: true }); break;
+      case 'tapete': cx(0.04, 0.04, 0, w - 0.04, d - 0.04, 0.03, mistura(cor, ESCURO, 0.15), { liso: true }); if (menor > 0.9) cx(0.2, 0.2, 0.03, w - 0.2, d - 0.2, 0.04, claro, { liso: true }); break;
+      case 'agua': cx(0, 0, 0, w, d, Math.min(h, 0.3), mistura(AGUA, cor, 0.25), { liso: true }); cx(w * 0.2, d * 0.3, Math.min(h, 0.3), w * 0.62, d * 0.4, Math.min(h, 0.3) + 0.005, [186, 232, 246], { liso: true }); break;
+      case 'parede': case 'bloco': cx(0, 0, 0, w, d, h, cor); break;
+      case 'degrau': cx(0, 0, 0, w, d, Math.min(h, Math.max(0.2, (m && m.z) || 1)), cor); break;
+      case 'telhado': { // alto atrás, baixo na frente: o giro decide para onde cai
+        const alto = Math.max(0.35, Math.min(h, 1.6 * Math.max(1, d))), baixo = Math.max(0.06, alto - 0.5 * d);
+        P.push({ t: 'cx', x0: 0, y0: 0, z0: 0, x1: w, y1: d, z1: alto, c: cor, zf: baixo, fiadas: true }); break; }
+      case 'janela': if (h >= 2.4) { const b = Math.min(1, h * 0.28), a = Math.min(h - 0.35, b + 1.7); cx(0, 0, 0, w, d, h, cor); cx(0.14, d, b - 0.08, w - 0.14, d + 0.02, a + 0.08, claro); cx(0.22, d + 0.02, b, w - 0.22, d + 0.03, a, VIDRO); break; }
+        cx(0, 0.02, 0, w, 0.3, h, claro); cx(0.12, 0.3, Math.min(0.2, h * 0.15), w - 0.12, 0.33, h - Math.min(0.2, h * 0.12), VIDRO); if (w < 3) cx(mx - 0.03, 0.33, 0.1, mx + 0.03, 0.35, h - 0.1, claro); break;
+      case 'porta': cx(0, 0.02, 0, w, 0.3, h, fundo); cx(0.1, 0.3, 0.02, w - 0.1, 0.34, h * 0.9, mistura(cor, MADEIRA, 0.35)); cx(w - 0.26, 0.34, h * 0.42, w - 0.18, 0.37, h * 0.42 + 0.09, LUZ); break;
+      case 'guarda': { const n = Math.max(2, Math.round(w * 2) + 1), H = Math.min(h, 1.3); for (let i = 0; i < n; i++) { const x = (i * (w - 0.1)) / (n - 1); cx(x, 0.4, 0, x + 0.1, 0.5, H - 0.1, cor); } cx(0, 0.36, H - 0.1, w, 0.54, H, claro); break; }
+      case 'pilar': cx(mx - 0.4, my - 0.4, 0, mx + 0.4, my + 0.4, 0.2, claro); cil(mx, my, 0.2, Math.max(0.4, h - 0.2), 0.28, cor); cx(mx - 0.4, my - 0.4, Math.max(0.4, h - 0.2), mx + 0.4, my + 0.4, Math.max(0.6, h), claro); break;
+      case 'cama': { const c0 = Math.max(0.7, Math.min(h, 1.7)); cx(0.04, 0, 0, w - 0.04, 0.14, c0, fundo); cx(0.06, 0.14, 0, w - 0.06, d - 0.04, 0.3, mistura(cor, MADEIRA, 0.4)); cx(0.08, 0.14, 0.3, w - 0.08, d - 0.06, 0.52, BRANCO);
+        cx(0.06, Math.min(0.95, d * 0.4), 0.52, w - 0.06, d - 0.05, 0.6, cor); const n = w > 1.5 ? 2 : 1, l = (w - 0.3) / n; for (let i = 0; i < n; i++) cx(0.15 + i * l + 0.04, 0.2, 0.52, 0.15 + (i + 1) * l - 0.04, 0.58, 0.68, [255, 255, 255]); break; }
+      case 'sofa': { const e = Math.max(0.75, Math.min(h, 1.4)); cx(0.02, 0.02, 0, w - 0.02, 0.28, e, cor); cx(0.18, 0.28, 0.06, w - 0.18, d - 0.06, 0.48, claro); cx(0.02, 0.28, 0, 0.18, d - 0.06, 0.66, cor); cx(w - 0.18, 0.28, 0, w - 0.02, d - 0.06, 0.66, cor); break; }
+      case 'cadeira': { const e = Math.max(0.9, Math.min(h, 3)); for (const [x, y] of [[0.18, 0.18], [w - 0.28, 0.18], [0.18, d - 0.28], [w - 0.28, d - 0.28]]) cx(x, y, 0, x + 0.1, y + 0.1, 0.42, fundo); cx(0.14, 0.14, 0.42, w - 0.14, d - 0.14, 0.54, claro); cx(0.14, 0.14, 0.54, w - 0.14, 0.26, e, cor); break; }
+      case 'banqueta': cil(mx, my, 0, Math.max(0.3, Math.min(h, 0.9) - 0.1), 0.1, fundo); cil(mx, my, Math.max(0.3, Math.min(h, 0.9) - 0.1), Math.max(0.4, Math.min(h, 0.9)), 0.3, claro); break;
+      case 'espreguicadeira': cx(0.12, 0.05, 0.22, w - 0.12, d - 0.05, 0.36, cor); cx(0.12, 0.05, 0.36, w - 0.12, 0.2, Math.max(0.7, Math.min(h, 1)), claro); cx(0.16, 0.3, 0, 0.26, 0.4, 0.22, fundo); cx(w - 0.26, d - 0.4, 0, w - 0.16, d - 0.3, 0.22, fundo); break;
+      case 'mesa': { const t = Math.max(0.45, Math.min(h, (m && m.z > 0.4 && m.z < 1.6 ? m.z : 1), 1.2)), a = 0.1; for (const [x, y] of [[a, a], [w - a - 0.12, a], [a, d - a - 0.12], [w - a - 0.12, d - a - 0.12]]) cx(x, y, 0, x + 0.12, y + 0.12, t - 0.12, fundo); cx(0.04, 0.04, t - 0.12, w - 0.04, d - 0.04, t, claro); break; }
+      case 'balcao': case 'pia': case 'fogao': { const t = Math.max(0.6, Math.min(h, 1.25)); cx(0.03, 0.03, 0, w - 0.03, d - 0.05, t - 0.1, cor); cx(0, 0, t - 0.1, w, d, t, claro); portas(0.1, t - 0.18, Math.max(1, Math.round(w)));
+        if (forma === 'pia') { cx(mx - 0.28, my - 0.2, t, mx + 0.28, my + 0.24, t + 0.01, AGUA); cx(mx - 0.04, my - 0.34, t, mx + 0.04, my - 0.24, t + 0.28, FERRO); }
+        if (forma === 'fogao') for (const x of [0.28, 0.72]) cil(x * w, my, t, t + 0.04, 0.16, ESCURO); break; }
+      case 'armario': cx(0.03, 0.03, 0, w - 0.03, d - 0.05, h, cor); portas(0.12, Math.max(0.2, h - 0.12), Math.max(1, Math.round(w * 2) > 3 ? Math.round(w) : 2)); break;
+      case 'bau': cx(0.1, 0.16, 0, w - 0.1, d - 0.14, Math.min(h, 0.45), cor); cx(0.08, 0.14, Math.min(h, 0.45), w - 0.08, d - 0.12, Math.max(0.6, Math.min(h, 0.9)), fundo); cx(mx - 0.08, d - 0.12, 0.32, mx + 0.08, d - 0.09, 0.56, LUZ); break;
+      case 'vitrine': cx(0.04, 0.04, 0, w - 0.04, d - 0.04, Math.min(0.5, h * 0.5), cor); cx(0.08, 0.08, Math.min(0.5, h * 0.5), w - 0.08, d - 0.08, Math.max(0.8, h), VIDRO, { alfa: 0.6 }); break;
+      case 'estante': { cx(0.02, 0.06, 0, w - 0.02, 0.62, h, fundo); const n = Math.max(1, Math.min(6, Math.round(h / 0.65))), p = h / n, tons = [[188, 74, 62], [72, 124, 176], [214, 172, 78], [96, 150, 92], cor];
+        for (let i = 0; i < n; i++) { const k = Math.max(2, Math.round(w * 3)); for (let j = 0; j < k; j++) cx(0.1 + (j * (w - 0.2)) / k, 0.62, i * p + 0.08, 0.1 + ((j + 0.86) * (w - 0.2)) / k, 0.64, i * p + p * (0.66 + 0.16 * ((i + j * 2) % 3) / 2), tons[(i * 3 + j * 2) % 5]); } break; }
+      case 'tela': { const b = Math.min(0.35, h * 0.3); cx(mx - 0.2, 0.3, 0, mx + 0.2, 0.6, b, ESCURO); cx(0.06, 0.36, b, w - 0.06, 0.5, Math.max(b + 0.4, h), ESCURO); cx(0.13, 0.5, b + 0.07, w - 0.13, 0.52, Math.max(b + 0.33, h - 0.07), [104, 190, 226]); break; }
+      case 'lareira': { cx(0, 0.02, 0, w, d - 0.1, h, cor); const t = Math.min(1, h * 0.55), a = Math.min(0.3, w * 0.25); cx(a, d - 0.1, 0.06, w - a, d - 0.07, t, ESCURO); cx(a + 0.08, d - 0.07, 0.06, w - a - 0.08, d - 0.05, t * 0.6, FOGO); cx(a + 0.18, d - 0.05, 0.06, w - a - 0.18, d - 0.03, t * 0.36, LUZ); break; }
+      case 'painel': cx(0.1, 0.1, 0, w - 0.1, 0.2, h, cor); cx(0.22, 0.2, h * 0.3, w - 0.22, 0.22, h * 0.85, claro); break;
+      case 'vaso': cx(mx - 0.26, 0.08, 0.3, mx + 0.26, 0.3, 1, BRANCO); cil(mx, my + 0.08, 0, 0.46, 0.25, BRANCO); cil(mx, my + 0.08, 0.46, 0.5, 0.17, AGUA); break;
+      case 'banheira': { const t = Math.max(0.5, Math.min(h, 0.8)); cx(0.05, 0.08, 0, w - 0.05, d - 0.08, t, claro); cx(0.18, 0.22, t, w - 0.18, d - 0.22, t + 0.01, AGUA, { liso: true }); break; }
+      case 'chuveiro': cx(0.04, 0.04, 0, w - 0.04, d - 0.04, 0.12, claro); cx(0.06, 0.06, 0.12, w - 0.06, 0.12, Math.max(1.6, h), VIDRO); cx(mx - 0.04, 0.14, 1, mx + 0.04, 0.2, Math.max(1.5, h - 0.1), FERRO); break;
+      case 'luz': if (h < 1.1) { cil(mx, my, 0, Math.max(0.1, h * 0.45), 0.1, fundo); bola(mx, my, h * 0.7, Math.max(0.12, Math.min(0.26, h * 0.35)), LUZ, { brilho: true }); }
+        else { cil(mx, my, 0, 0.08, 0.2, fundo); cil(mx, my, 0.08, h - 0.4, 0.05, fundo); bola(mx, my, h - 0.28, 0.24, LUZ, { brilho: true }); } break;
+      case 'arvore': { const H = Math.max(1.4, h), r = Math.min(1.5, Math.max(0.5, Math.min(H * 0.26, menor * 0.8))), v = mistura(FOLHA, cor, 0.5); cil(mx, my, 0, Math.max(0.3, H - r * 1.7), 0.07 + 0.03 * H * 0.5, MADEIRA);
+        const z = H - r; bola(mx - r * 0.45, my + r * 0.1, z - r * 0.35, r * 0.72, v); bola(mx + r * 0.45, my - r * 0.1, z - r * 0.3, r * 0.7, mistura(v, ESCURO, 0.12)); bola(mx, my, z + r * 0.15, r * 0.8, mistura(v, BRANCO, 0.12)); break; }
+      case 'arbusto': { const t = Math.max(0.35, Math.min(h, 1.1)), v = mistura(FOLHA, cor, 0.5); for (let i = 0; i < Math.ceil(w); i++) for (let j = 0; j < Math.ceil(d); j++) bola(Math.min(w, i + 1) - 0.5, Math.min(d, j + 1) - 0.5, t * 0.5, Math.max(0.3, t * 0.52), v); break; }
+      case 'planta': { const t = Math.max(0.5, h), v = mistura(FOLHA, cor, 0.35), r = Math.min(0.42, t * 0.32); cil(mx, my, 0, Math.min(0.4, t * 0.4), 0.2, mistura(MADEIRA, cor, 0.4)); bola(mx - 0.1, my + 0.05, Math.min(0.4, t * 0.4) + r * 0.7, r * 0.85, mistura(v, ESCURO, 0.12)); bola(mx + 0.06, my, t - r, r, v); break; }
+      case 'flor': { const t = Math.max(0.3, Math.min(h, 0.9)); for (const [x, y, k] of [[0.3, 0.4, 0.8], [0.62, 0.3, 1], [0.5, 0.68, 0.9]]) { cil(x * w, y * d, 0, t * k, 0.025, FOLHA); bola(x * w, y * d, t * k, 0.12, mistura(cor, [255, 150, 190], 0.35)); } break; }
+      case 'fonte': cil(mx, my, 0, 0.4, menor * 0.47, claro); cil(mx, my, 0.4, 0.42, menor * 0.39, AGUA); cil(mx, my, 0.42, Math.max(0.8, h - 0.2), 0.12, cor); bola(mx, my, Math.max(0.9, h - 0.15), 0.2, [190, 232, 246]); break;
+      case 'cilindro': cil(mx, my, 0, Math.max(0.3, h), menor * 0.38, cor); cil(mx, my, Math.max(0.3, h), Math.max(0.3, h) + 0.02, menor * 0.3, fundo); break;
+      case 'estatua': { cx(mx - 0.32, my - 0.32, 0, mx + 0.32, my + 0.32, Math.min(0.4, h * 0.3), claro); const b = Math.min(0.4, h * 0.3), r = Math.min(0.2, h * 0.16); cil(mx, my, b, Math.max(b + 0.2, h - r * 2), 0.2, cor); bola(mx, my, Math.max(b + 0.3, h - r), r, claro); break; }
+      case 'guardasol': cil(mx, my, 0, Math.max(1, h - 0.4), 0.04, BRANCO); bola(mx, my, Math.max(1, h - 0.35), Math.max(0.7, menor * 0.6), cor, { achata: 0.42 }); break;
+      case 'carro': { const t = Math.max(0.6, Math.min(h, 1.6)), a = Math.min(d, w) * 0.08; if (d >= w) { for (const y of [d * 0.2, d * 0.78]) { cx(w - a - 0.02, y - 0.24, 0, w - a + 0.04, y + 0.24, 0.42, ESCURO); cx(a, y - 0.24, 0, a + 0.1, y + 0.24, 0.3, ESCURO); } cx(a, 0.1, 0.16, w - a - 0.02, d - 0.1, t * 0.58, cor); cx(a + 0.14, d * 0.28, t * 0.58, w - a - 0.16, d * 0.72, t, VIDRO); cx(a + 0.22, d - 0.1, 0.3, w - a - 0.24, d - 0.07, 0.5, LUZ); }
+        else { for (const x of [w * 0.2, w * 0.78]) cx(x - 0.24, d - a - 0.02, 0, x + 0.24, d - a + 0.04, 0.42, ESCURO); cx(0.1, a, 0.16, w - 0.1, d - a - 0.02, t * 0.58, cor); cx(w * 0.28, a + 0.14, t * 0.58, w * 0.72, d - a - 0.16, t, VIDRO); cx(w - 0.1, a + 0.22, 0.3, w - 0.07, d - a - 0.24, 0.5, LUZ); } break; }
+      case 'miudo': cil(mx, my, 0, Math.max(0.08, Math.min(h, 0.7)), 0.16, cor); break;
+      default: { const i = menor <= 1 ? 0.1 : 0.06; if (h > 0.5) { cx(i, i, 0, w - i, d - i, h - 0.08, cor); cx(i, i, h - 0.08, w - i, d - i, h, claro); } else cx(i, i, 0, w - i, d - i, h, cor); }
+    }
+    return P;
+  }
+
+  // ---------- giro: (u,v) do mobi → casas do quarto
+  function gira(P, rot, w, d) {
+    if (rot === 4) return P;
+    const pt = rot === 0 ? (u, v) => [w - u, d - v] : rot === 2 ? (u, v) => [v, w - u] : (u, v) => [d - v, u];
+    return P.map((p) => {
+      const q = Object.assign({}, p);
+      if (p.t === 'cx') { const a = pt(p.x0, p.y0), b = pt(p.x1, p.y1); q.x0 = Math.min(a[0], b[0]); q.x1 = Math.max(a[0], b[0]); q.y0 = Math.min(a[1], b[1]); q.y1 = Math.max(a[1], b[1]); } else { const a = pt(p.x, p.y); q.x = a[0]; q.y = a[1]; }
+      return q;
+    });
+  }
+  const caixaDe = (p) => (p.t === 'cx' ? p : p.t === 'cil' ? { x0: p.x - p.r, x1: p.x + p.r, y0: p.y - p.r, y1: p.y + p.r, z0: p.z0, z1: p.z1 } : { x0: p.x - p.r, x1: p.x + p.r, y0: p.y - p.r, y1: p.y + p.r, z0: p.z - p.r, z1: p.z + p.r });
+  const atras = (a, b) => a.x1 <= b.x0 + E || a.y1 <= b.y0 + E || a.z1 <= b.z0 + E;
+  function ordena(P) {                                         // poucas peças: escolhe sempre uma que não tape as que faltam
+    if (P.length < 2) return P;
+    const r = P.map((p) => ({ p, b: caixaDe(p) })), o = [];
+    while (r.length) {
+      let k = 0; for (let i = 0; i < r.length; i++) { let ok = true; for (let j = 0; j < r.length && ok; j++) if (j !== i && atras(r[j].b, r[i].b) && !atras(r[i].b, r[j].b)) ok = false; if (ok) { k = i; break; } }
+      o.push(r[k].p); r.splice(k, 1);
+    }
+    return o;
+  }
+
+  // ---------- peças → polígonos já projetados, separados por casa (guardado por mobi+giro)
+  const X = (x, y) => (x - y) * 32, Y = (x, y, z) => (x + y) * 16 - z * 32;
+  const prontos = new Map();
+  function desenhoDe(c, rot, grupo) {
+    const chave = c + '|' + rot + '|' + (grupo || '');
+    let r = prontos.get(chave); if (r) return r;
+    const m = G.mobi ? G.mobi(c) : null, dirs = (m && m.dirs) || [0, 2, 4, 6];
+    let v = ((rot % 8) + 8) % 8; if (v % 2) v -= 1;
+    if (v === 0 && !dirs.includes(4)) v = 4; else if (v === 6 && !dirs.includes(2)) v = 2;   // só 2 desenhos: 0 aparece de frente
+    const w = Math.max(1, (m && m.w) || 1), d = Math.max(1, (m && m.d) || 1), h = altura(m);
+    let forma = GRUPO_FORMA[grupo] || formaDe(c, m);
+    if (forma === 'porta' && h < 0.8) forma = 'piso';
+    if (grupo === 'parede' && formaDe(c, m) === 'pilar') forma = 'pilar';
+    const P = ordena(gira(pecas(forma, w, d, h, corDe(c, m), m), v, w, d)), W = v % 4 === 2 ? d : w, H = v % 4 === 2 ? w : d, casas = new Map();
+    const poe = (i, j, q) => { const k = i + ',' + j; let l = casas.get(k); if (!l) casas.set(k, l = { i, j, l: [] }); l.l.push(q); };
+    for (const p of P) {
+      if (p.t !== 'cx') {
+        const i = Math.max(0, Math.min(W - 1, Math.floor(p.x + E))), j = Math.max(0, Math.min(H - 1, Math.floor(p.y + E)));
+        if (p.t === 'cil') poe(i, j, { t: 1, x: X(p.x, p.y), a: Y(p.x, p.y, p.z1), b: Y(p.x, p.y, p.z0), r: p.r * 45.25, f: rgb(p.c, ESQ), s: rgb(p.c, DIR), g: rgb(p.c, CLARO) });
+        else poe(i, j, { t: 2, x: X(p.x, p.y), y: Y(p.x, p.y, p.z), r: p.r * 36, k: p.achata || 1, f: rgb(p.c, 0.74), g: rgb(p.c, 0.98), s: rgb(p.c, 1.2), brilho: !!p.brilho });
+        continue;
+      }
+      // topo inclinado (telhado): v=0 é a parte alta
+      const zt = p.zf === undefined ? null : (x, y) => { const t = v === 4 ? y / H : v === 0 ? 1 - y / H : v === 2 ? x / W : 1 - x / W; return p.z1 + (p.zf - p.z1) * t; };
+      const ct = rgb(p.c, p.liso ? 1.06 : CLARO), ce = rgb(p.c, ESQ), cd = rgb(p.c, DIR);
+      const i0 = Math.max(0, Math.floor(p.x0 + E)), i1 = Math.min(W, Math.ceil(p.x1 - E)), j0 = Math.max(0, Math.floor(p.y0 + E)), j1 = Math.min(H, Math.ceil(p.y1 - E));
+      for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+        const fx = i === i1 - 1, fy = j === j1 - 1;            // só a borda de fora ganha lado; dentro, estica um fio para não abrir fresta
+        const a = Math.max(p.x0, i), b = fx ? p.x1 : i + 1 + 0.02, e = Math.max(p.y0, j), f = fy ? p.y1 : j + 1 + 0.02;
+        const A = zt ? zt(a, e) : p.z1, B = zt ? zt(b, e) : p.z1, C = zt ? zt(b, f) : p.z1, D = zt ? zt(a, f) : p.z1, al = p.alfa || 0;
+        if (fy && (D > p.z0 + 0.02 || C > p.z0 + 0.02)) poe(i, j, { t: 0, f: ce, al, p: [X(a, f), Y(a, f, D), X(b, f), Y(b, f, C), X(b, f), Y(b, f, p.z0), X(a, f), Y(a, f, p.z0)] });
+        if (fx && (B > p.z0 + 0.02 || C > p.z0 + 0.02)) poe(i, j, { t: 0, f: cd, al, p: [X(b, f), Y(b, f, C), X(b, e), Y(b, e, B), X(b, e), Y(b, e, p.z0), X(b, f), Y(b, f, p.z0)] });
+        const topo = [X(a, e), Y(a, e, A), X(b, e), Y(b, e, B), X(b, f), Y(b, f, C), X(a, f), Y(a, f, D)];
+        let tom = ct; if (zt) tom = rgb(p.c, v === 4 ? 1.1 : v === 2 ? 0.92 : v === 0 ? 0.8 : 1.18);
+        poe(i, j, { t: 0, f: tom, al, p: topo });
+        if (p.fiadas) { const s = rgb(p.c, 0.7), n = v % 4 === 0; for (const k of [0.5, 0.96]) { const g = n ? [a, e + (f - e) * k, b, e + (f - e) * k] : [a + (b - a) * k, e, a + (b - a) * k, f]; poe(i, j, { t: 3, f: s, p: [X(g[0], g[1]), Y(g[0], g[1], zt(g[0], g[1])), X(g[2], g[3]), Y(g[2], g[3], zt(g[2], g[3]))] }); } }
+      }
+    }
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const q of casas.values()) for (const g of q.l) {
+      if (g.t === 0 || g.t === 3) for (let k = 0; k < g.p.length; k += 2) { x0 = Math.min(x0, g.p[k]); x1 = Math.max(x1, g.p[k]); y0 = Math.min(y0, g.p[k + 1]); y1 = Math.max(y1, g.p[k + 1]); } else { x0 = Math.min(x0, g.x - g.r); x1 = Math.max(x1, g.x + g.r); y0 = Math.min(y0, (g.t === 1 ? g.a : g.y) - g.r); y1 = Math.max(y1, (g.t === 1 ? g.b : g.y) + g.r); }
+    }
+    r = { casas: [...casas.values()], x0, x1, y0, y1, raso: forma === 'piso' || forma === 'tapete' || forma === 'agua' };
+    if (prontos.size > 6000) prontos.clear();
+    prontos.set(chave, r); return r;
+  }
+
+  // ---------- entrada: plano, cópia ou resultado do motor
+  function ler(alvo) {
+    if (!alvo) return { alt: [], itens: [], porta: null };
+    if (alvo.itens && alvo.alt) return { alt: alvo.alt, itens: alvo.itens, porta: alvo.porta };
+    const copia = alvo.copia || alvo, g = alvo.grupos || null, room = copia.room || {};
+    const alt = String(room.heightmap || '').split(/[\r\n]+/).filter(Boolean).map((l) => [...l].map((ch) => { const v = parseInt(ch, 36); return /x/i.test(ch) || !Number.isFinite(v) ? -1 : v; }));
+    const itens = (copia.floor || []).map((f, i) => ({ c: f.classname, x: f.x, y: f.y, z: f.z, rot: f.rot, st: f.state, grupo: g ? g[i] : undefined }));
+    return { alt, itens, porta: room.door || null };
+  }
+  const grupoDe = (it) => it.grupo || FORMA_GRUPO[formaDe(it.c, G.mobi ? G.mobi(it.c) : null)] || 'movel';
+  const ALTO = () => G.ALT_ANDAR || 4;
+  const andarDe = (it, alt) => { const l = alt[it.y], chao = l && l[it.x] > 0 ? l[it.x] : 0; return Math.max(0, Math.floor((Math.max(chao, it.z || 0) + 0.05) / ALTO())); };
+
+  const PISO = [[126, 138, 120], [118, 130, 113]], TERRA = [84, 94, 82];
+  function cena(alvo, esconder) {
+    const { alt, itens, porta } = ler(alvo), some = new Set(esconder || []), H = alt.length, L = [];
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    const cabe = (a, b, c, d) => { if (a < x0) x0 = a; if (b > x1) x1 = b; if (c < y0) y0 = c; if (d > y1) y1 = d; };
+    const at = (x, y) => (alt[y] && alt[y][x] !== undefined ? alt[y][x] : -1);
+    const escondeAndar = (z) => z >= ALTO() && some.has('andar' + Math.floor((z + 0.05) / ALTO()));
+    const nivel = (x, y) => { const h = at(x, y); return h < 0 ? -1 : escondeAndar(h) ? 0 : h; };
+    if (!some.has('chao')) for (let y = 0; y < H; y++) for (let x = 0; x < alt[y].length; x++) {
+      const h = nivel(x, y); if (h < 0) continue;
+      const c = porta && porta.x === x && porta.y === y ? [196, 206, 176] : PISO[(x + y) & 1], g = [];
+      const s = nivel(x, y + 1), l = nivel(x + 1, y), bs = s < 0 ? -0.25 : s, bl = l < 0 ? -0.25 : l;
+      if (bs < h) g.push({ t: 0, f: rgb(TERRA, 1.05), p: [X(0, 1), Y(0, 1, 0), X(1.02, 1), Y(1.02, 1, 0), X(1.02, 1), Y(1.02, 1, bs - h), X(0, 1), Y(0, 1, bs - h)] });
+      if (bl < h) g.push({ t: 0, f: rgb(TERRA, 0.78), p: [X(1, 1), Y(1, 1, 0), X(1, 0), Y(1, 0, 0), X(1, 0), Y(1, 0, bl - h), X(1, 1), Y(1, 1, bl - h)] });
+      g.push({ t: 0, f: rgb(c, 1), p: [X(0, 0), 0, X(1.01, 0), Y(1.01, 0, 0), X(1.01, 1.01), Y(1.01, 1.01, 0), X(0, 1.01), Y(0, 1.01, 0)] });
+      const ox = X(x, y), oy = Y(x, y, h);
+      L.push({ k: x + y, z: -1, o: 0, ox, oy, l: g, a: ox - 32, b: ox + 32, c: oy, d: oy + 32 + (h + 1) * 32 }); cabe(ox - 32, ox + 32, oy, oy + 40);
+    }
+    let n = 0;
+    for (const it of itens) {
+      if (!it || !it.c || !Number.isFinite(it.x) || !Number.isFinite(it.y)) continue;
+      if (some.size) { if (some.has(grupoDe(it))) continue; const a = andarDe(it, alt); if (a > 0 && some.has('andar' + a) && !(it.grupo === 'telhado' && !some.has('telhado') && at(it.x, it.y) < ALTO())) continue; }
+      const q = desenhoDe(it.c, it.rot || 0, it.grupo), z = it.z || 0, ox = X(it.x, it.y), oy = Y(it.x, it.y, z); n++;
+      cabe(ox + q.x0, ox + q.x1, oy + q.y0, oy + q.y1);
+      for (const cs of q.casas) L.push({ k: it.x + it.y + cs.i + cs.j, z: z - (q.raso ? 0.02 : 0), o: n, ox, oy, l: cs.l, a: ox + q.x0, b: ox + q.x1, c: oy + q.y0, d: oy + q.y1 });
+    }
+    L.sort((p, q) => p.k - q.k || p.z - q.z || p.o - q.o);
+    if (x0 > x1) { x0 = y0 = 0; x1 = y1 = 1; }
+    return { L, x0, x1, y0, y1, total: n };
+  }
+
+  function pinta(ctx, C, s, tx, ty, larg, alt) {
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(0.6, s);
+    const brilhos = []; let cor = '', aberto = false;
+    const fecha = () => { if (aberto) { ctx.fill(); aberto = false; } };
+    for (const e of C.L) {
+      if (e.b * s + tx < 0 || e.a * s + tx > larg || e.d * s + ty < 0 || e.c * s + ty > alt) continue;
+      const bx = e.ox * s + tx, by = e.oy * s + ty;
+      for (const g of e.l) {
+        if (g.t === 0) {
+          const p = g.p;
+          if (g.al) { fecha(); ctx.globalAlpha = g.al; }
+          if (!aberto || g.f !== cor || g.al) { fecha(); cor = g.f; ctx.fillStyle = cor; ctx.beginPath(); aberto = true; }
+          ctx.moveTo(p[0] * s + bx, p[1] * s + by); ctx.lineTo(p[2] * s + bx, p[3] * s + by); ctx.lineTo(p[4] * s + bx, p[5] * s + by); ctx.lineTo(p[6] * s + bx, p[7] * s + by); ctx.closePath();
+          if (g.al) { fecha(); ctx.globalAlpha = 1; }
+          continue;
+        }
+        fecha();
+        if (g.t === 3) { if (s < 0.3) continue; ctx.strokeStyle = g.f; ctx.beginPath(); ctx.moveTo(g.p[0] * s + bx, g.p[1] * s + by); ctx.lineTo(g.p[2] * s + bx, g.p[3] * s + by); ctx.stroke(); continue; }
+        const x = g.x * s + bx, r = g.r * s;
+        if (g.t === 1) {
+          const a = g.a * s + by, b = g.b * s + by, v = r / 2;
+          ctx.fillStyle = g.f; ctx.beginPath(); ctx.ellipse(x, b, r, v, 0, 0, Math.PI); ctx.lineTo(x - r, a); ctx.lineTo(x + r, a); ctx.closePath(); ctx.fill();
+          if (r > 2) { ctx.fillStyle = g.s; ctx.beginPath(); ctx.ellipse(x, b, r, v, 0, 0, Math.PI * 0.42); ctx.lineTo(x + r * 0.25, a); ctx.lineTo(x + r, a); ctx.closePath(); ctx.fill(); }
+          ctx.fillStyle = g.g; ctx.beginPath(); ctx.ellipse(x, a, r, v, 0, 0, 7); ctx.fill();
+        } else {
+          const y = g.y * s + by, k = g.k;
+          ctx.fillStyle = g.f; ctx.beginPath(); ctx.ellipse(x, y, r, r * k, 0, 0, 7); ctx.fill();
+          ctx.fillStyle = g.g; ctx.beginPath(); ctx.ellipse(x - r * 0.1, y - r * 0.14 * k, r * 0.84, r * 0.8 * k, 0, 0, 7); ctx.fill();
+          if (r > 3) { ctx.fillStyle = g.s; ctx.beginPath(); ctx.ellipse(x - r * 0.24, y - r * 0.34 * k, r * 0.46, r * 0.38 * k, 0, 0, 7); ctx.fill(); }
+          if (g.brilho) brilhos.push(x, y, r);
+        }
+      }
+    }
+    fecha();
+    if (brilhos.length && ctx.createRadialGradient) {          // poucas luzes, halo fraquinho por cima de tudo
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < Math.min(brilhos.length, 180); i += 3) { const [x, y, r] = [brilhos[i], brilhos[i + 1], brilhos[i + 2] * 3.2], g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(255,214,120,.28)'); g.addColorStop(1, 'rgba(255,200,90,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  const guardadas = typeof WeakMap === 'function' ? new WeakMap() : null;   // cena montada por alvo: arrastar e dar zoom só redesenha
+  function cenaDe(alvo, esconder) {
+    const k = (esconder || []).slice().sort().join();
+    const m = guardadas && guardadas.get(alvo); if (m && m.k === k && m.t === G.TEMAS) return m.c;
+    const c = cena(alvo, esconder); if (guardadas && alvo) guardadas.set(alvo, { k, c, t: G.TEMAS }); return c;
+  }
+
+  G.previa = function (canvas, alvo, op) {
+    op = op || {};
+    const t0 = Date.now(), dpr = op.dpr || Math.min(3, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1);
+    const larg = Math.max(1, op.largura || canvas.clientWidth || canvas.width || 300), alt = Math.max(1, op.altura || canvas.clientHeight || canvas.height || 200);
+    const pw = Math.round(larg * dpr), ph = Math.round(alt * dpr);
+    if (canvas.width !== pw) canvas.width = pw;
+    if (canvas.height !== ph) canvas.height = ph;
+    const ctx = canvas.getContext('2d'), C = cenaDe(alvo, op.esconder), mg = op.margem === undefined ? 12 : op.margem, lw = C.x1 - C.x0, lh = C.y1 - C.y0;
+    const cabe = Math.min((larg - 2 * mg) / lw, (alt - 2 * mg) / lh), escala = op.escala || Math.min(cabe, 2);
+    const s = escala * dpr, tx = (larg / 2 + (op.dx || 0)) * dpr - ((C.x0 + C.x1) / 2) * s, ty = (alt / 2 + (op.dy || 0)) * dpr - ((C.y0 + C.y1) / 2) * s;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, pw, ph);
+    if (op.fundo) { ctx.fillStyle = op.fundo; ctx.fillRect(0, 0, pw, ph); }
+    pinta(ctx, C, s, tx, ty, pw, ph);
+    return { escala, cabe: Math.min(cabe, 2), limites: { x0: C.x0, x1: C.x1, y0: C.y0, y1: C.y1 }, mobis: C.total, ms: Date.now() - t0 };
+  };
+  G.previa.ler = ler; G.previa.grupoDe = grupoDe; G.previa.formaDe = (c) => formaDe(c, G.mobi ? G.mobi(c) : null); G.previa.cena = cena;
+  G.previa.andares = (alvo) => { const { alt } = ler(alvo); let a = 0; for (const l of alt) for (const h of l) if (h > 0) a = Math.max(a, Math.floor(h / ALTO())); return a + 1; };
+  G.previa.grupos = (alvo) => { const s = new Set(); for (const it of ler(alvo).itens) s.add(grupoDe(it)); return [...s]; };
+
+})(GQ);
+
+;
+/* Interface do gerador: ideias, meu texto e prontos. Serve para a página solta e para o painel dentro do hotel.
+   Regras: nada de rede, nada de eval, texto da pessoa só entra por textContent, e um quarto com erro nunca para a fila. */
+(function (G) {
+  'use strict';
+
+  // ================================================================ peças sem tela (testadas no node)
+
+  // ---------- catálogo compacto: uma linha por mobi "id \t classe \t nome \t medidas+marcas" (nome vazio = igual à classe)
+  G.compactarCatalogo = function (json) {
+    const l = json && json.roomitemtypes && json.roomitemtypes.furnitype;
+    if (!Array.isArray(l) || !l.length) throw new Error('este arquivo não é um FurnitureData do hotel');
+    const limpo = (t) => String(t == null ? '' : t).replace(/[\t\r\n]+/g, ' ');
+    return l.filter((i) => i && i.classname).map((i) => {
+      const c = limpo(i.classname), n = limpo(i.name), m = (i.canstandon ? 1 : 0) | (i.cansiton ? 2 : 0) | (i.canlayon ? 4 : 0);
+      return (Number(i.id) || 0) + '\t' + c + '\t' + (n === c ? '' : n) + '\t' + (Number(i.xdim) || 1) + '.' + (Number(i.ydim) || 1) + (m ? '.' + m : '');
+    }).join('\n');
+  };
+  G.lerCatalogo = function (texto) {
+    return String(texto || '').split('\n').filter(Boolean).map((l) => {
+      const p = l.split('\t'), k = (p[3] || '1.1').split('.'), m = +k[2] || 0;
+      return { id: +p[0], classname: p[1], name: p[2] || p[1], xdim: +k[0] || 1, ydim: +k[1] || 1, canstandon: !!(m & 1), cansiton: !!(m & 2), canlayon: !!(m & 4) };   // mesmos nomes do FurnitureData
+    });
+  };
+  // catálogo novo trazido pela pessoa: acerta o número dos mobis e conta os que sumiram do hotel
+  G.acertarNumeros = function (copia, catalogo) {
+    const m = catalogo instanceof Map ? catalogo : new Map(catalogo.map((i) => [i.classname, i])), r = { trocados: 0, sumiram: [] };
+    for (const f of copia.floor || []) { const i = m.get(f.classname); if (!i) { if (!r.sumiram.includes(f.classname)) r.sumiram.push(f.classname); } else if (i.id && i.id !== f.spriteId) { f.spriteId = i.id; r.trocados++; } }
+    return r;
+  };
+
+  // ---------- zip sem compressão
+  let tabela = null;
+  G.crc32 = function (b) {
+    if (!tabela) { tabela = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; tabela[i] = c >>> 0; } }
+    let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = tabela[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0;
+  };
+  G.zip = function (arquivos, quando) {                        // [{nome, texto | dados}] → Uint8Array
+    const te = new TextEncoder(), d = quando || new Date(), hora = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dia = (Math.max(0, d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    const partes = [], indice = []; let pos = 0, tamIndice = 0;
+    const cab = (n, campos) => { const b = new Uint8Array(n), v = new DataView(b.buffer); let p = 0; for (const [t, x] of campos) { if (t === 4) v.setUint32(p, x, true); else v.setUint16(p, x, true); p += t; } return b; };
+    for (const a of arquivos) {
+      const nome = te.encode(a.nome), dados = a.dados || te.encode(a.texto || ''), crc = G.crc32(dados), t = dados.length;
+      const l = cab(30, [[4, 0x04034b50], [2, 20], [2, 0x0800], [2, 0], [2, hora], [2, dia], [4, crc], [4, t], [4, t], [2, nome.length], [2, 0]]);
+      const c = cab(46, [[4, 0x02014b50], [2, 20], [2, 20], [2, 0x0800], [2, 0], [2, hora], [2, dia], [4, crc], [4, t], [4, t], [2, nome.length], [2, 0], [2, 0], [2, 0], [2, 0], [4, 0], [4, pos]]);
+      partes.push(l, nome, dados); indice.push(c, nome); pos += 30 + nome.length + t; tamIndice += 46 + nome.length;
+    }
+    const fim = cab(22, [[4, 0x06054b50], [2, 0], [2, 0], [2, arquivos.length], [2, arquivos.length], [4, tamIndice], [4, pos], [2, 0]]);
+    const tudo = partes.concat(indice, [fim]), o = new Uint8Array(pos + tamIndice + 22); let p = 0; for (const b of tudo) { o.set(b, p); p += b.length; } return o;
+  };
+  G.nomeArquivo = (t) => (String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '') || 'quarto');
+  const LEIAME = 'GERADOR DE QUARTOS\r\n\r\nCada arquivo .json desta pasta é um quarto.\r\n\r\nComo montar no hotel:\r\n1. Entre no seu quarto no Habblet, com o CobraTools ligado.\r\n2. Abra o painel V.I.P do CobraTools e vá na aba Colar.\r\n3. Abra o arquivo .json do quarto.\r\n4. Clique em "Colar tudo".\r\n\r\nQuem constrói é o CobraTools. Ele mostra o que falta e pede a sua confirmação antes de comprar.\r\n\r\nQuartos nesta pasta:\r\n';
+  G.zipDosQuartos = function (lista, quando) {
+    const n = String(lista.length).length, arq = lista.map((q, i) => ({ nome: String(i + 1).padStart(Math.max(2, n), '0') + '-' + G.nomeArquivo(q.titulo) + '.json', texto: JSON.stringify(q.copia) }));
+    const guia = { nome: 'LEIA-ME.txt', texto: '﻿' + LEIAME + lista.map((q, i) => '- ' + arq[i].nome + ': ' + String(q.titulo).replace(/\s+/g, ' ') + ' (' + q.total + ' mobis)').join('\r\n') + '\r\n' };
+    return G.zip([guia].concat(arq), quando);
+  };
+
+  // ---------- montar (roda no ajudante em segundo plano ou aqui mesmo)
+  const copiaSimples = (o) => { try { return o === undefined ? null : JSON.parse(JSON.stringify(o)); } catch (_) { return null; } };
+  G.enxugar = function (r) {
+    if (!r || !r.copia || !Array.isArray(r.copia.floor)) throw new Error('o quarto veio vazio');
+    if (!r.copia.floor.length) throw new Error('o quarto veio sem nenhum mobi');
+    const p = r.plano || {}, s = r.spec || {}, it = p.itens || [];
+    return {
+      titulo: String(r.titulo || r.copia.title || 'Quarto'), copia: copiaSimples(r.copia), total: r.total || r.copia.floor.length, relatorio: copiaSimples(r.relatorio) || {},
+      grupos: it.length === r.copia.floor.length ? it.map((i) => i.grupo || '') : null, andares: p.andares || s.andares || 1, comodos: (p.salas || []).filter((x) => !x.externo).length, areas: (p.salas || []).filter((x) => x.externo).length,
+      arquetipo: p.arquetipo || s.arquetipo || null, tema: p.tema || s.tema || null, tipo: s.tipo || null, entendido: copiaSimples(s.entendido) || [], ignorado: copiaSimples(s.ignorado) || [],
+    };
+  };
+  G.executar = function (pedido, catalogo) {
+    const o = Object.assign({}, pedido.opcoes); if (catalogo) o.catalogo = catalogo;
+    if (pedido.n > 1) { const l = G.variantes(pedido.texto, pedido.n, o); if (!l || !l.length) throw new Error('nenhuma versão deu certo'); const b = []; let e = null; for (const r of l) { try { b.push(G.enxugar(r)); } catch (x) { e = x; } } if (!b.length) throw e; return b; }
+    return [G.enxugar(G.gerar(pedido.texto, o))];
+  };
+  G.trabalhar = function (eu) {                                // laço do Web Worker
+    let cat = null;
+    eu.onmessage = (ev) => {
+      const m = ev.data || {};
+      if (m.catalogo !== undefined) { try { cat = G.CATALOGO = G.lerCatalogo(m.catalogo); } catch (_) { cat = null; } eu.postMessage({ pronto: true }); return; }
+      try { eu.postMessage({ id: m.id, ok: G.executar(m.pedido, cat) }); } catch (e) { eu.postMessage({ id: m.id, erro: String((e && e.message) || e) }); }
+    };
+  };
+
+  // oficina: faz um pedido por vez. Usa Worker por Blob; se o navegador ou o hotel não deixar, trabalha aqui em fatias
+  G.criarOficina = function (op) {
+    const ESPERA = op.espera || 90000; let w = null, url = null, modo = op.semWorker ? 'aqui' : null, seq = 0, atual = null;
+    const fecha = () => { if (w) { try { w.terminate(); } catch (_) { /* já fechou */ } w = null; } if (url) { try { URL.revokeObjectURL(url); } catch (_) { /* tanto faz */ } url = null; } };
+    const abre = () => new Promise((ok) => {
+      if (modo === 'aqui') return ok(false);
+      if (w) return ok(true);
+      let feito = false; const sai = (v) => { if (feito) return; feito = true; clearTimeout(t); if (!v) { fecha(); modo = 'aqui'; } else modo = 'fundo'; ok(v); };
+      const t = setTimeout(() => sai(false), 15000);
+      try { url = URL.createObjectURL(new Blob([op.fonte()], { type: 'text/javascript' })); w = new Worker(url); w.onerror = (e) => { if (e && e.preventDefault) e.preventDefault(); sai(false); }; w.onmessage = (e) => { if (e.data && e.data.pronto) sai(true); }; w.postMessage({ catalogo: op.catalogo() }); } catch (_) { sai(false); }
+    });
+    const aqui = (pedido, id) => new Promise((ok, ruim) => setTimeout(() => { if (!atual || atual.id !== id) return; try { ok(G.executar(pedido, op.lista())); } catch (e) { ruim(e); } }, 30));
+    return {
+      get modo() { return modo; },
+      fazer(pedido) {
+        const id = ++seq;
+        return new Promise((ok, ruim) => {
+          let t = null; const fim = (f) => (v) => { if (!atual || atual.id !== id) return; clearTimeout(t); atual = null; f(v); };
+          atual = { id, ruim: fim(ruim) };
+          const bom = fim(ok), mau = fim(ruim);
+          abre().then((fundo) => {
+            if (!atual || atual.id !== id) return;
+            if (!fundo) return aqui(pedido, id).then(bom, mau);
+            t = setTimeout(() => { fecha(); mau(new Error('demorou demais')); }, ESPERA);
+            w.onmessage = (e) => { const m = e.data || {}; if (m.id !== id) return; if (m.erro !== undefined) mau(new Error(m.erro)); else bom(m.ok); };
+            w.onerror = (e) => { if (e && e.preventDefault) e.preventDefault(); fecha(); mau(new Error((e && e.message) || 'o ajudante parou')); };
+            w.postMessage({ id, pedido });
+          });
+        });
+      },
+      cancelar() { if (atual) { const a = atual; fecha(); a.ruim(Object.assign(new Error('cancelado'), { cancelado: true })); } },
+      reiniciar() { if (!atual) fecha(); else this.cancelar(); },
+    };
+  };
+
+  // fila: uma montagem de cada vez; pausar deixa terminar a atual, cancelar larga tudo
+  G.criarFila = function (oficina, avisos) {
+    let l = [], rodando = false, pausada = false, viva = 0; const conta = (e) => l.filter((i) => i.estado === e).length;
+    const muda = () => { try { avisos.mudou(); } catch (_) { /* a tela nunca derruba a fila */ } };
+    async function anda() {
+      if (rodando) return; rodando = true; const minha = viva;
+      while (!pausada && minha === viva) {
+        const i = l.find((x) => x.estado === 'espera'); if (!i) break;
+        i.estado = 'montando'; muda();
+        try { const r = await oficina.fazer(i.pedido); if (minha !== viva) break; i.estado = 'pronto'; i.feitos = r.length; await avisos.pronto(i, r); } catch (e) { if (minha !== viva) break; i.estado = e && e.cancelado ? 'cancelado' : 'erro'; i.erro = String((e && e.message) || e); }
+        muda(); await new Promise((r) => setTimeout(r, 12));
+      }
+      if (minha === viva) { rodando = false; muda(); if (!pausada && !l.some((x) => x.estado === 'espera') && avisos.fim) avisos.fim(); }
+    }
+    return {
+      por(itens) { if (!rodando && !l.some((i) => i.estado === 'espera')) l = []; l = l.concat(itens.map((i) => Object.assign({ estado: 'espera' }, i))); muda(); anda(); },
+      pausar() { pausada = true; muda(); }, continuar() { pausada = false; muda(); anda(); },
+      cancelar() { viva++; rodando = false; pausada = false; for (const i of l) if (i.estado === 'espera' || i.estado === 'montando') i.estado = 'cancelado'; oficina.cancelar(); muda(); },
+      limpar() { if (!rodando) { l = []; muda(); } },
+      get itens() { return l; }, get pausada() { return pausada; }, get ativa() { return rodando || l.some((i) => i.estado === 'espera'); }, conta,
+    };
+  };
+
+  // ---------- relatório da correção em palavras
+  const frase = (x) => (typeof x === 'string' ? x : x && typeof x === 'object' ? String(x.texto || x.mensagem || x.resumo || x.nome || '') : '');
+  G.resumoRelatorio = function (r) {
+    r = r || {}; const nota = Number.isFinite(r.nota) ? Math.round(r.nota) : null, itens = [], nomes = G.NOMES_PROBLEMAS || {};
+    const nomeMobi = (c) => { const m = G.mobi && G.mobi(c); return m && m.n ? m.n : String(c || 'mobi'); };
+    const conta = (l, f) => { const m = new Map(); for (const x of l || []) { const t = f(x); m.set(t, (m.get(t) || 0) + 1); } return [...m].map(([t, n]) => t + (n > 1 ? ' (' + n + ' vezes)' : '')); };
+    for (const a of r.avisos || []) { const f = frase(a); if (f) itens.push(f); }
+    const falta = Object.keys(r.depois || {}).filter((k) => r.depois[k] > 0 && nomes[k]); if (falta.length) itens.push('Ainda dá para melhorar: ' + falta.map((k) => nomes[k] + ' (' + r.depois[k] + ')').join(', '));
+    itens.push(...conta(r.trocas, (x) => 'Troquei ' + nomeMobi(x.de) + ' por ' + nomeMobi(x.para) + (x.motivo ? ': ' + x.motivo : '')), ...conta(r.movidos, (x) => 'Mudei de lugar ' + nomeMobi(x.c) + (x.motivo ? ': ' + x.motivo : '')), ...conta(r.removidos, (x) => 'Tirei ' + nomeMobi(x.c) + (x.motivo ? ': ' + x.motivo : '')));
+    return { nota, boa: nota === null ? null : nota >= 80 && r.ok !== false, resumo: frase(r.resumo) || 'Sem correção neste quarto.', itens: [...new Set(itens)].slice(0, 60) };
+  };
+  G.erroSimples = (m) => (/demorou/.test(m) ? 'Demorou demais. Tente um pedido menor.' : /vazio|sem nenhum/.test(m) ? 'O quarto veio vazio. Tente escrever de outro jeito.' : 'Não deu para montar este. Tente de novo ou mude um pouco o pedido.');
+  const pl = (n, um, varios) => n.toLocaleString('pt-BR') + ' ' + (n === 1 ? um : varios);
+  G.numeroGrande = function (n) {
+    if (typeof n === 'bigint') n = Number(n); if (!Number.isFinite(n)) return 'infinitos';
+    for (const [v, um, v2] of [[1e18, 'quintilhão', 'quintilhões'], [1e15, 'quatrilhão', 'quatrilhões'], [1e12, 'trilhão', 'trilhões'], [1e9, 'bilhão', 'bilhões'], [1e6, 'milhão', 'milhões']]) if (n >= v) { const q = Math.floor(n / v); return q >= 1000 ? q.toLocaleString('pt-BR') + ' ' + v2 + ' de' : q + ' ' + (q === 1 ? um : v2) + ' de'; }
+    return Math.floor(n).toLocaleString('pt-BR');
+  };
+
+  // ================================================================ guardar no navegador (se ele deixar)
+  function criarGaveta() {
+    const P = 'geradorDeQuartos.'; let db = null, falhou = false;
+    const abre = () => db || (db = new Promise((ok, ruim) => { try { const r = indexedDB.open('geradorDeQuartos', 1); r.onupgradeneeded = () => { r.result.createObjectStore('quartos', { keyPath: 'id' }); r.result.createObjectStore('coisas'); }; r.onsuccess = () => ok(r.result); r.onerror = () => ruim(r.error); r.onblocked = () => ruim(new Error('ocupado')); } catch (e) { ruim(e); } }));
+    const com = (loja, modo, f) => abre().then((d) => new Promise((ok, ruim) => { const t = d.transaction(loja, modo), r = f(t.objectStore(loja)); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => ruim(t.error); })).catch((e) => { falhou = true; throw e; });
+    return {
+      get falhou() { return falhou; },
+      ler(k, p) { try { const v = localStorage.getItem(P + k); return v == null ? p : JSON.parse(v); } catch (_) { return p; } },
+      por(k, v) { try { localStorage.setItem(P + k, JSON.stringify(v)); return true; } catch (_) { falhou = true; return false; } },
+      quartos: () => com('quartos', 'readonly', (s) => s.getAll()).then((l) => l.sort((a, b) => b.quando - a.quando || b.ordem - a.ordem)),
+      guardar: (q) => com('quartos', 'readwrite', (s) => s.put(q)), tirar: (id) => com('quartos', 'readwrite', (s) => s.delete(id)), esvaziar: () => com('quartos', 'readwrite', (s) => s.clear()),
+      lerCoisa: (k) => com('coisas', 'readonly', (s) => s.get(k)), porCoisa: (k, v) => com('coisas', 'readwrite', (s) => (v === null ? s.delete(k) : s.put(v, k))),
+    };
+  }
+
+  // ================================================================ tela
+  const LIMITE_QUARTOS = 100;
+  const TIPOS = [['casa', 'Casa'], ['mansao', 'Mansão'], ['apartamento', 'Apartamento'], ['castelo', 'Castelo'], ['cabana', 'Cabana'], ['taverna', 'Taverna'], ['loja', 'Loja'], ['cafe', 'Café'], ['templo', 'Templo'], ['torre', 'Torre']];
+  const TAMANHOS = { p: 'pequeno', m: 'médio', g: 'grande' };
+  const EXEMPLOS = ['Casa de praia com 2 quartos, cozinha aberta e piscina', 'Castelo medieval de 3 andares com sala do trono e masmorra', 'Apartamento moderno pequeno, com escritório e muitos livros', 'Café kawaii com jardim e fonte', 'Cabana rústica na floresta com lareira e varanda'];
+
+  // raiz: elemento ou ShadowRoot que já tem o corpo da página. op: {hotel, catalogo (texto compacto), dataCatalogo, fonte() do worker, cobra()}
+  G.iniciar = function (raiz, op) {
+    op = op || {};
+    const doc = raiz.ownerDocument || document, $ = (n) => raiz.querySelector('[data-el="' + n + '"]'), todos = (s) => [...raiz.querySelectorAll(s)], gaveta = criarGaveta();
+    const E = (tag, a, ...filhos) => { const e = doc.createElement(tag); for (const k in (a || {})) { const v = a[k]; if (v == null || v === false) continue; if (k === 'classe') e.className = v; else if (k === 'texto') e.textContent = v; else if (k.startsWith('ao')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v); } for (const f of filhos.flat()) if (f != null && f !== false) e.append(f); return e; };
+    const bt = (texto, ao, a) => E('button', Object.assign({ type: 'button', classe: 'bt', texto, aoclick: ao }, a));
+    let nSem = 0; const sementeNova = () => (Math.imul(Date.now() & 0x7fffffff, 2654435761) ^ Math.imul(++nSem, 40503)) >>> 0;
+    const nomeTema = (id) => (G.TEMAS && G.TEMAS[id] && G.TEMAS[id].nome) || id || '';
+    const tipos = (() => { const t = G.TIPOS; if (!t) return TIPOS; if (Array.isArray(t)) return t.map((x) => (typeof x === 'string' ? [x, (TIPOS.find((y) => y[0] === x) || [0, x])[1]] : Array.isArray(x) ? x : [x.id, x.nome || x.id])); return Object.keys(t).map((k) => [k, typeof t[k] === 'string' ? t[k] : (t[k] && t[k].nome) || k]); })();
+    const nomeTipo = (id) => (tipos.find((t) => t[0] === id) || [0, id || ''])[1];
+
+    let avisoT = null;
+    function avisar(texto, botao, ao) { const a = $('avisos'); clearTimeout(avisoT); a.replaceChildren(doc.createTextNode(texto)); if (botao) a.append(bt(botao, () => { a.replaceChildren(); ao(); })); avisoT = setTimeout(() => a.replaceChildren(), botao ? 8000 : 4200); }
+    function baixar(nome, dados, tipo) { const u = URL.createObjectURL(new Blob([dados], { type: tipo })), a = E('a', { href: u, download: nome }); (doc.body || raiz).append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000); }
+    async function copiar(texto) {
+      try { await navigator.clipboard.writeText(texto); return true; } catch (_) { /* tenta do jeito antigo */ }
+      const t = E('textarea', { 'aria-hidden': 'true', classe: 'so-leitor' }); t.value = texto; raiz.querySelector('.gq').append(t); t.select(); let ok = false; try { ok = doc.execCommand('copy'); } catch (_) { ok = false; } t.remove(); return ok;
+    }
+
+    // ---------- catálogo
+    let catTexto = op.catalogo || '', catLista = null, catNovo = null;
+    const lista = () => catLista || (catLista = G.CATALOGO = G.lerCatalogo(catTexto));
+    const qtdCat = () => { let n = catTexto ? 1 : 0; for (let i = catTexto.indexOf('\n'); i >= 0; i = catTexto.indexOf('\n', i + 1)) n++; return n; };
+    function mostraCatalogo() { $('cat-info').textContent = pl(qtdCat(), 'mobi', 'mobis') + (catNovo ? ', do arquivo ' + catNovo.nome + '.' : ' do hotel' + (op.dataCatalogo ? ', de ' + op.dataCatalogo : '') + '.'); raiz.querySelector('[data-a="cat-volta"]').hidden = !catNovo; }
+    function usaCatalogo(novo) { catNovo = novo; catTexto = novo ? novo.texto : op.catalogo || ''; catLista = null; oficina.reiniciar(); mostraCatalogo(); entender(); }
+    async function abreCatalogo(arq) {
+      if (!arq) return; if (fila.ativa) return avisar('Espere a fila terminar para trocar o catálogo.');
+      try { const texto = G.compactarCatalogo(JSON.parse((await arq.text()).replace(/^﻿/, ''))); usaCatalogo({ nome: arq.name, texto }); avisar('Catálogo novo em uso: ' + pl(qtdCat(), 'mobi', 'mobis') + '.'); gaveta.porCoisa('catalogo', catNovo).catch(() => avisar('Catálogo em uso, mas só até fechar esta página.')); } catch (_) { avisar('Esse arquivo não parece um FurnitureData. Nada mudou.'); }
+    }
+
+    // ---------- fila
+    const oficina = G.criarOficina({ fonte: op.fonte, catalogo: () => catTexto, lista, semWorker: op.semWorker || !op.fonte, espera: op.espera });
+    const fila = G.criarFila(oficina, {
+      mudou: () => { desenhaFila(); },
+      pronto: (item, r) => { for (const q of r) guardaPronto(q, item); },
+      fim: () => { const e = fila.conta('erro'); if (!e && fila.itens.length) avisar(fila.itens.length === 1 ? 'Quarto pronto.' : 'Tudo pronto.'); },
+    });
+    function montar(itens) { if (!itens.length) return; fila.por(itens); }
+    let filaFechada = false;
+    function desenhaFila() {
+      const l = fila.itens, n = l.length, caixa = $('fila'); if (fila.ativa) filaFechada = false;
+      caixa.hidden = !n || filaFechada; if (!n) return;
+      const casas = $('casas'); while (casas.children.length > n) casas.lastChild.remove(); while (casas.children.length < n) casas.append(E('i')); l.forEach((i, k) => { if (casas.children[k].className !== i.estado) casas.children[k].className = i.estado; });
+      const agora = l.find((i) => i.estado === 'montando'), feitos = fila.conta('pronto'), erros = l.filter((i) => i.estado === 'erro'), larg = fila.conta('cancelado'), ativa = fila.ativa, pos = agora ? l.indexOf(agora) + 1 : Math.min(n, feitos + erros.length + 1);
+      const t = ativa ? (fila.pausada ? (agora ? 'Pausando depois deste quarto' : 'Em pausa') : 'Montando ' + (n > 1 ? pos + ' de ' + n : '')).trim() + (agora ? ': ' + agora.titulo : '') : larg ? 'Montagem cancelada' : feitos ? (feitos === 1 ? 'Quarto pronto' : feitos + ' prontos') : 'Nenhum quarto deu certo';
+      const el = $('fila-titulo'); if (el.textContent !== t) el.textContent = t;
+      $('fila-sub').textContent = [ativa || larg ? pl(feitos, 'pronto', 'prontos') : '', erros.length ? (erros.length === 1 ? '1 não deu certo' : erros.length + ' não deram certo') : '', larg ? (larg === 1 ? '1 ficou de fora' : larg + ' ficaram de fora') : ''].filter(Boolean).join(', ');
+      const b = (a) => caixa.querySelector('[data-a="' + a + '"]'); b('pausar').hidden = !ativa || (n === 1 && !fila.pausada); b('pausar').textContent = fila.pausada ? 'Continuar' : 'Pausar'; b('cancelar').hidden = !ativa; b('ver-prontos').hidden = ativa || !feitos || aba === 'prontos'; b('fechar-fila').hidden = ativa;
+      const d = $('erros'); d.hidden = !erros.length; if (erros.length) { $('erros-titulo').textContent = 'O que não deu certo'; $('erros-lista').replaceChildren(...erros.map((i) => E('li', {}, i.titulo + ': ' + G.erroSimples(i.erro), E('div', { classe: 'mini', texto: 'Detalhe: ' + i.erro })))); }
+    }
+
+    // ---------- abas
+    let aba = 'ideias';
+    function abre(qual, foco) {
+      aba = qual; for (const b of todos('[role=tab]')) { const s = b.dataset.aba === qual; b.setAttribute('aria-selected', s); b.tabIndex = s ? 0 : -1; if (s && foco) b.focus(); }
+      for (const p of todos('[data-painel]')) p.hidden = p.dataset.painel !== qual;
+      gaveta.por('aba', qual); if (qual === 'prontos') redesenha(); desenhaFila();
+    }
+    raiz.querySelector('[role=tablist]').addEventListener('keydown', (e) => { const l = todos('[role=tab]'), i = l.findIndex((b) => b.dataset.aba === aba), p = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: l.length - 1 }[e.key]; if (p === undefined) return; e.preventDefault(); abre(l[(p + l.length) % l.length].dataset.aba, true); });
+
+    // ---------- ideias
+    let novas = [], guardadas = gaveta.ler('ideias', []), vendo = 'novas'; if (!Array.isArray(guardadas)) guardadas = [];
+    const chaveIdeia = (i) => i.texto + '|' + i.semente;
+    const itemDaIdeia = (i) => ({ titulo: i.titulo || i.texto, pedido: { texto: i.texto, opcoes: { semente: i.semente } }, texto: i.texto, semente: i.semente });
+    const filtro = (k) => raiz.querySelector('[data-f="' + k + '"]');
+    function gerarIdeias() {
+      const q = raiz.querySelector('input[name="gq-quantos"]:checked'), n = q ? +q.value : 10, f = {}; for (const k of ['tema', 'tipo', 'tamanho', 'andares']) { const v = filtro(k).value; if (v) f[k] = k === 'andares' ? +v : v; }
+      gaveta.por('filtros', Object.assign({ n }, f));
+      try { novas = (G.sugerirPedidos(sementeNova(), n, f) || []).filter((i) => i && i.texto); gaveta.por('ultimas', novas); vendo = 'novas'; desenhaIdeias(); if (!novas.length) avisar('Nenhuma ideia com esses filtros. Deixe algum em "Qualquer".'); } catch (e) { avisar('Não consegui ter ideias agora. Tente outros filtros.'); }
+    }
+    function cartaoIdeia(i) {
+      const g = guardadas.some((x) => chaveIdeia(x) === chaveIdeia(i)), tags = [nomeTema(i.tema), nomeTipo(i.tipo)].concat(i.tags || []).map(String).filter(Boolean), vistos = new Set(), etq = tags.filter((t) => { const k = t.toLowerCase(); if (vistos.has(k)) return false; vistos.add(k); return true; }).slice(0, 6);
+      const dif = typeof i.dificuldade === 'number' ? ['', 'fácil', 'médio', 'difícil', 'muito difícil', 'muito difícil'][Math.round(i.dificuldade)] || '' : i.dificuldade;
+      const guarda = bt(g ? 'Guardada' : 'Guardar', () => { const k = guardadas.findIndex((x) => chaveIdeia(x) === chaveIdeia(i)); if (k >= 0) guardadas.splice(k, 1); else guardadas.unshift(i); const ok = gaveta.por('ideias', guardadas); $('n-guardadas').textContent = guardadas.length; if (vendo === 'guardadas') desenhaIdeias(); else { const s = k < 0; guarda.textContent = s ? 'Guardada' : 'Guardar'; guarda.setAttribute('aria-pressed', s); } if (!ok) avisar('O navegador não deixou guardar. Vale só até fechar a página.'); }, { 'aria-pressed': g });
+      return E('li', { classe: 'cartao' }, E('h3', { texto: i.titulo || 'Ideia' }), E('p', { texto: i.texto }), E('div', { classe: 'chips' }, etq.map((t) => E('span', { classe: 'chip', texto: t })), dif ? E('span', { classe: 'chip', texto: 'Montagem: ' + dif }) : null), E('div', { classe: 'pe' }, bt('Montar', () => montar([itemDaIdeia(i)]), { classe: 'bt cheio', 'aria-label': 'Montar: ' + (i.titulo || i.texto) }), guarda));
+    }
+    function desenhaIdeias() {
+      const l = vendo === 'novas' ? novas : guardadas; $('n-guardadas').textContent = guardadas.length;
+      for (const [a, v] of [['ver-novas', 'novas'], ['ver-guardadas', 'guardadas']]) raiz.querySelector('[data-a="' + a + '"]').setAttribute('aria-pressed', vendo === v);
+      const m = raiz.querySelector('[data-a="montar-todas"]'); m.disabled = !l.length; m.textContent = l.length > 1 ? 'Montar todas (' + l.length + ')' : 'Montar todas';
+      $('ideias').replaceChildren(...(l.length ? l.map(cartaoIdeia) : [E('li', { classe: 'vazio' }, E('p', { texto: vendo === 'novas' ? 'Escolha os filtros, ou deixe tudo em "Qualquer", e peça ideias. Cada uma já vem pronta para montar.' : 'Você ainda não guardou nenhuma ideia. Use "Guardar" nas que gostar.' }))]));
+    }
+
+    // ---------- meu texto
+    const caixa = $('caixa'); let entendeT = null;
+    const pedidos = () => { const t = caixa.value.trim(); if (!t) return []; try { const l = G.separarPedidos(t); if (l && l.length) return l.map(String).filter((x) => x.trim()); } catch (_) { /* cai para linha por linha */ } return t.split(/\n+/).map((x) => x.trim()).filter(Boolean); };
+    function entender() {
+      const l = pedidos(), o = []; const m = raiz.querySelector('[data-a="montar-texto"]'), q = raiz.querySelector('[data-a="quatro"]'); m.disabled = q.disabled = !l.length; m.textContent = l.length > 1 ? 'Montar ' + l.length + ' quartos' : 'Montar'; q.textContent = l.length > 1 ? '4 versões de cada' : '4 versões diferentes';
+      if (!l.length) { $('entendi').replaceChildren(E('div', { classe: 'pedido' }, E('p', { classe: 'suave', texto: 'Aqui aparece, enquanto você escreve, o que eu entendi do seu pedido.' }))); return; }
+      for (const t of l.slice(0, 12)) {
+        let s = null; try { s = G.interpretar(t, { catalogo: lista() }); } catch (_) { s = null; }
+        if (!s) { o.push(E('div', { classe: 'pedido' }, E('b', { texto: t }), E('p', { classe: 'suave', texto: 'Não consegui ler este pedido. Tente com frases mais curtas.' }))); continue; }
+        const sim = (s.entendido || []).map(frase).filter(Boolean), nao = (s.ignorado || []).map(frase).filter(Boolean), tem = sim.length ? sim : [nomeTema(s.tema), nomeTipo(s.tipo), s.tamanho ? 'tamanho ' + (TAMANHOS[s.tamanho] || s.tamanho) : '', s.andares ? pl(s.andares, 'andar', 'andares') : ''].filter(Boolean);
+        o.push(E('div', { classe: 'pedido' }, l.length > 1 ? E('b', { texto: t }) : null, E('div', {}, E('p', { classe: 'mini suave', texto: 'Entendi' }), E('div', { classe: 'chips' }, tem.map((x) => E('span', { classe: 'chip', texto: x })))), nao.length ? E('div', {}, E('p', { classe: 'mini suave', texto: 'Não entendi, vou deixar de fora' }), E('div', { classe: 'chips' }, nao.map((x) => E('span', { classe: 'chip nao', texto: x })))) : null));
+      }
+      if (l.length > 12) o.push(E('p', { classe: 'suave', texto: 'E mais ' + (l.length - 12) + '. Todos entram na fila.' }));
+      $('entendi').replaceChildren(...o);
+    }
+    caixa.addEventListener('input', () => { clearTimeout(entendeT); entendeT = setTimeout(() => { gaveta.por('texto', caixa.value); entender(); }, 180); });
+    const itensDoTexto = (n) => pedidos().map((t) => { const semente = sementeNova(); return { titulo: t.length > 60 ? t.slice(0, 57) + '…' : t, texto: t, semente, pedido: { texto: t, n, opcoes: { semente } } }; });
+
+    // ---------- prontos
+    let prontos = [], ordem = 0; const cartoes = new Map(), alvo = (q) => q._alvo || (Object.defineProperty(q, '_alvo', { value: { copia: q.copia, grupos: q.grupos } }), q._alvo);
+    function guardaPronto(r, item) {
+      const conf = (catNovo || op.hotel) ? G.acertarNumeros(r.copia, lista()) : null;
+      const q = Object.assign({}, r, { id: 'q' + Date.now().toString(36) + '-' + (++ordem), quando: Date.now(), ordem, texto: item.texto, semente: r.semente === undefined ? item.semente : r.semente, sumiram: conf ? conf.sumiram.length : 0 });
+      const iguais = prontos.filter((x) => x.base === q.titulo).length; q.base = q.titulo; if (iguais) q.titulo += ' ' + (iguais + 1);
+      q.copia.exportedAt = new Date(q.quando).toISOString(); q.copia.title = q.titulo;
+      prontos.unshift(q); gaveta.guardar(q).catch(() => avisaGaveta());
+      for (const velho of prontos.splice(LIMITE_QUARTOS)) { cartoes.delete(velho.id); gaveta.tirar(velho.id).catch(() => {}); }
+      desenhaProntos();
+    }
+    let avisou = false; function avisaGaveta() { if (avisou) return; avisou = true; avisar('O navegador não deixou guardar os quartos. Baixe os que quiser antes de fechar.'); }
+    const json = (q) => JSON.stringify(q.copia);
+    const vista = typeof IntersectionObserver === 'function' ? new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) pintaFoto(e.target); }, { rootMargin: '300px' }) : null;
+    function pintaFoto(c) { const q = prontos.find((x) => x.id === c.dataset.id); if (!q || !c.clientWidth) return; const k = c.clientWidth + 'x' + c.clientHeight; if (c._feito === k) return; c._feito = k; try { G.previa(c, alvo(q), { margem: 14, dpr: Math.min(2, devicePixelRatio || 1) }); } catch (_) { /* sem desenho, o resto do cartão continua valendo */ } }
+    function redesenha() { for (const c of todos('.foto canvas')) { const r = c.getBoundingClientRect(); if (!vista || r.bottom > -300) if (r.top < (window.innerHeight || 900) + 300) pintaFoto(c); } }
+    let largT = null; if (typeof ResizeObserver === 'function') new ResizeObserver(() => { clearTimeout(largT); largT = setTimeout(redesenha, 120); }).observe($('prontos'));
+
+    function cartaoPronto(q) {
+      if (cartoes.has(q.id)) return cartoes.get(q.id);
+      const rel = G.resumoRelatorio(q.relatorio), tela = E('canvas', { 'data-id': q.id, 'aria-hidden': 'true' }), troca = E('div'); if (vista) vista.observe(tela);
+      const li = E('li', { classe: 'cartao' },
+        E('button', { type: 'button', classe: 'foto', 'aria-label': 'Ver grande: ' + q.titulo, aoclick: () => verGrande(q) }, tela, rel.nota !== null ? E('span', { classe: 'nota' + (rel.boa ? '' : ' media'), texto: 'Nota ' + rel.nota.toLocaleString('pt-BR') }) : null),
+        E('h3', { texto: q.titulo }),
+        E('p', { classe: 'fatos' }, E('span', {}, E('b', { texto: q.total.toLocaleString('pt-BR') }), ' mobis'), E('span', {}, E('b', { texto: q.andares }), q.andares === 1 ? ' andar' : ' andares'), q.comodos ? E('span', {}, E('b', { texto: q.comodos }), q.comodos === 1 ? ' cômodo' : ' cômodos') : null),
+        q.sumiram ? E('p', { classe: 'chip nao', texto: pl(q.sumiram, 'tipo de mobi não está', 'tipos de mobi não estão') + ' no seu catálogo' }) : null,
+        rel.itens.length ? E('details', {}, E('summary', { texto: rel.resumo }), E('ul', {}, rel.itens.map((t) => E('li', { texto: t })))) : E('p', { classe: 'suave mini', texto: rel.resumo }),
+        troca,
+        E('div', { classe: 'pe' }, op.hotel ? bt('Usar na aba Colar', () => noCobra(q, troca), { classe: 'bt cheio' }) : null,
+          bt('Baixar JSON', () => { baixar(G.nomeArquivo(q.titulo) + '.json', json(q), 'application/json'); }, { classe: op.hotel ? 'bt' : 'bt cheio' }),
+          bt('Copiar JSON', async () => { avisar(await copiar(json(q)) ? 'Copiado. Agora é só colar no CobraTools.' : 'O navegador não deixou copiar. Use "Baixar JSON".'); }),
+          bt('Outra versão', () => { const semente = sementeNova(); montar([{ titulo: q.base || q.titulo, texto: q.texto, semente, pedido: { texto: q.texto, opcoes: { semente } } }]); }),
+          bt('Ver grande', () => verGrande(q)), bt('Apagar', () => apagar(q), { classe: 'bt leve', 'aria-label': 'Apagar ' + q.titulo })));
+      cartoes.set(q.id, li); return li;
+    }
+    function desenhaProntos() {
+      const n = prontos.length; $('n-prontos').textContent = n; $('prontos-titulo').textContent = n ? pl(n, 'quarto pronto', 'quartos prontos') : 'Seus quartos'; $('prontos-acoes').hidden = !n; $('como-usar').hidden = !n; if (!n) $('limpar-certeza').hidden = true;
+      const casa = $('prontos'), l = n ? prontos.map(cartaoPronto) : [E('li', { classe: 'vazio' }, E('p', { texto: 'Os quartos que você montar aparecem aqui, com desenho e arquivo para baixar.' }), bt('Gerar ideias', () => abre('ideias', true), { classe: 'bt cheio' }))];
+      const atuais = [...casa.children], fica = new Set(l); for (const c of atuais) if (!fica.has(c)) c.remove(); l.forEach((c, i) => { if (casa.children[i] !== c) casa.insertBefore(c, casa.children[i] || null); });
+      if (aba === 'prontos' && !vista) redesenha();
+    }
+    function apagar(q) { const i = prontos.indexOf(q); if (i < 0) return; prontos.splice(i, 1); desenhaProntos(); gaveta.tirar(q.id).catch(() => {}); avisar('Quarto apagado.', 'Desfazer', () => { prontos.splice(Math.min(i, prontos.length), 0, q); gaveta.guardar(q).catch(() => avisaGaveta()); desenhaProntos(); }); }
+
+    // ---------- levar para o CobraTools (só carrega a cópia: quem constrói é a pessoa, no botão dele)
+    function noCobra(q, lugar) {
+      const cobra = op.cobra ? op.cobra() : null, diz = (t, ...b) => lugar.replaceChildren(E('div', { classe: 'troca', role: 'status' }, E('span', { texto: t }), E('div', { classe: 'linha' }, b, bt('Fechar aviso', () => lugar.replaceChildren(), { classe: 'bt leve' }))));
+      if (!cobra || !cobra.paste || typeof cobra.paste.setCopy !== 'function' || typeof cobra.paste.normalizeCopy !== 'function') return diz('Não achei o CobraTools nesta página. Ligue ele, recarregue o hotel e tente de novo. Se preferir, baixe o JSON.');
+      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q)))); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel V.I.P, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (e) { diz('Não foi possível carregar: ' + String(e && e.message || e)); } };
+      let tem = null; try { tem = cobra.state && cobra.state.copy; } catch (_) { tem = null; }
+      if (!tem) return poe();
+      const n = ((tem.floor && tem.floor.length) || 0) + ((tem.wall && tem.wall.length) || 0);
+      diz('O CobraTools já tem uma cópia carregada, com ' + pl(n, 'mobi', 'mobis') + '. Se continuar, ela será trocada por este quarto.',
+        bt('Baixar a atual', () => { try { baixar('copia-atual-do-cobratools.json', JSON.stringify(Object.assign({ format: 'copiador-de-quarto', version: 1, exportedAt: tem.savedAt }, tem)), 'application/json'); avisar('Cópia atual baixada.'); } catch (_) { avisar('Não consegui baixar a cópia atual.'); } }), bt('Trocar pela nova', poe, { classe: 'bt cheio' }));
+    }
+
+    // ---------- ver grande
+    const janela = $('janela'), palco = $('palco'), tela = $('ver-canvas'); let ver = null, quadro = 0;
+    function pintaVer(rapido) {
+      if (!ver) return; const L = palco.clientWidth, A = palco.clientHeight; if (!L || !A) return;
+      const r = G.previa(tela, alvo(ver.q), { largura: L, altura: A, escala: ver.escala || undefined, dx: ver.dx, dy: ver.dy, esconder: [...ver.some], margem: 24, dpr: rapido ? 1 : undefined }); ver.cabe = r.cabe; ver.atual = r.escala; ver.lim = r.limites; return r;
+    }
+    let nitidoT = null; const pede = () => { if (!quadro) quadro = requestAnimationFrame(() => { quadro = 0; const r = pintaVer(ver && ver.lento); if (r && ver) { ver.lento = ver.lento || r.ms > 22; clearTimeout(nitidoT); if (ver.lento) nitidoT = setTimeout(() => pintaVer(), 140); } }); };
+    function zoom(f, px, py) { if (!ver) return; const de = ver.atual || 1, para = Math.max(Math.min(0.15, ver.cabe), Math.min(4, de * f)), L = palco.clientWidth / 2, A = palco.clientHeight / 2, x = (px === undefined ? L : px) - L, y = (py === undefined ? A : py) - A, k = para / de; ver.dx = x - (x - ver.dx) * k; ver.dy = y - (y - ver.dy) * k; ver.escala = para; ver.atual = para; prende(); pede(); }
+    function prende() { if (!ver.lim) return; const s = ver.atual, mx = ((ver.lim.x1 - ver.lim.x0) * s + palco.clientWidth) / 2 - 60, my = ((ver.lim.y1 - ver.lim.y0) * s + palco.clientHeight) / 2 - 60; ver.dx = Math.max(-mx, Math.min(mx, ver.dx)); ver.dy = Math.max(-my, Math.min(my, ver.dy)); }
+    function verGrande(q) {
+      ver = { q, dx: 0, dy: 0, escala: 0, some: new Set() }; $('ver-titulo').textContent = q.titulo;
+      const g = new Set(G.previa.grupos(alvo(q))), n = G.previa.andares(alvo(q)), c = [];
+      const camada = (nome, grupos) => c.push(E('label', {}, E('input', { type: 'checkbox', checked: true, aochange: (e) => { for (const x of grupos) if (e.target.checked) ver.some.delete(x); else ver.some.add(x); pede(); } }), nome));
+      if (g.has('telhado')) camada('Telhado', ['telhado']); if (g.has('parede')) camada('Paredes', ['parede', 'janela', 'porta', 'guarda']); for (let a = 1; a < n; a++) camada((a + 1) + 'º andar', ['andar' + a]); camada('Móveis', ['movel', 'luz', 'tapete', 'enfeite']); camada('Plantas e jardim', ['planta', 'externo']);
+      $('camadas').replaceChildren(...c); if (janela.showModal) janela.showModal(); else janela.setAttribute('open', ''); palco.focus(); pintaVer();
+    }
+    const fechaVer = () => { if (janela.close && janela.open) janela.close(); else janela.removeAttribute('open'); ver = null; };
+    janela.addEventListener('close', () => { ver = null; }); janela.addEventListener('click', (e) => { if (e.target === janela) fechaVer(); });
+    const dedos = new Map(); let pinca = 0;
+    palco.addEventListener('pointerdown', (e) => { dedos.set(e.pointerId, [e.clientX, e.clientY]); try { palco.setPointerCapture(e.pointerId); } catch (_) { /* segue sem prender */ } palco.classList.add('pegou'); pinca = 0; });
+    palco.addEventListener('pointermove', (e) => { const p = dedos.get(e.pointerId); if (!p || !ver) return; const nx = e.clientX, ny = e.clientY; if (dedos.size === 1) { ver.dx += nx - p[0]; ver.dy += ny - p[1]; prende(); pede(); } dedos.set(e.pointerId, [nx, ny]); if (dedos.size === 2) { const [a, b] = [...dedos.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = palco.getBoundingClientRect(); if (pinca) zoom(d / pinca, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); pinca = d; } });
+    const solta = (e) => { dedos.delete(e.pointerId); pinca = 0; if (!dedos.size) palco.classList.remove('pegou'); }; palco.addEventListener('pointerup', solta); palco.addEventListener('pointercancel', solta);
+    palco.addEventListener('wheel', (e) => { e.preventDefault(); const r = palco.getBoundingClientRect(); zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.006), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    palco.addEventListener('keydown', (e) => { if (!ver) return; const m = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key]; if (m) { ver.dx += m[0]; ver.dy += m[1]; prende(); pede(); } else if (e.key === '+' || e.key === '=') zoom(1.25); else if (e.key === '-') zoom(0.8); else if (e.key === '0') { ver.escala = ver.dx = ver.dy = 0; pede(); } else return; e.preventDefault(); });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (ver) pede(); }).observe(palco);
+
+    // ---------- botões fixos
+    const acoes = {
+      'cat-abrir': () => $('cat-arquivo').click(), 'cat-volta': () => { if (fila.ativa) return avisar('Espere a fila terminar para trocar o catálogo.'); usaCatalogo(null); gaveta.porCoisa('catalogo', null).catch(() => {}); avisar('Catálogo original em uso.'); },
+      'ver-novas': () => { vendo = 'novas'; desenhaIdeias(); }, 'ver-guardadas': () => { vendo = 'guardadas'; desenhaIdeias(); }, 'montar-todas': () => montar((vendo === 'novas' ? novas : guardadas).map(itemDaIdeia)),
+      'montar-texto': () => montar(itensDoTexto(1)), quatro: () => montar(itensDoTexto(4)), exemplo: () => { caixa.value = EXEMPLOS[nSem++ % EXEMPLOS.length]; gaveta.por('texto', caixa.value); entender(); caixa.focus(); },
+      'baixar-todos': () => { try { const d = new Date(), z = G.zipDosQuartos(prontos, d); baixar('quartos-' + d.toISOString().slice(0, 10) + '.zip', z, 'application/zip'); avisar(pl(prontos.length, 'quarto', 'quartos') + ' em um arquivo .zip.'); } catch (_) { avisar('Não consegui juntar tudo. Baixe um por um.'); } },
+      limpar: () => { $('limpar-certeza').hidden = false; raiz.querySelector('[data-a="limpar-nao"]').focus(); }, 'limpar-nao': () => { $('limpar-certeza').hidden = true; }, 'limpar-sim': () => { prontos = []; cartoes.clear(); $('limpar-certeza').hidden = true; desenhaProntos(); gaveta.esvaziar().catch(() => {}); },
+      pausar: () => (fila.pausada ? fila.continuar() : fila.pausar()), cancelar: () => fila.cancelar(), 'ver-prontos': () => { abre('prontos', true); }, 'fechar-fila': () => { filaFechada = true; desenhaFila(); },
+      'ver-fechar': fechaVer, 'zoom-mais': () => zoom(1.35), 'zoom-menos': () => zoom(0.74), 'zoom-cabe': () => { if (ver) { ver.escala = ver.dx = ver.dy = 0; pede(); } },
+    };
+    raiz.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-a]'), t = e.target.closest && e.target.closest('[data-aba]'); if (t) abre(t.dataset.aba); else if (b && !b.disabled && acoes[b.dataset.a]) acoes[b.dataset.a](); const c = $('cat'); if (c.open && !c.contains(e.target)) c.open = false; });
+    $('filtros').addEventListener('submit', (e) => { e.preventDefault(); gerarIdeias(); }); $('cat-arquivo').addEventListener('change', (e) => { abreCatalogo(e.target.files[0]); e.target.value = ''; });
+
+    // ---------- começo
+    filtro('tema').append(E('option', { value: '', texto: 'Qualquer' }), ...Object.keys(G.TEMAS || {}).map((k) => E('option', { value: k, texto: nomeTema(k) }))); filtro('tipo').append(E('option', { value: '', texto: 'Qualquer' }), ...tipos.map(([v, n]) => E('option', { value: v, texto: n })));
+    const f0 = gaveta.ler('filtros', {}) || {}; for (const k of ['tema', 'tipo', 'tamanho', 'andares']) if (f0[k]) { filtro(k).value = f0[k]; if (filtro(k).selectedIndex < 0) filtro(k).value = ''; } const r0 = raiz.querySelector('input[name="gq-quantos"][value="' + (+f0.n || 10) + '"]'); if (r0) r0.checked = true;
+    let quantos = ''; try { quantos = G.numeroGrande(G.totalPossibilidades()); } catch (_) { quantos = ''; } $('possiveis').textContent = (quantos ? 'São mais de ' + quantos + ' quartos possíveis. ' : '') + 'Peça ideias e monte as que gostar.';
+    $('como-usar').textContent = op.hotel ? 'Escolha um quarto e clique em "Usar na aba Colar". Depois, no CobraTools, aba Colar, clique em "Colar tudo". É ele quem constrói.' : 'Para construir no hotel: baixe o JSON, abra na aba Colar do CobraTools e clique em "Colar tudo". É ele quem constrói.';
+    caixa.value = String(gaveta.ler('texto', '') || ''); const u = gaveta.ler('ultimas', []); if (Array.isArray(u)) novas = u.filter((i) => i && i.texto);
+    mostraCatalogo(); desenhaIdeias(); desenhaProntos(); abre(['ideias', 'texto', 'prontos'].includes(gaveta.ler('aba', 'ideias')) ? gaveta.ler('aba', 'ideias') : 'ideias'); setTimeout(entender, 0);
+    gaveta.quartos().then((l) => { const tem = new Set(prontos.map((q) => q.id)); prontos = prontos.concat(l.filter((q) => q && q.copia && !tem.has(q.id))).slice(0, LIMITE_QUARTOS); desenhaProntos(); }).catch(() => {});
+    if (!op.hotel) gaveta.lerCoisa('catalogo').then((c) => { if (c && c.texto && !fila.ativa) usaCatalogo(c); }).catch(() => {});
+    if (op.hotel) {
+      const cat = $('cat');
+      cat.querySelectorAll('button, input[type="file"]').forEach(el => { el.hidden = true; });
+      const dica = cat.querySelector('.suave'); if (dica) dica.textContent = 'Catálogo real carregado do hotel. Os números são conferidos novamente ao enviar para a aba Colar.';
+    }
+    return { fila, oficina, abre, get prontos() { return prontos; }, redesenha,
+      atualizarCatalogo(texto) { if (texto === op.catalogo) return; if (fila.ativa) throw Error('Aguarde ou cancele a fila antes de atualizar o catálogo.'); op.catalogo = texto; usaCatalogo(null); }
+    };
+  };
+
+})(GQ);
+
+    return GQ;
+  }
+  const COBRA_GQ_HTML="<style id=\"gq-estilo\">\n.gq{--fundo:#070d08;--painel:#0c160f;--cartao:#101d14;--alto:#16281b;--linha:#23402b;--forte:#3b6a45;--texto:#e8f6e5;--suave:#a5c3a5;--verde:#7CFF4F;--noverde:#0a2006;--aviso:#ffd36b;--ruim:#ff9b86;\n  container:gq/inline-size;position:relative;box-sizing:border-box;min-height:100%;background:var(--fundo);color:var(--texto);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,\"Segoe UI\",Roboto,Arial,sans-serif;text-align:left;-webkit-text-size-adjust:100%}\n.gq *,.gq *::before,.gq *::after{box-sizing:border-box}\n.gq [hidden]{display:none!important}\n.gq h1,.gq h2,.gq h3,.gq p,.gq ul,.gq fieldset{margin:0;padding:0;border:0}\n.gq h1,.gq h2,.gq h3,.gq .titulo{font-family:ui-rounded,\"SF Pro Rounded\",\"Arial Rounded MT Bold\",Nunito,\"Trebuchet MS\",system-ui,sans-serif;line-height:1.2;text-wrap:balance}\n.gq ul{list-style:none}\n.gq button,.gq select,.gq textarea,.gq input{font:inherit;color:inherit}\n.gq :focus{outline:none}\n.gq :focus-visible{outline:3px solid var(--verde);outline-offset:2px;border-radius:8px}\n\n.gq .miolo{max-width:1440px;margin:0 auto;padding:0 16px 120px}\n.gq .topo{position:sticky;top:0;z-index:5;background:var(--fundo);border-bottom:1px solid var(--linha)}\n.gq .topo-in{max-width:1440px;margin:0 auto;padding:12px 16px 0;display:grid;grid-template-columns:1fr auto;gap:10px 16px;align-items:center}\n.gq .marca{display:flex;align-items:center;gap:10px;min-width:0}\n.gq .marca svg{width:38px;height:38px;flex:none}\n.gq h1{font-size:20px;font-weight:800;letter-spacing:-.01em}\n.gq .abas{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}\n.gq .abas button{background:none;border:0;border-bottom:3px solid transparent;padding:9px 6px 8px;font-weight:700;color:var(--suave);cursor:pointer;border-radius:8px 8px 0 0;white-space:nowrap}\n.gq .abas button:hover{color:var(--texto);background:var(--painel)}\n.gq .abas button[aria-selected=true]{color:var(--verde);border-bottom-color:var(--verde)}\n.gq .conta{display:inline-block;min-width:22px;padding:0 6px;margin-left:4px;border-radius:11px;background:var(--alto);color:var(--texto);font-size:13px;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}\n\n.gq .bt{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:7px 14px;border:1px solid var(--forte);border-radius:10px;background:var(--alto);font-weight:650;cursor:pointer;text-align:center;line-height:1.25}\n.gq .bt:hover{border-color:var(--verde)}\n.gq .bt:active{transform:translateY(1px)}\n.gq .bt.cheio{background:var(--verde);border-color:var(--verde);color:var(--noverde)}\n.gq .bt.cheio:hover{background:#9bff78}\n.gq .bt.leve{background:none;border-color:transparent;color:var(--suave);padding-inline:8px}\n.gq .bt.leve:hover{color:var(--texto);border-color:var(--linha)}\n.gq .bt[aria-pressed=true]{border-color:var(--verde);color:var(--verde)}\n.gq .bt:disabled{opacity:.5;cursor:not-allowed;border-color:var(--linha)}\n.gq .linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center}\n.gq .acoes{margin-top:12px}\n.gq .suave{color:var(--suave)}\n.gq .mini{font-size:13px}\n\n.gq .aba{padding-top:20px}\n.gq .intro{max-width:62ch;margin-bottom:16px}\n.gq .intro h2{font-size:24px;font-weight:800;margin-bottom:4px}\n.gq .duas{display:grid;gap:20px}\n.gq .filtros{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;padding:16px;border-radius:14px;background:var(--painel);border:1px solid var(--linha)}\n.gq .filtros .larga{grid-column:1/-1}\n.gq .campo{display:grid;gap:4px;min-width:0}\n.gq .campo>span,.gq legend{font-size:13px;font-weight:650;color:var(--suave);padding:0}\n.gq select{width:100%;min-height:40px;padding:6px 10px;border:1px solid var(--forte);border-radius:10px;background:var(--fundo)}\n.gq .quantos{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:4px}\n.gq .quantos label{position:relative;display:block;cursor:pointer}\n.gq .quantos input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}\n.gq .quantos span{display:block;padding:8px 0;border:1px solid var(--forte);border-radius:10px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}\n.gq .quantos input:checked+span{border-color:var(--verde);color:var(--verde);background:var(--alto)}\n.gq .quantos input:focus-visible+span{outline:3px solid var(--verde);outline-offset:2px}\n.gq .barra{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-bottom:12px}\n\n.gq .grade{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}\n.gq .cartao{display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px;border:1px solid var(--linha);border-radius:14px;background:var(--cartao)}\n.gq .cartao h3{font-size:17px;font-weight:750;overflow-wrap:anywhere}\n.gq .cartao p{overflow-wrap:anywhere}\n.gq .cartao .pe{margin-top:auto;display:flex;flex-wrap:wrap;gap:8px}\n.gq .chips{display:flex;flex-wrap:wrap;gap:6px}\n.gq .chip{padding:2px 9px;border-radius:999px;background:var(--alto);color:var(--texto);font-size:13px;overflow-wrap:anywhere;max-width:100%}\n.gq .chip.nao{background:none;border:1px dashed var(--aviso);color:var(--aviso);padding:1px 8px}\n.gq .vazio{padding:34px 20px;border:1px dashed var(--forte);border-radius:14px;text-align:center;display:grid;gap:12px;justify-items:center}\n.gq .vazio p{max-width:44ch;color:var(--suave)}\n\n.gq textarea{display:block;width:100%;min-height:190px;padding:14px;border:1px solid var(--forte);border-radius:14px;background:var(--painel);font-size:16px;line-height:1.55;resize:vertical}\n.gq textarea::placeholder{color:#86a388;opacity:1}\n.gq .entendi{display:grid;gap:10px;align-content:start}\n.gq .pedido{padding:12px 14px;border-radius:12px;background:var(--painel);border:1px solid var(--linha);display:grid;gap:8px}\n.gq .pedido b{overflow-wrap:anywhere}\n\n.gq .foto{position:relative;margin:-14px -14px 0;border:0;padding:0;background:#0a140d;border-radius:13px 13px 0 0;overflow:hidden;cursor:zoom-in;display:block;width:calc(100% + 28px);aspect-ratio:16/11}\n.gq .foto canvas{position:absolute;inset:0;width:100%;height:100%;display:block}\n.gq .foto:focus-visible{outline-offset:-4px;border-radius:13px 13px 0 0}\n.gq .nota{position:absolute;top:10px;right:10px;padding:2px 10px;border-radius:999px;background:var(--fundo);border:1px solid var(--verde);color:var(--verde);font-weight:750;font-size:13px;font-variant-numeric:tabular-nums}\n.gq .nota.media{border-color:var(--aviso);color:var(--aviso)}\n.gq .fatos{display:flex;flex-wrap:wrap;gap:2px 14px;font-variant-numeric:tabular-nums;font-size:14px;color:var(--suave)}\n.gq .fatos b{color:var(--texto)}\n.gq details summary{cursor:pointer;color:var(--suave);font-size:14px}\n.gq details summary:hover{color:var(--texto)}\n.gq details ul{margin:6px 0 0;display:grid;gap:4px;font-size:14px;color:var(--suave);max-height:220px;overflow:auto}\n.gq details li{padding-left:12px;position:relative;overflow-wrap:anywhere}\n.gq details li::before{content:\"\";position:absolute;left:0;top:.6em;width:5px;height:5px;background:var(--forte);border-radius:2px}\n.gq .troca{padding:12px;border-radius:10px;border:1px solid var(--aviso);display:grid;gap:8px;font-size:14px}\n.gq .dica{padding:12px 14px;border-radius:12px;background:var(--painel);border:1px solid var(--linha);margin-bottom:14px;max-width:78ch}\n\n/* fila: uma casinha de chão por quarto, que acende quando fica pronta */\n.gq .fila{position:sticky;bottom:0;z-index:6;background:var(--alto);border-top:2px solid var(--verde)}\n.gq .fila-in{max-width:1440px;margin:0 auto;padding:10px 16px 12px;display:grid;gap:8px;grid-template-columns:1fr auto;align-items:center}\n.gq .casas{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:3px 2px}\n.gq .casas i{width:22px;height:13px;clip-path:polygon(50% 0,100% 42%,100% 58%,50% 100%,0 58%,0 42%);background:var(--forte)}\n.gq .casas i.montando{background:var(--texto);animation:gq-pisca 1s ease-in-out infinite alternate}\n.gq .casas i.pronto{background:var(--verde)}\n.gq .casas i.erro{background:var(--ruim)}\n@keyframes gq-pisca{to{opacity:.35}}\n.gq .fila .titulo{font-weight:700;overflow-wrap:anywhere}\n.gq .fila details{grid-column:1/-1}\n\n.gq dialog{width:min(1280px,calc(100vw - 24px));height:min(900px,calc(100dvh - 24px));max-width:none;max-height:none;padding:0;border:1px solid var(--forte);border-radius:16px;background:var(--fundo);color:var(--texto);overflow:hidden}\n.gq dialog::backdrop{background:rgba(2,6,3,.8)}\n.gq .ver{display:grid;grid-template-rows:auto 1fr auto;height:100%}\n.gq .ver>header{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px 10px 16px;border-bottom:1px solid var(--linha)}\n.gq .ver h2{font-size:18px;overflow-wrap:anywhere}\n.gq .palco{position:relative;min-height:0;touch-action:none;cursor:grab;background:#0a140d}\n.gq .palco.pegou{cursor:grabbing}\n.gq .palco canvas{position:absolute;inset:0;width:100%;height:100%}\n.gq .ver>footer{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px 16px;border-top:1px solid var(--linha)}\n.gq .camadas{display:flex;flex-wrap:wrap;gap:4px 14px}\n.gq .camadas label{display:flex;gap:7px;align-items:center;min-height:32px;cursor:pointer}\n.gq .camadas input{width:18px;height:18px;accent-color:var(--verde);margin:0}\n.gq .avisos{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:9;width:max-content;max-width:min(92%,520px);padding:10px 16px;border-radius:12px;background:var(--texto);color:#0d1a10;font-weight:650;box-shadow:0 8px 30px rgba(0,0,0,.5)}\n.gq .avisos:empty{display:none}\n.gq .avisos .bt{background:none;border-color:#0d1a10;min-height:30px;padding:2px 10px;margin-left:10px}\n.gq .cat{position:relative}\n.gq .cat[open] summary{color:var(--texto)}\n.gq .cat summary{list-style:none;padding:8px 10px;border-radius:10px;font-weight:650}\n.gq .cat summary::-webkit-details-marker{display:none}\n.gq .cat .caixa{position:absolute;right:0;top:calc(100% + 6px);z-index:8;width:min(320px,calc(100cqw - 32px));padding:14px;border-radius:14px;background:var(--alto);border:1px solid var(--forte);display:grid;gap:10px;font-size:14px;box-shadow:0 14px 40px rgba(0,0,0,.55)}\n.gq .so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}\n\n@container gq (min-width:900px){\n  .gq .topo-in{grid-template-columns:auto 1fr auto;padding-top:0}\n  .gq .abas{grid-column:auto;grid-row:1;grid-column-start:2;display:flex;justify-content:center;gap:8px}\n  .gq .abas button{padding:18px 16px 15px}\n  .gq .marca{padding:10px 0}\n  .gq .duas.ideias{grid-template-columns:270px 1fr}\n  .gq .filtros{position:sticky;top:78px;grid-template-columns:1fr;align-self:start}\n  .gq .duas.texto{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}\n  .gq textarea{min-height:300px}\n  .gq .grade.prontos{grid-template-columns:repeat(auto-fill,minmax(min(100%,370px),1fr))}\n}\n@container gq (max-width:560px){\n  .gq .fila-in{grid-template-columns:1fr}\n  .gq .fila-in .linha .bt{flex:1}\n  .gq .pe .bt{flex:1 1 auto}\n  .gq .intro h2{font-size:21px}\n  .gq h1{font-size:18px}\n}\n@media (prefers-reduced-motion:reduce){.gq *{animation:none!important;transition:none!important}}\n</style>\n<div class=\"gq\" lang=\"pt-BR\">\n  <header class=\"topo\"><div class=\"topo-in\">\n    <div class=\"marca\">\n      <svg viewBox=\"0 0 40 40\" aria-hidden=\"true\"><path fill=\"#7CFF4F\" d=\"M20 4 38 13 20 22 2 13z\"/><path fill=\"#4fc22c\" d=\"M2 13l18 9v10c-2 0-2.600-2-2.600-4s-3-2-3 .5-3.400 2.500-3.400-.5.200-4-2.300-4.500S6 26 4.500 25 2 21 2 19z\"/><path fill=\"#34901b\" d=\"M38 13 20 22v10c2 0 2.600-1.500 2.600-3.500s2.800-2 2.800 1 .2 5.500 2 5.500 2-3 2-6 1.600-3.500 3.600-4S38 22 38 19z\"/></svg>\n      <h1>Gerador de Quartos</h1>\n    </div>\n    <details class=\"cat\" data-el=\"cat\"><summary>Catálogo</summary>\n      <div class=\"caixa\">\n        <p data-el=\"cat-info\"></p>\n        <p class=\"suave\">Tem um FurnitureData mais novo do hotel? Abra o arquivo aqui e os mobis novos passam a valer.</p>\n        <button type=\"button\" class=\"bt\" data-a=\"cat-abrir\">Abrir arquivo do catálogo</button>\n        <button type=\"button\" class=\"bt leve\" data-a=\"cat-volta\" hidden>Voltar ao catálogo original</button>\n        <input type=\"file\" accept=\".json,.txt,application/json\" data-el=\"cat-arquivo\" hidden>\n      </div>\n    </details>\n    <div class=\"abas\" role=\"tablist\" aria-label=\"Partes do gerador\">\n      <button type=\"button\" role=\"tab\" id=\"gq-t-ideias\" data-aba=\"ideias\" aria-controls=\"gq-p-ideias\">Ideias</button>\n      <button type=\"button\" role=\"tab\" id=\"gq-t-texto\" data-aba=\"texto\" aria-controls=\"gq-p-texto\">Meu texto</button>\n      <button type=\"button\" role=\"tab\" id=\"gq-t-prontos\" data-aba=\"prontos\" aria-controls=\"gq-p-prontos\">Prontos<span class=\"conta\" data-el=\"n-prontos\">0</span></button>\n    </div>\n  </div></header>\n\n  <main class=\"miolo\">\n    <section class=\"aba\" role=\"tabpanel\" id=\"gq-p-ideias\" data-painel=\"ideias\" aria-labelledby=\"gq-t-ideias\" tabindex=\"-1\">\n      <div class=\"intro\"><h2>Que quarto vamos montar?</h2><p class=\"suave\" data-el=\"possiveis\"></p></div>\n      <div class=\"duas ideias\">\n        <form class=\"filtros\" data-el=\"filtros\">\n          <label class=\"campo\"><span>Tema</span><select data-f=\"tema\"></select></label>\n          <label class=\"campo\"><span>Construção</span><select data-f=\"tipo\"></select></label>\n          <label class=\"campo\"><span>Tamanho</span><select data-f=\"tamanho\"><option value=\"\">Qualquer</option><option value=\"p\">Pequeno</option><option value=\"m\">Médio</option><option value=\"g\">Grande</option></select></label>\n          <label class=\"campo\"><span>Andares</span><select data-f=\"andares\"><option value=\"\">Qualquer</option><option value=\"1\">1 andar</option><option value=\"2\">2 andares</option><option value=\"3\">3 andares</option><option value=\"4\">4 andares</option></select></label>\n          <fieldset class=\"larga\"><legend>Quantas ideias</legend><div class=\"quantos\">\n            <label><input type=\"radio\" name=\"gq-quantos\" value=\"5\"><span>5</span></label><label><input type=\"radio\" name=\"gq-quantos\" value=\"10\" checked><span>10</span></label><label><input type=\"radio\" name=\"gq-quantos\" value=\"20\"><span>20</span></label><label><input type=\"radio\" name=\"gq-quantos\" value=\"50\"><span>50</span></label>\n          </div></fieldset>\n          <button type=\"submit\" class=\"bt cheio larga\">Gerar ideias</button>\n        </form>\n        <div>\n          <div class=\"barra\"><div class=\"linha\" role=\"group\" aria-label=\"Quais ideias mostrar\"><button type=\"button\" class=\"bt leve\" data-a=\"ver-novas\" aria-pressed=\"true\">Novas</button><button type=\"button\" class=\"bt leve\" data-a=\"ver-guardadas\" aria-pressed=\"false\">Guardadas<span class=\"conta\" data-el=\"n-guardadas\">0</span></button></div>\n            <button type=\"button\" class=\"bt\" data-a=\"montar-todas\">Montar todas</button></div>\n          <ul class=\"grade\" data-el=\"ideias\" aria-live=\"polite\"></ul>\n        </div>\n      </div>\n    </section>\n\n    <section class=\"aba\" role=\"tabpanel\" id=\"gq-p-texto\" data-painel=\"texto\" aria-labelledby=\"gq-t-texto\" tabindex=\"-1\" hidden>\n      <div class=\"intro\"><h2>Conte como é o quarto</h2><p class=\"suave\">Escreva do seu jeito. Para pedir vários quartos, coloque um em cada linha.</p></div>\n      <div class=\"duas texto\">\n        <div>\n          <label class=\"so-leitor\" for=\"gq-caixa\">Seu pedido</label>\n          <textarea id=\"gq-caixa\" data-el=\"caixa\" spellcheck=\"true\" placeholder=\"Casa de praia com 2 quartos, cozinha e piscina&#10;Castelo medieval de 3 andares com sala do trono\"></textarea>\n          <div class=\"linha acoes\">\n            <button type=\"button\" class=\"bt cheio\" data-a=\"montar-texto\">Montar</button>\n            <button type=\"button\" class=\"bt\" data-a=\"quatro\">4 versões diferentes</button>\n            <button type=\"button\" class=\"bt leve\" data-a=\"exemplo\">Usar um exemplo</button>\n          </div>\n        </div>\n        <div class=\"entendi\" data-el=\"entendi\" aria-live=\"polite\"></div>\n      </div>\n    </section>\n\n    <section class=\"aba\" role=\"tabpanel\" id=\"gq-p-prontos\" data-painel=\"prontos\" aria-labelledby=\"gq-t-prontos\" tabindex=\"-1\" hidden>\n      <div class=\"barra\"><h2 class=\"titulo\" data-el=\"prontos-titulo\">Seus quartos</h2>\n        <div class=\"linha\" data-el=\"prontos-acoes\"><button type=\"button\" class=\"bt\" data-a=\"baixar-todos\">Baixar todos</button><button type=\"button\" class=\"bt leve\" data-a=\"limpar\">Apagar todos</button></div></div>\n      <p class=\"dica\" data-el=\"como-usar\"></p>\n      <div class=\"troca\" data-el=\"limpar-certeza\" hidden><span>Apagar todos os quartos desta lista? Os arquivos que você já baixou continuam com você.</span><div class=\"linha\"><button type=\"button\" class=\"bt\" data-a=\"limpar-sim\">Apagar todos</button><button type=\"button\" class=\"bt leve\" data-a=\"limpar-nao\">Deixar como está</button></div></div>\n      <ul class=\"grade prontos\" data-el=\"prontos\"></ul>\n    </section>\n  </main>\n\n  <section class=\"fila\" data-el=\"fila\" aria-label=\"Montagem\" hidden><div class=\"fila-in\">\n    <div class=\"casas\" data-el=\"casas\" aria-hidden=\"true\"></div>\n    <div><p class=\"titulo\" data-el=\"fila-titulo\" role=\"status\"></p><p class=\"mini suave\" data-el=\"fila-sub\"></p></div>\n    <div class=\"linha\"><button type=\"button\" class=\"bt\" data-a=\"pausar\">Pausar</button><button type=\"button\" class=\"bt\" data-a=\"cancelar\">Cancelar</button><button type=\"button\" class=\"bt cheio\" data-a=\"ver-prontos\">Ver prontos</button><button type=\"button\" class=\"bt leve\" data-a=\"fechar-fila\">Fechar</button></div>\n    <details data-el=\"erros\" hidden><summary data-el=\"erros-titulo\"></summary><ul data-el=\"erros-lista\"></ul></details>\n  </div></section>\n\n  <dialog data-el=\"janela\" aria-labelledby=\"gq-ver-titulo\"><div class=\"ver\">\n    <header><h2 id=\"gq-ver-titulo\" data-el=\"ver-titulo\"></h2><button type=\"button\" class=\"bt\" data-a=\"ver-fechar\">Fechar</button></header>\n    <div class=\"palco\" data-el=\"palco\" tabindex=\"0\" role=\"img\" aria-label=\"Desenho do quarto. Use as setas para mover e os sinais de mais e menos para o zoom.\"><canvas data-el=\"ver-canvas\"></canvas></div>\n    <footer><div class=\"camadas\" data-el=\"camadas\" role=\"group\" aria-label=\"O que mostrar\"></div>\n      <div class=\"linha\"><button type=\"button\" class=\"bt\" data-a=\"zoom-menos\" aria-label=\"Diminuir o zoom\">−</button><button type=\"button\" class=\"bt\" data-a=\"zoom-mais\" aria-label=\"Aumentar o zoom\">+</button><button type=\"button\" class=\"bt\" data-a=\"zoom-cabe\">Ver tudo</button></div></footer>\n  </div></dialog>\n  <div class=\"avisos\" data-el=\"avisos\" role=\"status\"></div>\n</div>\n";
+  // GQ:EMBUTIDO:FIM
+  // GQ:ADAPTADOR:INICIO
+  let cobraGQ = null, cobraGQPanel = null;
+  function cobraGQAcesso(){return !!ui && S.liberado && !S.bloqueado && S.nivel === 'total';}
+  function cobraGQCatalogo(){
+    const lista=[];
+    S.furni.floor.forEach((f,id)=>{
+      if(!f || f.invalidSize || !Number.isSafeInteger(id) || id<=0 || !f.classname || !Number.isInteger(f.xdim) || f.xdim<1 || !Number.isInteger(f.ydim) || f.ydim<1 || isWiredCls(f.classname))return;
+      lista.push({...f,id,canstandon:!!f.canstandon});
+    });
+    if(!lista.length)throw Error('Aguarde a leitura do catálogo de mobis do hotel.');
+    return cobraGQ.compactarCatalogo({roomitemtypes:{furnitype:lista}});
+  }
+  function cobraGQValidar(raw, floor, G){
+    if(!raw || !raw.room || !Array.isArray(raw.floor) || !raw.floor.length || !Array.isArray(raw.wall) || raw.wall.length)throw Error('Projeto de quarto inválido.');
+    if(raw.floor.length>1500)throw Error('Este projeto ultrapassa 1.500 mobis. Gere uma construção menor.');
+    const rows=String(raw.room.heightmap||'').split(/\r\n|\r|\n/);
+    const width=rows[0]?.length||0;
+    if(!width||width>64||rows.length>64||rows.some(r=>r.length!==width||!/^[0-9a-z]+$/.test(r)))throw Error('Floor inválido ou acima de 64 × 64.');
+    const byClass=new Map();
+    floor.forEach((f,id)=>{if(f&&!f.invalidSize&&Number.isSafeInteger(id)&&id>0&&typeof f.classname==='string'){const a=byClass.get(f.classname)||[];a.push({f,id});byClass.set(f.classname,a);}});
+    const faltam=new Set(), medidas=new Set(), invalidos=new Set();
+    const items=raw.floor.map(i=>{
+      const a=byClass.get(i.classname)||[], m=G.mobi(i.classname);
+      const valid=a.filter(({f})=>Number.isInteger(f.xdim)&&f.xdim>0&&Number.isInteger(f.ydim)&&f.ydim>0&&(!m||(m.w===f.xdim&&m.d===f.ydim)));
+      const v=valid.find(e=>e.id===i.spriteId)||(valid.length===1?valid[0]:null);
+      if(!a.length){faltam.add(i.classname);return i;}
+      if(!v){medidas.add(i.classname);return i;}
+      const {f,id}=v, rot=i.rot, w=rot%4===2?f.ydim:f.xdim, d=rot%4===2?f.xdim:f.ydim;
+      if(![0,2,4,6].includes(rot)||!Number.isInteger(i.x)||!Number.isInteger(i.y)||!Number.isFinite(i.z)||i.z< -25||i.z>63||i.x<0||i.y<0||i.x+w>width||i.y+d>rows.length){invalidos.add(i.classname);return i;}
+      for(let y=i.y;y<i.y+d;y++)for(let x=i.x;x<i.x+w;x++)if(rows[y][x]==='x')invalidos.add(i.classname);
+      return {...i,spriteId:id,name:f.name||i.name||i.classname};
+    });
+    const listar=s=>[...s].slice(0,5).join(', ')+(s.size>5?'…':'');
+    if(faltam.size)throw Error(faltam.size+' tipos de mobi não encontrados no hotel: '+listar(faltam));
+    if(medidas.size)throw Error(medidas.size+' tipos com medidas ou números divergentes: '+listar(medidas));
+    if(invalidos.size)throw Error('Posições ou alturas inválidas: '+listar(invalidos));
+    return {...raw,floor:items};
+  }
+  function cobraGQFechar(){
+    if(!cobraGQPanel)return;
+    const dialog=cobraGQPanel.root.querySelector('dialog[open]');
+    if(dialog){if(dialog.close)dialog.close();else dialog.removeAttribute('open');}
+    cobraGQPanel.host.hidden=true;
+  }
+  function cobraGQCarregar(c, expected){
+    if(!cobraGQAcesso())throw Error('A aba Colar exige acesso completo.');
+    if(job)throw Error('Há uma tarefa em andamento. Pare antes de trocar o quarto.');
+    if(S.copy!==expected)throw Error('A cópia atual mudou. Clique novamente em Usar na aba Colar.');
+    const next=normalizeCopy(cobraGQValidar(c,S.furni.floor,cobraGQ));
+    setCopy(next);
+    cobraGQFechar();
+    ui.tab='paste';ui.panel.hidden=false;ui.root.appendChild(ui.panel);
+    for(const key of ['dx','dy']){const field=ui.root.querySelector('[data-o="'+key+'"]');if(field)field.value='0';}
+    render();
+    toast('Quarto carregado com floor e '+next.floor.length+' mobis. Confira antes de clicar em Colar tudo.');
+    return next;
+  }
+  function cobraGQOpen(){
+    if(!cobraGQAcesso()){toast('Gerador de quartos + Colar exige acesso completo.',true);return;}
+    if(!cobraGQ)cobraGQ=cobraGQCriar();
+    const catalogo=cobraGQCatalogo();
+    if(cobraGQPanel&&cobraGQPanel.host.isConnected){
+      cobraGQPanel.api.atualizarCatalogo(catalogo);
+      cobraGQPanel.host.hidden=false;
+      cobraGQPanel.api.redesenha();
+      return;
+    }
+    const host=document.createElement('div');
+    host.style.cssText='position:fixed;inset:12px;z-index:2147483647;display:block;pointer-events:auto;';
+    const root=host.attachShadow({mode:'open'});
+    root.innerHTML=COBRA_GQ_HTML;
+    const style=document.createElement('style');
+    style.textContent=':host([hidden]){display:none!important}:host{font:15px system-ui;color:#e8f6e5} .gq-shell{height:100%;overflow:auto;background:#070d08;border:1px solid #3b6a45;border-radius:16px;box-shadow:0 12px 60px #000b;overscroll-behavior:contain}.gq-closebar{position:sticky;top:0;z-index:8;display:flex;justify-content:space-between;align-items:center;padding:8px 16px;background:#102315;color:#e8f6e5}.gq-closebar button{font:inherit;color:#e8f6e5;background:#1a3b24;border:1px solid #4f9954;border-radius:8px;padding:6px 12px;cursor:pointer}.gq .topo{top:48px}';
+    root.prepend(style);
+    const shell=document.createElement('div');shell.className='gq-shell';
+    const bar=document.createElement('div');bar.className='gq-closebar';
+    const title=document.createElement('strong');title.textContent='CobraTools · Gerador inteligente';
+    const close=document.createElement('button');close.type='button';close.textContent='Fechar ×';close.addEventListener('click',cobraGQFechar);
+    bar.append(title,close);shell.append(bar,root.querySelector('.gq'));root.append(shell);
+    ui.root.appendChild(host);
+    try{
+      const api=cobraGQ.iniciar(root,{hotel:true,semWorker:true,catalogo,cobra:()=>{const expected=S.copy;return {state:{copy:expected},paste:{normalizeCopy:c=>c,setCopy:c=>cobraGQCarregar(c,expected)}};}});
+      cobraGQPanel={host,root,api};
+    }catch(e){host.remove();throw e;}
+  }
+  // GQ:ADAPTADOR:FIM
   // Cobra Experience: estúdio visual local, integrado ao menu existente.
   const COBRA_EXPERIENCE = (function createCobraExperience(){
   'use strict';
@@ -13428,6 +24294,7 @@
     if (S.nivel === 'construcao' && !/^(cn|cnb|ia|vip|chat|auto)/.test(a) && !['close','stop','diag'].includes(a)) { toast(`Acesso negado: sua conta tem só o Ajudante de construção. ${CONTATO}`, true, 5000); return; }
     const $ = (sel) => ui.root.querySelector(sel);
     const fail = (e) => { S.authMsg = `<span class="bad">✗ ${esc(e.message)}</span>`; };
+    if (a === 'cnGQOpen') { cobraGQOpen(); return; }
     if (a === 'cnArchitectOpen') { nativeArchitectOpen(); return; }
     if(a==='cnArchitectClassic'){
       if(!S.liberado||S.bloqueado||S.nivel!=='total'){toast('Architect + Colar exige acesso completo.',true);return;}
@@ -20918,6 +31785,7 @@
   }
 
   function render() {
+    if(cobraGQPanel&&!cobraGQAcesso()) { cobraGQPanel.api.fila.cancelar(); cobraGQFechar(); }
     if (!ui) return;
     try { cobraIntro(); } catch (_) { ui.host.dataset.cobraIntro='landed'; entryIntroReady=true; }
     cobraNativeSync();cobraOpsRender();cobraGroupSync();

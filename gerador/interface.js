@@ -283,7 +283,7 @@
     // ---------- prontos
     let prontos = [], ordem = 0; const cartoes = new Map(), alvo = (q) => q._alvo || (Object.defineProperty(q, '_alvo', { value: { copia: q.copia, grupos: q.grupos } }), q._alvo);
     function guardaPronto(r, item) {
-      const conf = catNovo ? G.acertarNumeros(r.copia, lista()) : null;
+      const conf = (catNovo || op.hotel) ? G.acertarNumeros(r.copia, lista()) : null;
       const q = Object.assign({}, r, { id: 'q' + Date.now().toString(36) + '-' + (++ordem), quando: Date.now(), ordem, texto: item.texto, semente: r.semente === undefined ? item.semente : r.semente, sumiram: conf ? conf.sumiram.length : 0 });
       const iguais = prontos.filter((x) => x.base === q.titulo).length; q.base = q.titulo; if (iguais) q.titulo += ' ' + (iguais + 1);
       q.copia.exportedAt = new Date(q.quando).toISOString(); q.copia.title = q.titulo;
@@ -308,7 +308,7 @@
         q.sumiram ? E('p', { classe: 'chip nao', texto: pl(q.sumiram, 'tipo de mobi não está', 'tipos de mobi não estão') + ' no seu catálogo' }) : null,
         rel.itens.length ? E('details', {}, E('summary', { texto: rel.resumo }), E('ul', {}, rel.itens.map((t) => E('li', { texto: t })))) : E('p', { classe: 'suave mini', texto: rel.resumo }),
         troca,
-        E('div', { classe: 'pe' }, op.hotel ? bt('Colocar no CobraTools', () => noCobra(q, troca), { classe: 'bt cheio' }) : null,
+        E('div', { classe: 'pe' }, op.hotel ? bt('Usar na aba Colar', () => noCobra(q, troca), { classe: 'bt cheio' }) : null,
           bt('Baixar JSON', () => { baixar(G.nomeArquivo(q.titulo) + '.json', json(q), 'application/json'); }, { classe: op.hotel ? 'bt' : 'bt cheio' }),
           bt('Copiar JSON', async () => { avisar(await copiar(json(q)) ? 'Copiado. Agora é só colar no CobraTools.' : 'O navegador não deixou copiar. Use "Baixar JSON".'); }),
           bt('Outra versão', () => { const semente = sementeNova(); montar([{ titulo: q.base || q.titulo, texto: q.texto, semente, pedido: { texto: q.texto, opcoes: { semente } } }]); }),
@@ -327,7 +327,7 @@
     function noCobra(q, lugar) {
       const cobra = op.cobra ? op.cobra() : null, diz = (t, ...b) => lugar.replaceChildren(E('div', { classe: 'troca', role: 'status' }, E('span', { texto: t }), E('div', { classe: 'linha' }, b, bt('Fechar aviso', () => lugar.replaceChildren(), { classe: 'bt leve' }))));
       if (!cobra || !cobra.paste || typeof cobra.paste.setCopy !== 'function' || typeof cobra.paste.normalizeCopy !== 'function') return diz('Não achei o CobraTools nesta página. Ligue ele, recarregue o hotel e tente de novo. Se preferir, baixe o JSON.');
-      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q)))); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel V.I.P, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (_) { diz('O CobraTools não aceitou este quarto. Baixe o JSON e abra pela aba Colar.'); } };
+      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q)))); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel V.I.P, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (e) { diz('Não foi possível carregar: ' + String(e && e.message || e)); } };
       let tem = null; try { tem = cobra.state && cobra.state.copy; } catch (_) { tem = null; }
       if (!tem) return poe();
       const n = ((tem.floor && tem.floor.length) || 0) + ((tem.wall && tem.wall.length) || 0);
@@ -378,12 +378,19 @@
     filtro('tema').append(E('option', { value: '', texto: 'Qualquer' }), ...Object.keys(G.TEMAS || {}).map((k) => E('option', { value: k, texto: nomeTema(k) }))); filtro('tipo').append(E('option', { value: '', texto: 'Qualquer' }), ...tipos.map(([v, n]) => E('option', { value: v, texto: n })));
     const f0 = gaveta.ler('filtros', {}) || {}; for (const k of ['tema', 'tipo', 'tamanho', 'andares']) if (f0[k]) { filtro(k).value = f0[k]; if (filtro(k).selectedIndex < 0) filtro(k).value = ''; } const r0 = raiz.querySelector('input[name="gq-quantos"][value="' + (+f0.n || 10) + '"]'); if (r0) r0.checked = true;
     let quantos = ''; try { quantos = G.numeroGrande(G.totalPossibilidades()); } catch (_) { quantos = ''; } $('possiveis').textContent = (quantos ? 'São mais de ' + quantos + ' quartos possíveis. ' : '') + 'Peça ideias e monte as que gostar.';
-    $('como-usar').textContent = op.hotel ? 'Escolha um quarto e clique em "Colocar no CobraTools". Depois, no CobraTools, aba Colar, clique em "Colar tudo". É ele quem constrói.' : 'Para construir no hotel: baixe o JSON, abra na aba Colar do CobraTools e clique em "Colar tudo". É ele quem constrói.';
+    $('como-usar').textContent = op.hotel ? 'Escolha um quarto e clique em "Usar na aba Colar". Depois, no CobraTools, aba Colar, clique em "Colar tudo". É ele quem constrói.' : 'Para construir no hotel: baixe o JSON, abra na aba Colar do CobraTools e clique em "Colar tudo". É ele quem constrói.';
     caixa.value = String(gaveta.ler('texto', '') || ''); const u = gaveta.ler('ultimas', []); if (Array.isArray(u)) novas = u.filter((i) => i && i.texto);
     mostraCatalogo(); desenhaIdeias(); desenhaProntos(); abre(['ideias', 'texto', 'prontos'].includes(gaveta.ler('aba', 'ideias')) ? gaveta.ler('aba', 'ideias') : 'ideias'); setTimeout(entender, 0);
     gaveta.quartos().then((l) => { const tem = new Set(prontos.map((q) => q.id)); prontos = prontos.concat(l.filter((q) => q && q.copia && !tem.has(q.id))).slice(0, LIMITE_QUARTOS); desenhaProntos(); }).catch(() => {});
-    gaveta.lerCoisa('catalogo').then((c) => { if (c && c.texto && !fila.ativa) usaCatalogo(c); }).catch(() => {});
-    return { fila, oficina, abre, get prontos() { return prontos; }, redesenha };
+    if (!op.hotel) gaveta.lerCoisa('catalogo').then((c) => { if (c && c.texto && !fila.ativa) usaCatalogo(c); }).catch(() => {});
+    if (op.hotel) {
+      const cat = $('cat');
+      cat.querySelectorAll('button, input[type="file"]').forEach(el => { el.hidden = true; });
+      const dica = cat.querySelector('.suave'); if (dica) dica.textContent = 'Catálogo real carregado do hotel. Os números são conferidos novamente ao enviar para a aba Colar.';
+    }
+    return { fila, oficina, abre, get prontos() { return prontos; }, redesenha,
+      atualizarCatalogo(texto) { if (texto === op.catalogo) return; if (fila.ativa) throw Error('Aguarde ou cancele a fila antes de atualizar o catálogo.'); op.catalogo = texto; usaCatalogo(null); }
+    };
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = G;
 })(globalThis.GQ = globalThis.GQ || {});
