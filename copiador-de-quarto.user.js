@@ -6828,7 +6828,7 @@
   function decorAccess(){return !!(connected()&&sessionIdentitySeen&&S.me?.id>0&&S.liberado&&!S.bloqueado&&['total','construcao'].includes(S.nivel));}
   function decorAutoKey(){return 'copiadorDeQuarto.decorCollector.auto.v1.'+S.me?.id;}
   function decorAuto(){return decorAccess()&&store.get(decorAutoKey())===true;}
-  function decorReady(){return decorAccess()&&DECOR.fresh&&DECOR.room===S.room.id&&DECOR.owner===S.me.id&&ownsRoom(roomInfoNow())&&S.seen.floorList&&!!S.room.heightmap&&!S.room.planDerived&&S.furni.floor.size>0&&!buildStorage.loading&&!buildStorage.failed;}
+  function decorReady(){return decorAccess()&&DECOR.fresh&&DECOR.room===S.room.id&&DECOR.owner===S.me.id&&ownsRoom(roomInfoNow())&&S.seen.floorList&&!!S.room.heightmap&&!S.room.planDerived&&S.furni.floor.size>0&&!buildStorage.loading&&!buildStorage.failed&&!BUILDS.rec&&!cobraOpsState().length;}
   function decorOwnBuild(b){return !b.decorSource||sessionIdentitySeen&&b.decorSource.owner===S.me?.id;}
   function decorReset(room){clearTimeout(DECOR.timer);DECOR.timer=null;DECOR.room=room;DECOR.owner=null;DECOR.fresh=false;DECOR.done=false;DECOR.attempts=0;DECOR.scan=null;DECOR.selected.clear();DECOR.stamp++;DECOR.status='Aguardando identificação e leitura do quarto.';}
   function decorSchedule(){
@@ -6841,7 +6841,7 @@
   function decorObserve(kind,out){
     if(kind==='roomReady'){decorReset(out.id);return;}
     if(kind==='userInfo'&&DECOR.owner!=null&&DECOR.owner!==S.me?.id){decorReset(S.room.id);return;}
-    if(kind==='roomInfo'&&out.id===S.room.id&&DECOR.room===out.id){DECOR.owner=S.me?.id??null;DECOR.fresh=true;if(!ownsRoom(out)){DECOR.scan=null;DECOR.selected.clear();DECOR.done=true;DECOR.status='Apenas quartos da sua conta são analisados.';return;}}
+    if(kind==='roomInfo'&&out.id===S.room.id&&DECOR.room===out.id){DECOR.owner=out.ownerId;DECOR.fresh=true;if(sessionIdentitySeen&&!ownsRoom(out)){DECOR.scan=null;DECOR.selected.clear();DECOR.done=true;DECOR.status='Apenas quartos da sua conta são analisados.';return;}}
     if(['roomInfo','heightmap','floorList','userInfo'].includes(kind))decorSchedule();
   }
   function decorScan(){
@@ -6914,6 +6914,7 @@
   }
 
   async function buildJob(kind, b, opts = {}) {
+    if(!decorOwnBuild(b))throw Error('Esta decoração pertence a outra conta.');
     if (job) throw new Error('já tem uma tarefa rodando');
     if(!connected()||S.bloqueado||!S.liberado||S.room.id==null)throw new Error('Entre em um quarto primeiro.');
     const current = { aborted: false };
@@ -12798,6 +12799,7 @@
       return;
     }
     if(a==='bRetry'){await saveBuilds();renderBuild();return;}
+    if(/^b(?:Backup|Sel|Ren|Del|Transform|Generate|Buy|Here|Pick|Audit|Inventory|BuyMissingToggle)$/.test(a)){const key=Number(el?.dataset?.id)||BUILDS.sel;const target=BUILDS.list.find(b=>b.id===key);if(target&&!decorOwnBuild(target))throw Error('Esta decoração pertence a outra conta.');}
     if(a==='bBackup'){
       const b=BUILDS.list.find(x=>x.id===BUILDS.sel);
       if(!b)throw Error('Selecione uma construção.');
@@ -12806,7 +12808,7 @@
       download('CobraTools-'+b.id+'.json',JSON.stringify(data),'application/json');
       return;
     }
-    if (a === 'bSel') { BUILDS.sel = +el.dataset.id; BUILDS.copies = 1; BUILDS.gen.material=0; renderBuild(); return; }
+    if (a === 'bSel') { if(!BUILDS.list.some(b=>b.id===+el.dataset.id&&decorOwnBuild(b)))return; BUILDS.sel = +el.dataset.id; BUILDS.copies = 1; BUILDS.gen.material=0; renderBuild(); return; }
     if (a === 'bRen') {
       const b = BUILDS.list.find((k) => k.id === +el.dataset.id);
       const name = b && W.prompt('Nome da construção:', b.name);
