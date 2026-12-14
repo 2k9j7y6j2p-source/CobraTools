@@ -1,0 +1,34 @@
+'use strict';
+const fs=require('node:fs');
+const assert=require('node:assert/strict');
+const {test}=require('node:test');
+const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
+function section(a,b){const x=src.indexOf(a),y=src.indexOf(b,x);assert.ok(x>=0&&y>x);return src.slice(x,y);}
+test('parede livre: calibração descarta clique inconsistente',()=>{
+ const solve=new Function(section('  function plwResolve(','  // amostra de chão:')+'\nreturn plwResolve;')();
+ const points=[[0,0],[4,2],[-3,3],[2,5],[6,1]].map(([u,v])=>({u,v,sx:32*u+300,sy:32*v+180}));
+ points[2].sx+=120;points[2].sy-=80;
+ const r=solve(points);assert.ok(r);assert.ok(Math.abs(r.a-32)<.001);assert.ok(Math.abs(r.ox-300)<.001);assert.ok(Math.abs(r.oy-180)<.001);
+ assert.equal(solve([{u:1,v:1,sx:0,sy:0},{u:2,v:1,sx:20,sy:0},{u:3,v:1,sx:40,sy:0}]),null);
+});
+function fixture(){
+ const emitted=[],sent=[],ws={readyState:1,send:p=>sent.push(p)},S={ws,room:{id:5},me:{id:7,name:'Teste'},liberado:true,bloqueado:false};
+ const PLW={on:true,at:{id:99,loc:{wallX:1,wallY:2,localX:10,localY:20,side:'l'},room:5,owner:7,ws,sprite:12,state:'0'},fake:null,timer:null};
+ function encode(h,fn){const fields=[],w={str(x){fields.push(x);return this;},int(x){fields.push(x);return this;}};fn(w);return {buffer:{h,fields}};}
+ const code=section('  function plwLoc(','  function plwRecalibrate(');
+ const api=new Function('PLW','S','encodePacket','toClient','OUT','toast','plwPinta','clearTimeout','let npId=2100000000,npLivre=false;'+code+'\nreturn {draw:plwDesenha,ok:plwOk};')(PLW,S,encode,p=>emitted.push(p.buffer),{PLACE:1258,MOVE_WALL:168},()=>{},()=>{},()=>{});
+ return {api,PLW,S,emitted,sent};
+}
+test('prévia de parede inclui nome do dono e não redesenha a mesma posição',()=>{
+ const t=fixture();t.api.draw();t.api.draw();
+ assert.equal(t.emitted.length,1);assert.equal(t.emitted[0].h,2187);assert.equal(t.emitted[0].fields.at(-1),'Teste');
+ assert.equal(t.sent.length,0);
+});
+test('confirmar posição envia exatamente uma vez, sem segundo arraste',()=>{
+ const t=fixture();t.api.draw();t.api.ok();t.api.ok();
+ assert.equal(t.sent.length,1);assert.equal(t.sent[0].h,1258);assert.equal(t.sent[0].fields[0],'99 :w=1,2 l=10,20 l');
+ assert.equal(t.PLW.at,null);
+});
+test('mudança de quarto invalida confirmação',()=>{
+ const t=fixture();t.S.room.id=6;t.api.ok();assert.equal(t.sent.length,0);assert.equal(t.PLW.at,null);
+});
