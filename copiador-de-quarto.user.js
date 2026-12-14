@@ -6940,25 +6940,32 @@
       const c=pxLab([key>>16,key>>8&255,key&255]);
       return {at,d:labs.map(l=>(c[0]-l[0])**2+(c[1]-l[1])**2+(c[2]-l[2])**2)};
     });
-    let active=blocks.map((_,i)=>i),best;
+    let active=blocks.map((_,i)=>i);
+    // Guarda as duas melhores cores de cada tom. Só recalcula as afetadas
+    // pela remoção, em vez de percorrer a paleta inteira para todos os pixels.
+    function nearest(d){
+      let one=-1,two=-1;
+      for(const i of active){
+        if(one<0||d[i]<d[one]){two=one;one=i;}
+        else if(two<0||d[i]<d[two])two=i;
+      }
+      return [one,two];
+    }
+    const pairs=points.map(({d})=>nearest(d));
     for(;;){
-      const loss=new Map(active.map(i=>[i,0])),used=new Set();
-      best=points.map(({at,d})=>{
-        let one=-1,two=-1;
-        for(const i of active){
-          if(one<0||d[i]<d[one]){two=one;one=i;}
-          else if(two<0||d[i]<d[two])two=i;
-        }
-        used.add(one);
-        if(two>=0)loss.set(one,loss.get(one)+(d[two]-d[one])*at.length);
-        return one;
+      const loss=new Map(),used=new Set();
+      points.forEach(({at,d},j)=>{
+        const [one,two]=pairs[j];used.add(one);
+        loss.set(one,(loss.get(one)||0)+(two>=0?(d[two]-d[one])*at.length:0));
       });
       if(used.size<=limit)break;
       const out=[...used].sort((a,b)=>loss.get(a)-loss.get(b))[0];
       active=active.filter(i=>i!==out);
+      pairs.forEach(([one,two],j)=>{if(one===out||two===out)pairs[j]=nearest(points[j].d);});
     }
+    const best=pairs.map(pair=>pair[0]);
     const groups=new Map();
-    points.forEach(({at},k)=>{const i=best[k];groups.set(i,(groups.get(i)||[]).concat(at));});
+    points.forEach(({at},k)=>{const i=best[k];if(!groups.has(i))groups.set(i,[]);groups.get(i).push(...at);});
     const colors=[...groups].sort((a,b)=>b[1].length-a[1].length).map(([i,at],k)=>{
       at.forEach(pos=>cells[pos]=k);
       return {rgb:blocks[i].rgb,n:at.length,id:blocks[i].id};
@@ -7319,7 +7326,7 @@
       ctx.fillRect(i%g.w*s,Math.floor(i/g.w)*s,s-gap,s-gap);
     });
     const iso=pxBox('.pxiso');iso.hidden=!pxSolid()||!plan.items.length||plan.over;
-    if(!iso.hidden)pxIso(iso,plan.items,o=>byId.get(o.spriteId).rgb,+pxBox('.pxangle').value||0);
+    if(!iso.hidden)pxIso(iso,plan.items,o=>byId.get(o.spriteId).rgb,pxOpts().shape==='estatua'?(+pxBox('.pxangle').value||0):0);
     pxBox('.pxanglewrap').hidden=iso.hidden||pxOpts().shape!=='estatua';
     const size=plan.items.length?buildDimensions({items:plan.items}):{w:0,h:0},tall=plan.items.reduce((n,o)=>Math.max(n,o.rz),0)+1;
     pxBox('.pxstat').textContent=(pxSolid()?'ocupa '+size.w+' × '+size.h+', altura '+tall:g.w+' × '+g.h)+'  ·  '+g.colors.length+' cores  ·  '+plan.items.length+' mobis'+(plan.pending?'  ·  '+plan.pending+' sem mobi':'')+(pxHasStock()?'  ·  faltam '+plan.missing:'  ·  estoque desconhecido')+(pxOpts().shape==='estatua'?' · profundidade '+p.statueDepth+(p.statueDepth<+pxBox('.pxdepth').value?' (ajustada ao limite)':''):'');
@@ -7382,7 +7389,7 @@
     const bitmap=await createImageBitmap(file);
     if(token!==p.sideToken||front!==p.token||owner!==S.me?.id){bitmap.close();return;}
     if(bitmap.width*bitmap.height>24000000){bitmap.close();throw Error('Reduza a imagem lateral para até 24 megapixels.');}
-    p.sideImage?.close();p.sideImage=bitmap;pxSample();
+    p.sideImage?.close();p.sideImage=bitmap;pxBox('.pxuseside').checked=true;pxSample();
   }
   function pxSample(){
     const p=PIXEL,solid=pxSolid();
@@ -7401,7 +7408,7 @@
     const side=+pxBox('.pxsize').value,cut=pxBox('.pxbg').checked,limit=+pxBox('.pxcolors').value,source=pxSource(),view=pxView();
     if(statue){
       ({w,h,data}=pxStatueRaster(p.image,side,cut));
-      if(p.sideImage)profile=pxStatueProfile(p.sideImage,h,+pxBox('.pxdepth').value,cut);
+      if(p.sideImage&&pxBox('.pxuseside').checked)profile=pxStatueProfile(p.sideImage,h,+pxBox('.pxdepth').value,cut);
       const full=Array.from({length:w*h},(_,i)=>data[i*4+3]>=96);
       p.statueDepth=pxStatueBudget({w,h,profile},full,view,pxOpts()).depth;
     }else{
@@ -10138,7 +10145,7 @@
               <label>Mobis<select class="pxsource"><option value="blocos" selected>Blocões</option><option value="cubos">Blocões e outros cubos do quarto e do inventário</option><option value="tenho">Só o que eu tenho no inventário</option><option value="meus">Escolher à mão (só plana no chão)</option></select></label></div>
             <div class="ctline"><label>Forma<select class="pxshape"><option value="plano" selected>Plana (1 camada)</option><option value="grosso">3D · Grossa, mesma espessura</option><option value="claro">3D · Relevo, o claro salta</option><option value="escuro">3D · Relevo, o escuro salta</option><option value="redondo">3D · Arredondada</option><option value="estatua">Estátua 360° · volume por silhueta</option></select></label>
               <label>Profundidade<select class="pxdepth" disabled><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option><option>10</option><option>12</option><option>16</option></select></label></div>
-            <div class="pxsidewrap" hidden><label>Foto lateral (opcional, esquerda = costas)<input class="pxside" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="dim">Use PNG recortado, mesma pose frontal/lateral. Uma foto estima as costas; duas refinam o volume. As cores continuam vindo da frente.</div></div>
+            <div class="pxsidewrap" hidden><label>Foto lateral (opcional, esquerda = costas)<input class="pxside" type="file" accept="image/png,image/jpeg,image/webp"></label><label><input class="pxuseside" type="checkbox" checked> Usar referência lateral</label><div class="dim">Use PNG recortado, mesma pose frontal/lateral. Uma foto estima as costas; duas refinam o volume. As cores continuam vindo da frente.</div></div>
             <div class="ctline pxchecks"><label><input class="pxbg" type="checkbox"> Tirar o fundo da imagem</label><label><input class="pxprune" type="checkbox" checked> Economizar: remover blocos escondidos (estátua mantém todas as faces)</label></div>
             <div class="ctline"><button class="pxinv" data-a="bPxInv">Ler inventário</button><button data-a="bPxAuto">Sugerir mobis</button></div>
             <div class="pxbad warn" role="alert"></div>
@@ -10700,7 +10707,7 @@
         else if(t.matches('.pxside'))await pxLoadSide(t.files[0]);
         else if(t.matches('.pxangle'))pxPreview();
         else if(t.matches('.pxshape')&&t.value==='estatua'){pxBox('.pxsize').value='50';pxBox('.pxcolors').value='24';pxBox('.pxdepth').value='12';pxBox('.pxview').value='esq';pxBox('.pxprune').checked=true;pxBox('.pxbg').checked=true;pxBox('.pxangle').value='0';pxSample();}
-        else if(t.matches('.pxsize,.pxcolors,.pxview,.pxsource,.pxshape,.pxdepth,.pxprune,.pxbg')){pxBox('.pxbad').textContent='';pxSample();}
+        else if(t.matches('.pxsize,.pxcolors,.pxview,.pxsource,.pxshape,.pxdepth,.pxprune,.pxbg,.pxuseside')){pxBox('.pxbad').textContent='';pxSample();}
         else if(t.matches('.pxreal'))pxPreview();
         else if(t.matches('[data-px]')){PIXEL.choices[+t.dataset.px]=t.value;PIXEL.touched=true;pxPreview();}
       }catch(err){
