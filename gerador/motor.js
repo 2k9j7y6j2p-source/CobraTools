@@ -1,0 +1,56 @@
+/* Motor: junta tudo. Texto -> entendimento -> arquitetura -> decoração -> correção -> cópia pronta para o app. */
+(function (G) {
+  'use strict';
+  const K = G.chave;
+  // coloca os mobis pedidos pelo nome no catálogo do jogo
+  function resolverExtras(spec, catalogo, rng) {
+    const avisos = [];
+    for (const e of spec.extras || []) {
+      if (e.c) continue;
+      const m = G.acharMobi ? G.acharMobi(e.texto, catalogo || [], rng) : null;
+      if (!m) { avisos.push('Não achei "' + e.texto + '" entre os mobis do hotel.'); continue; }
+      e.c = m.classname || m.c; e.id = m.id; e.nome = m.name || m.n; e.w = m.xdim || m.w || 1; e.d = m.ydim || m.d || 1;
+      if (!G.MOBIS[e.c]) G.MOBIS[e.c] = { id: e.id, n: e.nome, w: e.w, d: e.d, z: 1, top: 2, pisa: !!m.canstandon, senta: !!m.cansiton, deita: !!m.canlayon, dirs: [0, 2, 4, 6], cor: 'a0a0a0', est: 1, p: [], novo: true };
+    }
+    return avisos;
+  }
+  function titulo(spec) {
+    const t = (spec.titulo || '').trim(); if (t) return t;
+    const T = G.TEMAS[spec.tema] || { nome: spec.tema }, tp = String(spec.tipo || 'casa');
+    return tp[0].toUpperCase() + tp.slice(1) + ' · ' + T.nome + (spec.andares > 1 ? ' · ' + spec.andares + ' andares' : '');
+  }
+  G.nomeArquetipo = { retangulo: 'casa comprida', L: 'planta em L', abraco: 'andar de cima abraça a frente', degraus: 'terraços em degraus', U: 'planta em U', patio: 'pátio no meio', torres: 'com torres', T: 'corpo central e alas', mezanino: 'mezanino', pavilhoes: 'anexos separados' };
+
+  function montar(spec, semente, op) {
+    const rng = G.sorteio(semente), avisos = resolverExtras(spec, op.catalogo, rng);
+    const plano = G.planta(spec, rng); plano.avisos = avisos.concat(plano.avisos || []);
+    if (G.decorar) G.decorar(plano, spec, rng);
+    if (!G.corrigir) return { plano, relatorio: null };
+    const r = G.corrigir(plano, spec, { catalogo: op.catalogo, aVenda: op.aVenda });
+    r.relatorio.avisos = (r.plano.avisos || plano.avisos || []).concat(r.relatorio.avisos || []);
+    return r;
+  }
+  // um pedido -> um quarto. Monta até 3 vezes e fica com a melhor nota.
+  G.gerar = function (texto, op) {
+    op = op || {}; const base = op.spec ? JSON.parse(JSON.stringify(op.spec)) : G.interpretar(texto || '');
+    if (op.limite) base.limite = op.limite; if (op.arquetipo) base.arquetipo = op.arquetipo;
+    const s0 = op.semente == null ? G.semente(texto) : op.semente; let melhor = null, erro = null;
+    for (let i = 0; i < (op.tentativas || 3); i++) {
+      const spec = JSON.parse(JSON.stringify(base)), semente = (s0 + i * 7919) >>> 0;
+      try { const r = montar(spec, semente, op), nota = r.relatorio ? r.relatorio.nota : 50; if (!melhor || nota > melhor.nota) melhor = { nota, semente, spec, plano: r.plano, relatorio: r.relatorio }; if (nota >= 92) break; } catch (e) { erro = e; }
+    }
+    if (!melhor) throw erro || new Error('Não consegui montar esse pedido.');
+    const t = op.titulo || titulo(melhor.spec), copia = G.exportar(melhor.plano, t);
+    return { titulo: t, texto, semente: melhor.semente, spec: melhor.spec, plano: melhor.plano, relatorio: melhor.relatorio, copia, total: copia.floor.length, arquitetura: G.nomeArquetipo[melhor.plano.arquetipo] || melhor.plano.arquetipo };
+  };
+  // o mesmo pedido em n arquiteturas diferentes
+  G.variantes = function (texto, n, op) {
+    op = op || {}; const base = op.spec || G.interpretar(texto || ''), s = op.semente == null ? G.semente(texto) : op.semente, rng = G.sorteio(s + 77);
+    let arq = rng.baralha(G.ARQUETIPOS.filter((a) => (base.andares || 1) > 1 || (a !== 'mezanino' && a !== 'abraco')));
+    if (base.arquetipo) arq = [base.arquetipo].concat(arq.filter((a) => a !== base.arquetipo));
+    const saida = [], vistas = new Set();
+    for (let i = 0; saida.length < n && i < n * 4; i++) { const r = G.gerar(texto, { ...op, spec: base, arquetipo: arq[i % arq.length], semente: s + i * 101 }); if (vistas.has(r.plano.assinatura)) continue; vistas.add(r.plano.assinatura); saida.push(r); }
+    return saida;
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = G;
+})(globalThis.GQ = globalThis.GQ || {});
