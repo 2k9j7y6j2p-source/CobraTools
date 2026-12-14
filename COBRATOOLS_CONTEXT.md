@@ -19,3 +19,9 @@ O ChatGPT passa a criar os projetos; Cobra Architect é o editor, renderizador, 
 
 ## Continuidade em outra conversa
 Leia este arquivo e os últimos commits e CI da branch antes de editar. Atualize este documento com cada entrega: arquivos, commit, testes realmente executados, limitações e próxima tarefa. Não force push nem sobrescreva commits concorrentes.
+
+## Entrega 1 — interface compacta (em validação)
+- 23c11c57: novo visual do cobra-architect.user.js; bb3348c6: mesma interface no architect.html. Fundo neutro, verde de destaque, cards menores, importação antes do prompt, densidade equilibrada como padrão e gerador local identificado como rascunho.
+- 27f20dc9: scripts/sync-gerador.js sincroniza o layout ao reconstruir o integrado, com verificações de marcadores e idempotência. O envio direto do copiador-de-quarto.user.js (5 MB) falhou duas vezes por erro HTTP/2; o arquivo na branch ainda contém o layout anterior. Usar o artefato cobra-architect-development do CI quando concluído com sucesso, não confundir o arquivo raw integrado com o artefato reconstruído.
+- Verificação estática dos dois arquivos alterados confirmada. CI iniciado: https://github.com/2k9j7y6j2p-source/copiador-de-quarto/actions/runs/49314687728 . Ainda não validado visualmente no Habblet. Nenhuma publicação.
+- Próxima tarefa: validar interface reconstruída, depois disponibilizar exportação do catálogo para IA e importar projetos com validação estrita e orçamento de 4.000; não continuar tentando melhorar o gerador local como se fosse a solução principal.
