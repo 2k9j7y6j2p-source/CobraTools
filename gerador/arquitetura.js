@@ -25,6 +25,12 @@
       spaCasa:['patio','pavilhoes','U'], bibliotecaCasa:['T','U','mezanino']
     };
     let pool=(pools[spec.tipo]||G.ARQUETIPOS).filter(a=>(spec.andares||1)>1||!['abraco','mezanino'].includes(a));
+    const temas=[...new Set([spec.tema,...(spec.temas||[])])];
+    if(temas.length>1){
+      const hibridos=temas.some(k=>k==='medieval'||k==='gotico')?['torres','U','T']:temas.includes('oriental')?['patio','pavilhoes','L']:['L','degraus','U'];
+      const inter=pool.filter(a=>hibridos.includes(a));
+      if(inter.length)pool=inter;
+    }
     const complexos=G.candidatosComplexidade ? G.candidatosComplexidade(spec) : [];
     if(complexos.length){const inter=pool.filter(a=>complexos.includes(a));pool=inter.length?inter:complexos;}
     return [...new Set(pool)];
@@ -178,7 +184,7 @@
     for(let i=0;i<7;i++){
       const arquetipo=explicito?spec.arquetipo:pool[Math.floor(i/2)%pool.length];
       p=planta({...spec,arquetipo,folga:Math.max(0.9,Math.min(1.2,Number(spec.folga)||1))+(i%3)*0.08},rng);
-      if(p.fechada||p.escadas>=p.andares-1)return p;
+      if(p.fechada||(p.andares===(spec.andares||1)&&p.escadas>=p.andares-1))return p;
     }
     return p;
   };
