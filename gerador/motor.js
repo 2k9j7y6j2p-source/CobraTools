@@ -30,13 +30,23 @@
     r.relatorio.avisos = (r.plano.avisos || plano.avisos || []).concat(r.relatorio.avisos || []);
     return r;
   }
+  // Nova semente por pedido, inclusive entre navegadores; semente explícita continua repetível.
+  let contadorSemente = 0;
+  G.sementeNova = function (texto) {
+    const c = globalThis.crypto;
+    if (c && typeof c.getRandomValues === 'function') {
+      const n = new Uint32Array(1); c.getRandomValues(n); return n[0];
+    }
+    const tempo = typeof performance !== 'undefined' && performance.now ? performance.now() : 0;
+    return G.semente([texto || '', Date.now(), tempo, ++contadorSemente].join('|'));
+  };
   // um pedido -> um quarto. Monta até 3 vezes e fica com a melhor nota.
   G.gerar = function (texto, op) {
     op = op || {}; const base = op.spec ? JSON.parse(JSON.stringify(op.spec)) : G.interpretar(texto || '', { catalogo: op.catalogo });
     if (op.limite) base.limite = Math.min(Number(base.limite) || 1500, Number(op.limite) || 1500); if (op.arquetipo) base.arquetipo = op.arquetipo;
     // O jogo aceita no máximo 1500 mobis. A nota não pode escolher uma opção que não cabe.
     const limite = Math.max(1, Math.min(1500, Math.floor(Number(base.limite) || 1500))); base.limite = limite;
-    const s0 = op.semente == null ? G.semente(texto) : op.semente; let melhor = null, erro = null;
+    const s0 = op.semente == null ? G.sementeNova(texto) : op.semente; let melhor = null, erro = null;
     const normais = Math.max(1,Math.min(8,Math.floor(Number(op.tentativas)||3)));
     const extras = op.tentativas == null ? (base.tamanho === 'p' ? 3 : 6) : 0;
     for (let i = 0; i < normais + extras; i++) {
@@ -66,9 +76,9 @@
   };
   // o mesmo pedido em n arquiteturas diferentes
   G.variantes = function (texto, n, op) {
-    op = op || {}; const base = op.spec || G.interpretar(texto || '', { catalogo: op.catalogo }), s = op.semente == null ? G.semente(texto) : op.semente, rng = G.sorteio(s + 77);
+    op = op || {}; const base = op.spec || G.interpretar(texto || '', { catalogo: op.catalogo }), s = op.semente == null ? G.sementeNova(texto) : op.semente, rng = G.sorteio(s + 77);
     let arq = rng.baralha(G.ARQUETIPOS.filter((a) => (base.andares || 1) > 1 || (a !== 'mezanino' && a !== 'abraco')));
-    if (base.arquetipo) arq = [base.arquetipo].concat(arq.filter((a) => a !== base.arquetipo));
+    if (op.arquetipo || base.arquetipo) arq = [op.arquetipo || base.arquetipo];
     const saida = [], vistas = new Set(); let falha = null;
     for (let i = 0; saida.length < n && i < n * 4; i++) {
       let r; try { r = G.gerar(texto, { ...op, spec: base, arquetipo: arq[i % arq.length], semente: s + i * 101 }); }

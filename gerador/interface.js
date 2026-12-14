@@ -185,7 +185,7 @@
     const doc = raiz.ownerDocument || document, $ = (n) => raiz.querySelector('[data-el="' + n + '"]'), todos = (s) => [...raiz.querySelectorAll(s)], gaveta = criarGaveta();
     const E = (tag, a, ...filhos) => { const e = doc.createElement(tag); for (const k in (a || {})) { const v = a[k]; if (v == null || v === false) continue; if (k === 'classe') e.className = v; else if (k === 'texto') e.textContent = v; else if (k.startsWith('ao')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v); } for (const f of filhos.flat()) if (f != null && f !== false) e.append(f); return e; };
     const bt = (texto, ao, a) => E('button', Object.assign({ type: 'button', classe: 'bt', texto, aoclick: ao }, a));
-    let nSem = 0; const sementeNova = () => (Math.imul(Date.now() & 0x7fffffff, 2654435761) ^ Math.imul(++nSem, 40503)) >>> 0;
+    const sementeNova = () => G.sementeNova();
     const nomeTema = (id) => (G.TEMAS && G.TEMAS[id] && G.TEMAS[id].nome) || id || '';
     const tipos = (() => { const t = G.TIPOS; if (!t) return TIPOS; if (Array.isArray(t)) return t.map((x) => (typeof x === 'string' ? [x, (TIPOS.find((y) => y[0] === x) || [0, x])[1]] : Array.isArray(x) ? x : [x.id, x.nome || x.id])); return Object.keys(t).map((k) => [k, typeof t[k] === 'string' ? t[k] : (t[k] && t[k].nome) || k]); })();
     const nomeTipo = (id) => (tipos.find((t) => t[0] === id) || [0, id || ''])[1];

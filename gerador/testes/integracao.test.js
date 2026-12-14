@@ -61,3 +61,25 @@ try{
  g.exportar=()=>({floor:Array(1501).fill({})});assert.throws(()=>g.gerar('Casa pequena',{tentativas:1}),e=>e.code==='GQ_LIMITE');
 }finally{Object.assign(g,guard);}
 console.log('Professional: pedidos por andar, orçamento textual e bloqueio no motor OK.');
+
+ // Fase 2: plantas distintas, sementes reproduzíveis e assinaturas sem materiais.
+ const pedidoCriativo='Casa moderna pequena de 1 andar com sala, cozinha e quarto, em L';
+ const plantas=[];
+ for(let seed=1;seed<=12;seed++){
+   const sp=g.interpretar(pedidoCriativo);
+   const p=g.planta(sp,g.sorteio(seed));
+   assert(p.W<=64&&p.H<=64);
+   plantas.push(p.assinatura);
+ }
+ assert(new Set(plantas).size>=6,'Variações em L precisam alterar a geometria');
+ const projetoA=g.gerar(pedidoCriativo,{semente:301});
+ const projetoB=g.gerar(pedidoCriativo,{semente:301});
+ assert.equal(projetoA.plano.assinatura,projetoB.plano.assinatura);
+ assert.deepEqual(projetoA.copia,projetoB.copia);
+ const alternativas=g.variantes(pedidoCriativo,3,{semente:307});
+ assert.equal(alternativas.length,3);
+ assert.equal(new Set(alternativas.map(x=>x.plano.assinatura)).size,3);
+ assert(alternativas.every(x=>x.plano.arquetipo==='L'&&x.total<=1500));
+ const sementes=new Set(Array.from({length:12},()=>g.sementeNova(pedidoCriativo)));
+ assert(sementes.size>=11,'Cada solicitação deve ter uma nova semente');
+ console.log('Fase 2: variedade geométrica, reprodução e respeito ao formato solicitado OK.');

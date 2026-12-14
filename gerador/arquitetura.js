@@ -58,7 +58,15 @@
     const n = A.length, T = A.reduce((a, b) => a + b, 0), r = [], patios = [], lim = (v, a, b) => Math.max(a, Math.min(b, Math.round(v)));
     let W = lim(Math.sqrt(T) * (1.25 + rng() * 0.5), 14, 44), y = 0, torres = [], alas = null;
     const faixas = (w, de) => { for (let k = n - 1; k >= (de || 0); k--) { const h = lim(A[k] / w, 7, 18); r.push({ x: 0, y, w, h, andar: k }); y += h; } };
-    if (tipo === 'retangulo' || tipo === 'torres' || tipo === 'mezanino' || tipo === 'T') {
+    if (tipo === 'T' && n === 1) {
+      // Corpo transversal e avanço frontal real; o eixo pode ficar deslocado.
+      W = Math.max(18, W);
+      const h1 = lim(A[0] * 0.62 / W, 7, 15), w2 = lim(W * (0.36 + rng() * 0.14), 7, W - 8), h2 = lim(A[0] * 0.38 / w2, 6, 14);
+      const x = lim((W - w2) * (0.30 + rng() * 0.40), 3, W - w2 - 3);
+      r.push({ x: 0, y: 0, w: W, h: h1, andar: 0 }, { x, y: h1, w: w2, h: h2, andar: 0 });
+      patios.push({ x: 0, y: h1, w: x, h: h2 }, { x: x + w2, y: h1, w: W - x - w2, h: h2 });
+      y = h1 + h2; alas = { x, w: w2 };
+    } else if (tipo === 'retangulo' || tipo === 'torres' || tipo === 'mezanino' || tipo === 'T') {
       faixas(W, 0);
       if (tipo === 'torres') torres = rng.sim(0.5) ? ['O', 'L'] : [rng.um(['O', 'L'])];
       if (tipo === 'T') alas = { x: lim(W * 0.28, 5, 12), w: lim(W * 0.45, 7, 20) };
@@ -68,7 +76,7 @@
       for (let k = n - 1; k >= 0; k--) {
         if (k === n - 1 && n > 1) { w = lim(Math.sqrt(A[k] * (tipo === 'L' ? 1.1 : 1.5)), 8, 26); h = lim(A[k] / w, 7, 22); r.push({ x: 0, y: 0, w, h, andar: k }); continue; }
         if (n === 1) { // térrea em L: corpo no fundo e ala na direita ou na esquerda
-          const w1 = lim(Math.sqrt(A[0]) * 1.2, 12, 34), h1 = lim(A[0] * 0.62 / w1, 7, 16), w2 = lim(w1 * 0.45, 6, 14), h2 = lim(A[0] * 0.38 / w2, 6, 16), esq = rng.sim(0.5);
+          const proporcao = 0.54 + rng() * 0.17, w1 = lim(Math.sqrt(A[0]) * (1.05 + rng() * 0.35), 12, 34), h1 = lim(A[0] * proporcao / w1, 7, 16), w2 = lim(w1 * (0.36 + rng() * 0.19), 6, 14), h2 = lim(A[0] * (1 - proporcao) / w2, 6, 16), esq = rng.sim(0.5);
           r.push({ x: 0, y: 0, w: w1, h: h1, andar: 0 }, { x: esq ? 0 : w1 - w2, y: h1, w: w2, h: h2, andar: 0 }); patios.push({ x: esq ? w2 : 0, y: h1, w: w1 - w2, h: h2 }); w = w1; h = h1 + h2; break;
         }
         const dw = lim(A[k] / (h * 2.4), tipo === 'L' ? 7 : 6, 16), resto = A[k] - dw * h, dh = lim(resto / (w + dw), 6, 14);
@@ -82,10 +90,10 @@
       r.push({ x: 0, y, w: W, h: db, andar: 1 }, { x: 0, y: y + db, w: lw, h: df, andar: 1 }, { x: lw, y: y + db, w: W - lw, h: df, andar: 0 }); y += db + df;
     } else if (tipo === 'U' || tipo === 'patio') {
       W = Math.max(W, 24); if (n > 1) faixas(W, 1);
-      const a0 = A[0], lw = lim(W * 0.3, 7, 12), c = W - 2 * lw; let resto = a0;
+      const a0 = A[0], lw = lim(W * (0.25 + rng() * 0.08), 7, 12), rw = lim(W * (0.24 + rng() * 0.09), 7, Math.min(12, W - lw - 5)), c = W - lw - rw; let resto = a0;
       if (n === 1) { const h = lim(a0 * 0.45 / W, 7, 12); r.push({ x: 0, y, w: W, h, andar: 0 }); y += h; resto -= W * h; }
-      const hf = tipo === 'patio' ? 6 : 0; resto -= W * hf; const h = lim(resto / (2 * lw), 8, 18);
-      r.push({ x: 0, y, w: lw, h, andar: 0 }, { x: W - lw, y, w: lw, h, andar: 0 }); patios.push({ x: lw, y, w: c, h, dentro: tipo === 'patio' }); y += h;
+      const hf = tipo === 'patio' ? 6 : 0; resto -= W * hf; const h = lim(resto / (lw + rw), 8, 18);
+      r.push({ x: 0, y, w: lw, h, andar: 0 }, { x: W - rw, y, w: rw, h, andar: 0 }); patios.push({ x: lw, y, w: c, h, dentro: tipo === 'patio' }); y += h;
       if (hf) { r.push({ x: 0, y, w: W, h: hf, andar: 0 }); y += hf; }
     } else if (tipo === 'pavilhoes') { // bloco principal ao fundo e anexos térreos separados por jardim
       const a0 = A[0] * 0.55; faixas(W, 1); if (n === 1) { const h = lim(a0 / W, 7, 12); r.push({ x: 0, y, w: W, h, andar: 0 }); y += h; } else { const h = lim(a0 / W, 7, 12); r.push({ x: 0, y, w: W, h, andar: 0 }); y += h; }
@@ -126,9 +134,9 @@
   // fachada fechada: volumes com todos os andares empilhados, telhado inteiro
   function formaFechada(arq, n, total, rng) {
     const lim = (v, a, b) => Math.max(a, Math.min(b, Math.round(v))), W = lim(Math.sqrt(total / n) * (1.5 + rng() * 0.4), 14, 34), D = lim(W * 0.42, 7, 11), v = [{ x: 0, y: 0, w: W, h: D, n }], m = Math.max(1, n - 1); let h = D;
-    const aw = lim(W * 0.32, 5, 10), ah = lim(D * 0.7, 4, 7);
+    const aw = lim(W * (0.26 + rng() * 0.12), 5, 10), ah = lim(D * (0.55 + rng() * 0.35), 4, 7);
     if (arq === 'L') { v.push({ x: rng.sim(0.5) ? 0 : W - aw, y: D, w: aw, h: ah, n: m }); h += ah; }
-    else if (arq === 'U' || arq === 'patio' || arq === 'abraco') { v.push({ x: 0, y: D, w: aw, h: ah, n: m }, { x: W - aw, y: D, w: aw, h: ah, n: m }); h += ah; }
+    else if (arq === 'U' || arq === 'patio' || arq === 'abraco') { const bw = lim(aw + rng.int(-2, 2), 5, Math.min(12, W - aw - 3)), bh = lim(ah + rng.int(-2, 2), 4, 8); v.push({ x: 0, y: D, w: aw, h: ah, n: m }, { x: W - bw, y: D, w: bw, h: bh, n: m }); h += Math.max(ah, bh); }
     else if (arq === 'T') { const c = lim(W * 0.36, 6, 11), y = lim(D * 0.4, 3, 4); v.push({ x: (W - c) >> 1, y: D, w: c, h: y, n }); h += y; }
     else if (arq === 'torres') { v.push({ x: 0, y: D - 4, w: 5, h: 6, n: n + 1 }, { x: W - 5, y: D - 4, w: 5, h: 6, n: n + 1 }); h += 2; }
     else if (arq === 'degraus' || arq === 'mezanino') { const c = lim(W * 0.6, 8, 20); v.push({ x: rng.sim(0.5) ? 0 : W - c, y: D, w: c, h: 5, n: 1 }); h += 5; }
@@ -366,7 +374,18 @@
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!dono[y][x] && !usado[K(x, y)] && !reservado[K(x, y)]) alt[y][x] = -1;
     for (const sl of salas) { const v = {}; sl.passagens = sl.passagens.filter(([x, y]) => (v[K(x, y)] ? false : (v[K(x, y)] = true))); }
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (dono[y][x] === 'corpo') ocupado[K(x, y)] = true;
-    const assinatura = [arq, andaresUsados.length, F.rets.map((r) => [r.andar, Math.round(r.w / 3), Math.round(r.h / 3)].join('.')).join('_'), R, fechada ? F.vol.map((q) => [q.w, q.h, q.n].join('.')).join('_') : '', F.torres.join(''), dir > 4 ? 'lado' : '', P.parede.c, P.telhado ? P.telhado.c : ''].join('|');
+    // Identidade geométrica: não inclui classname, cores, móveis nem nome do arquétipo.
+    // Normaliza a ordem dos retângulos para não confundir ordem de geração com outra planta.
+    const ordenar = (l) => l.map((v) => v.join(',')).sort().join(';');
+    const assinatura = [
+      fechada ? 'fachada' : 'aberta', W, H, HA, R, entrada,
+      ordenar(F.rets.map((r) => [r.x, r.y, r.w, r.h, r.andar])),
+      ordenar(fechada ? F.vol.map((r) => [r.x, r.y, r.w, r.h, r.n]) : []),
+      ordenar(salas.map((r) => [r.bruto.x, r.bruto.y, r.bruto.w, r.bruto.h, r.nivel])),
+      ordenar(F.patios.map((r) => [r.x, r.y, r.w, r.h])),
+      ordenar(escadas.map((e) => [e.x, e.y, e.dx, e.dy, e.b.nivel])),
+      F.torres.slice().sort().join(','), F.alas ? F.alas.x + ',' + F.alas.w : ''
+    ].join('|');
     return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, avisos: fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : [], pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = G;
