@@ -88,7 +88,7 @@ function syncGameMenu(content){
   once('    try { cobraIntro(); } catch (_) { ui.host.dataset.cobraIntro=\'landed\'; entryIntroReady=true; }',
     '    cobraRestoreMenuHost();\n    try { cobraIntro(); } catch (_) { ui.host.dataset.cobraIntro=\'landed\'; entryIntroReady=true; }');
   once("    else setTimeout(mountUI, 0);\n  }\n\n  // Wired",
-    "    else setTimeout(mountUI, 0);\n    document.addEventListener('fullscreenchange', () => { mountUI(); scheduleRender(); });\n    W.addEventListener('pageshow', () => { mountUI(); scheduleRender(); });\n    document.addEventListener('visibilitychange', () => { if (!document.hidden) { mountUI(); scheduleRender(); } });\n  }\n\n  // Wired");
+    "    else setTimeout(mountUI, 0);\n    document.addEventListener('fullscreenchange', () => { mountUI(); scheduleRender(); });\n    if (typeof W.addEventListener === 'function') W.addEventListener('pageshow', () => { mountUI(); scheduleRender(); });\n    document.addEventListener('visibilitychange', () => { if (!document.hidden) { mountUI(); scheduleRender(); } });\n  }\n\n  // Wired");
   return content;
 }
 outputs[0][1]=syncGameMenu(outputs[0][1]);

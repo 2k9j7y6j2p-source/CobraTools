@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - manifest.json
+      - icons/**
       - loader.js
       - background.js
       - popup.html
@@ -27,7 +28,7 @@ jobs:
           for f in loader.js background.js popup.js copiador-de-quarto.user.js; do node --check "$f"; done
           version="$(node -p "require('./manifest.json').version")"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          zip "CobraTools-Chrome-$version.zip" manifest.json loader.js background.js popup.html popup.js copiador-de-quarto.user.js
+          zip "CobraTools-Chrome-$version.zip" manifest.json loader.js background.js popup.html popup.js copiador-de-quarto.user.js icons/cobra-*.png
           unzip -t "CobraTools-Chrome-$version.zip"
       - uses: actions/upload-artifact@v6
         with:
