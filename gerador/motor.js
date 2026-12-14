@@ -31,6 +31,7 @@
     return tp[0].toUpperCase() + tp.slice(1)  + ' · ' + (Array.isArray(spec.temas)&&spec.temas.length>1?spec.temas.map(k=>G.TEMAS[k]?.nome||k).join(' + '):T.nome) + (spec.andares > 1 ? ' · ' + spec.andares + ' andares' : '');
   }
   G.nomeArquetipo = {
+    passarelas:'alas com ligação transversal',claustros:'pátios interligados',
     "S": "planta em S", "E": "planta em E", "F": "planta em F", "C": "planta em C", "octogonal": "octogonal", "circular": "circular", "diagonal": "diagonal escalonada", "modular": "modular assimetrica", "alas": "duas alas assimetricas", "palaciano": "complexo palaciano", "vilarejo": "vilarejo", "multipatio": "multiplos patios", "campus": "campus",
     retangulo: 'casa comprida', L: 'planta em L', abraco: 'andar de cima abraça a frente', degraus: 'terraços em degraus', U: 'planta em U', patio: 'pátio no meio', torres: 'com torres', T: 'corpo central e alas', mezanino: 'mezanino', pavilhoes: 'anexos separados', cruz: 'planta em cruz', H: 'planta em H', Z: 'planta em Z' };
 
@@ -218,7 +219,7 @@
     const s0 = op.semente == null ? G.sementeNova(texto) : op.semente; let melhor = null, erro = null;
     const normais = Math.max(1,Math.min(8,Math.floor(Number(op.tentativas)||3)));
     const extras = op.tentativas == null ? (base.tamanho === 'p' ? 3 : 6) : 0;
-    const historico=[];
+    const historico=[],geometrias=[];
     const revisoes=op.tentativas==null?1:0;
     for (let i = 0; i < normais + Math.max(extras,revisoes); i++) {
       if(i>=normais&&melhor?.cabe&&(i>=normais+revisoes||!melhor.diagnostico.problemas.length))break;
@@ -255,10 +256,20 @@
         const diagnostico=G.diagnosticarProjeto(r.plano,base,r.relatorio,estetica,espaco,limite);
         const qualidade=espaco.aplicavel?tecnica*.65+estetica.nota*.10+espaco.nota*.15+diagnostico.funcionalidade*.10:tecnica*.85+estetica.nota*.15;
         const afinidade=op.referencia?G.afinidade(op.referencia,G.perfilReferencia(r.plano.itens)):null;
-        const nota=afinidade===null?qualidade:qualidade*.85+afinidade*.15;
+        const mascara=G.mascaraPlanta(r.plano);
+        const novidade=geometrias.length?100*(1-Math.max(...geometrias.map(m=>G.similaridade(mascara,m)))):null;
+        if(valido)geometrias.push(mascara);
+        const salas=(r.plano.salas||[]).filter(s=>!s.externo);
+        const metas=(base.comodos||[]).flatMap(c=>Array(c.qtd||1).fill(c.tipo));
+        const tipos=salas.flatMap(s=>[s.tipo,...(s.junto||[])]);
+        const acertos=metas.filter(t=>{const i=tipos.indexOf(t);if(i<0)return false;tipos.splice(i,1);return true;});
+        const fidelidade=metas.length?100*acertos.length/metas.length:100;
+        const referencia=afinidade===null?qualidade:qualidade*.85+afinidade*.15;
+        const nota=base.criatividade==='experimental'?referencia*.90+fidelidade*.06+(novidade??50)*.04:referencia;
+        if(r.relatorio)r.relatorio.comparacao={novidade,fidelidade};
         if(r.relatorio&&afinidade!==null)r.relatorio.afinidade=afinidade;
         const total = r.plano.itens.length, cabe = total > 0 && total <= limite;
-        historico.push({semente,estrategia,causas,afinidade,arquetipo:r.plano.arquetipo,assinatura:r.plano.assinatura,tamanho:spec.tamanho,perfil:spec.perfil||'equilibrado',total,cabe,valido,nota:Math.round(nota*100)/100,tecnica,estetica:estetica.nota,espaco:espaco.aplicavel?espaco.nota:null,...diagnostico});
+        historico.push({semente,estrategia,causas,afinidade,novidade,fidelidade,arquetipo:r.plano.arquetipo,assinatura:r.plano.assinatura,tamanho:spec.tamanho,perfil:spec.perfil||'equilibrado',total,cabe,valido,nota:Math.round(nota*100)/100,tecnica,estetica:estetica.nota,espaco:espaco.aplicavel?espaco.nota:null,...diagnostico});
         // Entre opções válidas, preserva a qualidade; entre excedentes, procura a menor.
         const candidato={nota,valido,total,cabe,semente,spec,plano:r.plano,relatorio:r.relatorio,diagnostico};
         if(G.preferirProjeto(candidato,melhor))melhor=candidato;

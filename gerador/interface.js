@@ -73,6 +73,18 @@
 
   // ---------- montar (roda no ajudante em segundo plano ou aqui mesmo)
   const copiaSimples = (o) => { try { return o === undefined ? null : JSON.parse(JSON.stringify(o)); } catch (_) { return null; } };
+  G.reprogramar=function(modelo,tipo,remover,andar){
+    const spec=copiaSimples(modelo.spec);
+    const salas=modelo.plano.salas.filter(s=>!s.externo);
+    const comodos=salas.flatMap(s=>[s.tipo,...(s.junto||[])].map(t=>({tipo:t,qtd:1,andar:s.andar,id:s.id})));
+    if(remover){
+      const i=comodos.findIndex(c=>c.id===remover);
+      if(i<0||comodos.length===1)throw Error('Selecione um ambiente interno e mantenha ao menos um.');
+      comodos.splice(i,1);
+    }else comodos.push({tipo,qtd:1,andar});
+    spec.comodos=comodos.map(({tipo,qtd,andar})=>({tipo,qtd,andar}));
+    return spec;
+  };
   G.edicao=function(q){
     const {plano,spec}=q.modelo;
     const antes=[],depois=[];
@@ -97,8 +109,9 @@
         if(!v.length)throw Error('Copie primeiro.');
         return troca(itens.concat(v.map(mover)));
       }
+      if(acao==='girar'&&sel.length===1)return troca(itens.map(f=>f===sel[0]?{...f,rot:(f.rot+2)%8}:f));
       const x=Math.min(...sel.map(f=>f.x)), y=Math.min(...sel.map(f=>f.y));
-      const ymax=Math.max(...sel.flatMap(f=>G.celulas(f).map(a=>a[1])));
+      const ymax=sel.reduce((max,f)=>Math.max(max,...G.celulas(f).map(a=>a[1])),0);
       troca(itens.map((f,i)=>{
         if(!ids.has(i))return f;
         if(acao==='girar'){
@@ -492,11 +505,22 @@
         if(['excluir','voltar','refazer'].includes(a))sel.clear();
         pintar();
       }));
+      const novo=E('select',{},['sala','quarto','cozinha','banheiro','biblioteca','escritorio','cinema','jantar','varanda','academia','bar','spa'].map(t=>opc(t,t)));
+      function replanejar(remover){
+        tentar(()=>{
+          if(remover&&!sala.value)throw Error('Escolha o ambiente a remover.');
+          const spec=G.reprogramar(q.modelo,novo.value,remover?sala.value:null,nivel.value===''?null:+nivel.value);
+          const semente=sementeNova();
+          montar([{titulo:q.titulo,texto:q.texto,semente,pedido:{texto:q.texto,opcoes:{spec,semente}}}]);
+          dlg.close();
+        });
+      }
       dlg.append(linha(E('strong',{texto:'Cobra Architect · edição'}),bt('Fechar',()=>dlg.close()),msg),
         linha(nivel,tipo,sala,bt('Selecionar visíveis',()=>{ed.itens.forEach((f,i)=>{if(vis(f))sel.add(i);});pintar();})),
         E('div',{style:'display:grid;grid-template-columns:40% 58%;gap:2%;align-items:center'},mapa,E('div',{},vista,listaM)),
         linha('Clique na planta · Shift para somar · use a lista para separar pilhas'),
         linha('ΔX',dx,'ΔY',dy,'ΔZ',dz,ac('Mover','mover'),ac('Girar 90°','girar'),ac('Copiar','copiar'),ac('Colar','colar'),ac('Duplicar','duplicar'),ac('Excluir','excluir')),
+        linha('Nova planta a partir do projeto salvo',novo,bt('Adicionar ambiente',()=>replanejar(false)),bt('Remover ambiente selecionado',()=>replanejar(true))),
         linha(mat,cores,ac('Trocar material ou cor','material')),
         linha(ac('Desfazer','voltar'),ac('Refazer','refazer'),bt('Redecorar ambiente',()=>tentar(()=>{ed.regenerar(sala.value,sementeNova());sel.clear();pintar();})),
           bt('Salvar como novo projeto',()=>tentar(()=>{const r=ed.resultado(lista());r.titulo=q.titulo+' · edição';guardaPronto(r,{texto:q.texto,pedido:{opcoes:q.ajustes}});dlg.close();}))));
@@ -520,7 +544,7 @@
           gaveta.guardar(q).catch(()=>avisaGaveta());
           cartoes.delete(q.id);desenhaProntos();
         }),
-        E('div', { classe: 'pe' }, op.hotel ? bt('Usar na aba Colar', () => noCobra(q, troca), { classe: 'bt cheio' }) : null,
+        E('div', { classe: 'pe' }, op.hotel?bt('Abrir no Floor',()=>noCobra(q,troca,'map')):null, op.hotel ? bt('Usar na aba Colar', () => noCobra(q, troca), { classe: 'bt cheio' }) : null,
           bt('Baixar JSON', () => { baixar(G.nomeArquivo(q.titulo) + '.json', json(q), 'application/json'); }, { classe: op.hotel ? 'bt' : 'bt cheio' }),
           bt('Copiar JSON', async () => { avisar(await copiar(json(q)) ? 'Copiado. Agora é só colar no CobraTools.' : 'O navegador não deixou copiar. Use "Baixar JSON".'); }),
           bt('Outra versão', () => { const semente = sementeNova(); montar([{ titulo: q.base || q.titulo, texto: q.texto, semente, pedido: { texto: q.texto, opcoes: { ...q.ajustes,semente } } }]); }),
@@ -540,17 +564,17 @@
       const grade = E('div', { style: 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px' });
       const painel = E('section', { 'data-el': 'comparacao', style: 'margin:12px 0' }, E('h3', { texto: 'Comparar projetos' }), E('p', { texto: item.texto }), E('p', { classe: 'suave', texto: quartos.length + ' de 4 projetos distintos disponíveis. Nota é uma avaliação do motor, não validação no hotel.' }), grade);
       quartos.forEach((q,i) => { const rel = G.resumoRelatorio(q.relatorio), canvas = E('canvas', { style: 'width:100%;height:160px;display:block', 'aria-hidden': 'true' }), troca = E('div');
-        const card = E('article', { classe: 'cartao', style: 'min-width:0;overflow-wrap:anywhere;padding:8px' }, E('h3', { texto: String.fromCharCode(65+i) + ' — ' + ((G.nomeArquetipo || {})[q.arquetipo] || q.titulo) }), canvas, E('p', { texto: q.total + ' mobis · ' + (q.largura || '?') + ' × ' + (q.profundidade || '?') + ' · Nota ' + (rel.nota ?? '—') }), E('p', { classe: 'mini suave', texto: 'Semente: ' + q.semente + ' · ' + q.temas.map(nomeTema).join(' + ') }), bt('Ver grande', () => verGrande(q)), op.hotel ? bt('Usar na aba Colar', () => noCobra(q,troca)) : null, bt('Baixar JSON', () => baixar(G.nomeArquivo(q.titulo)+'.json',json(q),'application/json')), troca);
+        const card = E('article', { classe: 'cartao', style: 'min-width:0;overflow-wrap:anywhere;padding:8px' }, E('h3', { texto: String.fromCharCode(65+i) + ' — ' + ((G.nomeArquetipo || {})[q.arquetipo] || q.titulo) }), canvas, E('p', { texto: q.total + ' mobis · ' + (q.largura || '?') + ' × ' + (q.profundidade || '?') + ' · Nota ' + (rel.nota ?? '—') }), E('p', { classe: 'mini suave', texto: 'Semente: ' + q.semente + ' · ' + q.temas.map(nomeTema).join(' + ') }), bt('Ver grande', () => verGrande(q)), op.hotel?bt('Abrir no Floor',()=>noCobra(q,troca,'map')):null, op.hotel ? bt('Usar na aba Colar', () => noCobra(q,troca)) : null, bt('Baixar JSON', () => baixar(G.nomeArquivo(q.titulo)+'.json',json(q),'application/json')), troca);
         grade.append(card); requestAnimationFrame(() => { try { G.previa(canvas, alvo(q), { largura: canvas.clientWidth || 180, altura: 160, margem: 10, dpr: 1 }); } catch (_) { canvas.replaceWith(E('p', { texto: 'Prévia indisponível' })); } });
       });
       painel.append(bt('Fechar comparação', () => painel.remove())); $('prontos').before(painel); abre('prontos'); painel.scrollIntoView({block:'nearest'});
     }
 
     // ---------- levar para o CobraTools (só carrega a cópia: quem constrói é a pessoa, no botão dele)
-    function noCobra(q, lugar) {
+    function noCobra(q, lugar, destino='paste') {
       const cobra = op.cobra ? op.cobra() : null, diz = (t, ...b) => lugar.replaceChildren(E('div', { classe: 'troca', role: 'status' }, E('span', { texto: t }), E('div', { classe: 'linha' }, b, bt('Fechar aviso', () => lugar.replaceChildren(), { classe: 'bt leve' }))));
       if (!cobra || !cobra.paste || typeof cobra.paste.setCopy !== 'function' || typeof cobra.paste.normalizeCopy !== 'function') return diz('Não achei o CobraTools nesta página. Ligue ele, recarregue o hotel e tente de novo. Se preferir, baixe o JSON.');
-      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q)))); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel V.I.P, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (e) { diz('Não foi possível carregar: ' + String(e && e.message || e)); } };
+      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q))),destino); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel V.I.P, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (e) { diz('Não foi possível carregar: ' + String(e && e.message || e)); } };
       let tem = null; try { tem = cobra.state && cobra.state.copy; } catch (_) { tem = null; }
       if (!tem) return poe();
       const n = ((tem.floor && tem.floor.length) || 0) + ((tem.wall && tem.wall.length) || 0);

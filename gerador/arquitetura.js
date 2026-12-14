@@ -11,7 +11,7 @@
   };
   const area = (t) => (COM[t] || [36, 0])[0];
   const pref = (t) => (COM[t] || [36, 0])[1];
-  const perfis = ["S", "E", "F", "C", "octogonal", "circular", "diagonal", "modular", "alas", "palaciano", "vilarejo", "multipatio", "campus"];
+  const perfis = ["S", "E", "F", "C", "octogonal", "circular", "diagonal", "modular", "alas", "palaciano", "vilarejo", "multipatio", "campus", "passarelas", "claustros"];
   G.ARQUETIPOS = ['retangulo', 'L', 'abraco', 'degraus', 'U', 'patio', 'torres', 'T', 'mezanino', 'pavilhoes', 'cruz', 'H', 'Z', ...perfis];
 
   // Pools de geometria por programa arquitetônico; os temas não substituem o tipo.
@@ -176,6 +176,9 @@
         alas:[[0,4],full,split,right],
         palaciano:[[3,7],full,[0,3,4,6,7,10]],
         multipatio:[full,[0,2,4,6,8,10],full],
+        // Ligações cobertas recuadas em relação às alas. Os vãos laterais viram pátios.
+        passarelas:[split,[1,9],split],
+        claustros:[full,[0,2,4,6,8,10],full,split,full],
         campus:[split,[],[1,9]],
         vilarejo:[[0,2,4,6,8,10],[],split]
       }[tipo];

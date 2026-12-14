@@ -23,3 +23,14 @@ const b=G.gerar('Mansão contemporânea',{semente:19,referencia:a});
 assert(b.relatorio.ok&&b.relatorio.afinidade>0&&b.relatorio.afinidade<100);
 assert(b.relatorio.autoavaliacao.alternativas.filter(h=>h.afinidade>0).length>=2);
 console.log('Editor e perfis aprovados');
+for(const [texto,tipo] of [['Campus com passarelas entre edifícios','passarelas'],['Palácio com pátios interligados','claustros']]){
+ const s=G.gerar(texto,{semente:17});
+ assert.equal(s.plano.arquetipo,tipo);
+ assert(s.relatorio.ok&&s.relatorio.comparacao.fidelidade>=0);
+ console.log(tipo,s.relatorio.espaco);
+}
+const salas=q.modelo.plano.salas.filter(s=>!s.externo);
+const add=G.reprogramar(q.modelo,'cinema',null,0),del=G.reprogramar(q.modelo,null,salas[0].id);
+assert.equal(add.comodos.length,del.comodos.length+2);
+assert.equal(add.comodos.at(-1).tipo,'cinema');
+assert(G.gerar(q.titulo,{spec:add,semente:42}).plano.salas.some(s=>s.tipo==='cinema'||s.junto?.includes('cinema')));

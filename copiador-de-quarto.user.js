@@ -1,4 +1,4 @@
-     // ==UserScript==
+// ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
 // @version      3.2.117
@@ -21446,7 +21446,7 @@
   };
   const area = (t) => (COM[t] || [36, 0])[0];
   const pref = (t) => (COM[t] || [36, 0])[1];
-  const perfis = ["S", "E", "F", "C", "octogonal", "circular", "diagonal", "modular", "alas", "palaciano", "vilarejo", "multipatio", "campus"];
+  const perfis = ["S", "E", "F", "C", "octogonal", "circular", "diagonal", "modular", "alas", "palaciano", "vilarejo", "multipatio", "campus", "passarelas", "claustros"];
   G.ARQUETIPOS = ['retangulo', 'L', 'abraco', 'degraus', 'U', 'patio', 'torres', 'T', 'mezanino', 'pavilhoes', 'cruz', 'H', 'Z', ...perfis];
 
   // Pools de geometria por programa arquitetônico; os temas não substituem o tipo.
@@ -21611,6 +21611,9 @@
         alas:[[0,4],full,split,right],
         palaciano:[[3,7],full,[0,3,4,6,7,10]],
         multipatio:[full,[0,2,4,6,8,10],full],
+        // Ligações cobertas recuadas em relação às alas. Os vãos laterais viram pátios.
+        passarelas:[split,[1,9],split],
+        claustros:[full,[0,2,4,6,8,10],full,split,full],
         campus:[split,[],[1,9]],
         vilarejo:[[0,2,4,6,8,10],[],split]
       }[tipo];
@@ -23740,6 +23743,8 @@
   };
   const NEG = { planta: 'plantas|planta', tv: 'tv|televisao', tapete: 'tapetes|tapete', janela: 'janelas|janela', luz: 'luzes|luz', enfeite: 'enfeites|decoracao', jardim: 'jardim|quintal', cozinha: 'cozinha', banheiro: 'banheiro', telhado: 'telhado', piscina: 'piscina' };
   const ARQ = {
+    passarelas:'passarelas entre edificios|passarelas|passarela|ponte entre torres|skybridge',
+    claustros:'patios interligados|claustros|patios conectados',
     "S": "em s|formato de s", "E": "em forma de e|formato de e|planta em e", "F": "em f|formato de f", "C": "em c|formato de c", "octogonal": "octogonal|octagono|octagonal", "circular": "circular|redonda|redondo|round", "diagonal": "diagonal escalonada|diagonal", "modular": "modular assimetrica|modular assimetrico|modular", "alas": "duas alas assimetricas|alas independentes|alas assimetricas", "palaciano": "complexo palaciano|palaciano|palaciana", "vilarejo": "vilarejo|aldeia|village|aldea", "multipatio": "multiplos patios|dois patios|double courtyard", "campus": "campus|multiplos edificios|varios edificios",
     Z: 'em z|formato de z|planta em z', H: 'em h|formato de h|planta em h', cruz: 'em cruz|formato de cruz|planta cruciforme|planta em cruz', L: 'em l|formato de l', U: 'em u|formato de u', T: 'em t|formato de t', torres: 'torres|torre', patio: 'patio|patio interno', mezanino: 'mezanino', pavilhoes: 'anexos|pavilhoes', degraus: 'terracos|em degraus' };
 
@@ -24017,6 +24022,7 @@
     return tp[0].toUpperCase() + tp.slice(1)  + ' · ' + (Array.isArray(spec.temas)&&spec.temas.length>1?spec.temas.map(k=>G.TEMAS[k]?.nome||k).join(' + '):T.nome) + (spec.andares > 1 ? ' · ' + spec.andares + ' andares' : '');
   }
   G.nomeArquetipo = {
+    passarelas:'alas com ligação transversal',claustros:'pátios interligados',
     "S": "planta em S", "E": "planta em E", "F": "planta em F", "C": "planta em C", "octogonal": "octogonal", "circular": "circular", "diagonal": "diagonal escalonada", "modular": "modular assimetrica", "alas": "duas alas assimetricas", "palaciano": "complexo palaciano", "vilarejo": "vilarejo", "multipatio": "multiplos patios", "campus": "campus",
     retangulo: 'casa comprida', L: 'planta em L', abraco: 'andar de cima abraça a frente', degraus: 'terraços em degraus', U: 'planta em U', patio: 'pátio no meio', torres: 'com torres', T: 'corpo central e alas', mezanino: 'mezanino', pavilhoes: 'anexos separados', cruz: 'planta em cruz', H: 'planta em H', Z: 'planta em Z' };
 
@@ -24160,6 +24166,42 @@
     return base;
   }
   // Bounded comparison; redesign reconstructs the plan, never trims structural pieces.
+  // Somente frequências, distâncias verticais e proporções. Nenhuma coordenada persistida.
+  G.perfilReferencia=function(itens){
+    if(!Array.isArray(itens)||!itens.length||itens.length>4000)throw Error('Referência fora do limite.');
+    const cont=new Map(),pilhas=new Map(),xs=[],ys=[];
+    const inc=k=>cont.set(k,(cont.get(k)||0)+1);
+    for(const f of itens){
+      const c=f.classname||f.c,m=Object.hasOwn(G.MOBIS,c)&&G.mobi(c);
+      if(!m||f.spriteId!=null&&f.spriteId!==m.id||![f.x,f.y].every(x=>Number.isInteger(x)&&x>=0&&x<64)||!Number.isFinite(f.z)||Math.abs(f.z)>63)continue;
+      xs.push(f.x);ys.push(f.y);
+      const k=f.x+','+f.y;
+      if(!pilhas.has(k))pilhas.set(k,[]);
+      pilhas.get(k).push({c,z:f.z});
+      inc('material/'+c);
+      for(const papel of m.p)inc('uso/'+papel);
+      inc('nivel/'+Math.floor(f.z/(G.ALT_ANDAR||4)));
+    }
+    if(!xs.length)throw Error('Nenhum mobi medido reconhecido.');
+    for(const [k,p] of pilhas){
+      p.sort((a,b)=>a.z-b.z);
+      const [x,y]=k.split(',').map(Number);
+      for(let i=1;i<p.length;i++)inc('pilha/'+p[i-1].c+'/'+p[i].c+'/'+Math.round(10*(p[i].z-p[i-1].z)));
+      for(const viz of [(x+1)+','+y,x+','+(y+1)]){
+        const q=pilhas.get(viz);
+        if(q)inc('par/'+[p[0].c,q.reduce((a,b)=>a.z<b.z?a:b).c].sort().join('/'));
+      }
+    }
+    const span=a=>Math.max(...a)-Math.min(...a)+1;
+    return {n:xs.length,aspecto:span(xs)/span(ys),densidade:xs.length/pilhas.size,
+      pesos:[...cont].sort((a,b)=>b[1]-a[1]).slice(0,256).map(([k,v])=>[k,v/xs.length])};
+  };
+  G.afinidade=function(a,b){
+    const t=new Map(b.pesos),ratio=(x,y)=>Math.min(x,y)/Math.max(x,y);
+    let soma=0,total=0;
+    for(const [k,v] of a.pesos){soma+=Math.min(v,t.get(k)||0);total+=v;}
+    return 100*(.7*soma/total+.15*ratio(a.aspecto,b.aspecto)+.15*ratio(a.densidade,b.densidade));
+  };
   G.gerar = function (texto, op) {
     op = op || {}; const base = configurar(texto,op);
     if (op.limite) base.limite = Math.min(Number(base.limite) || 4000, Number(op.limite) || 4000); if (op.arquetipo) base.arquetipo = op.arquetipo;
@@ -24168,7 +24210,7 @@
     const s0 = op.semente == null ? G.sementeNova(texto) : op.semente; let melhor = null, erro = null;
     const normais = Math.max(1,Math.min(8,Math.floor(Number(op.tentativas)||3)));
     const extras = op.tentativas == null ? (base.tamanho === 'p' ? 3 : 6) : 0;
-    const historico=[];
+    const historico=[],geometrias=[];
     const revisoes=op.tentativas==null?1:0;
     for (let i = 0; i < normais + Math.max(extras,revisoes); i++) {
       if(i>=normais&&melhor?.cabe&&(i>=normais+revisoes||!melhor.diagnostico.problemas.length))break;
@@ -24203,14 +24245,27 @@
         const espaco=G.avaliarEspaco(r.plano,spec,r.relatorio);
         if(r.relatorio)r.relatorio.espaco=espaco;
         const diagnostico=G.diagnosticarProjeto(r.plano,base,r.relatorio,estetica,espaco,limite);
-        const nota=espaco.aplicavel?tecnica*.65+estetica.nota*.10+espaco.nota*.15+diagnostico.funcionalidade*.10:tecnica*.85+estetica.nota*.15;
+        const qualidade=espaco.aplicavel?tecnica*.65+estetica.nota*.10+espaco.nota*.15+diagnostico.funcionalidade*.10:tecnica*.85+estetica.nota*.15;
+        const afinidade=op.referencia?G.afinidade(op.referencia,G.perfilReferencia(r.plano.itens)):null;
+        const mascara=G.mascaraPlanta(r.plano);
+        const novidade=geometrias.length?100*(1-Math.max(...geometrias.map(m=>G.similaridade(mascara,m)))):null;
+        if(valido)geometrias.push(mascara);
+        const salas=(r.plano.salas||[]).filter(s=>!s.externo);
+        const metas=(base.comodos||[]).flatMap(c=>Array(c.qtd||1).fill(c.tipo));
+        const tipos=salas.flatMap(s=>[s.tipo,...(s.junto||[])]);
+        const acertos=metas.filter(t=>{const i=tipos.indexOf(t);if(i<0)return false;tipos.splice(i,1);return true;});
+        const fidelidade=metas.length?100*acertos.length/metas.length:100;
+        const referencia=afinidade===null?qualidade:qualidade*.85+afinidade*.15;
+        const nota=base.criatividade==='experimental'?referencia*.90+fidelidade*.06+(novidade??50)*.04:referencia;
+        if(r.relatorio)r.relatorio.comparacao={novidade,fidelidade};
+        if(r.relatorio&&afinidade!==null)r.relatorio.afinidade=afinidade;
         const total = r.plano.itens.length, cabe = total > 0 && total <= limite;
-        historico.push({semente,estrategia,causas,arquetipo:r.plano.arquetipo,assinatura:r.plano.assinatura,tamanho:spec.tamanho,perfil:spec.perfil||'equilibrado',total,cabe,valido,nota:Math.round(nota*100)/100,tecnica,estetica:estetica.nota,espaco:espaco.aplicavel?espaco.nota:null,...diagnostico});
+        historico.push({semente,estrategia,causas,afinidade,novidade,fidelidade,arquetipo:r.plano.arquetipo,assinatura:r.plano.assinatura,tamanho:spec.tamanho,perfil:spec.perfil||'equilibrado',total,cabe,valido,nota:Math.round(nota*100)/100,tecnica,estetica:estetica.nota,espaco:espaco.aplicavel?espaco.nota:null,...diagnostico});
         // Entre opções válidas, preserva a qualidade; entre excedentes, procura a menor.
         const candidato={nota,valido,total,cabe,semente,spec,plano:r.plano,relatorio:r.relatorio,diagnostico};
         if(G.preferirProjeto(candidato,melhor))melhor=candidato;
         // Keep the existing fast path for clean projects.
-        if(cabe&&valido&&!diagnostico.problemas.length&&tecnica>=92&&estetica.nota>=90&&(!espaco.aplicavel||espaco.nota>=90)&&i>=Math.min(1,normais-1))break;
+        if(!op.referencia&&cabe&&valido&&!diagnostico.problemas.length&&tecnica>=92&&estetica.nota>=90&&(!espaco.aplicavel||espaco.nota>=90)&&i>=Math.min(1,normais-1))break;
       } catch (e) { erro = e; historico.push({semente,estrategia,causas,erro:String(e?.message||e)}); }
     }
     if (!melhor) throw erro || new Error('Não consegui montar esse pedido.');
@@ -24654,11 +24709,85 @@
 
   // ---------- montar (roda no ajudante em segundo plano ou aqui mesmo)
   const copiaSimples = (o) => { try { return o === undefined ? null : JSON.parse(JSON.stringify(o)); } catch (_) { return null; } };
+  G.reprogramar=function(modelo,tipo,remover,andar){
+    const spec=copiaSimples(modelo.spec);
+    const salas=modelo.plano.salas.filter(s=>!s.externo);
+    const comodos=salas.flatMap(s=>[s.tipo,...(s.junto||[])].map(t=>({tipo:t,qtd:1,andar:s.andar,id:s.id})));
+    if(remover){
+      const i=comodos.findIndex(c=>c.id===remover);
+      if(i<0||comodos.length===1)throw Error('Selecione um ambiente interno e mantenha ao menos um.');
+      comodos.splice(i,1);
+    }else comodos.push({tipo,qtd:1,andar});
+    spec.comodos=comodos.map(({tipo,qtd,andar})=>({tipo,qtd,andar}));
+    return spec;
+  };
+  G.edicao=function(q){
+    const {plano,spec}=q.modelo;
+    const antes=[],depois=[];
+    let itens=plano.itens,recorte=[];
+    function troca(nova){
+      if(!nova.length||nova.length>4000)throw Error('Use de 1 a 4.000 mobis.');
+      const p={...plano,itens:nova};
+      G.importarVista(JSON.stringify(G.exportar(p,q.titulo)));
+      antes.push(itens);if(antes.length>40)antes.shift();
+      itens=nova;depois.length=0;
+    }
+    function aplicar(indices,acao,d={}){
+      if(acao==='voltar'){if(antes.length){depois.push(itens);itens=antes.pop();}return;}
+      if(acao==='refazer'){if(depois.length){antes.push(itens);itens=depois.pop();}return;}
+      const ids=new Set(indices),sel=itens.filter((_,i)=>ids.has(i));
+      if(!sel.length&&acao!=='colar')throw Error('Selecione na planta ou na lista.');
+      if(acao==='copiar'){recorte=sel;return;}
+      if(acao==='excluir')return troca(itens.filter((_,i)=>!ids.has(i)));
+      const mover=f=>({...f,x:f.x+d.x,y:f.y+d.y,z:Math.round((f.z+d.z)*100)/100});
+      if(acao==='colar'||acao==='duplicar'){
+        const v=acao==='colar'?recorte:sel;
+        if(!v.length)throw Error('Copie primeiro.');
+        return troca(itens.concat(v.map(mover)));
+      }
+      if(acao==='girar'&&sel.length===1)return troca(itens.map(f=>f===sel[0]?{...f,rot:(f.rot+2)%8}:f));
+      const x=Math.min(...sel.map(f=>f.x)), y=Math.min(...sel.map(f=>f.y));
+      const ymax=sel.reduce((max,f)=>Math.max(max,...G.celulas(f).map(a=>a[1])),0);
+      troca(itens.map((f,i)=>{
+        if(!ids.has(i))return f;
+        if(acao==='girar'){
+          const fim=Math.max(...G.celulas(f).map(a=>a[1]));
+          return {...f,rot:(f.rot+2)%8,x:x+ymax-fim,y:y+f.x-x};
+        }
+        if(acao==='material'){
+          const m=Object.hasOwn(G.MOBIS,d.c)&&G.mobi(d.c);
+          if(!m)throw Error('Selecione um código medido.');
+          return {...f,c:d.c,id:m.id,st:0};
+        }
+        return mover(f);
+      }));
+    }
+    function regenerar(id,semente){
+      const sala=plano.salas.find(s=>s.id===id);
+      if(!sala)throw Error('Escolha o ambiente.');
+      const manter=itens.filter(f=>f.sala!==id||!/^(movel|tapete|luz|planta|enfeite)$/.test(f.grupo));
+      const alvo=copiaSimples({...plano,salas:[sala],itens:manter});
+      G.decorar(alvo,copiaSimples(spec),G.sorteio(semente));
+      const novos=alvo.itens.slice(manter.length).filter(f=>f.sala===id);
+      if(!novos.length)throw Error('Sem espaço para uma nova decoração.');
+      troca(manter.concat(novos));
+    }
+    function resultado(catalogo){
+      const p={...plano,itens},relatorio=G.conferir(p,spec,{catalogo,limite:4000});
+      if(!relatorio.ok)throw Error('Revisão necessária · '+relatorio.resumo);
+      const copia=G.exportar(p,q.titulo);
+      G.importarVista(JSON.stringify(copia));
+      if(catalogo?.length&&G.acertarNumeros(copia,catalogo).sumiram.length)throw Error('Materiais ausentes do catálogo.');
+      return {...q,modelo:{plano:p,spec},copia,relatorio,total:itens.length,grupos:itens.map(f=>f.grupo)};
+    }
+    return {aplicar,regenerar,resultado,get itens(){return itens;},get copia(){return G.exportar({...plano,itens},q.titulo);}};
+  };
   G.enxugar = function (r) {
     if (!r || !r.copia || !Array.isArray(r.copia.floor)) throw new Error('o quarto veio vazio');
     if (!r.copia.floor.length) throw new Error('o quarto veio sem nenhum mobi');
     const p = r.plano || {}, s = r.spec || {}, it = p.itens || [];
     return {
+      modelo:p.itens&&p.salas?copiaSimples({plano:p,spec:s}):null,
       titulo: String(r.titulo || r.copia.title || 'Quarto'), copia: copiaSimples(r.copia), total: r.total || r.copia.floor.length, relatorio: copiaSimples(r.relatorio) || {},
       grupos: it.length === r.copia.floor.length ? it.map((i) => i.grupo || '') : null, andares: p.andares || s.andares || 1, comodos: (p.salas || []).filter((x) => !x.externo).length, areas: (p.salas || []).filter((x) => x.externo).length,
       semente: r.semente, assinatura: p.assinatura || null, largura: p.W || null, profundidade: p.H || null, temas: copiaSimples(p.temas || s.temas) || [],
@@ -24823,7 +24952,8 @@
       pronto: (item, r) => { const quartos = r.map(q => guardaPronto(q, item)); if (item.pedido.n > 1) comparar(quartos, item); },
       fim: () => { const e = fila.conta('erro'); if (!e && fila.itens.length) avisar(fila.itens.length === 1 ? 'Quarto pronto.' : 'Tudo pronto.'); },
     });
-    function montar(itens) { if (!itens.length) return; fila.por(itens); }
+    function montar(itens) { if (!itens.length) return; for(const i of itens)if(i.pedido)i.pedido={...i.pedido,opcoes:{...i.pedido.opcoes,referencia:ref.value===''?null:perfis[+ref.value].perfil}};
+      fila.por(itens); }
     let filaFechada = false;
     function desenhaFila() {
       const l = fila.itens, n = l.length, caixa = $('fila'); if (fila.ativa) filaFechada = false;
@@ -24932,6 +25062,32 @@
         verGrande({titulo:'Prévia importada · '+arq.name,copia});
       }catch(e){avisar(e.message);}
     }});
+    const chaveRef='cobra-perfis-117',ref=E('select',{'aria-label':'Referência para geração'}),arquivos=E('input',{type:'file',multiple:true,accept:'.json',hidden:true});
+    let perfis=[];
+    try{const a=JSON.parse(localStorage.getItem(chaveRef));if(Array.isArray(a))perfis=a.slice(0,30);}catch(_){}
+    function listarPerfis(){
+      ref.replaceChildren(E('option',{value:'',texto:'Sem referência'}),...perfis.map((a,i)=>E('option',{value:i,texto:a.nome+' · '+a.perfil.n+'/'+a.total+' mobis'})));
+    }
+    function gravarPerfis(){
+      listarPerfis();
+      try{localStorage.setItem(chaveRef,JSON.stringify(perfis));}catch(_){avisar('Sem espaço. Referências disponíveis só nesta sessão.');}
+    }
+    listarPerfis();
+    arquivos.onchange=async()=>{
+      const erros=[];
+      for(const f of arquivos.files){
+        try{
+          if(f.size>5000000||perfis.length>=30)throw Error('Máximo de 5 MB e 30 referências.');
+          const a=JSON.parse(await f.text());
+          if(a.format!=='copiador-de-quarto')throw Error('Exporte pelo CobraTools.');
+          const perfil=G.perfilReferencia(a.floor);
+          if(!perfis.some(p=>JSON.stringify(p.perfil)===JSON.stringify(perfil)))perfis.push({nome:f.name,perfil,total:a.floor.length});
+        }catch(e){erros.push(f.name+' · '+e.message);}
+      }
+      arquivos.value='';gravarPerfis();if(perfis.length)ref.value=String(perfis.length-1);
+      if(erros.length)avisar(erros.join(' / '));
+    };
+    caixa.before(arquivos,bt('Aprender com meus JSONs',()=>arquivos.click()),ref,bt('Remover referência',()=>{if(ref.value!==''){perfis.splice(+ref.value,1);gravarPerfis();}}));
     caixa.before(importar,bt('Visualizar projeto JSON',()=>importar.click()));
     const json = (q) => JSON.stringify(q.copia);
     const vista = typeof IntersectionObserver === 'function' ? new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) pintaFoto(e.target); }, { rootMargin: '300px' }) : null;
@@ -24939,6 +25095,73 @@
     function redesenha() { for (const c of todos('.foto canvas')) { const r = c.getBoundingClientRect(); if (!vista || r.bottom > -300) if (r.top < (window.innerHeight || 900) + 300) pintaFoto(c); } }
     let largT = null; if (typeof ResizeObserver === 'function') new ResizeObserver(() => { clearTimeout(largT); largT = setTimeout(redesenha, 120); }).observe($('prontos'));
 
+    function editar(q){
+      const ed=G.edicao(q),p=q.modelo.plano,sel=new Set();
+      const dlg=E('dialog',{style:'width:min(980px,94vw);max-height:90vh;overflow:auto;background:#102527;color:#effff5;padding:16px;border:1px solid #6bddac;border-radius:16px'});
+      const mapa=E('canvas',{width:p.W*12,height:p.H*12,style:'width:100%;cursor:crosshair'}),vista=E('canvas',{style:'width:100%;height:330px'});
+      const linha=(...args)=>E('div',{style:'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0'},args);
+      const opc=(v,t)=>E('option',{value:v,texto:t});
+      const nivel=E('select',{},opc('','Todos os andares'),Array.from({length:p.andares||1},(_,i)=>opc(i,'Andar '+(i+1))));
+      const tipo=E('select',{},opc('','Todas as camadas'),[...new Set(ed.itens.map(f=>f.grupo))].map(g=>opc(g,g)));
+      const sala=E('select',{},opc('','Todos os ambientes'),p.salas.map(s=>opc(s.id,s.tipo+' · '+s.id)));
+      const listaM=E('select',{multiple:true,size:6,style:'width:100%'}),msg=E('output',{role:'status'});
+      const numero=(v,n)=>E('input',{type:'number',step:n==='Z'?'.01':'1',value:v,'aria-label':n,style:'width:65px'});
+      const dx=numero(1,'X'),dy=numero(0,'Y'),dz=numero(0,'Z');
+      const mat=E('input',{placeholder:'Código ou nome do mobi'}),cores=E('select',{style:'max-width:290px'});
+      function busca(){
+        const k=mat.value.toLowerCase();
+        cores.replaceChildren(...Object.entries(G.MOBIS).filter(([c,m])=>(c+' '+m.n).toLowerCase().includes(k)).slice(0,100).map(([c,m])=>opc(c,m.n+' · #'+m.cor+' · '+c)));
+      }
+      mat.oninput=busca;busca();
+      const vis=f=>(!nivel.value||Math.floor((f.z+.05)/(G.ALT_ANDAR||4))===+nivel.value)&&(!tipo.value||tipo.value===f.grupo)&&(!sala.value||sala.value===f.sala);
+      function pintar(){
+        const ctx=mapa.getContext('2d'),c=ed.copia,indices=[];
+        ctx.clearRect(0,0,mapa.width,mapa.height);
+        p.alt.forEach((row,y)=>row.forEach((z,x)=>{if(z>=0){ctx.fillStyle='#294443';ctx.fillRect(x*12,y*12,11,11);}}));
+        ed.itens.forEach((f,i)=>{
+          if(!vis(f))return;
+          indices.push(i);ctx.fillStyle=sel.has(i)?'#ffcd46':'#'+(G.mobi(f.c)?.cor||'8ba7a0');
+          for(const [x,y] of G.celulas(f))ctx.fillRect(x*12+1,y*12+1,10,10);
+        });
+        listaM.replaceChildren(...indices.map(i=>{const f=ed.itens[i],el=opc(i,f.grupo+' · '+c.floor[i].name+' ('+f.x+', '+f.y+', '+f.z+')');el.selected=sel.has(i);return el;}));
+        G.previa(vista,{copia:{...c,floor:indices.map(i=>c.floor[i])},grupos:indices.map(i=>ed.itens[i].grupo)},{largura:vista.clientWidth||380,altura:330});
+        msg.textContent=sel.size+' selecionados · '+ed.itens.length+' / 4.000 mobis';
+      }
+      function tentar(fn){try{fn();}catch(e){msg.textContent=e.message;}}
+      mapa.onclick=e=>{
+        const r=mapa.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*p.W/r.width),y=Math.floor((e.clientY-r.top)*p.H/r.height);
+        if(!e.shiftKey)sel.clear();
+        ed.itens.forEach((f,i)=>{if(vis(f)&&G.celulas(f).some(([a,b])=>x===a&&y===b))sel.has(i)?sel.delete(i):sel.add(i);});
+        pintar();
+      };
+      listaM.onchange=()=>{sel.clear();for(const el of listaM.selectedOptions)sel.add(+el.value);pintar();};
+      for(const f of [nivel,tipo,sala])f.onchange=()=>{sel.clear();pintar();};
+      const ac=(t,a)=>bt(t,()=>tentar(()=>{
+        ed.aplicar(sel,a,{x:+dx.value,y:+dy.value,z:+dz.value,c:cores.value});
+        if(['excluir','voltar','refazer'].includes(a))sel.clear();
+        pintar();
+      }));
+      const novo=E('select',{},['sala','quarto','cozinha','banheiro','biblioteca','escritorio','cinema','jantar','varanda','academia','bar','spa'].map(t=>opc(t,t)));
+      function replanejar(remover){
+        tentar(()=>{
+          if(remover&&!sala.value)throw Error('Escolha o ambiente a remover.');
+          const spec=G.reprogramar(q.modelo,novo.value,remover?sala.value:null,nivel.value===''?null:+nivel.value);
+          const semente=sementeNova();
+          montar([{titulo:q.titulo,texto:q.texto,semente,pedido:{texto:q.texto,opcoes:{spec,semente}}}]);
+          dlg.close();
+        });
+      }
+      dlg.append(linha(E('strong',{texto:'Cobra Architect · edição'}),bt('Fechar',()=>dlg.close()),msg),
+        linha(nivel,tipo,sala,bt('Selecionar visíveis',()=>{ed.itens.forEach((f,i)=>{if(vis(f))sel.add(i);});pintar();})),
+        E('div',{style:'display:grid;grid-template-columns:40% 58%;gap:2%;align-items:center'},mapa,E('div',{},vista,listaM)),
+        linha('Clique na planta · Shift para somar · use a lista para separar pilhas'),
+        linha('ΔX',dx,'ΔY',dy,'ΔZ',dz,ac('Mover','mover'),ac('Girar 90°','girar'),ac('Copiar','copiar'),ac('Colar','colar'),ac('Duplicar','duplicar'),ac('Excluir','excluir')),
+        linha('Nova planta a partir do projeto salvo',novo,bt('Adicionar ambiente',()=>replanejar(false)),bt('Remover ambiente selecionado',()=>replanejar(true))),
+        linha(mat,cores,ac('Trocar material ou cor','material')),
+        linha(ac('Desfazer','voltar'),ac('Refazer','refazer'),bt('Redecorar ambiente',()=>tentar(()=>{ed.regenerar(sala.value,sementeNova());sel.clear();pintar();})),
+          bt('Salvar como novo projeto',()=>tentar(()=>{const r=ed.resultado(lista());r.titulo=q.titulo+' · edição';guardaPronto(r,{texto:q.texto,pedido:{opcoes:q.ajustes}});dlg.close();}))));
+      dlg.onclose=()=>dlg.remove();raiz.append(dlg);dlg.showModal();pintar();
+    }
     function cartaoPronto(q) {
       if (cartoes.has(q.id)) return cartoes.get(q.id);
       const rel = G.resumoRelatorio(q.relatorio), tela = E('canvas', { 'data-id': q.id, 'aria-hidden': 'true' }), troca = E('div'); if (vista) vista.observe(tela);
@@ -24950,12 +25173,14 @@
         q.sumiram ? E('p', { classe: 'chip nao', texto: pl(q.sumiram, 'tipo de mobi não está', 'tipos de mobi não estão') + ' no seu catálogo' }) : null,
         rel.itens.length ? E('details', {}, E('summary', { texto: rel.resumo }), E('ul', {}, rel.itens.map((t) => E('li', { texto: t })))) : E('p', { classe: 'suave mini', texto: rel.resumo }),
         troca,
+        q.modelo?bt('Editar projeto',()=>editar(q)):null,
+        q.relatorio?.afinidade!=null?E('span',{texto:'Afinidade com referência · '+Math.round(q.relatorio.afinidade)+'%'}):null,
         bt(q.favorito?'★ Remover dos favoritos':'☆ Favoritar',()=>{
           q.favorito=!q.favorito;
           gaveta.guardar(q).catch(()=>avisaGaveta());
           cartoes.delete(q.id);desenhaProntos();
         }),
-        E('div', { classe: 'pe' }, op.hotel ? bt('Usar na aba Colar', () => noCobra(q, troca), { classe: 'bt cheio' }) : null,
+        E('div', { classe: 'pe' }, op.hotel?bt('Abrir no Floor',()=>noCobra(q,troca,'map')):null, op.hotel ? bt('Usar na aba Colar', () => noCobra(q, troca), { classe: 'bt cheio' }) : null,
           bt('Baixar JSON', () => { baixar(G.nomeArquivo(q.titulo) + '.json', json(q), 'application/json'); }, { classe: op.hotel ? 'bt' : 'bt cheio' }),
           bt('Copiar JSON', async () => { avisar(await copiar(json(q)) ? 'Copiado. Agora é só colar no CobraTools.' : 'O navegador não deixou copiar. Use "Baixar JSON".'); }),
           bt('Outra versão', () => { const semente = sementeNova(); montar([{ titulo: q.base || q.titulo, texto: q.texto, semente, pedido: { texto: q.texto, opcoes: { ...q.ajustes,semente } } }]); }),
@@ -24975,17 +25200,17 @@
       const grade = E('div', { style: 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px' });
       const painel = E('section', { 'data-el': 'comparacao', style: 'margin:12px 0' }, E('h3', { texto: 'Comparar projetos' }), E('p', { texto: item.texto }), E('p', { classe: 'suave', texto: quartos.length + ' de 4 projetos distintos disponíveis. Nota é uma avaliação do motor, não validação no hotel.' }), grade);
       quartos.forEach((q,i) => { const rel = G.resumoRelatorio(q.relatorio), canvas = E('canvas', { style: 'width:100%;height:160px;display:block', 'aria-hidden': 'true' }), troca = E('div');
-        const card = E('article', { classe: 'cartao', style: 'min-width:0;overflow-wrap:anywhere;padding:8px' }, E('h3', { texto: String.fromCharCode(65+i) + ' — ' + ((G.nomeArquetipo || {})[q.arquetipo] || q.titulo) }), canvas, E('p', { texto: q.total + ' mobis · ' + (q.largura || '?') + ' × ' + (q.profundidade || '?') + ' · Nota ' + (rel.nota ?? '—') }), E('p', { classe: 'mini suave', texto: 'Semente: ' + q.semente + ' · ' + q.temas.map(nomeTema).join(' + ') }), bt('Ver grande', () => verGrande(q)), op.hotel ? bt('Usar na aba Colar', () => noCobra(q,troca)) : null, bt('Baixar JSON', () => baixar(G.nomeArquivo(q.titulo)+'.json',json(q),'application/json')), troca);
+        const card = E('article', { classe: 'cartao', style: 'min-width:0;overflow-wrap:anywhere;padding:8px' }, E('h3', { texto: String.fromCharCode(65+i) + ' — ' + ((G.nomeArquetipo || {})[q.arquetipo] || q.titulo) }), canvas, E('p', { texto: q.total + ' mobis · ' + (q.largura || '?') + ' × ' + (q.profundidade || '?') + ' · Nota ' + (rel.nota ?? '—') }), E('p', { classe: 'mini suave', texto: 'Semente: ' + q.semente + ' · ' + q.temas.map(nomeTema).join(' + ') }), bt('Ver grande', () => verGrande(q)), op.hotel?bt('Abrir no Floor',()=>noCobra(q,troca,'map')):null, op.hotel ? bt('Usar na aba Colar', () => noCobra(q,troca)) : null, bt('Baixar JSON', () => baixar(G.nomeArquivo(q.titulo)+'.json',json(q),'application/json')), troca);
         grade.append(card); requestAnimationFrame(() => { try { G.previa(canvas, alvo(q), { largura: canvas.clientWidth || 180, altura: 160, margem: 10, dpr: 1 }); } catch (_) { canvas.replaceWith(E('p', { texto: 'Prévia indisponível' })); } });
       });
       painel.append(bt('Fechar comparação', () => painel.remove())); $('prontos').before(painel); abre('prontos'); painel.scrollIntoView({block:'nearest'});
     }
 
     // ---------- levar para o CobraTools (só carrega a cópia: quem constrói é a pessoa, no botão dele)
-    function noCobra(q, lugar) {
+    function noCobra(q, lugar, destino='paste') {
       const cobra = op.cobra ? op.cobra() : null, diz = (t, ...b) => lugar.replaceChildren(E('div', { classe: 'troca', role: 'status' }, E('span', { texto: t }), E('div', { classe: 'linha' }, b, bt('Fechar aviso', () => lugar.replaceChildren(), { classe: 'bt leve' }))));
       if (!cobra || !cobra.paste || typeof cobra.paste.setCopy !== 'function' || typeof cobra.paste.normalizeCopy !== 'function') return diz('Não achei o CobraTools nesta página. Ligue ele, recarregue o hotel e tente de novo. Se preferir, baixe o JSON.');
-      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q)))); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel V.I.P, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (e) { diz('Não foi possível carregar: ' + String(e && e.message || e)); } };
+      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q))),destino); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel V.I.P, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (e) { diz('Não foi possível carregar: ' + String(e && e.message || e)); } };
       let tem = null; try { tem = cobra.state && cobra.state.copy; } catch (_) { tem = null; }
       if (!tem) return poe();
       const n = ((tem.floor && tem.floor.length) || 0) + ((tem.wall && tem.wall.length) || 0);
@@ -25105,14 +25330,14 @@
     if(dialog){if(dialog.close)dialog.close();else dialog.removeAttribute('open');}
     cobraGQPanel.host.hidden=true;
   }
-  function cobraGQCarregar(c, expected){
+  function cobraGQCarregar(c, expected, destino){
     if(!cobraGQAcesso())throw Error('A aba Colar exige acesso completo.');
     if(job)throw Error('Há uma tarefa em andamento. Pare antes de trocar o quarto.');
     if(S.copy!==expected)throw Error('A cópia atual mudou. Clique novamente em Usar na aba Colar.');
     const next=normalizeCopy(cobraGQValidar(c,S.furni.floor,cobraGQ));
     setCopy(next);
     cobraGQFechar();
-    ui.tab='paste';ui.panel.hidden=false;ui.root.appendChild(ui.panel);
+    ui.tab=destino==='map'?'map':'paste';ui.panel.hidden=false;ui.root.appendChild(ui.panel);
     for(const key of ['dx','dy']){const field=ui.root.querySelector('[data-o="'+key+'"]');if(field)field.value='0';}
     render();
     toast('Quarto carregado com floor e '+next.floor.length+' mobis. Confira antes de clicar em Colar tudo.');
@@ -25143,7 +25368,7 @@
     bar.append(title,close);shell.append(bar,root.querySelector('.gq'));root.append(shell);
     ui.root.appendChild(host);
     try{
-      const api=cobraGQ.iniciar(root,{hotel:true,fonte:()=>cobraGQCriar.toString()+';cobraGQCriar().trabalhar(self);',catalogo,cobra:()=>{const expected=S.copy;return {state:{copy:expected},paste:{normalizeCopy:c=>c,setCopy:c=>cobraGQCarregar(c,expected)}};}});
+      const api=cobraGQ.iniciar(root,{hotel:true,fonte:()=>cobraGQCriar.toString()+';cobraGQCriar().trabalhar(self);',catalogo,cobra:()=>{const expected=S.copy;return {state:{copy:expected},paste:{normalizeCopy:c=>c,setCopy:(c,destino)=>cobraGQCarregar(c,expected,destino)}};}});
       cobraGQPanel={host,root,api};
     }catch(e){host.remove();throw e;}
   }
