@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.115
+// @version      3.2.116
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.115';
+  const VERSION = '3.2.116';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -9639,9 +9639,7 @@
     .np-spatial .npbts button {min-height:30px;padding:5px 8px;}
     .np-spatial .npdica {color:#bce99c!important;font-size:11px;}
 
-    /* Normal até a entrada: nem menus focáveis nem cliques invisíveis. Só o mascote fica acima do jogo. */
-    :host([data-cobra-intro="pending"]) :is(.cobra-launch,.cobra-dock,.fab,.panel,.negprev,.iapanel,.iabar,.toast),
-    :host([data-cobra-intro="playing"]) :is(.cobra-launch,.cobra-dock,.fab,.panel,.negprev,.iapanel,.iabar,.toast) { display:none!important; }
+    /* A animação de entrada é decorativa: nunca oculta os controles do CobraTools. */
     .floor-tutorial { margin:8px 10px; padding:10px 12px; border:1px solid #78bc55; border-radius:6px; background:#17251a; color:#f1faee; font-size:13px; line-height:1.55; overflow-wrap:anywhere; }
     .floor-tutorial div { margin-top:4px; }
     .floor-tutorial b { color:#f1faee; }
