@@ -21447,7 +21447,7 @@
   const area = (t) => (COM[t] || [36, 0])[0];
   const pref = (t) => (COM[t] || [36, 0])[1];
   const perfis = ["S", "E", "F", "C", "octogonal", "circular", "diagonal", "modular", "alas", "palaciano", "vilarejo", "multipatio", "campus"];
-  G.ARQUETIPOS = ['retangulo', 'L', 'abraco', 'degraus', 'U', 'patio', 'torres', 'T', 'mezanino', 'pavilhoes', 'cruz', 'H', 'Z', ...perfis];
+  G.ARQUETIPOS = ['retangulo', 'L', 'abraco', 'degraus', 'U', 'patio', 'torres', 'T', 'mezanino', 'pavilhoes', 'cruz', 'H', 'Z', 'passarela', ...perfis];
 
   // Pools de geometria por programa arquitetônico; os temas não substituem o tipo.
   G.candidatosTipo = function(spec) {
@@ -21548,6 +21548,7 @@
       const qtd=Math.min(n,Math.max(1,Math.floor(Number(spec.terracos)||1)));
       for(let k=n-1;k>=n-qtd;k--)if(!por[k].includes('varanda'))por[k].push('varanda');
     }
+    if((spec.jardimAlto||spec.sacadaAlta)&&n>1&&!por[n-1].includes('varanda'))por[n-1].push('varanda');
     // Varandas integradas entram no orçamento da planta antes do dimensionamento.
     // Não altera pedidos com distribuição explícita, terraços ou exclusão de varanda.
     const varandaPedida=(spec.exterior||{}).varanda===true||(spec.comodos||[]).some(c=>c.tipo==='varanda');
@@ -21595,7 +21596,19 @@
     const n = A.length, T = A.reduce((a, b) => a + b, 0), r = [], patios = [], lim = (v, a, b) => Math.max(a, Math.min(b, Math.round(v)));
     let W = lim(Math.sqrt(T) * (1.25 + rng() * 0.5), 14, 44), y = 0, torres = [], alas = null;
     const faixas = (w, de) => { for (let k = n - 1; k >= (de || 0); k--) { const h = lim(A[k] / w, 7, 18); r.push({ x: 0, y, w, h, andar: k }); y += h; } };
-    if (perfis.includes(tipo)) {
+    if(tipo==='passarela'){
+      // Torres em lotes distintos. Cada pavimento tem um corredor sobre terreno
+      // elevado contínuo. A grade não permite outro caminho sob a ponte.
+      W=lim(W,30,44);
+      const a=lim(W*(.28+rng()*.08),9,15),b=lim(W*.32,9,14);
+      for(let k=n-1;k>=0;k--){
+        const h=lim(A[k]/(a+b),10,Math.min(17,46-y-10*k));
+        const ponte={x:a,y:y+3,w:W-a-b,h:4,andar:k,ponte:true};
+        r.push({x:0,y,w:a,h,andar:k},{x:W-b,y,w:b,h,andar:k},ponte);
+        if(k===0)patios.push({x:a,y:y+7,w:W-a-b,h:h-7});
+        y+=h;
+      }
+    } else if (perfis.includes(tipo)) {
       // Faixas em décimos da largura. As margens contínuas ligam os recuos ao jardim.
       W=lim(W,28,44);
       const full=[0,10], left=[0,3], right=[7,10], split=[0,3,7,10];
@@ -21742,6 +21755,10 @@
     const cor = spec.cores || {}, op = [T.parede].concat(T.paredesAlt || []).filter((p) => p && G.mobi(p.c));
     let parede = rng.sim(0.5) ? op[0] : rng.um(op);
     if (cor.parede) { const b = op.map((p) => [distCor((G.mobi(p.c) || {}).cor, CORES[cor.parede]), p]).sort((x, y) => x[0] - y[0])[0]; parede = b && b[0] < 70 ? b[1] : { c: bloco(cor.parede), frente: 4, lado: 2, w: 1, pilha: 4, alt: 4 }; }
+    if(spec.referencia&&!cor.parede){
+      const similares=op.filter(p=>spec.referencia.materiais.includes(p.c));
+      if(similares.length)parede=rng.um(similares);
+    }
     if(spec.materiais?.parede&&G.materialCombina&&!cor.parede){
       const materiais=op.filter(p=>G.materialCombina(p.c,spec.materiais.parede));
       if(materiais.length)parede=rng.um(materiais);
@@ -21749,6 +21766,10 @@
     if (!parede) parede = { c: bloco('cinza'), frente: 4, lado: 2, w: 1, pilha: 4, alt: 4 };
     const tel = (T.telhado || []).filter((t) => G.mobi(t.c));
     let telhado = tel.length ? rng.um(tel) : null;
+    if(spec.referencia&&!cor.telhado){
+      const similares=tel.filter(p=>spec.referencia.materiais.includes(p.c));
+      if(similares.length)telhado=rng.um(similares);
+    }
     if (cor.telhado && tel.length) {
       const todos = Object.values(G.TEMAS).flatMap((t) => t.telhado || []).filter((t) => G.mobi(t.c));
       telhado = todos.find((t) => t.cor === cor.telhado) || todos.map((t) => [distCor(G.mobi(t.c).cor, CORES[cor.telhado]), t]).sort((a, b) => a[0] - b[0])[0][1];
@@ -21773,7 +21794,7 @@
   };
   // fachada fechada: volumes com todos os andares empilhados, telhado inteiro
   function formaFechada(arq, n, total, rng) {
-    if(perfis.includes(arq)){
+    if(perfis.includes(arq)||arq==='passarela'){
       const f=forma(arq,[total/n],rng);
       return {...f,vol:f.rets.map(q=>({...q,n:q.y===0?n:Math.max(1,n-1)})),rets:[],patios:[]};
     }
@@ -21833,12 +21854,16 @@
     let HA = Math.max(3, Math.min(5, Math.floor(aP + 0.3))); if (arq === 'mezanino' && !fechada) HA = 2;
     const HP = arq === 'mezanino' && !fechada ? Math.max(3, Math.min(5, Math.floor(aP + 0.3))) : HA;      // altura da parede do corpo do fundo
     let F, s = esc * (spec.folga || 1) * (({simples:0.92,sofisticada:1,monumental:1.08,extrema:1.12})[spec.complexidade]||1);
+    if(spec.referencia)s*=Math.max(.92,Math.min(1.08,spec.referencia.proporcao));
     const AREA = () => por.map((l) => l.reduce((a, t) => a + area(t) * 1.35 * s, 0));
     let brutas = [], andaresUsados = [];
     if (fechada) { F = formaFechada(arq, nAnd, AREA().reduce((a, b) => a + b, 0), rng); andaresUsados = [0]; }
     for (let i = 0; i < 16 && !fechada; i++) {
       const st = G.sorteio(Math.floor(rng() * 1e9)); F = forma(arq, AREA(), st, s); if (F.W > 50 || F.D > 46) { s *= 0.88; continue; }
-      brutas = []; andaresUsados = [...new Set(F.rets.map((q) => q.andar))]; for (const k of andaresUsados) repartir(F.rets.filter((q) => q.andar === k), por[k], brutas, rng);
+      brutas = []; andaresUsados = [...new Set(F.rets.map((q) => q.andar))]; for (const k of andaresUsados) {
+        repartir(F.rets.filter(q=>q.andar===k&&!q.ponte),por[k],brutas,rng);
+        for(const q of F.rets)if(q.andar===k&&q.ponte)brutas.push({...q,tipo:'corredor'});
+      }
       if (!brutas.some((b) => b.sobra && b.sobra.length)) break; s *= 1.12;       // algum cômodo não coube: aumenta a casa
     }
     const R = spec.telhado === 'nenhum' || fechada ? 0 : G.perfilCobertura(spec,F.W,rng);   // profundidade do corpo com telhado
@@ -21858,6 +21883,11 @@
     brutas.forEach((b, i) => {
       const r = { x: X0 + b.x, y: Y0 + b.y, w: b.w, h: b.h }, nivel = b.andar * HA;
       const sl = { id: 's' + i, tipo: b.tipo, externo: false, andar: b.andar, nivel, bruto: r, ret: { x: r.x + 1, y: r.y + 1, w: r.w - 1, h: r.h - 1 }, parede: { N: false, O: false, S: false, L: false }, passagens: [] };
+      if(b.ponte){
+        sl.ponte=true;
+        for(let x=r.x+1;x<r.x+r.w;x++)for(let y=r.y+1;y<r.y+r.h;y++)reservado[K(x,y)]=true;
+      }
+      if(sl.tipo==='varanda'&&sl.andar>0&&spec.jardimAlto)sl.paisagem=spec.paisagem||'linear';
       if (b.sobra && b.sobra.length) sl.junto = b.sobra;
       if(hibrido) sl.tema=temaSetor(r.x+r.w/2,r.y,F.W,F.D);
       salas.push(sl);
@@ -21997,6 +22027,9 @@
     // janelas e portas nas paredes altas
     let portas = 0, colPorta = 1; const semJanela = {};
     const fachada=G.perfilFachada(spec,G.sorteio(G.semente([spec.tipo,F.W,F.D,arq].join('|'))));
+    if(spec.referencia?.ritmo&&P.janela){
+      fachada.espaco=Math.max(1,Math.min(6,spec.referencia.ritmo-(P.janela.w||1)));
+    }
     if (fechada) { // porta no meio da frente do corpo principal (ou do avanço central)
       const q = arq === 'T' ? F.vol[1] : F.vol[0], D = P.porta; colPorta = q.x + (q.w >> 1) - 1; if (arq === 'degraus' || arq === 'mezanino') colPorta = F.vol[1].x + (F.vol[1].w >> 1) - 1;
       let y = H - 1; while (y > 0 && !dono[y][colPorta]) y--; y++; for (let i = -2; i < 4; i++) semJanela[K(colPorta + i, y)] = true;
@@ -22039,6 +22072,8 @@
       for (const k of Object.keys(beira.l)) { const [x, z] = k.split('|').map(Number); for (const [i, n] of corrida(beira.l[k])) if (n >= (P.guarda.w || 1)) faixa(P.guarda, false, x, i, n, topo(z), 'guarda'); }
     }
 
+    // Tramo independente para cada cômodo encostado na fachada posterior.
+    const tramos=salas.filter(s=>s.bruto.y===Y0).map(s=>({sala:s.id,x:s.bruto.x,w:s.bruto.w}));
     // telhado do corpo do fundo: água para a frente e para a direita, cumeeira no fundo, beirada reta
     if (R || (fechada && spec.telhado !== 'nenhum')) {
       const cel = (x, y) => dentro(x, y) && dono[y][x] === 'corpo';
@@ -22059,6 +22094,15 @@
           const fora = (c, d) => c < 0 || d < 0 || !meu(c, d); let q = 0, rot = 4;
           for (let k = 1; k < 24; k++) { let o = null; for (let i = 0; i <= k && o === null; i++) for (const sg of i ? [i, -i] : [0]) { if (fora(x + sg, y + k)) { o = 4; break; } if (fora(x + k, y + sg)) { o = 2; break; } if (fora(x + sg, y - k)) { o = 0; break; } if (fora(x - k, y + sg)) { o = 6; break; } } if (o !== null) { q = k - 1; rot = o; break; } }
           por2(P.telhado.c, x, y, z + folga + ps * (q - 1), rot, 'telhado'); if (q > 0 && fora(x + q + 1, y + q + 1) && rot === 4 && fora(x + q + 1, y)) por2(P.telhado.c, x, y, z + folga + ps * (q - 1) + 0.01, 2, 'telhado'); continue;
+        }
+        if(spec.telhado==='independente'){
+          const tramo=tramos.find(q=>x>=q.x&&x<q.x+q.w)||tramos.at(-1);
+          if(tramo){
+            const oeste=x-tramo.x,leste=tramo.x+tramo.w-1-x;
+            const faixa=Math.max(0,Math.min(oeste,leste,dy));
+            por2(P.telhado.c,x,y,z+folga+ps*(faixa-1),faixa===dy?4:oeste<leste?6:2,'telhado',tramo.sala);
+            continue;
+          }
         }
         const livreEsq = x - ex - 1 >= 0 && cel(x - ex - 1, y) && S[y][x - ex - 1] < z;       // torre no meio: também cai para a esquerda
         const d = Math.min(dx, dy), q = livreEsq ? Math.min(d, ex + 1) : d;
@@ -22143,6 +22187,10 @@
       const k=tipo+'|'+(tema||spec.tema), l=pisoDe(tipo,tema);
       if(escolha[k])return escolha[k];
       const mat=spec.materiais?.piso, candidatos=mat&&G.materialCombina&&['padrao','quarto','cozinha','banheiro'].includes(tipo)?l.filter(c=>G.materialCombina(c,mat)):[];
+      if(spec.referencia&&!(spec.materiais||{}).piso){
+        const vistos=l.filter(c=>spec.referencia.materiais.includes(c));
+        if(vistos.length)return escolha[k]=rng.um(vistos);
+      }
       return escolha[k]=l.length?rng.um((candidatos.length?candidatos:l).slice(0,3)):null;
     };
     const forrar = (r, c, z, sala, pula) => {
@@ -22194,7 +22242,7 @@
       ordenar(escadas.map((e) => [e.x, e.y, e.dx, e.dy, e.b.nivel,...(e.trajeto?[e.tipo,...e.trajeto.map(p=>[p.x,p.y,p.altura].join(':'))]:[])])),
       F.torres.slice().sort().join(','), F.alas ? F.alas.x + ',' + F.alas.w : ''
     ].join('|');
-    return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, temas, conexoes, integracoes, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, desenhoEscadas, terracos, varandas, fachada:{...fachada,colunasEntrada}, avisos: (fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : []).concat(avisosVerticais), pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
+    return { W, H, alt, coberturas:spec.telhado==='independente'&&P.telhado?tramos:[], porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, temas, conexoes, integracoes, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, desenhoEscadas, terracos, varandas, fachada:{...fachada,colunasEntrada}, avisos: (fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : []).concat(avisosVerticais), pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
   }
 })(GQ);
 
@@ -22330,6 +22378,11 @@
       l.forEach((c, i) => {
         const m = G.mobi(c);
         let p = -Math.min(i, 8) * 0.3 + this.rng() * 1.5 + (pre[prefixo(c)] ? 1.1 : 0) - (this.glob.gasto[this.sala.tipo + papel + c] || 0) * 0.7;
+        const ref=this.spec.referencia;
+        if(ref){
+          if(ref.materiais.includes(c))p+=2.5;
+          if(ref.pares.some(([a,b])=>(a===c&&this.adotados?.has(b))||(b===c&&this.adotados?.has(a))))p+=3;
+        }
         if (doTema.size && !doTema.has(c)) p -= 2.2;
         if(this.glob.material&&PINTAVEL.has(papel)&&G.materialCombina&&G.materialCombina(c,this.glob.material))p+=5;
         if (cor) p -= dCor(m.cor, cor) * 14; else if (base && PINTAVEL.has(papel)) p -= dCor(m.cor, base) * 1.6;
@@ -22339,6 +22392,7 @@
       return melhor;
     }
     anota(papel, c) {   // peça usada: puxa as próximas para a mesma coleção/cor
+      if(this.spec.referencia)(this.adotados ||= new Set()).add(c);
       this.prefs = this.prefs || {}; this.prefs[prefixo(c)] = 1;
       if (PINTAVEL.has(papel) && GRUPO[papel] !== 'tapete' && !this.corBase) this.corBase = G.mobi(c).cor;
       const k = this.sala.tipo + papel + c; if (!this.usados.includes(k)) { this.usados.push(k); this.glob.gasto[k] = (this.glob.gasto[k] || 0) + 1; }
@@ -22849,7 +22903,7 @@
     linear: R('bosque beiraCaminho bancoPoste fonteGrande', 'cercaViva*1 canteiro/30 arvoreSolta/45 bancoPoste/65 flor/25', [0.24,0.30]),
     frontal: R('fonteGrande beiraCaminho canteiro bancoPoste', 'canteiro/30 cercaViva*1 bancoPoste/60 mesaFora*1>90 arvoreSolta/55', [0.25,0.32]),
   };
-  const receita = S => S.sala.tipo==='jardim' && JARDINS[S.sala.paisagem] || RECEITAS[S.sala.tipo];
+  const receita = S => ['jardim','varanda'].includes(S.sala.tipo) && JARDINS[S.sala.paisagem] || RECEITAS[S.sala.tipo];
   GR.fonteGrande = (S) => (S.area >= 60 || (S.spec.exterior || {}).fonte ? GR.fonte(S) : null);
   GR.estandartes = function (S) { const c = S.peca('estandarte', { maxW: 2, maxD: 2 }); if (!c) return null; const C = S.novo('estandartes'), [w] = pegada4(c); C.poe('estandarte', c, 0, 0, 4); return S.tenta(C, { onde: 'N O', pref: { longe: 0.5, contato: 0.8 } }); };
   GR.barrilDespensa = (S) => GR.entulho(S); GR.caixas = solto('caixaSom', ['caixaSom']); GR.poste = solto('poste', ['poste']);
@@ -23740,6 +23794,7 @@
   };
   const NEG = { planta: 'plantas|planta', tv: 'tv|televisao', tapete: 'tapetes|tapete', janela: 'janelas|janela', luz: 'luzes|luz', enfeite: 'enfeites|decoracao', jardim: 'jardim|quintal', cozinha: 'cozinha', banheiro: 'banheiro', telhado: 'telhado', piscina: 'piscina' };
   const ARQ = {
+    passarela:'torres independentes com passarelas|torres independentes com passarela|torres independentes|passarelas|passarela|skybridge|pasarela',
     "S": "em s|formato de s", "E": "em forma de e|formato de e|planta em e", "F": "em f|formato de f", "C": "em c|formato de c", "octogonal": "octogonal|octagono|octagonal", "circular": "circular|redonda|redondo|round", "diagonal": "diagonal escalonada|diagonal", "modular": "modular assimetrica|modular assimetrico|modular", "alas": "duas alas assimetricas|alas independentes|alas assimetricas", "palaciano": "complexo palaciano|palaciano|palaciana", "vilarejo": "vilarejo|aldeia|village|aldea", "multipatio": "multiplos patios|dois patios|double courtyard", "campus": "campus|multiplos edificios|varios edificios",
     Z: 'em z|formato de z|planta em z', H: 'em h|formato de h|planta em h', cruz: 'em cruz|formato de cruz|planta cruciforme|planta em cruz', L: 'em l|formato de l', U: 'em u|formato de u', T: 'em t|formato de t', torres: 'torres|torre', patio: 'patio|patio interno', mezanino: 'mezanino', pavilhoes: 'anexos|pavilhoes', degraus: 'terracos|em degraus' };
 
@@ -23834,6 +23889,17 @@
     if ((p = tem(t,'so a fachada|apenas a fachada|por fora|vista de fora|fechada')) || (!/\bfachada (de|em|com|assimetrica|monumental)\b/.test(todo) && (p=tem(t,'fachada')))) { S.modo = 'fechada'; tira(p); ent.push('só a fachada'); }
     if (sem.includes('telhado')) S.telhado = 'nenhum'; else if (p = tem(t, 'telhado plano|laje')) { S.telhado = 'plano'; tira(p); ent.push('telhado plano'); }
     // Reconhece a escada antes da planta em L/U: conceitos independentes.
+    for(const [chave,nomes] of [
+      ['jardimAlto','jardim multinivel|jardim suspenso|jardins multinivel|sky garden|jardin elevado'],
+      ['sacadaAlta','varanda suspensa|sacada suspensa|balcon suspendido|raised balcony'],
+      ['porAmbiente','telhados independentes por ambiente|telhados independentes|telhado por ambiente|independent roofs|techos independientes']
+    ]){
+      if(p=tem(t,nomes)){
+        tira(p);ent.push(p);S[chave]=true;
+        if(chave==='porAmbiente')S.telhado='independente';
+        else if(!S.andares)S.andares=2;
+      }
+    }
     const pedidoEscada=t.match(/ escadas? (?:em l|em u|curvas?|em curva|retas?) /);
     if(pedidoEscada){
       const nome=pedidoEscada[0].trim();
@@ -23904,6 +23970,7 @@
     if (S.tema === 'praia' && S.exterior.jardim == null) S.exterior.praia = true;
     const referencia = referencias.find(([nomes,k]) => G.TEMAS[k] && new RegExp('(?:^| )(?:'+nomes+')(?: |$)').test(todo));
     if(referencia && !S.tema){ S.tema=referencia[1]; ent.push('referência arquitetônica: '+G.TEMAS[S.tema].nome); }
+    if(S.arquetipo==='passarela'&&!S.andares)S.andares=2;
     if(S.tipo==='vertical'&&!S.andares)S.andares=4;
     if(S.tipo==='aldeia'&&!S.andares)S.andares=1;
     if (!S.tipo) S.tipo = 'casa'; if (!S.tema) S.tema = TP[S.tipo][2] || 'moderno';
@@ -24017,6 +24084,7 @@
     return tp[0].toUpperCase() + tp.slice(1)  + ' · ' + (Array.isArray(spec.temas)&&spec.temas.length>1?spec.temas.map(k=>G.TEMAS[k]?.nome||k).join(' + '):T.nome) + (spec.andares > 1 ? ' · ' + spec.andares + ' andares' : '');
   }
   G.nomeArquetipo = {
+    passarela:'torres independentes com passarelas',
     "S": "planta em S", "E": "planta em E", "F": "planta em F", "C": "planta em C", "octogonal": "octogonal", "circular": "circular", "diagonal": "diagonal escalonada", "modular": "modular assimetrica", "alas": "duas alas assimetricas", "palaciano": "complexo palaciano", "vilarejo": "vilarejo", "multipatio": "multiplos patios", "campus": "campus",
     retangulo: 'casa comprida', L: 'planta em L', abraco: 'andar de cima abraça a frente', degraus: 'terraços em degraus', U: 'planta em U', patio: 'pátio no meio', torres: 'com torres', T: 'corpo central e alas', mezanino: 'mezanino', pavilhoes: 'anexos separados', cruz: 'planta em cruz', H: 'planta em H', Z: 'planta em Z' };
 
@@ -24150,8 +24218,31 @@
   G.preferirProjeto = function(a,b){
     return !b||(a.cabe!==b.cabe?a.cabe:a.cabe?(a.valido!==b.valido?a.valido:a.nota>b.nota):a.total<b.total||(a.total===b.total&&a.nota>b.nota));
   };
+  G.avaliarPedido=function(p,s){
+    const metas=[],salas=p.salas||[];
+    const meta=(nome,ok)=>metas.push({nome,ok:!!ok});
+    if(s.arquetipo)meta('planta '+s.arquetipo,p.arquetipo===s.arquetipo);
+    if(s.andares)meta('andares',p.andares===s.andares);
+    if(!p.fechada){
+      for(const c of s.comodos||[])meta((c.qtd||1)+' × '+c.tipo,salas.filter(z=>z.tipo===c.tipo&&(c.andar==null||c.andar===z.andar)).length>=(c.qtd||1));
+      for(const [k,v] of Object.entries(s.exterior||{}))if(v&&k!=='fonte'){
+        const tipo=k==='churrasqueira'?'churrasco':k,local=s.posicoesExterior?.[tipo];
+        meta(tipo,salas.some(z=>z.tipo===tipo&&(!local||z.local===local)));
+      }
+      if(s.jardimAlto||s.sacadaAlta)meta('varanda elevada',salas.some(z=>z.tipo==='varanda'&&z.nivel>0));
+      if(s.escada&&s.escada!=='auto')meta('escada '+s.escada,p.desenhoEscadas?.some(e=>e.tipo===s.escada));
+    }
+    if(s.materiais?.parede)meta('parede de '+s.materiais.parede,G.materialCombina(p.pecas?.parede,s.materiais.parede));
+    if(s.porAmbiente)meta('telhados independentes',p.coberturas?.length>1);
+    const pendentes=metas.filter(m=>!m.ok).map(m=>m.nome);
+    return {metas,pendentes,nota:Math.round(100*(1-pendentes.length/Math.max(1,metas.length)))};
+  };
   function configurar(texto,op){
     const base=op.spec?JSON.parse(JSON.stringify(op.spec)):G.interpretar(texto||'',{catalogo:op.catalogo});
+    if(op.referencia){
+      base.referencia=op.referencia;
+      if(!base.escada&&op.referencia.escada)base.escada=op.referencia.escada;
+    }
     if(op.tema&&Object.hasOwn(G.TEMAS,op.tema)){base.tema=op.tema;delete base.temas;}
     if(['conservador','equilibrado','criativo','experimental'].includes(op.criatividade))base.criatividade=op.criatividade;
     if(['minimal','equilibrado','detalhado','ultra'].includes(op.perfil))base.perfil=op.perfil;
@@ -24203,9 +24294,14 @@
         const espaco=G.avaliarEspaco(r.plano,spec,r.relatorio);
         if(r.relatorio)r.relatorio.espaco=espaco;
         const diagnostico=G.diagnosticarProjeto(r.plano,base,r.relatorio,estetica,espaco,limite);
-        const nota=espaco.aplicavel?tecnica*.65+estetica.nota*.10+espaco.nota*.15+diagnostico.funcionalidade*.10:tecnica*.85+estetica.nota*.15;
+        const fidelidade=G.avaliarPedido(r.plano,base);
+        const mapa=G.mascaraPlanta(r.plano);
+        const criatividade=melhor?Math.round(100*(1-G.similaridade(mapa,G.mascaraPlanta(melhor.plano)))):null;
+        if(r.relatorio)Object.assign(r.relatorio,{fidelidade,criatividade});
+        const qualidade=espaco.aplicavel?tecnica*.65+estetica.nota*.10+espaco.nota*.15+diagnostico.funcionalidade*.10:tecnica*.85+estetica.nota*.15;
+        const nota=qualidade*.84+fidelidade.nota*.14+(criatividade??50)*.02;
         const total = r.plano.itens.length, cabe = total > 0 && total <= limite;
-        historico.push({semente,estrategia,causas,arquetipo:r.plano.arquetipo,assinatura:r.plano.assinatura,tamanho:spec.tamanho,perfil:spec.perfil||'equilibrado',total,cabe,valido,nota:Math.round(nota*100)/100,tecnica,estetica:estetica.nota,espaco:espaco.aplicavel?espaco.nota:null,...diagnostico});
+        historico.push({semente,estrategia,causas,criatividade,fidelidade:fidelidade.nota,arquetipo:r.plano.arquetipo,assinatura:r.plano.assinatura,tamanho:spec.tamanho,perfil:spec.perfil||'equilibrado',total,cabe,valido,nota:Math.round(nota*100)/100,tecnica,estetica:estetica.nota,espaco:espaco.aplicavel?espaco.nota:null,...diagnostico});
         // Entre opções válidas, preserva a qualidade; entre excedentes, procura a menor.
         const candidato={nota,valido,total,cabe,semente,spec,plano:r.plano,relatorio:r.relatorio,diagnostico};
         if(G.preferirProjeto(candidato,melhor))melhor=candidato;
@@ -24579,6 +24675,249 @@
 })(GQ);
 
 ;
+/* Ferramentas locais do Architect. A biblioteca guarda estatísticas, sem cópias de quartos. */
+(function(G){
+  'use strict';
+  const clonar=x=>JSON.parse(JSON.stringify(x));
+  const exigir=(cond,mensagem)=>{if(!cond)throw Error(mensagem);};
+  const dentro=(r,x,y)=>x>=r.x&&y>=r.y&&x<r.x+r.w&&y<r.y+r.h;
+  const decorativo=i=>['movel','enfeite','planta','luz','tapete','externo'].includes(i.grupo);
+  const contar=(mapa,k)=>mapa.set(k,(mapa.get(k)||0)+1);
+  const frequentes=(m,n)=>[...m].sort((a,b)=>b[1]-a[1]).slice(0,n).map(([v])=>v);
+  G.analisarReferencia=function(texto,nome){
+    const c=G.importarVista(texto), {alt,itens}=G.previa.ler(c);
+    const materiais=new Map(),decor=new Map(),usos=new Map(),pares=new Map(),celulas=new Map();
+    const telhas=new Set(Object.values(G.TEMAS).flatMap(t=>(t.telhado||[]).map(m=>m.c)));
+    const paineis=new Set(),janelas=new Set(),eixos=new Map(),intervalos=new Map();
+    for(const tema of Object.values(G.TEMAS)){
+      for(const m of [tema.parede,...(tema.paredesAlt||[])])if(m)paineis.add(m.c);
+      if(tema.janela)janelas.add(tema.janela.c);
+    }
+    let altura=0,empilhamentos=0;
+    for(const i of itens){
+      const k=G.chave(i.x,i.y),m=G.mobi(i.c);
+      exigir(m.dirs.includes(i.rot),'Há rotações incompatíveis com o kit.');
+      if(!celulas.has(k))celulas.set(k,[]);
+      celulas.get(k).push(i);
+      altura=Math.max(altura,i.z);
+      const tipo=telhas.has(i.c)?'telhado':paineis.has(i.c)?'parede':janelas.has(i.c)?'janela':G.previa.grupoDe(i);
+      if(tipo==='janela'){
+        const lateral=i.rot%4===2,linha=[i.rot,i.z,lateral?i.x:i.y].join(',');
+        if(!eixos.has(linha))eixos.set(linha,[]);
+        eixos.get(linha).push(lateral?i.y:i.x);
+      }
+      contar(usos,tipo);
+      contar(['parede','telhado','piso','janela','guarda'].includes(tipo)?materiais:decor,i.c);
+    }
+    for(const xs of eixos.values()){
+      xs.sort((a,b)=>a-b);
+      for(let j=1;j<xs.length;j++)if(xs[j]>xs[j-1])contar(intervalos,xs[j]-xs[j-1]);
+    }
+    const degraus=new Map(),pilhas=new Map();
+    for(const [k,l] of celulas){
+      l.sort((a,b)=>a.z-b.z);
+      const topo=l.at(-1),m=G.mobi(topo.c);
+      if(m.pisa&&m.z===1)degraus.set(k,topo.z+1);
+      for(let j=1;j<l.length;j++){
+        const baixo=l[j-1],alto=l[j];
+        if(alto.z-baixo.z<.05)continue;
+        empilhamentos++;contar(pilhas,JSON.stringify([baixo.c,alto.c,+(alto.z-baixo.z).toFixed(2)]));
+      }
+      const {x,y}=topo;
+      for(const viz of [celulas.get(G.chave(x+1,y)),celulas.get(G.chave(x,y+1))]){
+        if(!viz)continue;
+        const b=viz.at(-1);
+        if(topo.c!==b.c&&decor.has(topo.c)&&decor.has(b.c)&&Math.abs(b.z-topo.z)<1)
+          contar(pares,JSON.stringify([topo.c,b.c].sort()));
+      }
+    }
+    let retos=0,curvas=0;
+    const vizinhos=[[1,0],[0,1],[-1,0],[0,-1]];
+    for(const [k,z] of degraus){
+      const [x,y]=k.split(',').map(Number);
+      const dz=vizinhos.map(([a,b])=>degraus.get(G.chave(x+a,y+b))-z);
+      for(let j=0;j<4;j++)if(dz[j]===1){
+        if(dz[(j+2)%4]===-1)retos++;
+        else if(dz.includes(-1))curvas++;
+      }
+    }
+    return {nome:String(nome||c.title||'Referência').slice(0,80),proporcao:alt[0].length/alt.length,
+      altura,ritmo:frequentes(intervalos,1)[0]||null,empilhamentos,pilhas:frequentes(pilhas,12).map(JSON.parse),usos:Object.fromEntries(usos),
+      materiais:[...frequentes(materiais,24),...frequentes(decor,32)],pares:frequentes(pares,20).map(JSON.parse),
+      escada:curvas>retos?'curva':retos?'reta':null};
+  };
+
+  function conferirLimites(p,spec){
+    exigir(p.itens.length&&p.itens.length<=Math.min(spec.limite||4000,4000),'Limite de mobis excedido ou projeto vazio.');
+    exigir(p.W<=64&&p.H<=64,'O mapa excede 64 × 64.');
+    for(const i of p.itens){
+      const m=G.mobi(i.c);
+      exigir(m&&m.dirs.includes(i.rot),'Rotação incompatível com o mobi.');
+      exigir(Number.isFinite(i.z)&&i.z>=-25&&i.z<=63,'Altura fora dos limites.');
+      exigir(Number.isInteger(i.x)&&Number.isInteger(i.y)&&G.celulas(i).every(([x,y])=>p.alt[y]?.[x]>=0),'A peça ultrapassaria o piso.');
+    }
+  }
+
+  // Verifica também peças estruturais, que o corretor de decoração não move.
+  function validarEdicao(p,spec,catalogo,original){
+    // Quando um suporte original é movido ou apagado, o que ficou acima
+    // dele requer outro apoio. Não trate sobreposições decorativas como bases.
+    const apoios=new Set();
+    for(const i of original.itens){
+      const m=G.mobi(i.c);
+      if(!decorativo(i)&&m.z>0)for(const [x,y] of G.celulas(i))apoios.add([x,y,Math.round((i.z+m.z)*100)].join(','));
+    }
+    conferirLimites(p,spec);
+    const celulas=new Map(), vistos=new Set();
+    for(const i of p.itens){
+      const id=[i.c,i.x,i.y,i.z,i.rot].join('|');
+      exigir(!vistos.has(id)||!i.editado,'Há duas peças idênticas na mesma posição.');
+      vistos.add(id);
+      for(const [x,y] of G.celulas(i)){
+        const k=G.chave(x,y);
+        if(!celulas.has(k))celulas.set(k,[]);
+        celulas.get(k).push(i);
+      }
+    }
+    for(const [k,l] of celulas){
+      const [x,y]=k.split(',').map(Number),chao=p.alt[y][x];
+      for(const i of l){
+        if(i.z<=chao+.05||!apoios.has([x,y,Math.round(i.z*100)].join(',')))continue;
+        exigir(l.some(b=>b!==i&&b.z<i.z&&Math.abs(b.z+G.mobi(b.c).z-i.z)<.06),'Apoio removido em '+k);
+      }
+      const escada=l.filter(i=>i.grupo==='escada').sort((a,b)=>a.z-b.z);
+      escada.forEach((i,j)=>exigir(G.mobi(i.c).pisa&&G.mobi(i.c).z===1&&i.z===chao+j,'Degrau sem base caminhável em '+k));
+      for(const i of l.filter(i=>i.editado)){
+        const m=G.mobi(i.c);
+        exigir(!p.reservado[k]||m.pisa||i.grupo==='piso'||i.grupo==='porta'||i.z>=chao+3,'Passagem reservada em '+k);
+        if(i.apenasMaterial)continue;
+        exigir(i.z>=chao-.01,'Peça abaixo do piso em '+k);
+        if(i.z>chao+.05&&!decorativo(i)){
+          exigir(l.some(b=>b!==i&&b.z<i.z&&Math.abs(b.z+G.mobi(b.c).z-i.z)<.06),'Falta apoio em '+k);
+        }
+        for(const b of l){
+          if(b===i||i.grupo==='piso'||b.grupo==='piso'||i.grupo==='tapete'||b.grupo==='tapete')continue;
+          exigir(i.z+Math.max(.01,m.z)<=b.z+.01||b.z+Math.max(.01,G.mobi(b.c).z)<=i.z+.01,'Colisão em '+k);
+        }
+      }
+    }
+    const r=G.conferir(p,spec,{catalogo});
+    const erros=Object.keys(r.depois).filter(k=>['salaSemCaminho','giroErrado','degrauSemPisar'].includes(k)||!r.ok);
+    exigir(r.ok&&!erros.length,'Revise o projeto. '+erros.map(k=>G.NOMES_PROBLEMAS[k]||k).join(', '));
+    delete r.problemas;
+    r.fidelidade=G.avaliarPedido(p,spec);
+    r.estetica=G.avaliarEstetica(p,spec);
+    r.espaco=G.avaliarEspaco(p,spec,r);
+    return r;
+  }
+
+  function redecorar(p,spec,id,semente){
+    const sala=p.salas.find(s=>s.id===id);
+    exigir(sala&&!sala.ponte,'Selecione um ambiente mobiliável.');
+    const anteriores=p.itens.filter(i=>!(decorativo(i)&&i.sala===id));
+    const local={...p,salas:[sala],itens:[...anteriores],avisos:[]};
+    G.decorar(local,{...spec,extras:[]},G.sorteio(semente));
+    const novo=G.corrigir(local,{...spec,comodos:[{tipo:sala.tipo,qtd:1}]}).plano;
+    const novos=novo.itens.filter(i=>i.sala===id&&decorativo(i));
+    exigir(novos.length,'Não há espaço para renovar este ambiente.');
+    p.itens=anteriores.concat(novos);
+  }
+
+  // Divide uma zona sem remover o piso nem fechar as passagens preexistentes.
+  function dividir(p,id,tipo){
+    const a=p.salas.find(s=>s.id===id);
+    exigir(a&&!a.externo&&!a.ponte,'Selecione um cômodo interno.');
+    const eixo=a.ret.w>=a.ret.h?'x':'y',lado=eixo==='x'?'w':'h';
+    exigir(a.ret[lado]>=6,'O ambiente precisa ter ao menos seis células livres no eixo maior.');
+    const b=clonar(a),delta=Math.floor(a.ret[lado]/2),corte=a.ret[eixo]+delta;
+    b.tipo=tipo;b.id='zona'+(p.sequencia=(p.sequencia||0)+1);
+    for(const campo of ['ret','bruto']){
+      const r=a[campo],t=b[campo];
+      t[lado]=r[eixo]+r[lado]-corte;t[eixo]=corte;r[lado]=corte-r[eixo];
+    }
+    b.passagens=a.passagens.filter(([x,y])=>dentro(b.ret,x,y));
+    a.passagens=a.passagens.filter(([x,y])=>dentro(a.ret,x,y));
+    for(const i of p.itens)if(i.sala===id&&dentro(b.bruto,i.x,i.y))i.sala=b.id;
+    p.divisoes ||= [];
+    p.divisoes.push({a:id,b:b.id,eixo,lado});
+    p.salas.push(b);p.conexoes.push({a:id,b:b.id,largura:eixo==='x'?a.ret.h:a.ret.w});
+  }
+  function unir(p,id){
+    const d=p.divisoes?.find(q=>q.b===id);
+    exigir(d&&!p.divisoes.some(q=>q.a===id||q.a===d.a&&q.b!==id&&+q.b.slice(4)>+id.slice(4)),'Selecione a última zona criada neste cômodo.');
+    const a=p.salas.find(s=>s.id===d.a),b=p.salas.find(s=>s.id===id);
+    for(const campo of ['ret','bruto'])a[campo][d.lado]+=b[campo][d.lado];
+    a.passagens.push(...b.passagens);
+    for(const i of p.itens)if(i.sala===id)i.sala=a.id;
+    p.salas=p.salas.filter(s=>s!==b);p.conexoes=p.conexoes.filter(q=>q.b!==id);
+    p.divisoes=p.divisoes.filter(q=>q!==d);
+  }
+
+  G.criarEditor=function(dados,catalogo){
+    const {spec,plano}=clonar(dados);
+    let p=plano,passado=[],futuro=[],clipboard=[];
+    const alterar=f=>{
+      const novo=clonar(p);f(novo);conferirLimites(novo,spec);
+      passado.push(p);if(passado.length>24)passado.shift();futuro=[];p=novo;
+    };
+    const selecionados=ids=>{
+      const l=[...new Set(ids)].map(id=>p.itens[id]);
+      exigir(l.length&&l.every(Boolean),'Selecione uma ou mais peças.');return l;
+    };
+    return {
+      get plano(){return p;},
+      get copia(){return G.exportar(p,'Edição');},
+      get dados(){return {plano:p,spec};},
+      desfazer(){if(passado.length){futuro.push(p);p=passado.pop();}},
+      refazer(){if(futuro.length){passado.push(p);p=futuro.pop();}},
+      copiar(ids){clipboard=clonar(selecionados(ids));},
+      executar(acao,ids=[],op={}){
+        alterar(n=>{
+          if(acao==='dividir')return dividir(n,op.sala,op.tipo);
+          if(acao==='unir')return unir(n,op.sala);
+          if(acao==='regenerar')return redecorar(n,spec,op.sala,op.semente??G.sementeNova());
+          if(acao==='colar'||acao==='duplicar'){
+            const l=acao==='colar'?clipboard:selecionados(ids);
+            exigir(l.length,'Copie uma seleção primeiro.');
+            for(const i of l)n.itens.push({...i,x:i.x+(op.dx??1),y:i.y+(op.dy??0),z:i.z+(op.dz??0),editado:true,apenasMaterial:false});
+            return;
+          }
+          selecionados(ids);
+          const alvos=new Set(ids);
+          if(acao==='excluir'){n.itens=n.itens.filter((_,k)=>!alvos.has(k));return;}
+          for(const k of alvos){
+            const i=n.itens[k],m=G.mobi(i.c);
+            if(acao==='substituir'){
+              const b=G.mobi(op.c);
+              exigir(b&&b.w===m.w&&b.d===m.d&&b.dirs.includes(i.rot)&&b.pisa===m.pisa&&
+                (decorativo(i)||b.z===m.z&&b.top===m.top),'Material incompatível com a peça.');
+              exigir((m.p||[]).some(t=>b.p?.includes(t))||i.c.split('*')[0]===op.c.split('*')[0],'A função do material é incompatível.');
+              i.apenasMaterial=!i.editado||i.apenasMaterial;
+              i.c=op.c;delete i.id;delete i.st;
+            }else{
+              i.apenasMaterial=false;
+              if(acao==='girar'){
+                exigir(m.dirs.length>1,'O catálogo não oferece outra rotação.');
+                i.rot=m.dirs[(m.dirs.indexOf(i.rot)+1)%m.dirs.length];
+              }else if(acao==='mover'){
+                i.x+=op.dx||0;i.y+=op.dy||0;i.z=Math.round((i.z+(op.dz||0))*100)/100;
+              }else throw Error('Ação desconhecida.');
+            }
+            i.editado=true;
+          }
+        });
+      },
+      validar(){return validarEdicao(p,spec,catalogo,plano);},
+      salvar(titulo){
+        const relatorio=this.validar(),copia=G.exportar(p,titulo);
+        G.importarVista(JSON.stringify(copia));
+        return G.enxugar({spec,plano:p,copia,titulo,relatorio});
+      }
+    };
+  };
+})(GQ);
+
+;
 /* Interface do gerador: ideias, meu texto e prontos. Serve para a página solta e para o painel dentro do hotel.
    Regras: nada de rede, nada de eval, texto da pessoa só entra por textContent, e um quarto com erro nunca para a fila. */
 (function (G) {
@@ -24659,6 +24998,7 @@
     if (!r.copia.floor.length) throw new Error('o quarto veio sem nenhum mobi');
     const p = r.plano || {}, s = r.spec || {}, it = p.itens || [];
     return {
+      editavel:p.salas&&p.alt?copiaSimples({plano:p,spec:s}):null,
       titulo: String(r.titulo || r.copia.title || 'Quarto'), copia: copiaSimples(r.copia), total: r.total || r.copia.floor.length, relatorio: copiaSimples(r.relatorio) || {},
       grupos: it.length === r.copia.floor.length ? it.map((i) => i.grupo || '') : null, andares: p.andares || s.andares || 1, comodos: (p.salas || []).filter((x) => !x.externo).length, areas: (p.salas || []).filter((x) => x.externo).length,
       semente: r.semente, assinatura: p.assinatura || null, largura: p.W || null, profundidade: p.H || null, temas: copiaSimples(p.temas || s.temas) || [],
@@ -24745,6 +25085,11 @@
     r = r || {}; const nota = Number.isFinite(r.nota) ? Math.round(r.nota) : null, itens = [], nomes = G.NOMES_PROBLEMAS || {};
     const nomeMobi = (c) => { const m = G.mobi && G.mobi(c); return m && m.n ? m.n : String(c || 'mobi'); };
     const conta = (l, f) => { const m = new Map(); for (const x of l || []) { const t = f(x); m.set(t, (m.get(t) || 0) + 1); } return [...m].map(([t, n]) => t + (n > 1 ? ' (' + n + ' vezes)' : '')); };
+    if(r.fidelidade){
+      itens.push('Fidelidade aos requisitos avaliados · '+r.fidelidade.nota+'%');
+      for(const m of r.fidelidade.metas)itens.push((m.ok?'Atendido · ':'Pendente · ')+m.nome);
+    }
+    if(r.criatividade!=null)itens.push('Diferença geométrica para o melhor candidato anterior · '+r.criatividade+'%');
     if(r.autoavaliacao){
       const a=r.autoavaliacao;
       itens.push('Autoavaliação: '+a.alternativas.length+' tentativas · '+a.redesenhos+' redesenhos · nota combinada '+a.nota+' · funcionalidade '+a.funcionalidade);
@@ -24871,6 +25216,34 @@
 
     // ---------- meu texto
     const caixa = $('caixa'); let entendeT = null;
+    let biblioteca=gaveta.ler('referencias-v1',[]);
+    const ref=E('select',{'aria-label':'Referência arquitetônica',style:'width:100%'});
+    const descricaoRef=E('p',{classe:'mini suave'});
+    function exibirRef(){
+      const r=biblioteca.find(b=>b.chave===ref.value);
+      descricaoRef.textContent=r?r.materiais.length+' materiais · '+r.pares.length+' combinações · '+r.empilhamentos+' sobreposições verticais · '+(r.usos.parede||0)+' painéis · '+(r.usos.telhado||0)+' peças de telhado · proporção '+r.proporcao.toFixed(2)+' · '+(r.escada||'escada não identificada'):'Use somente quartos próprios ou autorizados. Os padrões ficam neste navegador.';
+    }
+    function atualizarBiblioteca(id=''){
+      ref.replaceChildren(E('option',{value:'',texto:'Sem referência'}),...biblioteca.map(r=>E('option',{value:r.chave,texto:r.nome})));
+      ref.value=id;exibirRef();
+    }
+    ref.addEventListener('change',exibirRef);atualizarBiblioteca();
+    const arquivoRef=E('input',{type:'file',accept:'.json,application/json',hidden:true,aochange:async()=>{
+      const f=arquivoRef.files[0];arquivoRef.value='';if(!f)return;
+      try{
+        if(f.size>5000000)throw Error('Arquivo acima de 5 MB.');
+        const r=G.analisarReferencia(await f.text(),f.name);
+        r.chave=String(G.semente(JSON.stringify(r)));
+        biblioteca=[r,...biblioteca.filter(b=>b.chave!==r.chave)].slice(0,40);
+        atualizarBiblioteca(r.chave);
+        if(!gaveta.por('referencias-v1',biblioteca))avisar('Biblioteca disponível apenas nesta sessão.');
+      }catch(e){avisar(e.message);}
+    }});
+    caixa.before(E('details',{},E('summary',{texto:'Biblioteca de referências'}),ref,descricaoRef,arquivoRef,
+      bt('Aprender com JSON autorizado',()=>arquivoRef.click()),
+      bt('Remover referência',()=>{
+        biblioteca=biblioteca.filter(b=>b.chave!==ref.value);gaveta.por('referencias-v1',biblioteca);atualizarBiblioteca();
+      })));
     const controles = {};
     const grade=E('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;padding:10px 0'});
     function campo(chave,nome,opcoes,min,max){
@@ -24891,7 +25264,7 @@
     campo('limite','Limite de mobis',null,1,4000);
     campo('semente','Semente',null,0,4294967295);
     caixa.after(E('details',{},E('summary',{texto:'Ajustes opcionais do projeto'}),grade,
-      bt('Usar só o texto',()=>{Object.values(controles).forEach(el=>el.value='');entender();})));
+      bt('Usar só o texto',()=>{Object.values(controles).forEach(el=>el.value='');ref.value='';exibirRef();entender();})));
     const configuracao=()=>Object.fromEntries(Object.entries(controles).filter(([,el])=>el.value!=='').map(([k,el])=>
       [k,el.type==='number'?Math.min(+el.max,Math.max(+el.min,Math.floor(+el.value))):k==='andares'?+el.value:el.value]));
     const pedidos = () => { const t = caixa.value.trim(); if (!t) return []; try { const l = G.separarPedidos(t); if (l && l.length) return l.map(String).filter((x) => x.trim()); } catch (_) { /* cai para linha por linha */ } return t.split(/\n+/).map((x) => x.trim()).filter(Boolean); };
@@ -24909,7 +25282,7 @@
       $('entendi').replaceChildren(...o);
     }
     caixa.addEventListener('input', () => { clearTimeout(entendeT); entendeT = setTimeout(() => { gaveta.por('texto', caixa.value); entender(); }, 180); });
-    const itensDoTexto = (n) => pedidos().map((t) => { const ajustes=configuracao(), semente = ajustes.semente ?? sementeNova(); return { titulo: t.length > 60 ? t.slice(0, 57) + '…' : t, texto: t, semente, pedido: { texto: t, n, opcoes: { ...ajustes,semente } } }; });
+    const itensDoTexto = (n) => pedidos().map((t) => { const ajustes={...configuracao(),referencia:biblioteca.find(b=>b.chave===ref.value)}, semente = ajustes.semente ?? sementeNova(); return { titulo: t.length > 60 ? t.slice(0, 57) + '…' : t, texto: t, semente, pedido: { texto: t, n, opcoes: { ...ajustes,semente } } }; });
 
     // ---------- prontos
     let prontos = [], ordem = 0; const cartoes = new Map(), alvo = (q) => q._alvo || (Object.defineProperty(q, '_alvo', { value: { copia: q.copia, grupos: q.grupos } }), q._alvo);
@@ -24939,6 +25312,137 @@
     function redesenha() { for (const c of todos('.foto canvas')) { const r = c.getBoundingClientRect(); if (!vista || r.bottom > -300) if (r.top < (window.innerHeight || 900) + 300) pintaFoto(c); } }
     let largT = null; if (typeof ResizeObserver === 'function') new ResizeObserver(() => { clearTimeout(largT); largT = setTimeout(redesenha, 120); }).observe($('prontos'));
 
+    // O editor mantém o rascunho separado do projeto pronto até validar e salvar.
+    function editar(q){
+      const ed=G.criarEditor(q.editavel,lista());
+      const janela=E('dialog',{'aria-label':'Editor de construção',style:'overflow:auto;color:var(--texto);background:var(--fundo);padding:14px;box-sizing:border-box'});
+      const linha=(...l)=>E('div',{style:'display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:8px 0'},...l);
+      const opcao=(value,texto)=>E('option',{value,texto});
+      const seletor=(nome,pares)=>E('select',{'aria-label':nome,style:'max-width:100%'},pares.map(([k,t])=>opcao(k,t)));
+      const campo=(nome,v)=>E('input',{type:'number','aria-label':nome,value:v,step:'any',style:'width:65px'});
+      const nome=E('input',{value:q.titulo+' · edição','aria-label':'Nome do projeto',maxlength:100});
+      const status=E('p',{role:'status',style:'overflow-wrap:anywhere'});
+      const planta=E('canvas',{'aria-label':'Planta para seleção',style:'width:100%;display:block;cursor:crosshair;touch-action:manipulation'});
+      const iso=E('canvas',{'aria-label':'Prévia da edição',style:'width:100%;height:330px;display:block'});
+      const andar=seletor('Andar',[['','Todos os andares'],...Array.from({length:ed.plano.andares},(_,i)=>[i,(i+1)+'º andar'])]);
+      const grupo=seletor('Camada',[['','Todas as camadas'],...[...new Set(ed.plano.itens.map(i=>i.grupo))].map(k=>[k,k])]);
+      const sala=seletor('Ambiente',[]), tipo=seletor('Novo ambiente',['sala','cozinha','quarto','banheiro','cinema','jantar','biblioteca','escritorio','academia','jogos','varanda'].map(k=>[k,k]));
+      const listaItens=E('select',{multiple:true,size:7,'aria-label':'Mobis da seleção',style:'width:100%;height:155px'});
+      const varios=E('input',{type:'checkbox'}), dx=campo('Deslocamento X',1),dy=campo('Deslocamento Y',0),dz=campo('Altura relativa',0);
+      const busca=E('input',{placeholder:'Nome ou classe','aria-label':'Filtrar materiais'});
+      const material=seletor('Materiais compatíveis',[]);
+      const cor=E('input',{type:'color',value:'#b8b8b7','aria-label':'Cor desejada'});
+      const disponiveis=new Set(lista().map(i=>i.classname));
+      const ids=()=>Array.from(listaItens.selectedOptions,o=>+o.value);
+      let visiveis=[],marcados=new Set(),frame=0;
+      const mensagem=t=>status.textContent=t;
+      function materiais(){
+        material.replaceChildren();
+        const i=ed.plano.itens[marcados.values().next().value];if(!i)return;
+        const m=G.mobi(i.c),filtro=busca.value.trim().toLowerCase();
+        const rgb=h=>[0,2,4].map(n=>parseInt(h.slice(n,n+2),16));
+        const alvo=rgb(cor.value.slice(1));
+        const dist=h=>/^[\da-f]{6}$/i.test(h)?rgb(h).reduce((s,v,k)=>s+(v-alvo[k])**2,0):1e6;
+        const compativeis=Object.entries(G.MOBIS).filter(([c,b])=>
+          c!==i.c&&(!disponiveis.size||disponiveis.has(c))&&m.w===b.w&&m.d===b.d&&m.pisa===b.pisa&&
+          b.dirs.includes(i.rot)&&(decorativoUI(i)||m.z===b.z&&m.top===b.top)&&
+          ((m.p||[]).some(p=>b.p?.includes(p))||c.split('*')[0]===i.c.split('*')[0])&&
+          (c+' '+b.n).toLowerCase().includes(filtro));
+        compativeis.sort((a,b)=>dist(a[1].cor)-dist(b[1].cor));
+        material.append(...compativeis.slice(0,120).map(([c,b])=>opcao(c,b.n+' · '+c)));
+      }
+      const decorativoUI=i=>['movel','tapete','enfeite','planta','luz','externo'].includes(i.grupo);
+      function pintar(){
+        const p=ed.plano,ctx=planta.getContext('2d'),d=16;
+        planta.width=p.W*d;planta.height=p.H*d;
+        for(let y=0;y<p.H;y++)for(let x=0;x<p.W;x++){
+          const h=p.alt[y][x];if(h<0)continue;
+          ctx.fillStyle=p.reservado[G.chave(x,y)]?'#42625d':'#24322a';ctx.fillRect(x*d,y*d,d-1,d-1);
+        }
+        for(const selecao of [false,true])for(const k of visiveis){
+          if(marcados.has(k)!==selecao)continue;
+          const i=p.itens[k],m=G.mobi(i.c),[w,h]=G.pegada(i.c,i.rot);
+          ctx.fillStyle=selecao?'#ffcd42':m.cor?'#'+m.cor:'#647566';
+          ctx.globalAlpha=selecao?1:i.grupo==='piso'?.28:.78;
+          ctx.fillRect(i.x*d+1,i.y*d+1,w*d-2,h*d-2);
+        }
+        ctx.globalAlpha=1;
+        const a=p.porta;ctx.fillStyle='#82ef79';ctx.fillRect(a.x*d,a.y*d,d,d);
+        contador.textContent=marcados.size+' selecionados · '+p.itens.length+' / '+ed.dados.spec.limite+' mobis';
+      }
+      const contador=E('strong');
+      function atualizar(){
+        const p=ed.plano,anterior=sala.value;
+        sala.replaceChildren(opcao('','Todos os ambientes'),...p.salas.filter(s=>andar.value===''||s.andar===+andar.value).map(s=>opcao(s.id,s.id+' · '+s.tipo)));
+        if([...sala.options].some(o=>o.value===anterior))sala.value=anterior;
+        const salas=new Map(p.salas.map(s=>[s.id,s]));
+        const noAndar=i=>andar.value===''||(salas.get(i.sala)?.andar??Math.min(p.andares-1,Math.floor(i.z/p.altAndar)))===+andar.value;
+        visiveis=[];
+        const opcoes=[];
+        p.itens.forEach((i,k)=>{
+          if(!noAndar(i)||grupo.value&&grupo.value!==i.grupo||sala.value&&sala.value!==i.sala)return;
+          visiveis.push(k);
+          const o=opcao(k,(k+1)+' · '+i.grupo+' · '+G.mobi(i.c).n+' ('+i.x+', '+i.y+', '+i.z+')');
+          o.selected=marcados.has(k);opcoes.push(o);
+        });
+        listaItens.replaceChildren(...opcoes);marcados=new Set(ids());pintar();materiais();
+        cancelAnimationFrame(frame);
+        frame=requestAnimationFrame(()=>{
+          const copia=ed.copia;
+          const grupos=p.itens.filter(noAndar).map(i=>i.grupo);
+          copia.floor=copia.floor.filter((_,k)=>noAndar(p.itens[k]));
+          G.previa(iso,{copia,grupos},{margem:18,dpr:1});
+        });
+      }
+      const selecionar=l=>{
+        marcados=new Set(l);
+        for(const o of listaItens.options)o.selected=marcados.has(+o.value);
+        pintar();materiais();
+      };
+      planta.addEventListener('click',e=>{
+        const r=planta.getBoundingClientRect(),p=ed.plano;
+        const x=Math.floor((e.clientX-r.left)*p.W/r.width),y=Math.floor((e.clientY-r.top)*p.H/r.height);
+        const hits=visiveis.filter(k=>G.celulas(p.itens[k]).some(([a,b])=>a===x&&b===y))
+          .sort((a,b)=>p.itens[b].z-p.itens[a].z);
+        if(!hits.length)return selecionar([]);
+        if(varios.checked||e.ctrlKey||e.metaKey){
+          const k=hits[0];if(marcados.has(k))marcados.delete(k);else marcados.add(k);selecionar(marcados);
+        }else selecionar([hits[(hits.findIndex(k=>marcados.has(k))+1)%hits.length]]);
+      });
+      listaItens.addEventListener('change',()=>selecionar(ids()));
+      for(const el of [grupo,sala,andar])el.addEventListener('change',()=>{marcados.clear();atualizar();});
+      for(const el of [cor,busca])el.addEventListener('input',materiais);
+      const executar=fn=>{try{fn();}catch(e){mensagem(e.message);}};
+      function mudar(acao){
+        executar(()=>{
+          const op={dx:+dx.value,dy:+dy.value,dz:+dz.value,sala:sala.value,tipo:tipo.value,c:material.value};
+          if(acao==='desfazer'||acao==='refazer')ed[acao]();
+          else ed.executar(acao,ids(),op);
+          if(!['mover','girar','substituir'].includes(acao))marcados.clear();
+          atualizar();mensagem('Rascunho alterado. Valide para salvar uma cópia.');
+        });
+      }
+      const acao=(nome,codigo)=>bt(nome,()=>mudar(codigo));
+      const salvar=bt('Validar e salvar cópia',()=>executar(()=>{
+        const r=ed.salvar(nome.value.trim()||q.titulo);
+        r.semente=q.semente;r.relatorio.avisos.push('Projeto editado. A semente reproduz somente a geração inicial.');
+        guardaPronto(r,{texto:q.texto,semente:q.semente,pedido:{opcoes:q.ajustes}});
+        janela.close();abre('prontos');
+      }),{classe:'bt cheio'});
+      janela.append(linha(E('h2',{texto:'Editor de construção'}),nome,contador,bt('Fechar',()=>janela.close())),
+        linha(andar,grupo,sala,acao('Desfazer','desfazer'),acao('Refazer','refazer'),salvar),status,
+        E('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:18px'},
+          E('section',{},E('p',{texto:'Clique na planta para selecionar. Repita o clique para alternar peças empilhadas.'}),planta,
+            linha(E('label',{},varios,' Seleção múltipla'),bt('Selecionar visíveis',()=>selecionar(visiveis)),bt('Limpar seleção',()=>selecionar([]))),listaItens),
+          E('section',{},iso,
+            linha('ΔX',dx,'ΔY',dy,'ΔZ',dz,acao('Mover','mover'),acao('Girar','girar')),
+            linha(bt('Copiar',()=>executar(()=>{ed.copiar(ids());mensagem('Seleção copiada. Ajuste ΔX, ΔY e ΔZ antes de colar.');})),acao('Colar','colar'),acao('Duplicar','duplicar'),acao('Excluir','excluir')),
+            E('h3',{texto:'Materiais e cor aproximada'}),linha(busca,cor),linha(material,acao('Substituir','substituir')),
+            E('h3',{texto:'Ambiente selecionado'}),linha(tipo,acao('Dividir zona','dividir'),acao('Reunir zona','unir'),acao('Renovar decoração','regenerar')),
+            bt('Conferir estrutura',()=>executar(()=>mensagem('Verificação local concluída · nota '+ed.validar().nota))))));
+      janela.addEventListener('close',()=>{cancelAnimationFrame(frame);janela.remove();},{once:true});
+      raiz.querySelector('.gq').append(janela);janela.showModal();atualizar();
+    }
     function cartaoPronto(q) {
       if (cartoes.has(q.id)) return cartoes.get(q.id);
       const rel = G.resumoRelatorio(q.relatorio), tela = E('canvas', { 'data-id': q.id, 'aria-hidden': 'true' }), troca = E('div'); if (vista) vista.observe(tela);
@@ -24950,6 +25454,8 @@
         q.sumiram ? E('p', { classe: 'chip nao', texto: pl(q.sumiram, 'tipo de mobi não está', 'tipos de mobi não estão') + ' no seu catálogo' }) : null,
         rel.itens.length ? E('details', {}, E('summary', { texto: rel.resumo }), E('ul', {}, rel.itens.map((t) => E('li', { texto: t })))) : E('p', { classe: 'suave mini', texto: rel.resumo }),
         troca,
+        q.editavel?bt('Editar construção',()=>editar(q)):null,
+        op.hotel?bt('Abrir em Floor',()=>noCobra(q,troca,'map')):null,
         bt(q.favorito?'★ Remover dos favoritos':'☆ Favoritar',()=>{
           q.favorito=!q.favorito;
           gaveta.guardar(q).catch(()=>avisaGaveta());
@@ -24982,10 +25488,10 @@
     }
 
     // ---------- levar para o CobraTools (só carrega a cópia: quem constrói é a pessoa, no botão dele)
-    function noCobra(q, lugar) {
+    function noCobra(q, lugar,destino='paste') {
       const cobra = op.cobra ? op.cobra() : null, diz = (t, ...b) => lugar.replaceChildren(E('div', { classe: 'troca', role: 'status' }, E('span', { texto: t }), E('div', { classe: 'linha' }, b, bt('Fechar aviso', () => lugar.replaceChildren(), { classe: 'bt leve' }))));
       if (!cobra || !cobra.paste || typeof cobra.paste.setCopy !== 'function' || typeof cobra.paste.normalizeCopy !== 'function') return diz('Não achei o CobraTools nesta página. Ligue ele, recarregue o hotel e tente de novo. Se preferir, baixe o JSON.');
-      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q)))); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel V.I.P, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (e) { diz('Não foi possível carregar: ' + String(e && e.message || e)); } };
+      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q))),destino); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel V.I.P, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (e) { diz('Não foi possível carregar: ' + String(e && e.message || e)); } };
       let tem = null; try { tem = cobra.state && cobra.state.copy; } catch (_) { tem = null; }
       if (!tem) return poe();
       const n = ((tem.floor && tem.floor.length) || 0) + ((tem.wall && tem.wall.length) || 0);
@@ -25105,14 +25611,14 @@
     if(dialog){if(dialog.close)dialog.close();else dialog.removeAttribute('open');}
     cobraGQPanel.host.hidden=true;
   }
-  function cobraGQCarregar(c, expected){
+  function cobraGQCarregar(c, expected, destino){
     if(!cobraGQAcesso())throw Error('A aba Colar exige acesso completo.');
     if(job)throw Error('Há uma tarefa em andamento. Pare antes de trocar o quarto.');
     if(S.copy!==expected)throw Error('A cópia atual mudou. Clique novamente em Usar na aba Colar.');
     const next=normalizeCopy(cobraGQValidar(c,S.furni.floor,cobraGQ));
     setCopy(next);
     cobraGQFechar();
-    ui.tab='paste';ui.panel.hidden=false;ui.root.appendChild(ui.panel);
+    ui.tab=destino==='map'?'map':'paste';ui.panel.hidden=false;ui.root.appendChild(ui.panel);
     for(const key of ['dx','dy']){const field=ui.root.querySelector('[data-o="'+key+'"]');if(field)field.value='0';}
     render();
     toast('Quarto carregado com floor e '+next.floor.length+' mobis. Confira antes de clicar em Colar tudo.');
@@ -25143,7 +25649,7 @@
     bar.append(title,close);shell.append(bar,root.querySelector('.gq'));root.append(shell);
     ui.root.appendChild(host);
     try{
-      const api=cobraGQ.iniciar(root,{hotel:true,fonte:()=>cobraGQCriar.toString()+';cobraGQCriar().trabalhar(self);',catalogo,cobra:()=>{const expected=S.copy;return {state:{copy:expected},paste:{normalizeCopy:c=>c,setCopy:c=>cobraGQCarregar(c,expected)}};}});
+      const api=cobraGQ.iniciar(root,{hotel:true,fonte:()=>cobraGQCriar.toString()+';cobraGQCriar().trabalhar(self);',catalogo,cobra:()=>{const expected=S.copy;return {state:{copy:expected},paste:{normalizeCopy:c=>c,setCopy:(c,destino)=>cobraGQCarregar(c,expected,destino)}};}});
       cobraGQPanel={host,root,api};
     }catch(e){host.remove();throw e;}
   }

@@ -1,6 +1,6 @@
 // node montar.js : junta tudo em saida/gerador-de-quartos.html (uma página só, abre com dois cliques, sem internet)
 const fs = require('fs'), path = require('path'), L = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
-const MOD = ['base', 'kit', 'arquitetura', 'decoracao', 'correcao', 'texto', 'motor', 'previa', 'interface'];
+const MOD = ['base', 'kit', 'arquitetura', 'decoracao', 'correcao', 'texto', 'motor', 'previa', 'editor', 'interface'];
 const js = MOD.map((m) => L(m + '.js')).join('\n;\n').replace(/<\/script/gi, '<\\/script');
 // catálogo do hotel (opcional): FurnitureData-habblet.json na pasta de cima ou nesta
 const cat = ['../FurnitureData-habblet.json', 'FurnitureData-habblet.json'].map((f) => path.join(__dirname, f)).find(fs.existsSync);

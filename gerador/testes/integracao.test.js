@@ -201,3 +201,21 @@ console.log('Escadas procedurais: '+JSON.stringify(cont)+'; terraços multiníve
  }
  console.log('Workers, catálogo embarcado, prévia, rotação e bloqueio de sala isolada OK.');
 }
+
+// Simula somente a passagem da cópia para os painéis, sem executar compras ou colagem.
+{
+ const mock={S:{liberado:true,bloqueado:false,nivel:'total',copy:null,furni:{floor}},
+   ui:{panel:{hidden:true},root:{appendChild(){},querySelector(){return null;}}},
+   job:null,setCopy:c=>mock.S.copy=c,normalizeCopy:c=>c,toast(){},render(){}};
+ Object.assign(ctx,mock);
+ vm.runInContext('cobraGQ=G;this.enviar=cobraGQCarregar;',ctx);
+ ctx.enviar(q.copia,null,'map');
+ assert.equal(mock.ui.tab,'map');
+ assert.equal(mock.S.copy.room.heightmap,q.copia.room.heightmap);
+ assert.throws(()=>ctx.enviar(q.copia,null,'paste'),/mudou/);
+ ctx.enviar(q.copia,mock.S.copy,'paste');
+ assert.equal(mock.ui.tab,'paste');assert.equal(mock.S.copy.floor.length,q.total);
+ mock.S.liberado=false;
+ assert.throws(()=>ctx.enviar(q.copia,mock.S.copy,'map'),/acesso/);
+ console.log('Transferência local para Floor e Colar, controle de acesso e proteção da cópia OK.');
+}

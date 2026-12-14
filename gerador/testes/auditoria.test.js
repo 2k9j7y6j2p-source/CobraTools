@@ -11,7 +11,11 @@ const casos=[
  'Casa de praia com piscina, jardim e decoração equilibrada',
  'Spa oriental de 2 andares com iluminação aconchegante',
  'Casa moderna e gótica com dois terraços, jardim e decoração detalhada',
- 'Casa moderna com arquitetura extremamente complexa e poucos mobis'
+ 'Casa moderna com arquitetura extremamente complexa e poucos mobis',
+ 'Torres independentes com passarela de 3 andares, jardim multinível, telhados independentes por ambiente e escada em U',
+ 'Museu octogonal de 2 andares com pátio e jardim tropical',
+ 'Vilarejo medieval de 1 andar com fonte e jardim',
+ 'Casa modular de 3 andares com varanda suspensa e escada curva'
 ];
 const sementes=[41,117,301,719], saida=path.resolve(process.argv[2]||'gerador/saida/auditoria'), dados=[], falhas=[];
 fs.mkdirSync(saida,{recursive:true});

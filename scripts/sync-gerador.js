@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
-const mods=['base','kit','arquitetura','decoracao','correcao','texto','motor','previa','interface'];
+const mods=['base','kit','arquitetura','decoracao','correcao','texto','motor','previa','editor','interface'];
 const src=mods.map(m=>read('gerador/'+m+'.js'));
 const priv=s=>s.replace(/  if \(typeof module !== 'undefined' && module\.exports\) module\.exports = G;\n/g,'').replace(/\}\)\(globalThis\.GQ = globalThis\.GQ \|\| \{\}\);/g,'})(GQ);');
 const html=s=>s.replace(/<\/script/gi,'<\\/script');
