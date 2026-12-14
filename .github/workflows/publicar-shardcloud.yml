@@ -97,7 +97,8 @@ jobs:
           cp index.js index.html architect.html cobra-architect.user.js package.json package-lock.json .shardcloud copiador-de-quarto.user.js copiador-claude.user.js .portal-deploy/
           mkdir -p .portal-deploy/scripts .portal-deploy/tests
           cp scripts/check-release.js .portal-deploy/scripts/
-          cp tests/architect.test.cjs tests/architect-native.test.cjs tests/portal-tabs.test.cjs .portal-deploy/tests/
+          cp tests/architect.test.cjs tests/architect-native.test.cjs tests/portal-tabs.test.cjs tests/experience.test.cjs .portal-deploy/tests/
+          cp cobra-experience.js .portal-deploy/
           cp cobra-architect-native.js .portal-deploy/
           cmp architect.html .portal-deploy/architect.html
           cmp cobra-architect.user.js .portal-deploy/cobra-architect.user.js

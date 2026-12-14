@@ -17,7 +17,7 @@ FILES = (
     "index.js", "index.html", "architect.html", "cobra-architect.user.js",
     "package.json", "package-lock.json", ".shardcloud",
     "copiador-de-quarto.user.js", "copiador-claude.user.js",
-    "scripts/check-release.js", "tests/architect.test.cjs", "tests/architect-native.test.cjs", "tests/portal-tabs.test.cjs",
+    "scripts/check-release.js", "tests/architect.test.cjs", "tests/architect-native.test.cjs", "tests/portal-tabs.test.cjs", "tests/experience.test.cjs", "cobra-experience.js",
     "cobra-architect-native.js",
 )
 
