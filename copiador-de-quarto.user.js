@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.104
+// @version      3.2.105
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.104';
+  const VERSION = '3.2.105';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -8462,6 +8462,14 @@
     .body, .paste, .levelview { border-top: 1px solid var(--line); }
     .body { overflow: auto; flex: 1; min-height: 80px; }
     .paste, .levelview { display: flex; flex-direction: column; overflow: auto; flex: 1; }
+    .panel .paste .flstep {margin:8px 10px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);overflow-wrap:anywhere;min-width:0;}
+    .panel .paste .flstep h3 {margin:0 0 5px;font:inherit;font-weight:800;color:var(--hi);}
+    .panel .paste .flstep :is(.src,.actions,.pastebox,details.exp){margin:0;padding:4px 0;}
+    .panel .paste .flstep summary {cursor:pointer;padding:6px 0;font-weight:600;}
+    .panel .paste .flstep .actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr));gap:6px;}
+    .panel .paste .flstep button {white-space:normal;overflow-wrap:anywhere;min-width:0;}
+    .panel .paste :is(.plan,.flpreview){overflow:auto;max-height:300px;}
+    .panel .paste .flrunning {position:sticky;bottom:0;background:var(--card);justify-content:space-between;align-items:center;z-index:2;}
     .paste > *, .levelview > * { flex-shrink: 0; }
     .src { padding: 8px 10px 2px; line-height: 1.6; color: var(--dim); }
     .pastebox { padding: 2px 10px 4px; }
@@ -10681,6 +10689,7 @@
         <div class="row2">
           <div class="tabs">
             <button data-a="cnArchitectClassic">Cobra Architect</button>
+            <button data-t="map" title="Copiar, conferir a planta e colar">🗺 Floor</button>
             <button data-t="paste" class="tab-paste" title="Colar no meu quarto" aria-selected="true">🏠 Colar</button>
             <button data-t="build">🧱 Construções</button>
             <button class="more" type="button">mais ▸</button>
@@ -10689,7 +10698,6 @@
             <button data-t="cat" class="t2">🛒 Catálogo</button>
             <button data-t="shop" class="t2">🧾 Compras</button>
             <button data-t="wall" class="t2">🖼 Parede</button>
-            <button data-t="map" class="t2">🗺 Floor</button>
             <button data-t="obras" class="t2">🛡 Anticópia</button>
             <button data-t="ceo" class="tab-ceo t2" hidden>ceo</button>
           </div>
@@ -10815,17 +10823,36 @@
           </div>
         </div>
         <div class="paste" hidden>
-          <div class="src"></div>
-          <div class="actions">
-            <button data-a="saveCopy">Guardar este quarto como cópia</button>
-            <button data-a="openFile">Abrir JSON…</button><button data-a="cnArchitectClassic">Criar quarto Architect + floor</button>
-          </div>
-          <details class="pastebox">
-            <summary>Colar texto copiado (JSON, Architect ou “Copiar tudo”)</summary>
-            <textarea spellcheck="false" placeholder="Cole aqui o texto"></textarea>
-            <button data-a="useText">Usar este texto</button>
-          </details>
-          <details class="exp"><summary>⚙ opções da colagem</summary>
+          <section class="flstep">
+            <h3>1 · Copiar ou importar</h3>
+            <div class="src"></div>
+            <div class="actions">
+              <button class="primary" data-a="saveCopy">Copiar quarto atual</button>
+              <button data-a="openFile">Abrir JSON</button>
+              <button data-a="cnArchitectClassic">Cobra Architect</button>
+            </div>
+            <details class="pastebox"><summary>Colar texto ou JSON</summary>
+              <textarea spellcheck="false" placeholder="Cole aqui o projeto ou a cópia"></textarea>
+              <button data-a="useText">Carregar cópia</button>
+            </details>
+            <details class="flexport"><summary>Exportar quarto atual</summary><div class="actions">
+              <button data-a="text">Copiar tudo em texto</button><button data-a="json">Baixar JSON</button><button data-a="map">Copiar código do floor</button>
+            </div></details>
+          </section>
+          <section class="flstep">
+            <h3>2 · Conferir o floor</h3>
+            <div class="dim">Entre no quarto de destino. Você pode aplicar só a planta agora ou colar com os mobis no passo 4.</div>
+            <details class="flmaps"><summary>Comparar plantas e copiar códigos</summary><div class="flpreview"></div></details>
+            <div class="actions"><button data-a="applyPlan">Aplicar só o floor da cópia</button><button data-a="cnAbrirPiso">Editar níveis do piso</button></div>
+          </section>
+          <section class="flstep">
+            <h3>3 · Conferir os mobis</h3>
+            <div class="actions"><button data-a="architectCatalog">Consultar catálogo</button><button data-a="plan">Verificar inventário</button><button data-a="buy">Comprar faltantes</button></div>
+            <div class="plan"></div>
+          </section>
+          <section class="flstep">
+            <h3>4 · Colar no quarto</h3>
+          <details class="exp"><summary>Opções de compra e colagem</summary>
           <div class="opts" style="padding-left:0;padding-right:0">
             <label>Deslocar x <input type="number" data-o="dx" value="0"></label>
             <label>y <input type="number" data-o="dy" value="0"></label>
@@ -10842,6 +10869,7 @@
             <label class="chk"><input type="checkbox" data-o="group" checked> Colocar mobis iguais em sequência</label>
           </div>
           </details>
+          <details class="fladjust"><summary>Altura, comparação e remoção de extras</summary>
           <div class="height">
             <div class="hstatus"></div>
             <div class="actions">
@@ -10858,15 +10886,11 @@
               <label>Pausa entre comandos (ms) <input type="number" data-o="cmdDelay" value="900" min="300" step="100"></label>
             </div>
           </div>
-          <div class="actions">
-            <button data-a="architectCatalog">1. Ler catálogo do projeto</button><button data-a="plan">Conferir inventário (opcional)</button>
-            <button data-a="buy">2. Comprar mobis faltantes</button>
-            <button data-a="applyPlan">3. Aplicar floor da cópia</button>
-            <button data-a="place">4. Colar mobis + floor</button>
-            <button class="primary" data-a="pasteAll">Colar tudo (compras conforme opção)</button>
-            <button class="danger" data-a="stop" disabled>Parar</button>
-          </div>
-          <div class="plan"></div>
+          </details>
+            <div class="actions"><button data-a="place">Colar floor e mobis sem comprar</button><button class="primary" data-a="pasteAll">Colar tudo</button></div>
+            <div class="dim flmode"></div>
+          </section>
+          <div class="actions flrunning"><b>Andamento</b><button class="danger" data-a="stop" disabled>Parar</button></div>
           <pre class="log"></pre>
         </div>
         <footer></footer>
@@ -11610,6 +11634,8 @@
       if (a && !a.disabled) action(a.dataset.a, a);
     });
 
+    $('.flmaps').addEventListener('toggle',renderFloorPreview);
+    $('[data-o="buyMode"]').addEventListener('change',floorModeLabel);
     makeDraggable(ui.panel, $('header'), 'copiador');
     makeDraggable(ui.cnpanel, $('.cnhead'), 'ajudante');
     makeDraggable(cmdpanel, $('.cmdhead'), 'comandos');
@@ -12100,7 +12126,9 @@
 
   function setBusy(busy) {
     if (!ui) return;
+    ui.root.querySelector('.flpreview').inert=busy||!!S.rec;
     ui.root.querySelectorAll('.paste [data-a]').forEach((b) => {
+      if(b.closest('.flpreview'))return;
       b.disabled = busy ? b.dataset.a !== 'stop' : b.dataset.a === 'stop';
     });
     if (!busy && S.rec) {
@@ -13115,7 +13143,7 @@
       return;
     }
     if (a === 'architectCatalog' || a === 'plan' || a === 'buy' || a === 'place' || a === 'pasteAll' || a === 'fixHeights' || a === 'removeExtras' || a === 'applyPlan' || a === 'copyLevels') {
-      if ((a === 'applyPlan' || a === 'copyLevels') && ui.tab !== 'paste') toast('Mudando a planta… (o andamento aparece na aba Colar)');
+      if ((a === 'applyPlan' || a === 'copyLevels') && !['paste','map'].includes(ui.tab)) toast('Acompanhe a aplicação na aba Floor.');
       runJob(a);
       return;
     }
@@ -13524,7 +13552,25 @@
         : `<b>Altura:</b> vou usar <b>${esc(m.command)}</b> em cada mobi.`;
   }
 
+  function renderFloorPreview(){
+    const area=ui.root.querySelector('.flpreview');
+    if(!area.parentElement.open)return;
+    const html=roomProtected()?protegidoHtml():plansHtml();
+    if(area.__last!==html){
+      area.__last=html;area.innerHTML=html;
+      for(const cv of area.querySelectorAll('canvas[data-map]')){
+        const room=cv.dataset.map==='room'?S.room:S.copy?.room;
+        if(room?.heightmap)drawPlan(cv,room.heightmap,room.door||guessDoor(room.heightmap));
+      }
+    }
+    area.inert=!!job||!!S.rec;
+  }
+  function floorModeLabel(){
+    const mode=ui.root.querySelector('[data-o="buyMode"]').value;
+    ui.root.querySelector('.flmode').textContent='Colar tudo · '+({always:'pede confirmação para comprar o que faltar.',new:'só oferece compras em quarto novo.',never:'compras desligadas.'})[mode];
+  }
   function renderPaste() {
+    floorModeLabel();renderFloorPreview();
     const c = S.copy;
     const same = c && c.room.id != null && c.room.id === S.room.id;
     ui.root.querySelector('.src').innerHTML = c
@@ -13541,8 +13587,8 @@
           `importe o floor do quarto (aba Floor).` : '') +
         (copyBuildPlan(c) ? `<br>🧱 a cópia precisa do código para montar: <b>1)</b> <button data-a="copyBuild">copiar código para montar</button> → Importar, ` +
           `<b>2)</b> colar, <b>3)</b> <button data-a="copyFinal">copiar floor do quarto</button> → Importar. ` +
-          `<span class="dim">Colar mobis não mexe no floor: os códigos você copia aqui ou na aba Floor.</span>` : '')
-      : `<span class="warn">Nenhuma cópia ainda.</span> Entre no quarto que quer copiar e clique em <b>Guardar este quarto como cópia</b>, ou abra um JSON exportado.`;
+          `<span class="dim">Confira os códigos no passo 2.</span>` : '')
+      : `<span class="warn">Nenhuma cópia ainda.</span> Entre no quarto que quer copiar e clique em <b>Copiar quarto atual</b>, ou abra um JSON exportado.`;
 
     renderHeight();
     const el = ui.root.querySelector('.plan');
@@ -17901,7 +17947,7 @@
     ['compra comprar automatica acabou acabar', '🛒 Compra automática', 'Com o Modo construtor ligado, quando acaba um mobi e você clica no jogo, eu compro mais (a quantidade que você escolher; 0 = não comprar).'],
     ['area preencher linha fileira varios', '▦ Preencher área', 'No 🧰 Ajudante: “selecionar área”, clique em 2 cantos do chão e depois ponha 1 mobi: eu preencho a área com ele.'],
     ['hidewired esconder mostrar wired invisivel', '👁 Esconder os wired', 'Botão “mostrar / esconder os wired (:hidewired)” no 🧰 Ajudante, ou escreva aqui “esconde os wired”.'],
-    ['copiar colar quarto copia inteiro', '🏠 Copiar e colar um quarto', 'Só contas com tudo (botão 👑 V.I.P). Entre no quarto e “Guardar este quarto como cópia”; no seu quarto, “Colar tudo”: ' +
+    ['copiar colar quarto copia inteiro', '🏠 Copiar e colar um quarto', 'Só contas com tudo (botão 👑 V.I.P). Entre no quarto e “Copiar quarto atual”; no seu quarto, “Colar tudo”: ' +
       'eu mostro o que falta, compro e coloco cada mobi no lugar, com altura, giro e estado.'],
     ['floor piso planta altura chao lajota andavel', '🟫 Piso e floor', 'Na aba Piso do painel 👑 V.I.P (em “mais”): alturas do chão, código do floor para o Importar do editor de planta e lajotas andáveis.'],
     ['ler copiar wired pilha configuracao outro quarto', '🔎 Ler e copiar wired', 'Na janela ⚡ Wired → “Ler wired do quarto”: eu abro cada wired, mostro o mapa das pilhas, ' +
@@ -19991,7 +20037,7 @@
           : 'A cópia não tem planta. Guarde a cópia de novo no quarto de origem.'}</div>`) + `</div>`;
     };
     const diff = (() => {
-      if (!cp || !cp.heightmap) return '<span class="dim">Guarde uma cópia (aba Colar) para comparar as plantas.</span>';
+      if (!cp || !cp.heightmap) return '<span class="dim">Copie um quarto no passo 1 para comparar as plantas.</span>';
       if (!cur.heightmap) return '<span class="dim">Entre num quarto para ver a planta dele.</span>';
       if (samePlan(cp.heightmap, cur.heightmap)) return '<span class="ok">✓ A planta deste quarto é igual à da cópia.</span>';
       const a = planRows(cp.heightmap), b = planRows(cur.heightmap);
@@ -20013,10 +20059,10 @@
       <div class="floormax-actions"><button class="primary" data-a="floorMaxApply"${ready && !atMax ? '' : ' disabled'}>Aplicar Floor Max</button>
       <button data-a="floorMaxUndo"${ready && atMax && backup && backup.map ? '' : ' disabled'}>Restaurar floor anterior</button></div>
       <div class="dim">${!mine ? 'Entre no seu próprio quarto com acesso completo.' : !ready ? 'Aguarde o carregamento da planta.' : atMax ? 'O floor máximo já está aplicado.' : 'Também disponível pelo comando :floormax.'}</div></div>`;
-    return controls + `<div class="floor-tutorial">${floorTutorialHtml()}</div><div class="plans">${box('Cópia', 'copy', cp && cp.heightmap, cp && (cp.door || guessDoor(cp.heightmap)))}` +
+    return `<div class="plans">${box('Cópia', 'copy', cp && cp.heightmap, cp && (cp.door || guessDoor(cp.heightmap)))}` +
       `${box('Este quarto', 'room', cur.heightmap, cur.door)}</div><div class="planbar">${diff}</div>` +
       `<div class="planbar dim">Cada número é o nível do piso naquele quadrado (0 = chão). O quadrado com borda verde é a porta.</div>` +
-      floorTeachHtml() +
+      floorTeachHtml() + `<details><summary>Floor Max, restauração e tutorial</summary>${controls}<div class="floor-tutorial">${floorTutorialHtml()}</div></details>` +
       `<div class="planbar"><button class="ghost" data-a="diag">Copiar diagnóstico</button>` +
       `<span class="dim">Se a planta não aparecer, copie e me mande.</span></div>`;
   }
@@ -20150,7 +20196,7 @@
       return;
     }
 
-    const isPaste = ui.tab === 'paste';
+    const isPaste = ui.tab === 'paste' || ui.tab === 'map';
     const isLevel = ui.tab === 'level';
     const isCeo = ui.tab === 'ceo';
     const isCd = ui.tab === 'claude';
@@ -20178,6 +20224,10 @@
     } else if (isLevel) {
       renderLevel();
     } else if (isPaste) {
+      const flow=ui.root.querySelector('.paste'),maps=flow.querySelector('.flmaps');
+      if(flow.dataset.tab!==ui.tab){
+        flow.dataset.tab=ui.tab;maps.open=ui.tab==='map';flow.scrollTop=0;
+      }
       renderPaste();
     } else {
       const f = ui.filter;
@@ -20189,8 +20239,7 @@
         html = catalogHtml(f);
       } else if (roomProtected()) {
         html = protegidoHtml();
-      } else if (ui.tab === 'map') {
-        html = plansHtml();
+
       } else if (!total) {
         html = `<div class="empty">Nenhum mobi capturado ainda.<br>Entre em um quarto (ou saia e entre de novo) com este script ativo.</div>`;
       } else if (ui.tab === 'floor') {
@@ -20219,13 +20268,7 @@
         const scroll = body.scrollTop;
         body.innerHTML = html;
         body.scrollTop = scroll;
-        if (ui.tab === 'map') {
-          const cp = S.copy && S.copy.room;
-          body.querySelectorAll('canvas[data-map]').forEach((cv) => {
-            const mine = cv.dataset.map === 'room';
-            drawPlan(cv, mine ? S.room.heightmap : cp.heightmap, mine ? S.room.door : cp.door || guessDoor(cp.heightmap));
-          });
-        }
+
       }
     }
 
