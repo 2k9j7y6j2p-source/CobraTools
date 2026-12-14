@@ -17,3 +17,19 @@ try {
   console.error(error.message);
   process.exitCode = 1;
 }
+const assert = require('node:assert/strict');
+const version = JSON.parse(read('package.json')).version;
+const lock = JSON.parse(read('package-lock.json'));
+for(const v of [lock.version,lock.packages[''].version,JSON.parse(read('manifest.json')).version]) assert.equal(v,version);
+for(const file of ['cobra-architect.user.js','architect.html','copiador-de-quarto.user.js']){
+  assert.equal(read(file).match(/@version\s+([\d.]+)/)?.[1],version,file);
+}
+for(const file of ['gerador/pagina.modelo.html','gerador/saida/gerador-de-quartos.html']){
+  assert(read(file).includes('content="Cobra Architect '+version+'"'),file);
+}
+assert(read('desktop/CobraTools.Desktop.csproj').includes('<Version>'+version+'</Version>'));
+assert(read('desktop/mac/Info.plist').includes('CFBundleShortVersionString</key><string>'+version+'</string>'));
+const url='https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js';
+for(const key of ['updateURL','downloadURL']){
+  assert.equal(read('copiador-de-quarto.user.js').match(new RegExp('@'+key+' +([^\\s]+)'))?.[1],url);
+}

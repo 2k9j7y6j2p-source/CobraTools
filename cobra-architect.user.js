@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cobra Tools — Architect
 // @namespace    cobratools.architect
-// @version      0.6.5
+// @version      3.2.117
 // @description  Planejamento de quartos por texto, editor 3D isométrico local e catálogo de sugestões.
 // @match        *://habblet.city/*
 // @match        *://*.habblet.city/*
