@@ -5,7 +5,7 @@ Atualização: 2026-12-14. Desenvolvimento: `architect-diversidade-32117`. Não 
 O ChatGPT passa a criar os projetos; Cobra Architect é o editor, renderizador, importador e montador no Habblet. Usar exclusivamente mobis reais com IDs e medidas confirmadas. 4.000 mobis são referência, não limite obrigatório; proprietário autorizou mais quando necessário. Respeitar limites técnicos confirmados. Preservar Floor, ferramentas existentes, cópias e dados locais. Não depender do Codex.
 
 ## Ponto de partida confirmado
-- main: 3.2.116, commit 6e574d4f; branch: 3.2.117, commit 5f8fd478; validação anterior da branch aprovada.
+- main: 3.2.117, commit b0c2beb (publicada no Shard em 2026-12-14; a anterior era 6e574d4); branch: 3.2.118, ainda não publicada.
 - Teste real: painel abriu, mas o pedido de casa de luxo na montanha produziu um terreno 64×64 com 3.225 mobis, incluindo 1.662 Tapetes Boas-Vindas, sem montanha reconhecível. Não aprovado para publicação.
 - Existem interfaces diferentes: Cobra Architect em cobra-architect.user.js, architect.html e trecho integrado em copiador-de-quarto.user.js (seletores #options, #viewer, .stage); Architect Fusion em cobra-architect-native.js; gerador procedural em gerador/.
 - CI: .github/workflows/validar-gerador.yml; scripts/sync-gerador.js reconstrói os módulos GQ. Verificar separadamente as três distribuições do Architect.
@@ -61,3 +61,13 @@ Arquivos novos: `gerador/obras.js` (registro `E.obra`, classe `Prancheta`, rua e
 - **Não testado**: nada desta entrega foi montado dentro do Habblet, e os mobis não foram conferidos um a um no catálogo à venda.
 - **Testes executados**: 19 testes do estúdio, 141 de `tests/`, os 15 de `gerador/testes/`, `npm run build`, e navegador em 1366 e 375 px (arrastar com mouse, com a vista girada e com toque simulado).
 - **Próxima tarefa**: montar a cidade pronta num quarto vazio do Habblet e conferir alturas, giros e itens à venda; só então publicar, com autorização do proprietário.
+
+## Entrega 6 — relevo, :up e itens em cima, dentro e perto (2026-12-14, versão 3.2.118)
+Arquivo novo: `gerador/relevo.js`, depois de `estudio.js` em `mods`.
+- **Formas**: `{tipo:'relevo',forma,x,y,w,d,altura,material}` com morro, colina, plato, ladeira, terracos, ondas, dunas, cratera, vale e canion (`E.FORMAS`). Somam ao chão. `E.terreno.suaviza` garante degrau de no máximo 1 nas formas suaves; cânion é `duro` e ganha pedra no barranco. Vale e cânion cavam: a conversa sobe o quarto antes ("Base do terreno").
+- **Pincel**: botão "Relevo", o primeiro da barra do visor (`Conversa.pintar(casas, 'subir'|'descer'|'alisar', mesmaPincelada)`). Grava um relevo `pintado:true` cujo mapa usa `.` para "não mexe". Não pinta debaixo de construção.
+- **Ordem do terreno**: relevo liso, montanha, formas, pincel, e por último o lugar plano das construções. `montar()` devolve `alt0` (chão antes de a pedra rebaixar a casa) e `nat`.
+- **:up**: `:up 3` sozinho vale para os próximos mobis, `:up off` desliga, `mesa :up 2` põe o item na altura 2, `casa :up 3` e `terreno :up 2` sobem em níveis. Na tela, campo `:up` ao colocar e botões `:up +` e `:up −` na peça escolhida.
+- **Item em cima, dentro ou perto**: por texto ou escolhendo o mobi e clicando no visor. `livre:true` no mobi dispensa a conferência de colisão e de apoio dele. `segue()` faz o item acompanhar o dono quando ele sobe, anda ou sai. "Elevação" de construção é a peça `base-<id>` e anda junto com ela.
+- **Não testado**: nada desta entrega foi montado dentro do Habblet. Itens "dentro" dependem do `:up` do app na montagem.
+- **Próxima tarefa**: montar no jogo um quarto com relevo e itens em alturas diferentes; publicar só com autorização do proprietário.

@@ -54,7 +54,7 @@
     vulcao: { pedra: 'hween_c17_rock', chao: ['hweed_c17_cavefloor'], plantas: [] },
     deserto: { pedra: 'ithalo_medieval_rocks', chao: ['seaside_c26_sand'], plantas: ['kasja_g_rock3', 'easter_c22_rockdecor'] },
   };
-  E.MATERIAIS = Object.keys(MATERIAL);
+  E.MATERIAIS = Object.keys(MATERIAL); E.MATERIAL = MATERIAL; E.ruido = ruido;
   const tema = (t) => (G.TEMAS[t] ? t : 'moderno');
 
   class Obra {
@@ -162,7 +162,7 @@
   const colunaDe = (p, th) => [p.coluna && E.resolver(p.coluna), COLUNA[th], 'Bletween26_36'].find((c) => c && G.mobi(c));
   const telhaDe = (p, T) => (p.corTelhado && Object.values(G.TEMAS).flatMap((t) => t.telhado).find((t) => t.cor === p.corTelhado)) || T.telhado[0];
   let blocos = null; // bloco colorido mais parecido com a cor da parede (para fechar a empena)
-  const blocoPerto = (c) => { const m = G.mobi(c); if (/^bc_block/.test(c)) return c; const h = (x) => [0, 2, 4].map((i) => parseInt(String(x).slice(i, i + 2), 16) || 0); blocos = blocos || Object.keys(COR_BLOCO).map((k) => ['bc_block_1*' + COR_BLOCO[k]]).concat([['bc_block_n']]).filter(([k]) => G.mobi(k)).map(([k]) => [k, h(G.mobi(k).cor)]); const a = h(m.cor); let best = blocos[0][0], n = 1e9; for (const [k, b] of blocos) { const d = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]); if (d < n) { n = d; best = k; } } return best; };
+  const blocoPerto = (c) => { const m = G.mobi(c); if (/^bc_block/.test(c)) return c; const h = (x) => [0, 2, 4].map((i) => parseInt(String(x).slice(i, i + 2), 16) || 0); blocos = blocos || Object.keys(COR_BLOCO).filter((k) => !['rosa', 'roxo', 'violeta', 'lima', 'amarelo', 'laranja'].includes(k)).map((k) => ['bc_block_1*' + COR_BLOCO[k]]).concat([['bc_block_n']]).filter(([k]) => G.mobi(k)).map(([k]) => [k, h(G.mobi(k).cor)]); const a = h(m.cor); let best = blocos[0][0], n = 1e9; for (const [k, b] of blocos) { const d = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]); if (d < n) { n = d; best = k; } } return best; };
   function casaFechada(o, p) { // corpo com 4 paredes; a coluna da direita e a linha da frente ficam para beiral, colunas, janelas e porta
     const th = tema(p.tema || o.p.theme), T = G.TEMAS[th], B = E.caixa(p), n = E.faixas(p).length, z0 = p._z, par = { ...(parPorCor(p.cor) || T.parede), resto: T.degrau.c }, telha = telhaDe(p, T), ps = telha.passo || 0.5, x0 = p.x, x1 = p.x + p.w - 1, y0 = B.y, y1 = p.frente - 2, W = x1 - x0 + 1, D = y1 - y0 + 1, topo = z0 + n * AND;
     for (let k = 0; k < n; k++) { const z = z0 + k * AND; muro(o, p, par, true, y0, x0, W, z, AND); muro(o, p, par, false, x0, y0 + 1, D - 2, z, AND); muro(o, p, par, true, y1, x0, W, z, AND); muro(o, p, par, false, x1, y0 + 1, D - 2, z, AND); }
@@ -253,22 +253,26 @@
   FAZ.parede = { obra(o, p) { const c = E.resolver(p.mobi), m = G.mobi(c), emX = p.eixo !== 'y', z = p.z != null ? p.z : Math.max(0, o.nivel(p.x, p.y, emX ? p.comprimento : 1, emX ? 1 : p.comprimento)), alto = Math.max(1, m.top - 0.5), emp = alto >= 2.4 ? alto : Math.max(0.5, sobe(m) || 1), vaos = p.vaos || [], v = (i) => vaos.some(([a, n]) => i - (emX ? p.x : p.y) >= a && i - (emX ? p.x : p.y) < a + (n || 1)); const rot = p.rot != null ? p.rot : emX ? (m.dirs.includes(4) ? 4 : 0) : 2; for (let k = 0; k < (p.altura || 4) - 0.3; k += emp) muro(o, p, { c, frente: rot, lado: rot, w: 1, pilha: 1, resto: c }, emX, emX ? p.y : p.x, emX ? p.x : p.y, p.comprimento, z + k, 1, v); } };
   FAZ.escada = { obra(o, p) { const c = E.resolver(p.mobi || 'bc_block_1*14'), z0 = p.z != null ? p.z : Math.max(0, o.alt[p.y] ? o.alt[p.y][p.x] : 0), n = Math.max(1, Math.round((p.sobe || 4) - 1)), D = { N: [0, -1], S: [0, 1], L: [1, 0], O: [-1, 0] }[p.dir] || [0, -1]; for (let i = 0; i < n; i++) for (let l = 0; l < (p.largura || 2); l++) { const x = p.x + D[0] * i + (D[0] ? 0 : l), y = p.y + D[1] * i + (D[0] ? l : 0); for (let q = 0; q <= i; q++) o.poe(p, c, x, y, z0 + q, p.rot || 0, 'escada'); } } };
   FAZ.telhado = { obra(o, p) { const c = E.resolver(p.mobi || 'nify_toit_noir_chalet'), ps = p.passo || 0.5, meio = (p.d - 1) / 2; for (let j = 0; j < p.d; j++) for (let x = p.x; x < p.x + p.w; x++) { const i = p.d - 1 - j, e = p.agua === 'uma' ? i : Math.min(i, p.d - 1 - i); o.poe(p, c, x, p.y + j, (p.z || 4) + e * ps, p.rot == null ? 4 : p.rot, 'telhado'); } void meio; } };
-  FAZ.mobi = { solto: 1, obra(o, p) { const c = E.resolver(p.mobi), r = p.repetir || {}, g = G.pegada(c, G.giro(c, p.rot || 0)); for (let j = 0; j < (r.ny || 1); j++) for (let i = 0; i < (r.nx || 1); i++) { const x = p.x + i * (r.dx || g[0]), y = p.y + j * (r.dy || g[1]); o.poe(p, c, x, y, p.z != null ? p.z : apoio(o, c, x, y, p.rot || 0), p.rot || 0, 'movel', { st: p.estado || 0 }); } } };
-  FAZ.mobis = { solto: 1, obra(o, p) { for (const i of p.itens) { const c = E.resolver(i[0]), x = i[1] + (p.x || 0), y = i[2] + (p.y || 0), rot = i[4] || 0; o.poe(p, c, x, y, i[3] == null ? apoio(o, c, x, y, rot) : i[3] + (p.z || 0), rot, p.grupo || 'movel', { st: i[5] || 0 }); } } };
+  E.apoio = (m, c, x, y, rot) => apoio({ alt: m.alt, itens: m.itens, dentro: (a, b) => a >= 0 && b >= 0 && a < m.W && b < m.H }, c, x, y, rot);
+  FAZ.mobi = { solto: 1, obra(o, p) { const c = E.resolver(p.mobi), r = p.repetir || {}, g = G.pegada(c, G.giro(c, p.rot || 0)); for (let j = 0; j < (r.ny || 1); j++) for (let i = 0; i < (r.nx || 1); i++) { const x = p.x + i * (r.dx || g[0]), y = p.y + j * (r.dy || g[1]); o.poe(p, c, x, y, p.z != null ? p.z : apoio(o, c, x, y, p.rot || 0), p.rot || 0, 'movel', { st: p.estado || 0, ...(p.livre ? { livre: 1 } : {}) }); } } };
+  FAZ.mobis = { solto: 1, obra(o, p) { for (const i of p.itens) { const c = E.resolver(i[0]), x = i[1] + (p.x || 0), y = i[2] + (p.y || 0), rot = i[4] || 0; o.poe(p, c, x, y, i[3] == null ? apoio(o, c, x, y, rot) : i[3] + (p.z || 0), rot, p.grupo || 'movel', { st: i[5] || 0, ...(p.livre ? { livre: 1 } : {}) }); } } };
   function apoio(o, c, x, y, rot) { const meu = new Set(G.celulas({ c, x, y, rot: G.giro(c, rot) }).map(([a, b]) => K(a, b))); let z = 0; for (const k of meu) { const [a, b] = k.split(',').map(Number); if (o.dentro(a, b)) z = Math.max(z, o.alt[b][a]); } for (const i of o.itens) { if (Math.abs(i.x - x) > 9 || Math.abs(i.y - y) > 9 || ['janela', 'telhado'].includes(i.grupo)) continue; if (G.celulas(i).some(([a, b]) => meu.has(K(a, b)))) z = Math.max(z, i.z + sobe(G.mobi(i.c))); } return Math.round(z * 100) / 100; }
 
   E.TIPOS = Object.keys(FAZ); E.FAZ = FAZ;
   const ORDEM = ['relevo', 'montanha', 'lago', 'jardim', 'piscina', 'casa']; E.ORDEM = ORDEM;
+  // o chão liso vem antes da montanha; morros e o terreno pintado, por cima dela; as construções aplainam por último
+  const vez = (q) => (q.tipo === 'relevo' ? (q.pintado ? 1.6 : q.forma ? 1.5 : 0) : ORDEM.indexOf(q.tipo));
   E.montar = function (proj) {
-    const p = copia(proj), o = new Obra(p), ps = p.parts, nat = ps.filter((q) => ORDEM.includes(q.tipo)).sort((a, b) => ORDEM.indexOf(a.tipo) - ORDEM.indexOf(b.tipo));
+    const p = copia(proj), o = new Obra(p), ps = p.parts, nat = ps.filter((q) => ORDEM.includes(q.tipo)).sort((a, b) => vez(a) - vez(b));
     for (const q of nat) if (FAZ[q.tipo].terreno) FAZ[q.tipo].terreno(o, q);
+    if (E.terreno) E.terreno.suaviza(o); const alt0 = o.alt.map((l) => l.slice());
     const d = p.door; if (d && o.dentro(d.x, d.y)) { o.porta = { x: d.x, y: d.y, dir: d.dir || 0 }; o.livre[K(d.x, d.y)] = o.livre[K(d.x, d.y)] || 'porta'; }
     for (const q of ps) if (!['montanha', 'relevo', 'gramado'].includes(q.tipo) && FAZ[q.tipo].obra && !FAZ[q.tipo].solto) FAZ[q.tipo].obra(o, q);
     for (const q of ps) if (FAZ[q.tipo].cobre && q.tipo !== 'gramado') FAZ[q.tipo].cobre(o, q);
     for (const q of ps) if (q.tipo === 'gramado') FAZ.gramado.cobre(o, q);
     for (const q of ps) if (FAZ[q.tipo].solto) FAZ[q.tipo].obra(o, q);
     const partes = {}; for (const q of ps) partes[q.id] = 0; for (const i of o.itens) partes[i.parte]++;
-    return { W: o.W, H: o.H, alt: o.alt, itens: o.itens, porta: o.porta, partes, avisos: o.avisos, livre: o.livre, dono: o.dono };
+    return { W: o.W, H: o.H, alt: o.alt, itens: o.itens, porta: o.porta, partes, alt0, nat: o.nat, avisos: o.avisos, livre: o.livre, dono: o.dono };
   };
 
   // ---------- conferência
@@ -282,8 +286,8 @@
     m.itens.forEach((i, n) => {
       const q = G.mobi(i.c), cs = G.celulas(i), soltoI = solto.has(i.parte); cont[i.c] = (cont[i.c] || 0) + 1; if (q.semMedida) sem.add(i.c);
       if (cs.some(([x, y]) => m.alt[y][x] < 0)) vazio.add(i.parte);
-      if (!soltoI) return; let ap = -1e9; for (const [x, y] of cs) ap = Math.max(ap, m.alt[y][x]);
-      for (const [x, y] of cs) for (const k of por[K(x, y)]) { if (k === n) continue; const j = m.itens[k], r = G.mobi(j.c), tj = j.z + sobe(r); if (tj <= i.z + 0.4) ap = Math.max(ap, tj);
+      if (!soltoI || i.livre) return; let ap = -1e9; for (const [x, y] of cs) ap = Math.max(ap, m.alt[y][x]);
+      for (const [x, y] of cs) for (const k of por[K(x, y)]) { if (k === n || m.itens[k].livre) continue; const j = m.itens[k], r = G.mobi(j.c), tj = j.z + sobe(r); if (tj <= i.z + 0.4) ap = Math.max(ap, tj);
         if (raso(q) || raso(r) || j.grupo === 'telhado' || j.grupo === 'janela') continue; const a0 = i.z, a1 = i.z + Math.max(0.4, Math.min(q.top - 0.5, q.z || q.top)), b0 = j.z, b1 = j.z + Math.max(0.4, Math.min(r.top - 0.5, r.z || r.top)); if (Math.min(a1, b1) - Math.max(a0, b0) > 0.3) bate.set(Math.min(n, k) + '|' + Math.max(n, k), [n, k]); }
       if (i.z - ap > 0.45) voa.push(n); if (ap - i.z > 0.6 && !raso(q) && i.z < Math.min(...cs.map(([x, y]) => m.alt[y][x])) - 0.05) avisos.push({ texto: (q.n) + ' está enterrado em ' + i.x + ',' + i.y + '.', itens: [n] });
     });
@@ -336,7 +340,7 @@
       else if (r.tipo === 'mobis') { if (!Array.isArray(r.itens) || r.itens.length > MAX_ITENS) falha(T + 'itens precisa ser uma lista.'); r.itens = r.itens.map((i, k) => { const a = Array.isArray(i) ? i : [i && (i.mobi || i.type || i.classname), i && i.x, i && i.y, i && i.z, i && i.rot, i && i.estado]; if (!Number.isInteger(a[1]) || !Number.isInteger(a[2]) || (a[3] != null && !(Number.isFinite(a[3]) && a[3] >= -25 && a[3] <= 63)) || (a[4] != null && !INT(a[4], 0, 7))) falha(T + 'item ' + (k + 1) + ' inválido. Use [mobi, x, y, z, rot].'); return [usa(a[0], n + 1) || a[0], a[1], a[2], a[3] == null ? null : a[3], a[4] || 0].concat(a[5] ? [a[5]] : []); }); }
       else { if (!Number.isInteger(r.x) || !Number.isInteger(r.y)) falha(T + 'x e y precisam ser inteiros.'); if (!['mobi', 'parede', 'escada'].includes(r.tipo) && !(r.tipo === 'relevo' && r.mapa) && (!INT(r.w, 1, MAXL) || !INT(r.d, 1, MAXL))) falha(T + 'w e d precisam ser inteiros de 1 a 64.'); }
       const ob = E.OBRAS && E.OBRAS[r.tipo]; if (ob && (r.w < ob.min[0] || r.d < ob.min[1]) && (r.w < ob.min[1] || r.d < ob.min[0] || r.tipo !== 'rua')) falha(T + r.tipo + ' precisa de pelo menos ' + ob.min.join(' × ') + '.'); if (r.estatua && !E.ESTATUAS[r.estatua]) delete r.estatua;
-      if (r.tipo === 'relevo') { if (r.mapa) { if (!Array.isArray(r.mapa) || !r.mapa.length || r.mapa.some((l) => typeof l !== 'string' || !/^[0-9a-tx]+$/i.test(l))) falha(T + 'mapa inválido: use linhas de texto com 0-9, a-t ou x.'); } else if (!INT(r.nivel, -1, MAXN)) falha(T + 'nivel vai de -1 (vazio) a 29.'); }
+      if (r.tipo === 'relevo') { if (r.mapa) { if (!Array.isArray(r.mapa) || !r.mapa.length || r.mapa.length > MAXL || r.mapa.some((l) => typeof l !== 'string' || !(r.pintado ? /^[0-9a-tx.]+$/i : /^[0-9a-tx]+$/i).test(l))) falha(T + 'mapa inválido: use linhas de texto com 0-9, a-t ou x.'); } else if (r.forma) { if (!E.FORMAS || !Object.prototype.hasOwnProperty.call(E.FORMAS, r.forma)) falha(T + 'forma desconhecida. Use: ' + Object.keys(E.FORMAS || {}).join(', ') + '.'); if (r.altura != null && !INT(r.altura, 1, 20)) falha(T + 'altura do relevo vai de 1 a 20.'); if (r.w < 4 || r.d < 4) falha(T + 'o relevo precisa de pelo menos 4 × 4.'); if (r.material && !MATERIAL[r.material]) falha(T + 'material: ' + E.MATERIAIS.join(', ') + '.'); } else if (!INT(r.nivel, -1, MAXN)) falha(T + 'nivel vai de -1 (vazio) a 29.'); }
       if (r.tipo === 'montanha') { if (!INT(r.altura, 1, 24)) falha(T + 'altura da montanha vai de 1 a 24.'); if (r.w < 6 || r.d < 6) falha(T + 'a montanha precisa de pelo menos 6 × 6.'); if (r.material && !MATERIAL[r.material]) falha(T + 'material: ' + E.MATERIAIS.join(', ') + '.'); if (r.plato && !['x', 'y', 'w', 'd'].every((k) => Number.isInteger(r.plato[k]))) falha(T + 'plato precisa de x, y, w e d.'); }
       if (r.tipo === 'parede' && !INT(r.comprimento, 1, MAXL)) falha(T + 'comprimento vai de 1 a 64.');
       if (r.tipo === 'bloco' && !(r.h > 0 && r.h <= 40)) falha(T + 'h (altura) vai de 1 a 40.');
@@ -344,8 +348,8 @@
       if (r.repetir && (!INT(r.repetir.nx || 1, 1, 64) || !INT(r.repetir.ny || 1, 1, 64))) falha(T + 'repetir aceita nx e ny de 1 a 64.');
       if (r.rot != null && !INT(r.rot, 0, 7)) falha(T + 'rot vai de 0 a 7 (use 0, 2, 4 ou 6).'); if (r.z != null && !(Number.isFinite(r.z) && r.z >= -25 && r.z <= 63)) falha(T + 'z vai de -25 a 63.');
       if (['mobi', 'bloco', 'parede', 'piso'].includes(r.tipo) && r.mobi == null) falha(T + 'falta o mobi.'); for (const k of ['mobi', 'piso', 'pedra', 'chao', 'caminho']) if (typeof r[k] === 'string' || typeof r[k] === 'number') r[k] = usa(r[k], n + 1) || r[k]; else if (Array.isArray(r[k])) r[k] = r[k].map((c) => usa(c, n + 1) || c);
-      if (r.tipo !== 'mobis') { const b = E.caixa(r); if (!faltam.size && (b.x < 0 || b.y < 0 || b.x + b.w > p.width || b.y + b.d > p.depth)) falha(T + E.nome(r) + ' sai do quarto: ocupa x ' + b.x + '–' + (b.x + b.w - 1) + ', y ' + b.y + '–' + (b.y + b.d - 1) + ' num quarto ' + p.width + ' × ' + p.depth + '.'); }
-      else if (!faltam.size) r.itens.forEach((i, k) => { const g = G.pegada(i[0], G.giro(i[0], i[4])), x = i[1] + (r.x || 0), y = i[2] + (r.y || 0); if (x < 0 || y < 0 || x + g[0] > p.width || y + g[1] > p.depth) falha(T + 'item ' + (k + 1) + ' (' + G.mobi(i[0]).n + ') sai do quarto.'); });
+      if (r.tipo !== 'mobis' && !(r.forma === 'plato' && /^base-/.test(r.id || ''))) { const b = E.caixa(r); if (!faltam.size && (b.x < 0 || b.y < 0 || b.x + b.w > p.width || b.y + b.d > p.depth)) falha(T + E.nome(r) + ' sai do quarto: ocupa x ' + b.x + '–' + (b.x + b.w - 1) + ', y ' + b.y + '–' + (b.y + b.d - 1) + ' num quarto ' + p.width + ' × ' + p.depth + '.'); }
+      else if (r.tipo === 'mobis' && !faltam.size) r.itens.forEach((i, k) => { const g = G.pegada(i[0], G.giro(i[0], i[4])), x = i[1] + (r.x || 0), y = i[2] + (r.y || 0); if (x < 0 || y < 0 || x + g[0] > p.width || y + g[1] > p.depth) falha(T + 'item ' + (k + 1) + ' (' + G.mobi(i[0]).n + ') sai do quarto.'); });
       p.parts.push(r);
     });
     if (faltam.size) falha((faltam.size === 1 ? '1 mobi não existe no catálogo: ' : faltam.size + ' mobis não existem no catálogo: ') + [...faltam].slice(0, 5).map(([c, n]) => '"' + c.slice(0, 40) + '" (peça ' + n + ')').join(', ') + '. Use só referências do arquivo de catálogo.');
@@ -378,14 +382,15 @@
       'ESPAÇO: x cresce para a direita, y cresce para a frente (a câmera vê as faces +x e +y). O que tem y pequeno fica atrás. z é altura absoluta. Quarto de 6 a 64 por lado. rot: 0, 2, 4, 6 (4 = virado para a frente; 2 = para a direita); em 2 e 6 largura e profundidade trocam.',
       'PEÇAS (lista parts; dê id e nome a cada uma, para a pessoa poder pedir mudanças depois):',
       '- montanha {x,y,w,d,altura 1-24,material:' + E.MATERIAIS.join('|') + ',plato:{x,y,w,d},trilha:true,fundo:4,verde:0.09}: relevo real com pedras. plato = topo plano para construir; trilha = caminho da porta até o platô (deixe pelo menos altura×2+6 linhas na frente do platô); fundo = quanto a serra sobe atrás.',
-      '- relevo {x,y,w,d,nivel} ou {x,y,mapa:["000","011"]}: altura do chão (0-9, a-t = 10-29, x = vazio).', '- gramado {x,y,w,d}: grama no que sobrar descoberto.',
-      '- casa {x,frente,w 8-62,andares 1-6,faixa 4-12 (padrão 7),tema,telhado:"duas aguas"|"nenhum",cor,corTelhado,comodos:[[térreo],[2º andar]…]}: casa mobiliada com escadas. frente = primeira linha y na frente dela; ocupa para trás andares×faixa + 4 linhas e w + 1 colunas.',
+      '- relevo {x,y,w,d,nivel} ou {x,y,mapa:["000","011"]}: altura do chão (0-9, a-t = 10-29, x = vazio).',
+      '- relevo {forma,x,y,w,d,altura,material}: formas prontas, somadas ao chão: ' + Object.entries(E.FORMAS || {}).map(([k, f]) => k + ' ' + f.tam.join('×') + ' altura ' + f.altura + (f.cava ? ' (cava: antes suba o quarto com um relevo nivel ≥ altura)' : '')).join('; ') + '. As suaves têm degrau de 1 e dá para andar; construções por cima aplainam só o lugar delas.', '- gramado {x,y,w,d}: grama no que sobrar descoberto.',
+      '- casa {x,frente,w 8-62,andares 1-6,faixa 4-12 (padrão 7),tema,telhado:"duas aguas"|"nenhum",cor,corTelhado}: casa FECHADA, com quatro paredes, porta, janelas e telhado; os andares ficam um em cima do outro. frente = primeira linha y na frente dela; ocupa para trás faixa + 4 linhas (mínimo 8) e w + 1 colunas. Só use aberta:true (corte com comodos:[[térreo],[2º andar]…]) se pedirem para ver por dentro; aí ocupa andares×faixa + 4 linhas.',
       '  Temas: ' + Object.keys(G.TEMAS).join(', ') + '. Cores: ' + E.CORES.join(', ') + '. Cômodos: sala, quarto, quartoInfantil, cozinha, jantar, banheiro, escritorio, biblioteca, closet, varanda, salaTrono, salao, taverna, loja, cafe, bar, palco, academia, jogos, recepcao, spa.',
       '  A casa já vem com beiral de telha em cada andar e colunas de apoio; desligue com beirais:false ou colunas:false; coluna aceita um mobi.',
       '- obras prontas {tipo,x,y,w,d,nome}, com tamanho sugerido: ' + Object.values(E.OBRAS || {}).map((o) => o.tipo + ' ' + o.tam.join('×') + (o.opcoes ? ' (' + o.opcoes + ')' : '')).join('; ') + '. Prefira estas peças para rua, comércio, praça, estátuas e monumentos.',
       '- piscina {x,y,w,d,borda:2}, lago {x,y,w,d,borda:2}, jardim {x,y,w,d}: a borda fica por fora de x,y,w,d. Use medidas pares.',
       '- bloco {mobi,x,y,z,w,d,h}: volume cheio de mobis iguais. parede {mobi,x,y,eixo:"x"|"y",comprimento,altura,vaos:[[início,tamanho]]}. piso {mobi,x,y,w,d,z}. escada {mobi,x,y,dir:"N"|"S"|"L"|"O",sobe,largura}. telhado {mobi,x,y,w,d,z,agua:"uma"|"duas"}.',
-      '- mobi {mobi,x,y,rot,z?,repetir:{nx,ny,dx,dy}}: sem z ele assenta sozinho no que houver embaixo. mobis {itens:[[mobi,x,y,z,rot],…]}: lista livre, z null = assentar.',
+      '- mobi {mobi,x,y,rot,z?,repetir:{nx,ny,dx,dy}}: sem z ele assenta sozinho no que houver embaixo. livre:true deixa o mobi entrar dentro de outro ou ficar no ar (dê o z). mobis {itens:[[mobi,x,y,z,rot],…]}: lista livre, z null = assentar.',
       'REGRAS: nada fora do quarto; nada flutuando; dois mobis não ocupam o mesmo volume; porta livre; todos os andares alcançáveis com degraus de no máximo 1; ' + E.REFERENCIA + ' mobis é referência, não limite: use mais só quando a obra pedir. Não preencha o chão com tapetes ou decoração repetida. Prefira montanha, casa, piscina e jardim para o volume, e mobi/mobis para os detalhes que dão personalidade.',
       atual ? 'PROJETO ATUAL (altere só o que o pedido manda e devolva o projeto inteiro): ' + JSON.stringify(atual) : 'EXEMPLO VÁLIDO: ' + JSON.stringify(E.exemplo())].join('\n');
   };
