@@ -86,6 +86,14 @@
       const qtd=Math.min(n,Math.max(1,Math.floor(Number(spec.terracos)||1)));
       for(let k=n-1;k>=n-qtd;k--)if(!por[k].includes('varanda'))por[k].push('varanda');
     }
+    // Varandas integradas entram no orçamento da planta antes do dimensionamento.
+    // Não altera pedidos com distribuição explícita, terraços ou exclusão de varanda.
+    const varandaPedida=(spec.exterior||{}).varanda===true||(spec.comodos||[]).some(c=>c.tipo==='varanda');
+    const varandaNegada=(spec.exterior||{}).varanda===false||/\b(?:sem|nao quero) varanda\b/.test(String(spec.texto||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase());
+    if(n>1&&spec.modo!=='fechada'&&!spec.terracos&&!varandaNegada&&!(spec.comodos||[]).some(c=>c.andar!=null)){
+      const tipos=['mansao','hotel','apartamento','spaCasa'];
+      if((varandaPedida||tipos.includes(spec.tipo))&&!por.some(p=>p.includes('varanda')))por[n-1].push('varanda');
+    }
     return por;
   }
 
@@ -607,6 +615,7 @@
     for (const sl of salas) { const v = {}; sl.passagens = sl.passagens.filter(([x, y]) => (v[K(x, y)] ? false : (v[K(x, y)] = true))); }
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (dono[y][x] === 'corpo') ocupado[K(x, y)] = true;
     if(hibrido) for(const z of zonas) z.tema=temas[temas.length-1];
+    const varandas=salas.filter(sl=>sl.tipo==='varanda').map(sl=>({sala:sl.id,andar:sl.andar,nivel:sl.nivel,ret:{...sl.ret}}));
     const terracos=spec.terracos&&!fechada?salas.filter(sl=>sl.tipo==='varanda').map(sl=>({sala:sl.id,nivel:sl.nivel,andar:sl.andar,ret:{...sl.ret}})):[];
     if(spec.terracos&&(fechada||new Set(terracos.map(t=>t.andar)).size<Math.min(nAnd,Number(spec.terracos)||1)))avisosVerticais.push('Nem todos os terraços pedidos couberam como áreas abertas em níveis distintos.');
     const desenhoEscadas=escadas.map(e=>({tipo:e.tipo,nivel:e.b.nivel,origem:{x:e.x,y:e.y},...(e.trajeto?{trajeto:e.trajeto,cima:e.cima,baixo:e.baixo}:{})}));
@@ -623,7 +632,7 @@
       ordenar(escadas.map((e) => [e.x, e.y, e.dx, e.dy, e.b.nivel,...(e.trajeto?[e.tipo,...e.trajeto.map(p=>[p.x,p.y,p.altura].join(':'))]:[])])),
       F.torres.slice().sort().join(','), F.alas ? F.alas.x + ',' + F.alas.w : ''
     ].join('|');
-    return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, temas, conexoes, integracoes, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, desenhoEscadas, terracos, fachada:{...fachada,colunasEntrada}, avisos: (fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : []).concat(avisosVerticais), pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
+    return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, temas, conexoes, integracoes, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, desenhoEscadas, terracos, varandas, fachada:{...fachada,colunasEntrada}, avisos: (fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : []).concat(avisosVerticais), pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = G;
 })(globalThis.GQ = globalThis.GQ || {});
