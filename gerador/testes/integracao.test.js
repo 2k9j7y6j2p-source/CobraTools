@@ -21,3 +21,22 @@ const current=q.copia.floor[0],correct=floor.get(current.spriteId);
 const changed=new Map(floor);changed.delete(current.spriteId);changed.set(999999,{...correct,id:999999});
 const remap=ctx.validar(q.copia,changed,g);assert.equal(remap.floor[0].spriteId,999999);
 console.log('Gerador integrado: escopo privado, catálogo, importação, posições e remapeamento OK.');
+
+ // Regressão: nomes amigáveis e escolha da alternativa que realmente cabe no orçamento.
+ const saved={planta:g.planta,decorar:g.decorar,corrigir:g.corrigir,exportar:g.exportar};
+ try {
+   let attempts=0;
+   g.planta=()=>({itens:Array(++attempts===1?1501:1400).fill({}),avisos:[]});
+   g.decorar=()=>{};
+   g.corrigir=p=>({plano:p,relatorio:{nota:attempts===1?100:91,avisos:[]}});
+   g.exportar=p=>({floor:p.itens});
+   const spa=g.gerar('spa',{spec:{tipo:'spaCasa',tema:'oriental',andares:1},semente:7,tentativas:2});
+   assert.equal(attempts,2);
+   assert.equal(spa.total,1400);
+   assert.match(spa.titulo,/^Spa · /);
+   attempts=0;
+   const empresa=g.gerar('empresa',{spec:{tipo:'escritorioPredio',tema:'moderno',andares:1},semente:7,tentativas:1});
+   assert.match(empresa.titulo,/^Empresa · /);
+   assert.throws(()=>ctx.validar({...q.copia,floor:Array(1501).fill(q.copia.floor[0])},floor,g),/1\.500/);
+ } finally { Object.assign(g,saved); }
+ console.log('Regressão: títulos e prioridade ao limite de mobis OK.');

@@ -80,7 +80,12 @@ test('diagnóstico e versão funcionam sem conexão; todos os comandos são clas
 });
 test('todos os identificadores estáticos de ação têm referência no dispatcher',()=>{
   const actionSource=range('  async function actionImpl(a, el) {','  function scheduleRender()');
-  const ids=[...new Set([...src.matchAll(/data-a="([a-zA-Z0-9_]+)"/g)].map(m=>m[1]))];
+  // O gerador usa Shadow DOM e um dispatcher próprio: não pertence à actionImpl.
+  const generator=range('// GQ:EMBUTIDO:INICIO','// GQ:EMBUTIDO:FIM');
+  const mainSource=src.replace(generator,'');
+  const ids=[...new Set([...mainSource.matchAll(/data-a="([a-zA-Z0-9_]+)"/g)].map(m=>m[1]))];
+  assert.ok(ids.includes('cnGQOpen'),'atalho do gerador deve continuar coberto');
+  assert.ok(!ids.includes('quatro'),'ação interna do gerador não pertence ao dispatcher principal');
   assert.ok(ids.length>=170);
   // Pixel Art e Wired Visual têm dispatcher próprio, escolhido pelo prefixo.
   const proprios={bPx:range('  async function pxAction(a,el) {','  function buildPlanHtml('),wmVis:range('  function wvAction(a,el){','\n  }\n')};

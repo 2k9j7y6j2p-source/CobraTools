@@ -23367,7 +23367,7 @@
   }
   function titulo(spec) {
     const t = (spec.titulo || '').trim(); if (t) return t;
-    const T = G.TEMAS[spec.tema] || { nome: spec.tema }, tp = String(spec.tipo || 'casa');
+    const T = G.TEMAS[spec.tema] || { nome: spec.tema }, tp = String((G.TIPOS || {})[spec.tipo] || spec.tipo || 'casa');
     return tp[0].toUpperCase() + tp.slice(1) + ' · ' + T.nome + (spec.andares > 1 ? ' · ' + spec.andares + ' andares' : '');
   }
   G.nomeArquetipo = { retangulo: 'casa comprida', L: 'planta em L', abraco: 'andar de cima abraça a frente', degraus: 'terraços em degraus', U: 'planta em U', patio: 'pátio no meio', torres: 'com torres', T: 'corpo central e alas', mezanino: 'mezanino', pavilhoes: 'anexos separados' };
@@ -23385,10 +23385,20 @@
   G.gerar = function (texto, op) {
     op = op || {}; const base = op.spec ? JSON.parse(JSON.stringify(op.spec)) : G.interpretar(texto || '');
     if (op.limite) base.limite = op.limite; if (op.arquetipo) base.arquetipo = op.arquetipo;
+    // O jogo aceita no máximo 1500 mobis. A nota não pode escolher uma opção que não cabe.
+    const limite = Math.max(1, Math.min(1500, Math.floor(Number(base.limite) || 1500))); base.limite = limite;
     const s0 = op.semente == null ? G.semente(texto) : op.semente; let melhor = null, erro = null;
     for (let i = 0; i < (op.tentativas || 3); i++) {
       const spec = JSON.parse(JSON.stringify(base)), semente = (s0 + i * 7919) >>> 0;
-      try { const r = montar(spec, semente, op), nota = r.relatorio ? r.relatorio.nota : 50; if (!melhor || nota > melhor.nota) melhor = { nota, semente, spec, plano: r.plano, relatorio: r.relatorio }; if (nota >= 92) break; } catch (e) { erro = e; }
+      try {
+        const r = montar(spec, semente, op), nota = r.relatorio ? r.relatorio.nota : 50;
+        const total = r.plano.itens.length, cabe = total > 0 && total <= limite;
+        // Entre opções válidas, preserva a qualidade; entre excedentes, procura a menor.
+        const melhorOpcao = !melhor || (cabe !== melhor.cabe ? cabe :
+          cabe ? nota > melhor.nota : total < melhor.total || (total === melhor.total && nota > melhor.nota));
+        if (melhorOpcao) melhor = { nota, total, cabe, semente, spec, plano: r.plano, relatorio: r.relatorio };
+        if (cabe && nota >= 92) break;
+      } catch (e) { erro = e; }
     }
     if (!melhor) throw erro || new Error('Não consegui montar esse pedido.');
     const t = op.titulo || titulo(melhor.spec), copia = G.exportar(melhor.plano, t);
