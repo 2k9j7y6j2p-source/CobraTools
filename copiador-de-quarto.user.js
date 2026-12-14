@@ -13374,7 +13374,6 @@
       wall: [],
     };
   };
-
 })(GQ);
 
 ;
@@ -21428,7 +21427,6 @@
 };
   // opções de um papel: as do tema primeiro, depois as neutras, sem repetir
   G.papel = function (tema, papel) { const t = typeof tema === 'string' ? G.TEMAS[tema] : tema; return [...new Set([...((t && t.papeis && t.papeis[papel]) || []), ...((t && t.evita || []).includes(papel) ? [] : G.PAPEIS[papel] || [])])]; };
-
 })(GQ);
 
 ;
@@ -21595,8 +21593,15 @@
   }
   function planta(spec, rng) {
     const T = G.TEMAS[spec.tema] || Object.values(G.TEMAS)[0], P = pecas(T, spec, rng), esc = { p: 0.95, m: 1.2, g: 1.6 }[spec.tamanho] || 1.2, nAnd = Math.max(1, Math.min(4, spec.andares || 1));
+    const temas = [...new Set([spec.tema,...(Array.isArray(spec.temas)?spec.temas:[])])].filter(k=>G.TEMAS[k]).slice(0,3);
+    const hibrido = temas.length>1;
+    const temaSetor = (x,y,w,h) => hibrido ? temas[Math.min(temas.length-1,Math.floor(Math.max(0,x)*temas.length/Math.max(1,w)))] : spec.tema;
     const fechada = spec.modo === 'fechada', ext = spec.exterior || {};
     let arq = G.ARQUETIPOS.includes(spec.arquetipo) ? spec.arquetipo : rng.um(G.ARQUETIPOS.filter((a) => !(a === 'mezanino' && (spec.andares || 1) < 2) && !(a === 'abraco' && (spec.andares || 1) < 2)));
+    if(hibrido && !spec.arquetipo){
+      const candidatos = temas.some(k=>k==='medieval'||k==='gotico') ? ['torres','U','T'] : temas.includes('oriental') ? ['patio','pavilhoes','L'] : ['L','degraus','U'];
+      arq=rng.um(candidatos);
+    }
     const por = distribuir(spec, rng), aP = altPeca(P.parede);
     let HA = Math.max(3, Math.min(5, Math.floor(aP + 0.3))); if (arq === 'mezanino' && !fechada) HA = 2;
     const HP = arq === 'mezanino' && !fechada ? Math.max(3, Math.min(5, Math.floor(aP + 0.3))) : HA;      // altura da parede do corpo do fundo
@@ -21626,6 +21631,7 @@
       const r = { x: X0 + b.x, y: Y0 + b.y, w: b.w, h: b.h }, nivel = b.andar * HA;
       const sl = { id: 's' + i, tipo: b.tipo, externo: false, andar: b.andar, nivel, bruto: r, ret: { x: r.x + 1, y: r.y + 1, w: r.w - 1, h: r.h - 1 }, parede: { N: false, O: false, S: false, L: false }, passagens: [] };
       if (b.sobra && b.sobra.length) sl.junto = b.sobra;
+      if(hibrido) sl.tema=temaSetor(r.x+r.w/2,r.y,F.W,F.D);
       salas.push(sl);
       for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { alt[y][x] = nivel; S[y][x] = nivel; dono[y][x] = sl; }
     });
@@ -21731,8 +21737,14 @@
       const m = G.mobi(p.c) || { z: 1 };
       for (let k = 0; k < n; k += w) { const at = Math.min(k, n - w), e = at < k ? 0.02 : 0; for (let q = 0; q < (p.pilha || 1); q++) por2(p.c, emX ? ini + at : fixo, emX ? fixo : ini + at, z + q * (m.z || 1) + e, emX ? p.frente : p.lado, grupo, sala); }
     };
+    // Só mistura painéis estruturalmente equivalentes; o original permanece como fallback.
+    const alternativas=hibrido?temas.map(k=>[G.TEMAS[k].parede,...(G.TEMAS[k].paredesAlt||[])].filter(p=>p&&G.mobi(p.c)).find(p=>{
+      const a=G.mobi(p.c),b=G.mobi(P.parede.c);
+      return b&&a.w===b.w&&a.d===b.d&&Math.abs(a.z-b.z)<0.001&&Math.abs(altPeca(p)-aP)<0.001&&(p.w||1)===(P.parede.w||1)&&(p.pilha||1)===(P.parede.pilha||1);
+    })||P.parede):[];
     const parede = (emX, fixo, ini, n, z0, z1) => {
-      let z = z0; while (z1 - z > 0.4) { const falta = z1 - z; if (falta >= Math.min(3, aP - 1.2)) { faixa(P.parede, emX, fixo, ini, n, z, 'parede'); z += Math.min(falta, HP); } else { faixa({ c: P.bloco, frente: 2, lado: 2, w: 1, alt: 1 }, emX, fixo, ini, n, z, 'parede'); z += 1; } }
+      const material=hibrido&&!(spec.cores||{}).parede?alternativas[temas.indexOf(temaSetor(emX?ini+n/2:fixo,0,F.W,F.D))]||P.parede:P.parede;
+      let z = z0; while (z1 - z > 0.4) { const falta = z1 - z; if (falta >= Math.min(3, aP - 1.2)) { faixa(material, emX, fixo, ini, n, z, 'parede'); z += Math.min(falta, HP); } else { faixa({ c: P.bloco, frente: 2, lado: 2, w: 1, alt: 1 }, emX, fixo, ini, n, z, 'parede'); z += 1; } }
     };
     const janelas = [];
     for (const [x, y, z0, z1] of cantos) { // canto de fora: uma peça de frente e uma de lado, recuadas sobre as vizinhas
@@ -21876,8 +21888,8 @@
     if (frente <= 4) zona(0, yCasa, W, frente, 'entrada');
 
     // pisos: peças 2x2 com a última sobreposta, 1x1 nas sobras
-    const pisoDe = (tipo) => { const p = T.piso || {}, l = (p[tipo] && p[tipo].length ? p[tipo] : p.padrao) || []; return l.filter((c) => G.mobi(c)); };
-    const escolha = {}; const umPiso = (tipo) => (escolha[tipo] = escolha[tipo] || (pisoDe(tipo).length ? rng.um(pisoDe(tipo).slice(0, 3)) : null));
+    const pisoDe = (tipo, tema) => { const p = (G.TEMAS[tema] || T).piso || {}, l = (p[tipo] && p[tipo].length ? p[tipo] : p.padrao) || []; return l.filter((c) => G.mobi(c)); };
+    const escolha = {}; const umPiso = (tipo, tema) => { const k=tipo+'|'+(tema||spec.tema), l=pisoDe(tipo,tema); return escolha[k] || (escolha[k]=l.length?rng.um(l.slice(0,3)):null); };
     const forrar = (r, c, z, sala, pula) => {
       if (!c) return; const [a, b] = G.pegada(c, 2), rot = 2;
       for (let y = r.y; y < r.y + r.h; y += b) for (let x = r.x; x < r.x + r.w; x += a) {
@@ -21885,7 +21897,7 @@
         if (pula && pula(px, py, a, b)) continue; por2(c, px, py, z + (px < x || py < y ? 0.01 : 0), rot, 'piso', sala);
       }
     };
-    for (const sl of salas) { const t = sl.tipo, g = /banheiro|spa/.test(t) ? 'banheiro' : /cozinha/.test(t) ? 'cozinha' : /quarto|closet/.test(t) ? 'quarto' : t === 'varanda' ? 'externo' : 'padrao'; forrar(sl.bruto, umPiso(g) || umPiso('padrao'), sl.nivel, sl.id); }
+    for (const sl of salas) { const t = sl.tipo, g = /banheiro|spa/.test(t) ? 'banheiro' : /cozinha/.test(t) ? 'cozinha' : /quarto|closet/.test(t) ? 'quarto' : t === 'varanda' ? 'externo' : 'padrao'; forrar(sl.bruto, umPiso(g,sl.tema) || umPiso('padrao',sl.tema), sl.nivel, sl.id); }
     const grama = umPiso('grama') || umPiso('externo'), pisoCam = umPiso('caminho') || umPiso('externo');
     for (const z of zonas) forrar(z.ret, z.tipo === 'jardim' || z.tipo === 'piscina' ? grama : /garagem|churrasco|entrada/.test(z.tipo) ? umPiso('externo') || pisoCam : z.tipo === 'praia' ? umPiso('areia') || grama : grama, 0, z.id, (x, y, a, b) => { for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) if (!reservado[K(x + i, y + j)] && !ocupado[K(x + i, y + j)]) return false; return true; });
     const ys = cam.filter((c) => c[0] === entrada).map((c) => c[1]).sort((a, b) => a - b);
@@ -21895,6 +21907,7 @@
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!dono[y][x] && !usado[K(x, y)] && !reservado[K(x, y)]) alt[y][x] = -1;
     for (const sl of salas) { const v = {}; sl.passagens = sl.passagens.filter(([x, y]) => (v[K(x, y)] ? false : (v[K(x, y)] = true))); }
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (dono[y][x] === 'corpo') ocupado[K(x, y)] = true;
+    if(hibrido) for(const z of zonas) z.tema=temas[temas.length-1];
     const terracos=spec.terracos&&!fechada?salas.filter(sl=>sl.tipo==='varanda').map(sl=>({sala:sl.id,nivel:sl.nivel,andar:sl.andar,ret:{...sl.ret}})):[];
     if(spec.terracos&&(fechada||new Set(terracos.map(t=>t.andar)).size<Math.min(nAnd,Number(spec.terracos)||1)))avisosVerticais.push('Nem todos os terraços pedidos couberam como áreas abertas em níveis distintos.');
     const desenhoEscadas=escadas.map(e=>({tipo:e.tipo,nivel:e.b.nivel,origem:{x:e.x,y:e.y},...(e.trajeto?{trajeto:e.trajeto,cima:e.cima,baixo:e.baixo}:{})}));
@@ -21911,10 +21924,10 @@
       ordenar(escadas.map((e) => [e.x, e.y, e.dx, e.dy, e.b.nivel,...(e.trajeto?[e.tipo,...e.trajeto.map(p=>[p.x,p.y,p.altura].join(':'))]:[])])),
       F.torres.slice().sort().join(','), F.alas ? F.alas.x + ',' + F.alas.w : ''
     ].join('|');
-    return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, desenhoEscadas, terracos, avisos: (fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : []).concat(avisosVerticais), pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
+    return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, temas, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, desenhoEscadas, terracos, avisos: (fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : []).concat(avisosVerticais), pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
   }
-
 })(GQ);
+
 ;
 /* Decoração: enche cada sala de plano.salas com grupos funcionais (cama + criados + luz + tapete; sofá + mesa + poltrona…).
    Três partes: Canto (mapa de ocupação e encaixe), GRUPOS (monta cada conjunto em coordenadas locais) e RECEITAS (que conjuntos vão em cada cômodo).
@@ -22620,8 +22633,8 @@
       irmaos(c) { if (!prontas) { prontas = true; for (const k in G.MOBIS) if (k.includes('*')) (familias[k.split('*')[0]] = familias[k.split('*')[0]] || []).push(k); } const m = G.mobi(c); return !m || !c.includes('*') ? [] : (familias[c.split('*')[0]] || []).filter((k) => { const q = G.mobi(k); return q.w === m.w && q.d === m.d && q.senta === m.senta; }); },
       tapaCasa(x, y, top) { for (let k = 1; k <= Math.floor(top - 0.4); k++) if (dentro[K(x - k, y - k)] || plano.ocupado[K(x - k, y - k)]) return true; return false; },
     };
-    const semSala = new Set((spec.sem || []).map(norm)), cantos = plano.salas.filter((s) => RECEITAS[s.tipo] && !semSala.has(norm(s.tipo))).map((s) => new Canto(plano, s, { ...spec, tema }, rng, glob));
-    for (const S of cantos) S.tema = tema;
+    const semSala = new Set((spec.sem || []).map(norm)), cantos = plano.salas.filter((s) => RECEITAS[s.tipo] && !semSala.has(norm(s.tipo))).map((s) => new Canto(plano, s, { ...spec, tema: s.tema || tema }, rng, glob));
+    for (const S of cantos) S.tema = S.sala.tema || tema;
     // pedido que é de um papel da sala vira a peça daquela sala (sofá pedido = o sofá do conjunto)
     const pedidos = (spec.extras || []).filter((e) => e && e.c && G.mobi(e.c)), sobram = new Map();
     for (const e of pedidos) {
@@ -22645,7 +22658,6 @@
     plano.decor = cantos.map((S) => ({ sala: S.sala.id, tipo: S.sala.tipo, ...S.cobre(), grupos: S.feitos.map((f) => f.id) }));
     return plano;
   };
-
 })(GQ);
 
 ;
@@ -23373,7 +23385,6 @@
     const e = new Estado(p, { limite: (opcoes || {}).limite }, opcoes, true), q = soMede(e); q.total = p.itens.length; return q;
   };
   G.NOMES_PROBLEMAS = NOMES;
-
 })(GQ);
 
 ;
@@ -23474,6 +23485,21 @@
     if (!S.tipo && /^(?:crie |gere |monte )?(?:um |uma )?spa\b/.test(todo)) { S.tipo='spaCasa'; tira('spa'); }
     let semQ = ' ' + t + ' '; for (const x of COM.quartoInfantil.split('|')) semQ = semQ.split(x).join(',');
     let melhor = 0; for (const k in G.TEMAS) { const T = G.TEMAS[k]; for (const s of [T.nome].concat(T.sinonimos || [])) { const n = norm(s); for (const v of [n, n.replace(/o$/, 'a'), n + 's']) if (n && semQ.includes(' ' + v + ' ') && n.length > melhor) { melhor = n.length; S.tema = k; S._t = v; } } }
+    // Híbridos explícitos: estilos adjacentes ligados por conectores, não palavras soltas.
+    const nomes = Object.entries(G.TEMAS).flatMap(([k,v]) => [v.nome,...(v.sinonimos||[]),...(k==='oriental'?['japones','japonesa']:[])].flatMap(n=>[norm(n),norm(n).replace(/o$/,'a')]).map(n=>({k,n}))).filter(x=>x.n).sort((a,b)=>b.n.length-a.n.length);
+    const hits=[]; let cursor=0;
+    while(cursor<todo.length){
+      const h=nomes.find(x=>(cursor===0||todo[cursor-1]===' ')&&todo.slice(cursor,cursor+x.n.length)===x.n&&(cursor+x.n.length===todo.length||todo[cursor+x.n.length]===' '));
+      if(h){hits.push({...h,i:cursor});cursor+=h.n.length;}else cursor++;
+    }
+    const mistura=[];
+    for(let i=1;i<hits.length;i++){
+      const a=hits[i-1],b=hits[i],entre=todo.slice(a.i+a.n.length,b.i).trim();
+      if(a.k!==b.k&&/^(?:com|e|mais|misturado com|mesclado com|inspirado em)$/.test(entre)){
+        for(const h of [a,b])if(!mistura.includes(h.k)&&mistura.length<3)mistura.push(h.k);
+      }
+    }
+    if(mistura.length>1){S.temas=mistura;S.tema=mistura[0];for(const h of hits)if(mistura.includes(h.k))tira(h.n);ent.push('arquitetura híbrida: '+mistura.map(k=>G.TEMAS[k].nome).join(' + '));delete S._t;}
     if (S._t) { if (!/^(praia|mar|beira mar)$/.test(S._t)) tira(S._t); delete S._t; }
     const vistos = {};
     for (const k in COM) { const tipo = k === 'sala2' ? 'sala' : k, r = new RegExp(' (?:' + RN + ' )?(?:' + COM[k] + ') '), m = (' ' + t + ' ').match(r); if (m) { t = (' ' + t + ' ').replace(m[0], ' , '); if (!sem.includes(tipo)) { vistos[tipo] = 1; S.comodos.push({ tipo, qtd: Math.min(6, val(m[1])) }); } } }
@@ -23519,8 +23545,8 @@
   };
   // temas × construções × andares × tamanhos × formatos × cores × pares de cômodos extras × áreas de fora
   G.totalPossibilidades = () => Object.keys(G.TEMAS).length * Object.keys(TP).length * 4 * 3 * G.ARQUETIPOS.length * (CP.length + 1) * 46 * 16;
-
 })(GQ);
+
 ;
 /* Motor: junta tudo. Texto -> entendimento -> arquitetura -> decoração -> correção -> cópia pronta para o app. */
 (function (G) {
@@ -23541,7 +23567,7 @@
   function titulo(spec) {
     const t = (spec.titulo || '').trim(); if (t) return t;
     const T = G.TEMAS[spec.tema] || { nome: spec.tema }, tp = String((G.TIPOS || {})[spec.tipo] || spec.tipo || 'casa');
-    return tp[0].toUpperCase() + tp.slice(1) + ' · ' + T.nome + (spec.andares > 1 ? ' · ' + spec.andares + ' andares' : '');
+    return tp[0].toUpperCase() + tp.slice(1)  + ' · ' + (Array.isArray(spec.temas)&&spec.temas.length>1?spec.temas.map(k=>G.TEMAS[k]?.nome||k).join(' + '):T.nome) + (spec.andares > 1 ? ' · ' + spec.andares + ' andares' : '');
   }
   G.nomeArquetipo = { retangulo: 'casa comprida', L: 'planta em L', abraco: 'andar de cima abraça a frente', degraus: 'terraços em degraus', U: 'planta em U', patio: 'pátio no meio', torres: 'com torres', T: 'corpo central e alas', mezanino: 'mezanino', pavilhoes: 'anexos separados' };
 
@@ -23612,7 +23638,6 @@
     if(!saida.length && falha) throw falha;
     return saida;
   };
-
 })(GQ);
 
 ;
@@ -23918,7 +23943,6 @@
   G.previa.ler = ler; G.previa.grupoDe = grupoDe; G.previa.formaDe = (c) => formaDe(c, G.mobi ? G.mobi(c) : null); G.previa.cena = cena;
   G.previa.andares = (alvo) => { const { alt } = ler(alvo); let a = 0; for (const l of alt) for (const h of l) if (h > 0) a = Math.max(a, Math.floor(h / ALTO())); return a + 1; };
   G.previa.grupos = (alvo) => { const s = new Set(); for (const it of ler(alvo).itens) s.add(grupoDe(it)); return [...s]; };
-
 })(GQ);
 
 ;
@@ -23988,6 +24012,7 @@
     return {
       titulo: String(r.titulo || r.copia.title || 'Quarto'), copia: copiaSimples(r.copia), total: r.total || r.copia.floor.length, relatorio: copiaSimples(r.relatorio) || {},
       grupos: it.length === r.copia.floor.length ? it.map((i) => i.grupo || '') : null, andares: p.andares || s.andares || 1, comodos: (p.salas || []).filter((x) => !x.externo).length, areas: (p.salas || []).filter((x) => x.externo).length,
+      semente: r.semente, assinatura: p.assinatura || null, largura: p.W || null, profundidade: p.H || null, temas: copiaSimples(p.temas || s.temas) || [],
       arquetipo: p.arquetipo || s.arquetipo || null, tema: p.tema || s.tema || null, tipo: s.tipo || null, entendido: copiaSimples(s.entendido) || [], ignorado: copiaSimples(s.ignorado) || [],
     };
   };
@@ -24137,7 +24162,7 @@
     const oficina = G.criarOficina({ fonte: op.fonte, catalogo: () => catTexto, lista, semWorker: op.semWorker || !op.fonte, espera: op.espera });
     const fila = G.criarFila(oficina, {
       mudou: () => { desenhaFila(); },
-      pronto: (item, r) => { for (const q of r) guardaPronto(q, item); },
+      pronto: (item, r) => { const quartos = r.map(q => guardaPronto(q, item)); if (item.pedido.n > 1) comparar(quartos, item); },
       fim: () => { const e = fila.conta('erro'); if (!e && fila.itens.length) avisar(fila.itens.length === 1 ? 'Quarto pronto.' : 'Tudo pronto.'); },
     });
     function montar(itens) { if (!itens.length) return; fila.por(itens); }
@@ -24190,7 +24215,7 @@
     const caixa = $('caixa'); let entendeT = null;
     const pedidos = () => { const t = caixa.value.trim(); if (!t) return []; try { const l = G.separarPedidos(t); if (l && l.length) return l.map(String).filter((x) => x.trim()); } catch (_) { /* cai para linha por linha */ } return t.split(/\n+/).map((x) => x.trim()).filter(Boolean); };
     function entender() {
-      const l = pedidos(), o = []; const m = raiz.querySelector('[data-a="montar-texto"]'), q = raiz.querySelector('[data-a="quatro"]'); m.disabled = q.disabled = !l.length; m.textContent = l.length > 1 ? 'Montar ' + l.length + ' quartos' : 'Montar'; q.textContent = l.length > 1 ? '4 versões de cada' : '4 versões diferentes';
+      const l = pedidos(), o = []; const m = raiz.querySelector('[data-a="montar-texto"]'), q = raiz.querySelector('[data-a="quatro"]'); m.disabled = q.disabled = !l.length; m.textContent = l.length > 1 ? 'Montar ' + l.length + ' quartos' : 'Montar'; q.textContent = l.length > 1 ? 'Comparar 4 versões de cada' : 'Comparar 4 projetos';
       if (!l.length) { $('entendi').replaceChildren(E('div', { classe: 'pedido' }, E('p', { classe: 'suave', texto: 'Aqui aparece, enquanto você escreve, o que eu entendi do seu pedido.' }))); return; }
       for (const t of l.slice(0, 12)) {
         let s = null; try { s = G.interpretar(t, { catalogo: lista() }); } catch (_) { s = null; }
@@ -24213,7 +24238,7 @@
       q.copia.exportedAt = new Date(q.quando).toISOString(); q.copia.title = q.titulo;
       prontos.unshift(q); gaveta.guardar(q).catch(() => avisaGaveta());
       for (const velho of prontos.splice(LIMITE_QUARTOS)) { cartoes.delete(velho.id); gaveta.tirar(velho.id).catch(() => {}); }
-      desenhaProntos();
+      desenhaProntos(); return q;
     }
     let avisou = false; function avisaGaveta() { if (avisou) return; avisou = true; avisar('O navegador não deixou guardar os quartos. Baixe os que quiser antes de fechar.'); }
     const json = (q) => JSON.stringify(q.copia);
@@ -24246,6 +24271,17 @@
       if (aba === 'prontos' && !vista) redesenha();
     }
     function apagar(q) { const i = prontos.indexOf(q); if (i < 0) return; prontos.splice(i, 1); desenhaProntos(); gaveta.tirar(q.id).catch(() => {}); avisar('Quarto apagado.', 'Desfazer', () => { prontos.splice(Math.min(i, prontos.length), 0, q); gaveta.guardar(q).catch(() => avisaGaveta()); desenhaProntos(); }); }
+
+    function comparar(quartos, item) {
+      const anterior = $('comparacao'); if (anterior) anterior.remove();
+      const grade = E('div', { style: 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px' });
+      const painel = E('section', { 'data-el': 'comparacao', style: 'margin:12px 0' }, E('h3', { texto: 'Comparar projetos' }), E('p', { texto: item.texto }), E('p', { classe: 'suave', texto: quartos.length + ' de 4 projetos distintos disponíveis. Nota é uma avaliação do motor, não validação no hotel.' }), grade);
+      quartos.forEach((q,i) => { const rel = G.resumoRelatorio(q.relatorio), canvas = E('canvas', { style: 'width:100%;height:160px;display:block', 'aria-hidden': 'true' }), troca = E('div');
+        const card = E('article', { classe: 'cartao', style: 'min-width:0;overflow-wrap:anywhere;padding:8px' }, E('h3', { texto: String.fromCharCode(65+i) + ' — ' + ((G.nomeArquetipo || {})[q.arquetipo] || q.titulo) }), canvas, E('p', { texto: q.total + ' mobis · ' + (q.largura || '?') + ' × ' + (q.profundidade || '?') + ' · Nota ' + (rel.nota ?? '—') }), E('p', { classe: 'mini suave', texto: 'Semente: ' + q.semente + ' · ' + q.temas.map(nomeTema).join(' + ') }), bt('Ver grande', () => verGrande(q)), op.hotel ? bt('Usar na aba Colar', () => noCobra(q,troca)) : null, bt('Baixar JSON', () => baixar(G.nomeArquivo(q.titulo)+'.json',json(q),'application/json')), troca);
+        grade.append(card); requestAnimationFrame(() => { try { G.previa(canvas, alvo(q), { largura: canvas.clientWidth || 180, altura: 160, margem: 10, dpr: 1 }); } catch (_) { canvas.replaceWith(E('p', { texto: 'Prévia indisponível' })); } });
+      });
+      painel.append(bt('Fechar comparação', () => painel.remove())); $('prontos').before(painel); abre('prontos'); painel.scrollIntoView({block:'nearest'});
+    }
 
     // ---------- levar para o CobraTools (só carrega a cópia: quem constrói é a pessoa, no botão dele)
     function noCobra(q, lugar) {
@@ -24316,8 +24352,8 @@
       atualizarCatalogo(texto) { if (texto === op.catalogo) return; if (fila.ativa) throw Error('Aguarde ou cancele a fila antes de atualizar o catálogo.'); op.catalogo = texto; usaCatalogo(null); }
     };
   };
-
 })(GQ);
+
 
     return GQ;
   }
