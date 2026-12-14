@@ -83,3 +83,4 @@ Arquivo novo: `gerador/relevo.js`, depois de `estudio.js` em `mods`.
 - Vale para: guardar cópia, baixar JSON/CSV, copiar em texto, backup e a API `__roomCopier` (snapshot, toText, toCSV). Colar, importar, Architect e o resto seguem livres. O selo © continua valendo, inclusive para Maffi.
 - É trava no navegador: quem editar o próprio script consegue tirar.
 - `gerador/obras-lenda.js`: dragao, esfinge e pagode (53 obras), feitas para sair digitando uma palavra. O pagode vai até 6 andares (com 7 passa da altura 63).
+- `gerador/obras-dia.js`: pizzaria, barbearia, floricultura, petshop, bombeiros, oficina, fabrica, rodoviaria, onibus, caminhao, aviao e banca (65 obras).

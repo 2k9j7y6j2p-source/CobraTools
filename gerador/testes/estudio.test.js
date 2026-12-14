@@ -1,7 +1,7 @@
 'use strict';
 // Cobra Architect: importação, mudanças por texto que preservam o resto, exportação, conferência e desempenho.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const G = require('../base.js'); for (const f of ['kit', 'arquitetura', 'decoracao', 'correcao', 'texto', 'motor', 'previa', 'estudio', 'relevo', 'obras', 'obras-cidade', 'obras-lazer', 'obras-mundo','obras-novas', 'obras-lenda', 'conversa']) require('../' + f + '.js');
+const G = require('../base.js'); for (const f of ['kit', 'arquitetura', 'decoracao', 'correcao', 'texto', 'motor', 'previa', 'estudio', 'relevo', 'obras', 'obras-cidade', 'obras-lazer', 'obras-mundo','obras-novas', 'obras-lenda', 'obras-dia', 'conversa']) require('../' + f + '.js');
 const E = G.Estudio; let n = 0; const teste = (t, f) => { f(); n++; console.log('ok ' + t); };
 const itensDe = (P, id) => E.montar(P).itens.filter((i) => i.parte === id), forma = (P, id) => { const l = itensDe(P, id), x = Math.min(...l.map((i) => i.x)), y = Math.max(...l.map((i) => i.y)); return l.map((i) => [i.c, i.x - x, i.y - y, i.z, i.rot].join()).sort().join('|'); };
 const acha = (P, t) => P.parts.find((p) => p.tipo === t);
