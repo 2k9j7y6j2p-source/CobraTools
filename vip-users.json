@@ -13,10 +13,6 @@
       "status": "vip",
       "expires": "2027-12-13T23:59:59Z"
     },
-    "cooper": {
-      "status": "vip",
-      "expires": "2027-12-14T05:07:00Z"
-    },
     "criminoso": {
       "status": "vip",
       "expires": "2027-12-13T23:59:59Z"
@@ -81,7 +77,11 @@
       "status": "vip",
       "expires": "2027-12-13T23:59:59Z"
     },
-    "zack": {
+    "zack.cooper": {
+      "status": "vip",
+      "expires": "2027-12-14T05:07:00Z"
+    },
+    "zackcooper": {
       "status": "vip",
       "expires": "2027-12-14T05:07:00Z"
     }
