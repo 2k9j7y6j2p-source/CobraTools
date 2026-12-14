@@ -5,6 +5,7 @@ on:
     paths:
       - 'copiador-de-quarto.user.js'
       - 'cobra-architect.user.js'
+      - 'cobra-experience.js'
       - 'architect.html'
       - 'index.html'
       - 'index.js'
@@ -31,8 +32,8 @@ jobs:
         run: npm run build
       - name: Validar permissões anteriores e validade VIP
         run: node --test tests/vip-access.test.cjs
-      - name: Testar menu e preferências visuais
-        run: node --test tests/clean-menu.test.cjs
+      - name: Testar menu, tema seguro e preferências visuais
+        run: node --test tests/clean-menu.test.cjs tests/native-skin.test.cjs tests/studio.test.cjs
       - name: Testar comandos e entrada do Cobra Live
         run: node --test tests/live-tools.test.cjs
       - name: Testar controle de compras e autoclick
