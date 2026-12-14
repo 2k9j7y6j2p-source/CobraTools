@@ -130,6 +130,7 @@
         const m = G.mobi(c);
         let p = -Math.min(i, 8) * 0.3 + this.rng() * 1.5 + (pre[prefixo(c)] ? 1.1 : 0) - (this.glob.gasto[this.sala.tipo + papel + c] || 0) * 0.7;
         if (doTema.size && !doTema.has(c)) p -= 2.2;
+        if(this.glob.material&&PINTAVEL.has(papel)&&G.materialCombina&&G.materialCombina(c,this.glob.material))p+=5;
         if (cor) p -= dCor(m.cor, cor) * 14; else if (base && PINTAVEL.has(papel)) p -= dCor(m.cor, base) * 1.6;
         if (p > mp) { mp = p; melhor = c; }
       });
@@ -698,7 +699,7 @@
     }
     const familias = {}; let prontas = false;
     const glob = {
-      bloq, tap, janela, sem: negados(spec.sem), gasto: {}, num: {}, limite: spec.limite || 4000, cor: CORES[norm((spec.cores || {}).moveis)] || null,
+      bloq, tap, janela, sem: negados(spec.sem), gasto: {}, num: {}, limite: spec.limite || 4000, material: spec.materiais?.moveis, cor: CORES[norm((spec.cores || {}).moveis)] || null,
       irmaos(c) { if (!prontas) { prontas = true; for (const k in G.MOBIS) if (k.includes('*')) (familias[k.split('*')[0]] = familias[k.split('*')[0]] || []).push(k); } const m = G.mobi(c); return !m || !c.includes('*') ? [] : (familias[c.split('*')[0]] || []).filter((k) => { const q = G.mobi(k); return q.w === m.w && q.d === m.d && q.senta === m.senta; }); },
       tapaCasa(x, y, top) { for (let k = 1; k <= Math.floor(top - 0.4); k++) if (dentro[K(x - k, y - k)] || plano.ocupado[K(x - k, y - k)]) return true; return false; },
     };

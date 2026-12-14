@@ -20,6 +20,11 @@
   const COM = { salaTrono: 'sala do trono|sala de trono|salas do trono|trono', quartoInfantil: 'quarto infantil|quartos infantis|quarto de crianca|quarto das criancas|quarto de bebe', sala: 'sala de estar|salas de estar|sala de tv|living|estar social|sala principal', jantar: 'sala de jantar|salas de jantar|jantar', jogos: 'sala de jogos|salas de jogos|fliperama|sala gamer|game room', recepcao: 'recepcao|lobby', quarto: 'suites master|suite master|quartos de hospedes|quarto de hospedes|quartos|quarto|suites|suite|dormitorio|dormitorios|alcova', cozinha: 'cozinha integrada|cozinha americana|cozinha aberta|cozinhas|cozinha', banheiro: 'banheiros|banheiro|lavabo', escritorio: 'escritorios|escritorio|home office', biblioteca: 'bibliotecas|biblioteca', closet: 'closets|closet', salao: 'salao de festas|saloes|salao', masmorra: 'masmorras|masmorra|calabouco|prisao', arsenal: 'arsenal|sala de armas', laboratorio: 'laboratorio|sala de pocoes', academia: 'academia', capela: 'capela|altar', deposito: 'deposito|porao|adega', palco: 'palco|pista de danca', bar: 'bar|bares', taverna: 'taverna', cafe: 'cafeteria', loja: 'loja|lojas', spa: 'spa|ofuro', sala2: 'salas|sala' };
   const EXT = { jardim: 'jardim zen|jardim japones|jardim interno|jardim|jardins|quintal|paisagismo', piscina: 'piscina de borda infinita|piscina lateral|piscina central|piscina|piscinas', praia: 'na praia|beira mar|mar|areia', garagem: 'garagem|carro|carros', churrasqueira: 'churrasqueira|churrasco|area gourmet', varanda: 'varanda|varandas|sacada', fonte: 'fonte|chafariz' };
   const COR = { 'azul-claro': 'azul claro|azuis claros', azul: 'azul|azuis', vermelho: 'vermelho|vermelha|vermelhos|vermelhas', verde: 'verde|verdes', amarelo: 'amarelo|amarela|amarelos|amarelas', laranja: 'laranja', roxo: 'roxo|roxa|roxos|roxas', rosa: 'rosa|rosas', branco: 'branco|branca|brancos|brancas', preto: 'preto|preta|pretos|pretas', cinza: 'cinza', marrom: 'marrom|marrons', bege: 'bege', dourado: 'dourado|dourada|dourados|douradas', turquesa: 'turquesa' };
+  const MATERIAIS = { madeira:'madeira|carvalho|nogueira|wood|oak', marmore:'marmore|marble', pedra:'pedra|stone|granito', tijolo:'tijolo|tijolos|brick', concreto:'concreto|cimento|concrete', vidro:'vidro|glass', metal:'metal|aco|ferro|steel', tecido:'tecido|linho|veludo|fabric' };
+  G.materialCombina = (c,material) => {
+    const m=G.mobi(c); if(!m||!MATERIAIS[material])return false;
+    return new RegExp('(?:^| )('+MATERIAIS[material]+')(?: |$)').test(norm((m.n||'')+' '+c));
+  };
   const NEG = { planta: 'plantas|planta', tv: 'tv|televisao', tapete: 'tapetes|tapete', janela: 'janelas|janela', luz: 'luzes|luz', enfeite: 'enfeites|decoracao', jardim: 'jardim|quintal', cozinha: 'cozinha', banheiro: 'banheiro', telhado: 'telhado', piscina: 'piscina' };
   const ARQ = { L: 'em l|formato de l', U: 'em u|formato de u', T: 'em t|formato de t', torres: 'torres|torre', patio: 'patio|patio interno', mezanino: 'mezanino', pavilhoes: 'anexos|pavilhoes', degraus: 'terracos|em degraus' };
 
@@ -98,6 +103,18 @@
     }
     for (const k in ARQ) if (p = tem(t, ARQ[k])) { S.arquetipo = k; tira(p); ent.push(G.nomeArquetipo ? G.nomeArquetipo[k] : k); break; }
     for (const [campo, pal] of [['parede', 'paredes|parede'], ['telhado', 'telhado|teto'], ['moveis', 'moveis|movel|mobilia']]) for (const c in COR) { const r = t.match(new RegExp(' (?:' + pal + ') (?:de cor |na cor |em )?(?:' + COR[c] + ') ')); if (r) { S.cores[campo] = c; t = t.replace(r[0], ' , '); ent.push(campo + ': ' + c); break; } }
+    S.materiais={};
+    for(const [campo,alvos] of [['parede','paredes?|fachada'],['piso','pisos?|chao|assoalho'],['moveis','moveis|movel|mobilia']]){
+      for(const [mat,nomes] of Object.entries(MATERIAIS)){
+        const re=new RegExp('\\b(?:'+alvos+') (?:de |em |com )?(?:'+nomes+')\\b');
+        const m=t.match(re);
+        if(m){S.materiais[campo]=mat;tira(m[0]);ent.push(campo+' · '+mat);break;}
+      }
+    }
+    const paletas=[['tons neutros','bege','branco'],['tons terrosos','bege','marrom'],['preto e branco','branco','preto'],['tons pasteis','creme','rosa'],['tons de madeira','bege','marrom']];
+    for(const [frase,parede,moveis] of paletas)if(tem(t,frase)){
+      S.cores.parede=S.cores.parede||parede;S.cores.moveis=S.cores.moveis||moveis;tira(frase);ent.push('paleta: '+frase);break;
+    }
     // First building mention wins; at the same position use the more specific phrase.
     const tipos = Object.entries(TP).flatMap(([k,v]) => v[1].split('|').map(p => ({k,p,i:(' '+todo+' ').indexOf(' '+p+' ')}))).filter(x=>x.i>=0).sort((a,b)=>a.i-b.i||b.p.length-a.p.length);
     const principal = tipos[0]; if(principal){S.tipo=principal.k;tira(principal.p);tira(principal.p.split(' ')[0]);}

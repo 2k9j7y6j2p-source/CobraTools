@@ -136,6 +136,10 @@
     const cor = spec.cores || {}, op = [T.parede].concat(T.paredesAlt || []).filter((p) => p && G.mobi(p.c));
     let parede = rng.sim(0.5) ? op[0] : rng.um(op);
     if (cor.parede) { const b = op.map((p) => [distCor((G.mobi(p.c) || {}).cor, CORES[cor.parede]), p]).sort((x, y) => x[0] - y[0])[0]; parede = b && b[0] < 70 ? b[1] : { c: bloco(cor.parede), frente: 4, lado: 2, w: 1, pilha: 4, alt: 4 }; }
+    if(spec.materiais?.parede&&G.materialCombina&&!cor.parede){
+      const materiais=op.filter(p=>G.materialCombina(p.c,spec.materiais.parede));
+      if(materiais.length)parede=rng.um(materiais);
+    }
     if (!parede) parede = { c: bloco('cinza'), frente: 4, lado: 2, w: 1, pilha: 4, alt: 4 };
     const tel = (T.telhado || []).filter((t) => G.mobi(t.c));
     let telhado = tel.length ? rng.um(tel) : null;
@@ -261,6 +265,7 @@
     }
     // escadas
     const escadas=[], avisosVerticais=[];
+    if(spec.materiais?.parede&&G.materialCombina&&!G.materialCombina(P.parede.c,spec.materiais.parede))avisosVerticais.push('Material de parede solicitado indisponível ou incompatível com a cor e o tema.');
     for(const r of spec.relacoesInteriores||[])if(!integracoes.some(p=>p.includes(r.a)&&p.includes(r.b)))avisosVerticais.push('Integração '+r.a+' / '+r.b+' não coube na planta.');
     const tipoEscada=spec.escada||(spec.terracos?'auto':'reta');
     const materialDegrau=G.mobi(P.degrau);
@@ -481,7 +486,12 @@
 
     // pisos: peças 2x2 com a última sobreposta, 1x1 nas sobras
     const pisoDe = (tipo, tema) => { const p = (G.TEMAS[tema] || T).piso || {}, l = (p[tipo] && p[tipo].length ? p[tipo] : p.padrao) || []; return l.filter((c) => G.mobi(c)); };
-    const escolha = {}; const umPiso = (tipo, tema) => { const k=tipo+'|'+(tema||spec.tema), l=pisoDe(tipo,tema); return escolha[k] || (escolha[k]=l.length?rng.um(l.slice(0,3)):null); };
+    const escolha = {}; const umPiso = (tipo, tema) => {
+      const k=tipo+'|'+(tema||spec.tema), l=pisoDe(tipo,tema);
+      if(escolha[k])return escolha[k];
+      const mat=spec.materiais?.piso, candidatos=mat&&G.materialCombina&&['padrao','quarto','cozinha','banheiro'].includes(tipo)?l.filter(c=>G.materialCombina(c,mat)):[];
+      return escolha[k]=l.length?rng.um((candidatos.length?candidatos:l).slice(0,3)):null;
+    };
     const forrar = (r, c, z, sala, pula) => {
       if (!c) return; const [a, b] = G.pegada(c, 2), rot = 2;
       for (let y = r.y; y < r.y + r.h; y += b) for (let x = r.x; x < r.x + r.w; x += a) {
