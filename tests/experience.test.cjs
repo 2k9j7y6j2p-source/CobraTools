@@ -19,3 +19,39 @@ assert.ok(!/canvas|\.modal-body|\.card-body|\.bg-white|display:|position:|opacit
 assert.ok(css.includes('.nitro-card-header'));
 assert.ok(main.includes("let cobraNativeMode=store.get(COBRA_NATIVE_MODE_KEY)==='full'?'full':'safe';"));
 console.log('Experience: busca, permissões, progresso, modo seguro, paridade e superfícies protegidas OK.');
+
+class E {
+  constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.dataset={};this.attrs={};this.listeners={};this.hidden=false;this.disabled=false;this.isConnected=true;this.value='';this.textContent='';}
+  append(...children){for(const c of children){if(c.parentElement)c.parentElement.children=c.parentElement.children.filter(x=>x!==c);c.parentElement=this;this.children.push(c);}}
+  appendChild(c){this.append(c);return c;}
+  replaceChildren(...children){this.children=[];this.append(...children);}
+  setAttribute(k,v){this.attrs[k]=String(v);}
+  addEventListener(k,f){(this.listeners[k]??=[]).push(f);}
+  focus(){this.focused=true;}
+  querySelector(q){return this.all().find(c=>q==='[data-cobra-experience]'?c.dataset.cobraExperience:q.startsWith('.')?c.className===q.slice(1):false)||null;}
+  all(){return this.children.flatMap(c=>[c,...c.all()]);}
+  async fire(type='click',opts={}){for(const fn of this.listeners[type]||[])await fn({target:this,key:'',stopPropagation(){},preventDefault(){},...opts});}
+}
+async function uiTest(){
+ const root=new E(),host=new E(),dock=new E();dock.className='cobra-dock';root.append(dock);
+ let allowed=true,mode='safe',display='normal',lite=false,opened=[],saved=null;
+ const bridge={read:()=>saved,write:(_,v)=>{saved=v;},authorized:()=>allowed,tools:()=>list,openTool:id=>{opened.push(id);return true;},status:()=>({connected:true}),visualMode:()=>mode,setVisual:v=>{mode=v;},setDisplay:v=>{display=v;},setLite:v=>{lite=v;},copyReport:async()=>true};
+ const ui=a.mount({root,host,doc:{createElement:t=>new E(t)},bridge});
+ const panel=root.querySelector('[data-cobra-experience]');const launch=dock.querySelector('.cx-entry');
+ assert.ok(panel.hidden);assert.ok(launch);
+ await launch.fire();assert.equal(panel.hidden,false);assert.equal(launch.attrs['aria-expanded'],'true');
+ const find=(text)=>panel.all().find(e=>e.tagName==='BUTTON'&&e.textContent===text);
+ const search=panel.querySelector('.cx-search');search.value='escultura';await search.fire('input');
+ assert.equal(panel.all().filter(e=>e.tagName==='BUTTON'&&e.textContent==='Explorar ferramenta').length,1);
+ await find('Explorar ferramenta').fire();await Promise.resolve();assert.deepEqual(opened,['build']);assert.equal(panel.hidden,true);
+ assert.deepEqual(saved.visited,['build']);
+ await launch.fire();await find('Visual e desempenho').fire();
+ await find('Original').fire();assert.equal(mode,'off');
+ await find('Ampliar leitura').fire();assert.equal(display,'large');
+ await find('Reduzir efeitos').fire();assert.equal(lite,true);
+ await panel.fire('keydown',{key:'Escape'});assert.equal(panel.hidden,true);
+ await launch.fire();allowed=false;ui.refresh();assert.equal(panel.hidden,true);
+ await launch.fire();assert.equal(panel.hidden,true);
+ console.log('Experience UI: abrir, buscar, progresso, aparência, leitura, modo leve, Escape e bloqueio OK.');
+}
+uiTest().catch(e=>{console.error(e);process.exitCode=1;});

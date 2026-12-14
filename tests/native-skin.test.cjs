@@ -10,7 +10,7 @@ function setup(){
   const root={dataset:{},setAttribute(k,v){attrs[k]=v},removeAttribute(k){delete attrs[k]},getAttribute(k){return attrs[k]??null},appendChild(e){els[e.id]=e}};
   const cardAttrs=new Set(),card={friend:false,querySelector(sel){return this.friend&&sel.includes('.nitro-friends,')?{}:null;},matches:()=>false,hasAttribute:k=>cardAttrs.has(k),setAttribute:k=>cardAttrs.add(k),removeAttribute:k=>cardAttrs.delete(k)};
   const document={documentElement:root,head:root,getElementById:id=>els[id],createElement:()=>({dataset:{}}),querySelectorAll:s=>s==='.nitro-card'?[card]:[]};
-  const api=new Function('document','store','S','VERSION','ui','entryIntroReady',src.slice(start,end)+'\nreturn {sync:cobraNativeSync,set:cobraNativeSet,report:cobraNativeReport,ready:v=>{entryIntroReady=v},css:COBRA_NATIVE_CSS,scoped:COBRA_NATIVE_SCOPED_CSS};')(document,{get:k=>saved[k],set:(k,v)=>saved[k]=v},S,'3.2.5',{host:{dataset:{cobraIntro:'pending'}}},false);
+  const api=new Function('document','store','S','VERSION','ui','entryIntroReady',src.slice(start,end)+'\nreturn {sync:cobraNativeSync,set:cobraNativeSet,visual:cobraNativeVisualSet,report:cobraNativeReport,ready:v=>{entryIntroReady=v},css:COBRA_NATIVE_CSS,scoped:COBRA_NATIVE_SCOPED_CSS,safe:COBRA_NATIVE_SAFE_CSS};')(document,{get:k=>saved[k],set:(k,v)=>saved[k]=v},S,'3.2.5',{host:{dataset:{cobraIntro:'pending'}}},false);
   return {api,attrs,els,S,card,cardAttrs};
 }
 test('skin nativa só inicia depois da aterrissagem, e desliga imediatamente',()=>{
@@ -43,4 +43,13 @@ test('menu de amigos, busca, convites e remoção usam aparência nativa',()=>{
   }
   t.card.friend=false;t.api.sync();assert.ok(!t.cardAttrs.has('data-cobra-console-native'));
   assert.ok(src.includes("if(el.closest(COBRA_FRIENDS_NATIVE))delete el.dataset.cobraVerde"));
+});
+
+test('modo seguro padrão preserva fundos de janelas; completo é explícito e original é reversível',()=>{
+  const t=setup();t.api.ready(true);t.api.sync();const style=t.els['cobra-tools-native-skin'];
+  assert.equal(style.textContent,t.api.safe);assert.equal(t.api.report().visualMode,'safe');
+  t.api.visual('full');assert.equal(style.textContent,t.api.scoped);assert.equal(t.api.report().visualMode,'full');
+  t.api.visual('off');assert.equal(t.attrs['data-cobra-native'],undefined);assert.equal(t.api.report().visualMode,'off');
+  t.api.visual('safe');assert.equal(style.textContent,t.api.safe);assert.equal(t.api.report().visualMode,'safe');
+  assert.ok(!t.api.safe.includes('.modal-body'));
 });

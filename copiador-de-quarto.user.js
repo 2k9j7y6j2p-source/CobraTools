@@ -10043,7 +10043,7 @@
 
   const COBRA_EXPERIENCE = (function createCobraExperience(){
   'use strict';
-  const KEY='copiatools.experience.v1';
+  const KEY='copiadorDeQuarto.experience.v1';
   const info={
     build:{title:'Crie seu primeiro projeto',desc:'Aprenda a usar as ferramentas de construção, piso e Architect Fusion.',icon:'🧱',tags:'arquitetura projeto pixel art floor parede esculturas mobi fusion desenho',step:'Explore o Ajudante de construção'},
     mode:{title:'Modo construtor',desc:'Acesso rápido aos controles existentes do construtor.',icon:'📐',tags:'altura rotacao giro estado up spin',step:'Conheça o modo construtor'},
@@ -10125,6 +10125,7 @@
       const current=visibleTools(toolList()).find(t=>t.id===id);
       if(!current||current.disabled){render();return say('Esta ferramenta não está disponível nesta conta ou sessão.');}
       try{
+        if(!bridge.authorized())return hide(false);
         const ok=await bridge.openTool(id);
         if(ok!==true)return say('Não foi possível abrir. Confira o acesso e tente novamente.');
         state=sanitize({...state,visited:[...state.visited,id]});persist();hide(false);
@@ -10133,7 +10134,7 @@
     function render(){
       if(!opened)return;
       if(!bridge.authorized())return hide(false);
-      const tools=toolList(),p=progress(state,tools),current=bridge.status();
+      const tools=toolList(),p=progress(state,tools);let current=null;try{current=bridge.status();}catch{}
       hero.replaceChildren(make('h3','','Seu guia de descoberta'));
       const pr=make('progress');pr.max=Math.max(1,p.total);pr.value=p.done;pr.setAttribute('aria-label','Ferramentas exploradas');hero.append(pr,make('p','',p.done+' de '+p.total+' ferramentas de introdução exploradas.'));
       if(current){hero.append(make('p','',current.connected?'Conexão do hotel observada.':'Conexão não confirmada; recursos podem estar indisponíveis.'));}
@@ -10148,7 +10149,8 @@
         const group=make('div','cx-row'),labels={safe:'Visual seguro',full:'Tema completo',off:'Original'};
         for(const v of ['safe','full','off']){const b=make('button','',labels[v]);b.type='button';b.setAttribute('aria-pressed',String(validMode(bridge.visualMode())===v));b.addEventListener('click',()=>{try{bridge.setVisual(v);render();say('Preferência visual aplicada localmente.');}catch{say('Falha ao alterar visual.');}});group.append(b);}
         const large=make('button','','Ampliar leitura'),lite=make('button','','Reduzir efeitos'),normal=make('button','','Leitura padrão');for(const b of [large,lite,normal])b.type='button';
-        large.addEventListener('click',()=>{bridge.setDisplay('large');say('Tamanho ampliado.');});normal.addEventListener('click',()=>{bridge.setDisplay('normal');say('Tamanho padrão.');});lite.addEventListener('click',()=>{bridge.setLite(true);say('Efeitos reduzidos; entrada animada será pulada nas próximas inicializações.');});
+        const setPreference=(fn,success)=>{if(!bridge.authorized())return hide(false);try{fn();say(success);}catch{say('Não foi possível aplicar a preferência.');}};
+        large.addEventListener('click',()=>setPreference(()=>bridge.setDisplay('large'),'Tamanho ampliado.'));normal.addEventListener('click',()=>setPreference(()=>bridge.setDisplay('normal'),'Tamanho padrão.'));lite.addEventListener('click',()=>setPreference(()=>bridge.setLite(true),'Efeitos reduzidos; entrada animada será pulada nas próximas inicializações.'));
         const row=make('div','cx-row');row.append(large,normal,lite);card.append(group,row);content.append(card);
       }else{
         const card=make('div','cx-card');card.append(make('h3','','Recuperação visual'),make('p','','Se uma janela do hotel ficar ilegível, restaure o visual original. Isso não apaga projetos, favoritos, inventário ou acesso VIP.'));
@@ -10172,7 +10174,7 @@
       tools:b.tools,openTool:id=>S.liberado&&!S.bloqueado&&b.openTool(id),
       status:()=>({connected:connected()}),visualMode:cobraNativeVisualMode,
       setVisual:mode=>{if(S.liberado&&!S.bloqueado)cobraNativeVisualSet(mode);},
-      setDisplay:b.setDisplay,setLite:b.setLite,
+      setDisplay:v=>{if(S.liberado&&!S.bloqueado)b.setDisplay(v);},setLite:v=>{if(S.liberado&&!S.bloqueado)b.setLite(v);},
       copyReport:()=>copy(JSON.stringify(cobraNativeReport(),null,2))
     }});
     ui.experience=experience;
