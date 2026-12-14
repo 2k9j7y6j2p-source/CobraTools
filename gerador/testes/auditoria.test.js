@@ -22,6 +22,7 @@ for(const [i,pedido] of casos.entries()){
   const inicio=performance.now(),id='projeto-'+(i+1)+'-'+semente;
   try{
    const r=G.gerar(pedido,{semente}),ms=Math.round(performance.now()-inicio),p=r.plano,c=r.copia,a=r.relatorio.autoavaliacao;
+   check(r.relatorio.ok,'falha estrutural');
    check(r.total>0&&r.total<=4000&&c.floor.length===r.total,'orçamento/exportação');
    check(p.W>0&&p.W<=64&&p.H>0&&p.H<=64,'dimensões');
    check(c.format==='copiador-de-quarto'&&c.version===1,'contrato de exportação');

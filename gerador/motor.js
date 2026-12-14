@@ -9,8 +9,19 @@
       if (e.c) continue;
       const m = G.acharMobi ? G.acharMobi(e.texto, catalogo || [], rng) : null;
       if (!m) { avisos.push('Não achei "' + e.texto + '" entre os mobis do hotel.'); continue; }
-      e.c = m.classname || m.c; e.id = m.id; e.nome = m.name || m.n; e.w = m.xdim || m.w || 1; e.d = m.ydim || m.d || 1;
-      if (!G.MOBIS[e.c]) G.MOBIS[e.c] = { id: e.id, n: e.nome, w: e.w, d: e.d, z: 1, top: 2, pisa: !!m.canstandon, senta: !!m.cansiton, deita: !!m.canlayon, dirs: [0, 2, 4, 6], cor: 'a0a0a0', est: 1, p: [], novo: true };
+      const c=m.classname||m.c, id=m.id, w=m.xdim??m.w, d=m.ydim??m.d;
+      if(!c||!Number.isSafeInteger(id)||id<=0||![w,d].every(n=>Number.isInteger(n)&&n>0&&n<=64)){
+        avisos.push('Medidas ou identificação ausentes para '+e.texto);continue;
+      }
+      if(!Object.hasOwn(G.MOBIS,c)){
+        const dirs=m.dirs, z=m.z, top=m.top;
+        if(!Array.isArray(dirs)||!dirs.length||!dirs.every(v=>[0,2,4,6].includes(v))||
+           !Number.isFinite(z)||z<0||!Number.isFinite(top)||top<=0||c in G.MOBIS){
+          avisos.push('Altura ou rotação não confirmada para '+e.texto);continue;
+        }
+        G.MOBIS[c]={id,n:m.name,w,d,z,top,pisa:!!m.canstandon,senta:!!m.cansiton,deita:!!m.canlayon,dirs:[...dirs],p:[],novo:true};
+      }
+      Object.assign(e,{c,id,nome:m.name||m.n,w,d});
     }
     return avisos;
   }
@@ -93,6 +104,10 @@
     if (G.decorar) G.decorar(plano, spec, rng);
     if (!G.corrigir) return { plano, relatorio: null };
     const r = G.corrigir(plano, spec, { catalogo: op.catalogo, aVenda: op.aVenda });
+    // A correção de decoração não pode abrir uma passagem estrutural.
+    // Rejeitar o candidato aqui permite ao gerador redesenhar a planta inteira.
+    const pendencias=r.relatorio.depois||{};
+    if(pendencias.salaSemCaminho||pendencias.giroErrado||pendencias.degrauSemPisar)r.relatorio.ok=false;
     r.relatorio.avisos = (r.plano.avisos || plano.avisos || []).concat(r.relatorio.avisos || []);
     return r;
   }
@@ -149,9 +164,18 @@
   G.preferirProjeto = function(a,b){
     return !b||(a.cabe!==b.cabe?a.cabe:a.cabe?(a.valido!==b.valido?a.valido:a.nota>b.nota):a.total<b.total||(a.total===b.total&&a.nota>b.nota));
   };
+  function configurar(texto,op){
+    const base=op.spec?JSON.parse(JSON.stringify(op.spec)):G.interpretar(texto||'',{catalogo:op.catalogo});
+    if(op.tema&&Object.hasOwn(G.TEMAS,op.tema)){base.tema=op.tema;delete base.temas;}
+    if(['conservador','equilibrado','criativo','experimental'].includes(op.criatividade))base.criatividade=op.criatividade;
+    if(['minimal','equilibrado','detalhado','ultra'].includes(op.perfil))base.perfil=op.perfil;
+    if(['p','m','g'].includes(op.tamanho))base.tamanho=op.tamanho;
+    if([1,2,3,4].includes(op.andares))base.andares=op.andares;
+    return base;
+  }
   // Bounded comparison; redesign reconstructs the plan, never trims structural pieces.
   G.gerar = function (texto, op) {
-    op = op || {}; const base = op.spec ? JSON.parse(JSON.stringify(op.spec)) : G.interpretar(texto || '', { catalogo: op.catalogo });
+    op = op || {}; const base = configurar(texto,op);
     if (op.limite) base.limite = Math.min(Number(base.limite) || 4000, Number(op.limite) || 4000); if (op.arquetipo) base.arquetipo = op.arquetipo;
     // Limite configurado do gerador: 4000 mobis; a capacidade real do hotel deve ser validada. A nota não pode escolher uma opção que não cabe.
     const limite = Math.max(1, Math.min(4000, Math.floor(Number(base.limite) || 4000))); base.limite = limite;
@@ -206,6 +230,10 @@
     if (!melhor) throw erro || new Error('Não consegui montar esse pedido.');
     const erroLimite = () => Object.assign(new Error('Não foi possível montar uma construção completa dentro do limite de '+limite+' mobis. Reduza o tamanho, os andares ou os cômodos.'),{code:'GQ_LIMITE'});
     if(!melhor.cabe) throw erroLimite();
+    if(melhor.relatorio?.ok===false || (!melhor.plano.fechada && melhor.plano.andares!=null &&
+        (melhor.plano.andares!==(base.andares||1)||melhor.plano.escadas<melhor.plano.andares-1))){
+      throw Object.assign(new Error('Projeto reprovado na verificação estrutural. Tente outra semente ou ajuste a planta.'),{code:'GQ_ESTRUTURA'});
+    }
     if(melhor.relatorio){
       melhor.relatorio.autoavaliacao={metodo:'redesenho-v1',sementeInicial:s0,selecionada:melhor.semente,
         nota:Math.round(melhor.nota*100)/100,alternativas:historico,problemas:melhor.diagnostico.problemas,
@@ -216,16 +244,34 @@
     if(melhor.spec.tamanho !== base.tamanho && melhor.relatorio) melhor.relatorio.avisos.push('Escala reduzida para respeitar o limite de mobis.');
     return { titulo: t, texto, semente: melhor.semente, spec: melhor.spec, plano: melhor.plano, relatorio: melhor.relatorio, copia, total: copia.floor.length, arquitetura: G.nomeArquetipo[melhor.plano.arquetipo] || melhor.plano.arquetipo };
   };
+  // Compara células por andar e posição de divisórias, sem considerar os mobis.
+  G.mascaraPlanta=function(p){
+    const mapa=new Map();
+    for(const s of p.salas||[]){
+      const b=s.bruto;if(s.externo||!b)continue;
+      for(let y=0;y<b.h;y++)for(let x=0;x<b.w;x++){
+        mapa.set((b.y+y)*64+b.x+x,4*s.andar+(x===0?1:0)+(y===0?2:0));
+      }
+    }
+    return mapa;
+  };
+  G.similaridade=function(a,b){
+    let comuns=0,iguais=0;
+    for(const [k,v] of a)if(b.has(k)){comuns++;if(v===b.get(k))iguais++;}
+    return iguais/Math.max(1,a.size+b.size-comuns);
+  };
   // o mesmo pedido em n arquiteturas diferentes
   G.variantes = function (texto, n, op) {
-    op = op || {}; const base = op.spec || G.interpretar(texto || '', { catalogo: op.catalogo }), s = op.semente == null ? G.sementeNova(texto) : op.semente, rng = G.sorteio(s + 77);
+    op = op || {}; const base = configurar(texto,op), s = op.semente == null ? G.sementeNova(texto) : op.semente, rng = G.sorteio(s + 77);
     let arq = rng.baralha(G.candidatosTipo(base));
     if (op.arquetipo || base.arquetipo) arq = [op.arquetipo || base.arquetipo];
-    const saida = [], vistas = new Set(); let falha = null;
+    const saida = [], vistas = new Set(), mapas=[]; let falha = null;
     for (let i = 0; saida.length < n && i < n * 4; i++) {
       let r; try { r = G.gerar(texto, { ...op, spec: base, arquetipo: arq[i % arq.length], semente: s + i * 101 }); }
-      catch(e) { if(e.code !== 'GQ_LIMITE') throw e; falha=e; continue; }
-      if(vistas.has(r.plano.assinatura)) continue; vistas.add(r.plano.assinatura); saida.push(r);
+      catch(e) { if(!['GQ_LIMITE','GQ_ESTRUTURA'].includes(e.code)) throw e; falha=e; continue; }
+      const mapa=G.mascaraPlanta(r.plano);
+      if(vistas.has(r.plano.assinatura)||mapas.some(m=>G.similaridade(m,mapa)>=.98))continue;
+      mapas.push(mapa);vistas.add(r.plano.assinatura); saida.push(r);
     }
     if(!saida.length && falha) throw falha;
     return saida;
