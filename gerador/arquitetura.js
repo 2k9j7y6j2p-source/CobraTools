@@ -46,6 +46,17 @@
     return Math.max(3,Math.min(7,base+rng.int(-1,1)));
   };
 
+  // Facade rhythm uses the existing catalog pieces, without changing their footprints.
+  G.perfilFachada = function(spec, rng) {
+    const tipo=spec.tipo;
+    const nome=['castelo','templo','bibliotecaCasa'].includes(tipo)?'monumental':
+      ['hotel','apartamento','escritorioPredio','loja'].includes(tipo)?'regular':
+      ['cabana','taverna'].includes(tipo)?'rustica':
+      ['mansao','spaCasa','restaurante'].includes(tipo)?'ampla':'residencial';
+    const espaco={monumental:4,regular:1,rustica:3,ampla:2,residencial:2}[nome];
+    return {nome,espaco,alternar:nome==='rustica'||nome==='residencial',deslocamento:rng.int(-1,1)};
+  };
+
   // ---------- cômodos por andar ----------
   function distribuir(spec, rng) {
     const n = Math.max(1, Math.min(4, spec.andares || 1)), por = Array.from({ length: n }, () => []), livres = [];
@@ -416,6 +427,7 @@
 
     // janelas e portas nas paredes altas
     let portas = 0, colPorta = 1; const semJanela = {};
+    const fachada=G.perfilFachada(spec,G.sorteio(G.semente([spec.tipo,F.W,F.D,arq].join('|'))));
     if (fechada) { // porta no meio da frente do corpo principal (ou do avanço central)
       const q = arq === 'T' ? F.vol[1] : F.vol[0], D = P.porta; colPorta = q.x + (q.w >> 1) - 1; if (arq === 'degraus' || arq === 'mezanino') colPorta = F.vol[1].x + (F.vol[1].w >> 1) - 1;
       let y = H - 1; while (y > 0 && !dono[y][colPorta]) y--; y++; for (let i = -2; i < 4; i++) semJanela[K(colPorta + i, y)] = true;
@@ -424,11 +436,12 @@
     for (const j of janelas.sort((a, b) => b.n - a.n)) {
       const J = P.janela; if (!J || j.z1 - j.z0 < 3 || j.n < 3) continue;
       const fx = j.emX ? j.ini : j.fixo + 1, fy = j.emX ? j.fixo + 1 : j.ini, atras = j.emX ? (j.fixo > 0 ? dono[j.fixo - 1][j.ini] : null) : (j.fixo > 0 ? dono[j.ini][j.fixo - 1] : null);
-      const corpoAtras = atras === 'corpo' || !atras, jw = J.w || 1, andares = Math.max(1, Math.floor((j.z1 - j.z0) / HP + 0.2)), passo = jw + (j.n > 14 ? 3 : 2);
+      const corpoAtras = atras === 'corpo' || !atras, jw = J.w || 1, andares = Math.max(1, Math.floor((j.z1 - j.z0) / HP + 0.2)), passo = jw + fachada.espaco + (j.n > 14 && fachada.nome!=='regular' ? 1 : 0);
       const qtd = Math.max(1, Math.floor((j.n - 1) / passo)), sobra = j.n - (qtd * passo - (passo - jw)); let meio = -1;
       if (corpoAtras && P.porta && j.emX && portas < 2 && dentro(fx, fy) && dono[fy][fx] && dono[fy][fx] !== 'corpo' && P.porta.modo === 'frente') meio = Math.floor(qtd / 2);
       for (let a = 0; a < andares; a++) for (let q = 0; q < qtd; q++) {
-        const at = j.ini + Math.floor(sobra / 2) + q * passo, x = j.emX ? at : j.fixo + (J.modo === 'frente' ? 1 : 0), y = j.emX ? j.fixo + (J.modo === 'frente' ? 1 : 0) : at;
+        const margem=Math.max(0,Math.min(sobra,Math.floor(sobra/2)+(fachada.alternar&&a%2?fachada.deslocamento:0)));
+        const at = j.ini + margem + q * passo, x = j.emX ? at : j.fixo + (J.modo === 'frente' ? 1 : 0), y = j.emX ? j.fixo + (J.modo === 'frente' ? 1 : 0) : at;
         if (a === 0 && j.emX && semJanela[K(at, j.fixo)]) continue;
         if (!dentro(x, y) || (J.modo === 'frente' && (ocupado[K(x, y)] || S[y][x] > j.z0 + 1))) continue;
         if (a === 0 && q === meio) { const D = P.porta; por2(D.c, x, y, j.z0 + (D.z || 0), D.frente == null ? 4 : D.frente, 'porta'); reservado[K(x, y)] = true; dono[y][x].passagens.push([x, y]); portas++; continue; }
@@ -595,7 +608,7 @@
       ordenar(escadas.map((e) => [e.x, e.y, e.dx, e.dy, e.b.nivel,...(e.trajeto?[e.tipo,...e.trajeto.map(p=>[p.x,p.y,p.altura].join(':'))]:[])])),
       F.torres.slice().sort().join(','), F.alas ? F.alas.x + ',' + F.alas.w : ''
     ].join('|');
-    return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, temas, conexoes, integracoes, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, desenhoEscadas, terracos, avisos: (fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : []).concat(avisosVerticais), pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
+    return { W, H, alt, porta: { x: entrada, y: H - 1, dir: 0 }, arquetipo: arq, assinatura, andares: fechada ? nAnd : andaresUsados.length, fechada, altAndar: HA, tema: spec.tema, temas, conexoes, integracoes, salas: salas.concat(zonas), ocupado, reservado, itens, escadas: escadas.length, desenhoEscadas, terracos, fachada, avisos: (fechada ? ['Só a fachada: os cômodos de dentro não são montados.'] : []).concat(avisosVerticais), pecas: { parede: P.parede.c, telhado: P.telhado && P.telhado.c } };
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = G;
 })(globalThis.GQ = globalThis.GQ || {});
