@@ -152,7 +152,7 @@
   } });
 
   // ---------------- trator: rodas traseiras enormes, capô comprido, cabine de vidro e escapamento
-  E.obra('trator', { nome: 'Trator', genero: 'o', palavras: /\b(tratores|trator)\b/, tam: [13, 9], min: [12, 9], grupo: 'rua', opcoes: 'cor', faz(k, p) {
+  E.obra('trator', { nome: 'Trator', genero: 'o', palavras: /\b(tratores|trator)\b(?! de obras?)/, tam: [13, 9], min: [12, 9], grupo: 'rua', opcoes: 'cor', faz(k, p) {
     const v = Vox(k), g = k.W >= 17 && k.D >= 11 ? 1 : 0, L = Math.min(k.W, 14 + 3 * g), d = 9 + 2 * g, x0 = (k.W - L) >> 1, y0 = (k.D - d) >> 1, cor = p.cor || 'vermelho', cal = cor === 'amarelo' ? 'branco' : 'amarelo', N = 6 + g, n = 4, cw = 5 + 2 * g, cy = y0 + (d >> 1), f = x0 + L - 1, zc = 4 + g, cx = x0 + 1, cl = 5 + g;
     // chassi e capô
     v.box(x0 + 2, cy - 1, 1, L - 3, 3, 1, 'preto'); v.box(x0 + 2, cy - 1, 2, 5, 3, 2, 'cinza');
