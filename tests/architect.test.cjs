@@ -15,7 +15,7 @@ const geometry=p=>({...p,items:p.items.map(({id,...item})=>item)});
 const descriptions=['Castelo medieval 20x18 com jardim, lago, torres e trono','Jardim 8x8 com fonte e sem árvores','Restaurante 18x12','Boate futurista 22x16','Praia 16x16 com piscina','Casa moderna 30x20','Biblioteca 12x12 com estátua','Castelo 40x40','garden 10x12','quarto 7x8'];
 for(const description of descriptions)for(let seed=0;seed<10;seed++){const p=a.generate(description,{seed});const imported=a.parseExternal(JSON.stringify(p));assert.deepEqual(geometry(imported),geometry(p));assert.equal(new Set(imported.items.map(o=>o.id)).size,imported.items.length);assert.equal(a.reachable(p).ratio,1);assert.ok(p.items.length<=400);assert.equal(a.suggestions(p).reduce((n,m)=>n+m.count,0),p.items.length);assert.deepEqual(a.generate(description,{seed}),p);}
 const p=a.generate(descriptions[0]);assert.deepEqual(geometry(a.parseExternal('\x60\x60\x60json\n'+JSON.stringify(p)+'\n\x60\x60\x60')),geometry(p));assert.ok(a.externalPrompt('castelo').includes('tower: Torre de pedra (2x2)'));
-const item={type:'tree',x:0,y:0,rot:0,z:0,color:'#ffffff'};for(const invalid of [{...p,width:41},{...p,version:2},{...p,items:[{...item,rot:6}]},{...p,items:[item,item]},{...p,items:[{...item,x:10,y:17}]},{...p,items:[{...item,type:'toString'}]},{...p,items:[{...item,color:'<script>'}]}])assert.throws(()=>a.parseExternal(JSON.stringify(invalid)));
+const item={type:'tree',x:0,y:0,rot:0,z:0,color:'#ffffff'};for(const invalid of [{...p,width:65},{...p,version:2},{...p,items:[{...item,rot:6}]},{...p,items:[item,item]},{...p,items:[{...item,x:10,y:17}]},{...p,items:[{...item,type:'toString'}]},{...p,items:[{...item,color:'<script>'}]}])assert.throws(()=>a.parseExternal(JSON.stringify(invalid)));
 assert.throws(()=>a.parseExternal('não é JSON'));
 const cat=a.loadCatalog({roomitemtypes:{furnitype:[{id:321,name:'Abóbora Halloween',classname:'halloween_pumpkin',xdim:1,ydim:1},{id:322,name:'Piscina gótica',classname:'gothic_pool',xdim:2,ydim:3,canstandon:false},{id:323,name:'Piso de pedra',classname:'stone_floor',xdim:1,ydim:1,canstandon:true}]},wallitemtypes:{furnitype:[{id:324,name:'Parede',xdim:1,ydim:1}]}});
 assert.equal(cat.total,3);assert.match(a.externalPrompt('castelo Halloween piscina',true),/Abóbora Halloween/);assert.match(a.externalPrompt('castelo Halloween piscina',true),/furni:322/);assert.doesNotMatch(a.externalPrompt('castelo Halloween piscina',true),/furni:324/);
@@ -51,3 +51,18 @@ assert.ok(converted.items.length>0);assert.ok(converted.items.every(o=>o.type.st
 assert.ok(a.toRoomCopy(converted).floor.length>0);
 assert.ok(mod.includes('function safeDraw()'));assert.ok(mod.includes('mounted?.redraw()'));assert.ok(mod.includes('id="fallbackPreview"'));
 console.log('Architect: 100 projetos, prompt, importação estrita, bundle e rejeições OK.');
+const models=a.generateRooms('Castelo Halloween 30x30 com fonte e jardim');
+assert.equal(models.length,4);
+assert.equal(new Set(models.map(p=>JSON.stringify(p.items))).size,4);
+for(const p of models){assert.equal(a.reachable(p).ratio,1);assert.deepEqual(geometry(a.parseExternal(JSON.stringify(p))),geometry(p));}
+assert.ok(!mod.includes('id="ai"')&&!main.includes('id="repair"'));
+a.loadCatalog([{id:81001,classname:'grass_tile',name:'Piso de grama',xdim:1,ydim:1,canstandon:true},{id:81002,classname:'wall_stone',name:'Muralha',xdim:1,ydim:1}]);
+const dense=a.generateRooms('castelo 64x64',{real:true,density:'max'});
+assert.equal(dense.length,4);
+for(const p of dense){
+  assert.ok(p.items.length>400&&p.items.length<=4095);
+  assert.equal(a.toRoomCopy(p).floor.length,p.items.length);
+  assert.equal(a.reachable(p).ratio,1);
+}
+assert.ok(a.generateRooms('castelo 64x64',{real:true,density:'open'})[0].items.length<dense[0].items.length);
+console.log('Local generator OK',dense.map(p=>p.items.length));
