@@ -36,6 +36,16 @@
     return [...new Set(pool)];
   };
 
+  // Roof volume varies by building program, independently of decoration.
+  G.perfilCobertura = function(spec, largura, rng) {
+    const compacto=['apartamento','escritorioPredio','loja','boate','spaCasa'].includes(spec.tipo);
+    const profundo=['cabana','taverna','templo','castelo'].includes(spec.tipo);
+    const base=compacto?Math.max(3,Math.min(4,Math.round(largura/10))):
+      profundo?Math.max(4,Math.min(7,Math.round(largura/6))):
+      Math.max(3,Math.min(6,Math.round(largura/7)));
+    return Math.max(3,Math.min(7,base+rng.int(-1,1)));
+  };
+
   // ---------- cômodos por andar ----------
   function distribuir(spec, rng) {
     const n = Math.max(1, Math.min(4, spec.andares || 1)), por = Array.from({ length: n }, () => []), livres = [];
@@ -251,7 +261,7 @@
       brutas = []; andaresUsados = [...new Set(F.rets.map((q) => q.andar))]; for (const k of andaresUsados) repartir(F.rets.filter((q) => q.andar === k), por[k], brutas, rng);
       if (!brutas.some((b) => b.sobra && b.sobra.length)) break; s *= 1.12;       // algum cômodo não coube: aumenta a casa
     }
-    const R = spec.telhado === 'nenhum' || fechada ? 0 : Math.max(3, Math.min(6, Math.round(F.W / 7)));   // profundidade do corpo com telhado
+    const R = spec.telhado === 'nenhum' || fechada ? 0 : G.perfilCobertura(spec,F.W,rng);   // profundidade do corpo com telhado
     const temExt = Object.keys(ext).filter((k) => ext[k]), nExt = temExt.length;
     const frente = nExt ? Math.min(13, 8 + Math.round(rng() * 2) + (nExt > 2 ? 2 : 0)) : 3;
     let dir = nExt > 1 && F.W < 34 ? rng.int(7, 10) : (nExt && rng.sim(0.4) ? rng.int(5, 7) : 2);
