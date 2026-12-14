@@ -27,6 +27,8 @@ jobs:
         if: always()
       - run: node gerador/testes/correcao.test.js
         if: always()
+      - run: node gerador/testes/adaptativo.test.js
+        if: always()
       - run: node gerador/testes/hibrido.test.js
         if: always()
 

@@ -716,8 +716,12 @@
     for (const S of cantos) { const rc = receita(S); faz(S, rc.p[0]); }
     for (const e of pedidos) { const ja = plano.itens.filter((i) => i.c === e.c && i.conj).length, falta = (e.qtd || 1) - ja, n = falta > 0 ? poeExtra(cantos, { ...e, qtd: falta }, plano) : 0; if (n < falta) plano.avisos.push(`não coube: ${falta - n}x ${e.texto || G.mobi(e.c).n}`); }
     for (const S of cantos) for (const g of receita(S).p.slice(1)) faz(S, g);
+    // Preserva arquitetura, pedidos explícitos e receitas principais.
+    const fator = ({minimal:0.45,equilibrado:1,detalhado:1.25,ultra:1.6})[spec.perfil] || 1;
+    const saldo = Math.max(0,glob.limite-plano.itens.length);
+    glob.limite = plano.itens.length + Math.floor(saldo*Math.min(1,fator));
     // complementares em rodadas: uma peça por sala de cada vez, até encher na medida
-    let vivos = cantos.map((S) => { const rc = receita(S), cs = rc.c.filter((q) => S.area >= q.min).map((q, i) => ({ ...q, k: i + rng() * 2.2, resta: (q.max || 0) || (q.por ? Math.max(1, Math.round(S.area / q.por)) : 1) })).sort((a, b) => a.k - b.k); return { S, cs, alvo: rc.alvo[0] + rng() * (rc.alvo[1] - rc.alvo[0]) }; });
+    let vivos = cantos.map((S) => { const rc = receita(S), cs = rc.c.filter((q) => S.area >= q.min).map((q, i) => ({ ...q, k: i + rng() * 2.2, resta: (q.max || 0) || (q.por ? Math.max(1, Math.round(S.area / q.por)) : 1) })).sort((a, b) => a.k - b.k); return { S, cs, alvo: Math.min(0.78, (rc.alvo[0] + rng() * (rc.alvo[1] - rc.alvo[0])) * fator) }; });
     while (vivos.length) {
       vivos = vivos.filter((v) => {
         const { S, cs, alvo } = v, t = S.cobre(); if (S.cheio || t.tudo >= alvo || t.movel >= alvo || !cs.length) return false;

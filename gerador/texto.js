@@ -173,6 +173,15 @@
     }
     const total = S.comodos.reduce((a, c) => a + c.qtd, 0); if (!S.andares) S.andares = total > 7 ? 3 : total > 2 ? 2 : 1;
     if (sem.includes('jardim')) S.exterior.jardim = false; else if (S.exterior.jardim == null) S.exterior.jardim = true; if (sem.includes('piscina')) S.exterior.piscina = false;
+    // Preferências de densidade independentes do estilo arquitetônico.
+    const perfis = [
+      ['ultra', /\b(?:ultra detalhad[ao]|maximo de detalhes|altissimo detalhamento)\b/g],
+      ['detalhado', /\b(?:muito detalhad[ao]|rica em detalhes|decoracao abundante|alto detalhamento)\b/g],
+      ['minimal', /\b(?:poucos mobis|pouca decoracao|decoracao essencial|baixa densidade)\b/g],
+      ['equilibrado', /\b(?:decoracao equilibrada|densidade media)\b/g]
+    ];
+    for(const [perfil,re] of perfis){if(todo.match(re)){if(!S.perfil)S.perfil=perfil;t=t.replace(re,' ');}}
+    if(S.perfil)ent.push('detalhamento: '+S.perfil);
     // o que sobrou depois de "com": mobi pedido pelo nome
     const LIXO = new Set('com e de da do das dos a o as os um uma uns umas em no na nos nas para pra por quero queria gostaria faca crie criar monte montar gere gerar quarto tema estilo bem muito muita muitos muitas que tenha ter tem mais todo toda bonito bonita lindo linda moderno area lugar ao lado perto dentro fora frente cheio cheia'.split(' '));
     for (const tr of t.split(/ , | e | com /)) { const w = tr.trim().split(' ').filter((x) => x && x !== ',' && !LIXO.has(x)); if (!w.length) continue; let q = 1; if (new RegExp('^' + RN + '$').test(w[0])) q = val(w.shift()); if (!w.length) continue; const nome = w.slice(0, 3).join(' '); if (nome.length > 2 && G.acharMobi(nome, op.catalogo || G.CATALOGO)) { S.extras.push({ texto: nome, qtd: Math.min(10, q), comodo: null }); ent.push((q > 1 ? q + ' ' : '') + nome); } else ign.push(nome); }

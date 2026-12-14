@@ -96,7 +96,7 @@
       try {
         const r = montar(spec, semente, op), tecnica = r.relatorio ? r.relatorio.nota : 50;
         const estetica=G.avaliarEstetica(r.plano,spec);
-        if(r.relatorio)r.relatorio.estetica=estetica;
+        if(r.relatorio){r.relatorio.estetica=estetica;r.relatorio.detalhamento={perfil:spec.perfil||'equilibrado',total:r.plano.itens.length,limite,aproveitamento:Math.round(r.plano.itens.length/limite*100)};}
         const valido=r.relatorio ? r.relatorio.ok===true : true;
         const nota=tecnica*.85+estetica.nota*.15;
         const total = r.plano.itens.length, cabe = total > 0 && total <= limite;
