@@ -131,6 +131,13 @@
           r.relatorio.iluminacao={...spec.iluminacao,salas,total:luzes.length};
           if(salas.some(s=>s.total<s.alvo))r.relatorio.avisos.push('Alguns pontos de luz não couberam ou não estavam disponíveis.');
         }
+        if(r.relatorio&&spec.complexidade){
+          const candidatos=G.candidatosComplexidade(spec);
+          const explicito=G.ARQUETIPOS.includes(spec.arquetipo);
+          const atendida=explicito?r.plano.arquetipo===spec.arquetipo:candidatos.includes(r.plano.arquetipo);
+          r.relatorio.complexidade={nivel:spec.complexidade,arquetipo:r.plano.arquetipo,atendida,explicito};
+          if(!atendida)r.relatorio.avisos.push('Geometria simplificada para preservar a montagem.');
+        }
         const espaco=G.avaliarEspaco(r.plano,spec,r.relatorio);
         if(r.relatorio)r.relatorio.espaco=espaco;
         const nota=espaco.aplicavel?tecnica*.75+estetica.nota*.1+espaco.nota*.15:tecnica*.85+estetica.nota*.15;

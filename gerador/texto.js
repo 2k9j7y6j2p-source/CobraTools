@@ -182,6 +182,15 @@
     ];
     for(const [perfil,re] of perfis){if(todo.match(re)){if(!S.perfil)S.perfil=perfil;t=t.replace(re,' ');}}
     if(S.perfil)ent.push('detalhamento: '+S.perfil);
+    // Complexidade da planta, independente da densidade de decoração.
+    const complexidades=[
+      ['extrema', /\b(?:arquitetura extremamente complexa|complexidade extrema|construcao extremamente complexa|geometria elaborada)\b/g],
+      ['monumental', /\b(?:arquitetura monumental|construcao monumental|mansao monumental|castelo monumental|complexidade monumental)\b/g],
+      ['sofisticada', /\b(?:arquitetura sofisticada|construcao sofisticada|mansao sofisticada|complexidade alta)\b/g],
+      ['simples', /\b(?:arquitetura simples|construcao simples|casa simples|complexidade baixa|planta simples)\b/g]
+    ];
+    for(const [nivel,re] of complexidades)if(todo.match(re)){if(!S.complexidade)S.complexidade=nivel;t=t.replace(re,' ');}
+    if(S.complexidade)ent.push('complexidade arquitetônica: '+S.complexidade);
     const luzPerfis=[
       ['suave', /\b(?:iluminacao suave|iluminacao aconchegante|luz quente|iluminacao indireta)\b/g],
       ['intensa', /\b(?:iluminacao intensa|iluminacao abundante|bem iluminad[ao]|luz forte)\b/g],

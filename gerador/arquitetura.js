@@ -170,6 +170,18 @@
     else if (arq === 'pavilhoes') { v.push({ x: 0, y: D + 4, w: aw, h: 6, n: 1 }); h += 10; }
     return { W, D: h, rets: [], patios: [], torres: [], alas: null, vol: v };
   }
+  // Pools use only existing, validated geometry primitives.
+  G.PERFIS_COMPLEXIDADE = Object.freeze({
+    simples: Object.freeze(['retangulo']),
+    sofisticada: Object.freeze(['L','degraus','T']),
+    monumental: Object.freeze(['patio','torres','U']),
+    extrema: Object.freeze(['pavilhoes','patio','abraco','mezanino'])
+  });
+  G.candidatosComplexidade = function(spec){
+    const pool=G.PERFIS_COMPLEXIDADE[spec.complexidade];
+    if(!pool)return [];
+    return pool.filter(a=>((spec.andares||1)>1||!['abraco','mezanino'].includes(a))&&((spec.andares||1)===1||a!=='T'));
+  };
   function planta(spec, rng) {
     const T = G.TEMAS[spec.tema] || Object.values(G.TEMAS)[0], P = pecas(T, spec, rng), esc = { p: 0.95, m: 1.2, g: 1.6 }[spec.tamanho] || 1.2, nAnd = Math.max(1, Math.min(4, spec.andares || 1));
     const temas = [...new Set([spec.tema,...(Array.isArray(spec.temas)?spec.temas:[])])].filter(k=>G.TEMAS[k]).slice(0,3);
@@ -181,10 +193,12 @@
       const candidatos = temas.some(k=>k==='medieval'||k==='gotico') ? ['torres','U','T'] : temas.includes('oriental') ? ['patio','pavilhoes','L'] : ['L','degraus','U'];
       arq=rng.um(candidatos);
     }
+    const complexos=G.candidatosComplexidade(spec);
+    if(!G.ARQUETIPOS.includes(spec.arquetipo)&&complexos.length)arq=rng.um(complexos);
     const por = distribuir(spec, rng), aP = altPeca(P.parede);
     let HA = Math.max(3, Math.min(5, Math.floor(aP + 0.3))); if (arq === 'mezanino' && !fechada) HA = 2;
     const HP = arq === 'mezanino' && !fechada ? Math.max(3, Math.min(5, Math.floor(aP + 0.3))) : HA;      // altura da parede do corpo do fundo
-    let F, s = esc * (spec.folga || 1);
+    let F, s = esc * (spec.folga || 1) * (({simples:0.92,sofisticada:1,monumental:1.08,extrema:1.12})[spec.complexidade]||1);
     const AREA = () => por.map((l) => l.reduce((a, t) => a + area(t) * 1.35 * s, 0));
     let brutas = [], andaresUsados = [];
     if (fechada) { F = formaFechada(arq, nAnd, AREA().reduce((a, b) => a + b, 0), rng); andaresUsados = [0]; }
