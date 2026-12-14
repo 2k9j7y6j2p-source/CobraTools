@@ -95,6 +95,21 @@
     if (!S.tipo && /^(?:crie |gere |monte )?(?:um |uma )?spa\b/.test(todo)) { S.tipo='spaCasa'; tira('spa'); }
     let semQ = ' ' + t + ' '; for (const x of COM.quartoInfantil.split('|')) semQ = semQ.split(x).join(',');
     let melhor = 0; for (const k in G.TEMAS) { const T = G.TEMAS[k]; for (const s of [T.nome].concat(T.sinonimos || [])) { const n = norm(s); for (const v of [n, n.replace(/o$/, 'a'), n + 's']) if (n && semQ.includes(' ' + v + ' ') && n.length > melhor) { melhor = n.length; S.tema = k; S._t = v; } } }
+    // Híbridos explícitos: estilos adjacentes ligados por conectores, não palavras soltas.
+    const nomes = Object.entries(G.TEMAS).flatMap(([k,v]) => [v.nome,...(v.sinonimos||[]),...(k==='oriental'?['japones','japonesa']:[])].flatMap(n=>[norm(n),norm(n).replace(/o$/,'a')]).map(n=>({k,n}))).filter(x=>x.n).sort((a,b)=>b.n.length-a.n.length);
+    const hits=[]; let cursor=0;
+    while(cursor<todo.length){
+      const h=nomes.find(x=>(cursor===0||todo[cursor-1]===' ')&&todo.slice(cursor,cursor+x.n.length)===x.n&&(cursor+x.n.length===todo.length||todo[cursor+x.n.length]===' '));
+      if(h){hits.push({...h,i:cursor});cursor+=h.n.length;}else cursor++;
+    }
+    const mistura=[];
+    for(let i=1;i<hits.length;i++){
+      const a=hits[i-1],b=hits[i],entre=todo.slice(a.i+a.n.length,b.i).trim();
+      if(a.k!==b.k&&/^(?:com|e|mais|misturado com|mesclado com|inspirado em)$/.test(entre)){
+        for(const h of [a,b])if(!mistura.includes(h.k)&&mistura.length<3)mistura.push(h.k);
+      }
+    }
+    if(mistura.length>1){S.temas=mistura;S.tema=mistura[0];for(const h of hits)if(mistura.includes(h.k))tira(h.n);ent.push('arquitetura híbrida: '+mistura.map(k=>G.TEMAS[k].nome).join(' + '));delete S._t;}
     if (S._t) { if (!/^(praia|mar|beira mar)$/.test(S._t)) tira(S._t); delete S._t; }
     const vistos = {};
     for (const k in COM) { const tipo = k === 'sala2' ? 'sala' : k, r = new RegExp(' (?:' + RN + ' )?(?:' + COM[k] + ') '), m = (' ' + t + ' ').match(r); if (m) { t = (' ' + t + ' ').replace(m[0], ' , '); if (!sem.includes(tipo)) { vistos[tipo] = 1; S.comodos.push({ tipo, qtd: Math.min(6, val(m[1])) }); } } }

@@ -702,8 +702,8 @@
       irmaos(c) { if (!prontas) { prontas = true; for (const k in G.MOBIS) if (k.includes('*')) (familias[k.split('*')[0]] = familias[k.split('*')[0]] || []).push(k); } const m = G.mobi(c); return !m || !c.includes('*') ? [] : (familias[c.split('*')[0]] || []).filter((k) => { const q = G.mobi(k); return q.w === m.w && q.d === m.d && q.senta === m.senta; }); },
       tapaCasa(x, y, top) { for (let k = 1; k <= Math.floor(top - 0.4); k++) if (dentro[K(x - k, y - k)] || plano.ocupado[K(x - k, y - k)]) return true; return false; },
     };
-    const semSala = new Set((spec.sem || []).map(norm)), cantos = plano.salas.filter((s) => RECEITAS[s.tipo] && !semSala.has(norm(s.tipo))).map((s) => new Canto(plano, s, { ...spec, tema }, rng, glob));
-    for (const S of cantos) S.tema = tema;
+    const semSala = new Set((spec.sem || []).map(norm)), cantos = plano.salas.filter((s) => RECEITAS[s.tipo] && !semSala.has(norm(s.tipo))).map((s) => new Canto(plano, s, { ...spec, tema: s.tema || tema }, rng, glob));
+    for (const S of cantos) S.tema = S.sala.tema || tema;
     // pedido que é de um papel da sala vira a peça daquela sala (sofá pedido = o sofá do conjunto)
     const pedidos = (spec.extras || []).filter((e) => e && e.c && G.mobi(e.c)), sobram = new Map();
     for (const e of pedidos) {
