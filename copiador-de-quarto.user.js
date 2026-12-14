@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.107
+// @version      3.2.108
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.107';
+  const VERSION = '3.2.108';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1983,13 +1983,14 @@
 
   function ingestFurnidata(text, url) {
     let added = 0;
-    const put = (kind, id, classname, name, xdim, ydim, offerid, pisa, colors) => {
+    const put = (kind, id, classname, name, xdim, ydim, offerid, pisa, colors, canstandon) => {
       if (!Number.isFinite(id) || !classname) return;
       const e = { classname, name: name || classname, xdim: +xdim || 1, ydim: +ydim || 1 };
       if(kind==='floor'&&Array.isArray(colors)){
         const tint=colors.find(v=>typeof v==='string'&&/^#?[0-9a-f]{6}$/i.test(v));
         if(tint)e.tint=tint.replace('#','');
       }
+      if(canstandon!=null)e.canstandon=canstandon;
       if (pisa != null) e.pisa = pisa; // dá para pisar, sentar ou deitar em cima
       if (+offerid > 0) e.offerid = +offerid; // o índice do catálogo diz em que página está esta oferta
       S.furni[kind].set(id, e);
@@ -2002,7 +2003,7 @@
         const list = j[key] && j[key].furnitype;
         const sim = (v) => v === true || v === 1 || v === '1' || v === 'true';
         const pisa = (f) => ('canstandon' in f || 'cansiton' in f || 'canlayon' in f ? sim(f.canstandon) || sim(f.cansiton) || sim(f.canlayon) : null);
-        if (Array.isArray(list)) list.forEach((f) => put(kind, +f.id, f.classname, f.name, f.xdim, f.ydim, f.offerid, pisa(f), f.partcolors?.color || f.partcolors));
+        if (Array.isArray(list)) list.forEach((f) => put(kind, +f.id, f.classname, f.name, f.xdim, f.ydim, f.offerid, pisa(f), f.partcolors?.color || f.partcolors, sim(f.canstandon)));
       }
     } else if (t[0] === '<' && typeof DOMParser !== 'undefined') {
       const doc = new DOMParser().parseFromString(t, 'text/xml');
@@ -8332,7 +8333,12 @@
     chat: { get estado() { return CH; }, get priv() { return PV; }, enviar: chatEnviar, ola: chatOla, novas: () => chatNovas(), modo: chatModo, ciclo: () => pvCiclo(), aba: (g) => pvAba(g), codigo: () => pvCodigo(), criar: (n) => pvCriar(n), convidar: (g, n) => pvConvidar(g, n), sair: (g) => pvSair(g), imagem: (f) => chatImagemEnviar(f) },
     raros: { valor: valorRaro, fonte: RAROS_FONTE, total: Object.keys(RAROS_VALORES).length, get ultimo() { return RV.ultimo; },
       mostrar: (nome, classname) => { const v = valorRaro(classname); if (v) raroFala(nome, v); return v; } },
-    paste: { makeCtx, normalizeCopy, parseCopyText, importArchitect, architectAction, architectViewer, art:(...args)=>architectArt.begin(...args), stopViewer, setCopy, saveCurrentRoom, makePlan, buyMissing, placeAll, pasteAll,
+    paste: { makeCtx, normalizeCopy, parseCopyText, importArchitect, architectAction, architectViewer, openCuts:nativeArchitectOpen, architectStock:async()=>{
+      if(!connected()||!S.me?.id||!S.liberado||S.bloqueado||S.nivel!=='total'||job)throw Error('Entre no jogo e aguarde a tarefa atual terminar.');
+      const owner=S.me.id,ws=S.ws,items=await readInventory(8000);
+      if(owner!==S.me?.id||S.ws!==ws||!connected())throw Error('Sessão alterada. Leia o inventário de novo.');
+      cncGuarda(items);return new Map(CNC.conta);
+    }, art:(...args)=>architectArt.begin(...args), stopViewer, setCopy, saveCurrentRoom, makePlan, buyMissing, placeAll, pasteAll,
       buyForCopy, learnHeight, fixHeights, removeExtras, compareWithCopy, states: () => JSON.parse(JSON.stringify(STATES)), placeWithFloor, catalog: { encode: encodeCatalog, decode: decodeCatalog, loadAll: loadWholeCatalog, html: catalogHtml }, chatBlocked: () => chatBlocked(),
       setChatBlock: (on) => { S.chatBlock = !!on; store.set(CHAT_BLOCK_KEY, S.chatBlock); }, placeHeight: setPlaceHeight, placeOff: placeModeOff, setHeightMacro: saveMacro, applyFloorPlan, planInfo, samePlan, pisoNaCopia, diagText,
       learnFloor, copyFloorLevels, setFloorMacro: saveFloorMacro,
@@ -10688,7 +10694,7 @@
         </details>
         <div class="row2">
           <div class="tabs">
-            <button data-a="cnArchitectClassic">Cobra Architect</button>
+            <button data-a="cnArchitectClassic">Cobra Architect</button><button data-a="cnArchitectOpen">✂ Meus recortes</button>
             <button data-t="map" title="Copiar, conferir a planta e colar">🗺 Floor</button>
             <button data-t="paste" class="tab-paste" title="Colar no meu quarto" aria-selected="true">🏠 Colar</button>
             <button data-t="build">🧱 Construções</button>
@@ -10731,7 +10737,7 @@
           <div class="cdnotes lvbox" hidden></div>
         </div>
         <div class="buildview" hidden>
-          <div class="lvpad"><button class="primary" data-a="cnArchitectOpen">🐍 Architect Fusion · sua biblioteca</button><button data-a="cnArchitectClassic">🏰 Cobra Architect · visor e floor</button><p class="dim">Combine seus projetos salvos e mobis reais. Crie, edite e salve uma nova construção.</p></div>
+          <div class="lvpad"><button class="primary" data-a="cnArchitectOpen">✂ Meus recortes · Architect Fusion</button><button data-a="cnArchitectClassic">🏰 Cobra Architect · visor e floor</button><p class="dim">Combine seus projetos salvos e mobis reais. Crie, edite e salve uma nova construção.</p></div>
           <details class="pxstudio">
             <summary>Pixel Art · Construir por imagem</summary>
             <div class="dim">Transforme uma imagem em mosaico, painel em pé ou escultura 3D. O arquivo fica neste navegador. Até 6.000 mobis de 1×1, se o quarto tiver espaço suficiente.</div>
@@ -12501,8 +12507,101 @@
     if(!plan.groups.length){for(const src of candidates){try{const p={...plan,groups:[{ref:src.ref,x:0,y:0,z:0,rot:0}]};return compose(p,lib);}catch{}}throw Error('Nenhuma combinação válida. Aumente as dimensões.');}
     return compose(plan,lib);
   }
+  // Converts only actual floor furniture. File contents stay in the current game session.
+  function readScene(raw,filename,floor){
+    const rows=Array.isArray(raw?.floor)?raw.floor:Array.isArray(raw?.items)?raw.items:Array.isArray(raw)?raw:null;
+    if(!rows?.length||rows.length>MAX_ITEMS)throw Error('Use JSON de Construções ou Colar, com até 6000 mobis de piso.');
+    const scene=[],architect=raw?.version===1&&Array.isArray(raw.items)&&typeof raw.floor==='string';
+    let skipped=0,work=0;
+    for(const o of rows){
+      const id=Number(architect&&/^furni:\d+$/.test(o?.type)?o.type.slice(6):o?.spriteId??o?.sprite_id);
+      const f=floor.get(id),x=Number(o?.dx??o?.x),y=Number(o?.dy??o?.y),z=Number(o?.rz??o?.z??0),rot=Number(o?.rot??o?.rotation??o?.dir??0)*(architect?2:1);
+      if(!int(id,1,2147483647)||!f?.classname||(o.classname&&o.classname!==f.classname)||!int(x,-128,255)||!int(y,-128,255)||!finite(z,-25,100)||!knownRot(rot)||
+         !int(f.xdim,1,64)||!int(f.ydim,1,64)||/(^|[_ -])(wf|wired|stackhelper|stack_helper|magic_tile)([_ -]|$)/i.test(f.classname)){skipped++;continue;}
+      work+=f.xdim*f.ydim;if(work>MAX_FOOTPRINT_WORK)throw Error('Área de mobis muito grande.');
+      scene.push({spriteId:id,classname:f.classname,name:name(f.name||f.classname),w:f.xdim,d:f.ydim,dx:x,dy:y,rz:round(z),rot,state:String(o.state??'').slice(0,250),height:finite(o.height,0,63)?o.height:null});
+    }
+    if(!scene.length)throw Error('Sem IDs de piso compatíveis com o jogo.');
+    const x=Math.min(...scene.map(o=>o.dx)),y=Math.min(...scene.map(o=>o.dy));
+    for(const o of scene){o.dx-=x;o.dy-=y;}
+    const dims=bounds(scene);if(dims.w>128||dims.d>128)throw Error('Área acima de 128 × 128.');
+    return {name:name(raw.title||raw.name||raw.room?.name||filename.replace(/\.[^.]+$/,'')),items:scene,...dims,skipped,pruned:!!raw.pruned};
+  }
+  function cropScene(src,x,y,x2,y2){
+    const parts=src.items.filter(o=>{const [w,d]=size(o);return o.dx>=x&&o.dy>=y&&o.dx+w<=x2&&o.dy+d<=y2;});
+    if(!parts.length||parts.length>MAX_ITEMS)return null;
+    const minX=Math.min(...parts.map(o=>o.dx)),minY=Math.min(...parts.map(o=>o.dy)),base=Math.min(...parts.map(o=>o.rz));
+    const rows=parts.map(o=>({...o,dx:o.dx-minX,dy:o.dy-minY,rz:round(o.rz-base)}));
+    const dims=bounds(rows);if(dims.w>64||dims.d>64||dims.z>63)return null;
+    const sig=rows.map(o=>JSON.stringify([o.spriteId,o.dx,o.dy,o.rz,o.rot,o.state,o.height])).sort().join('|');
+    const words=norm(rows.map(o=>o.name+' '+o.classname).join(' ')).replace(/_/g,' ');
+    const labels=[[/balcao|counter|bancada/,'Balcão'],[/mesa|table|chair|cadeira/,'Mesas e assentos'],[/sofa|couch|poltrona/,'Lounge'],[/fonte|fountain|piscina|water|pool/,'Água'],[/tree|arvore|plant|flower|flor|bush/,'Jardim'],[/trono|throne|torre|tower|castelo/,'Castelo'],[/stage|palco|speaker/,'Palco'],[/escada|stair|ponte|bridge/,'Passagem'],[/cama|bed/,'Dormitório'],[/arco|portal|gate|door/,'Entrada']];
+    const category=labels.find(([re])=>re.test(words))?.[1]||'Estrutura';
+    const types=new Set(rows.map(o=>o.spriteId)).size,levels=new Set(rows.map(o=>o.rz)).size;
+    const quality=5*Math.min(12,types)+4*Math.min(6,levels)+Math.min(18,rows.length)+Number(category!=='Estrutura')*8;
+    return {ref:'C'+hash(sig)+hash('C'+sig),name:name(category+' · '+src.name),...dims,count:rows.length,items:rows,quality,pruned:src.pruned};
+  }
+  function bestCuts(src){
+    // Find real clusters around focal furniture. Crossing edges cost points, repeated floor tiles do not anchor a cut.
+    const count=new Map(),plain=o=>/\b(?:floor|tile|piso|lajota|ground|grama)\b/.test(norm(o.name+' '+o.classname).replace(/_/g,' '));
+    for(const o of src.items)count.set(o.spriteId,(count.get(o.spriteId)||0)+1);
+    const anchors=src.items.filter(o=>!plain(o)).map(o=>({o,rank:20/count.get(o.spriteId)+Math.min(6,o.rz)+(/statue|estatua|lamp|altar|mesa|table|sofa|portal|arvore|tree|fountain|fonte|trono|throne|cama|bed|palco|stage|balcao/i.test(o.name+' '+o.classname)?10:0)})).sort((a,b)=>b.rank-a.rank);
+    const candidates=[],centers=[];
+    if(src.w<=12&&src.d<=12&&src.items.length>1)candidates.push(cropScene(src,0,0,src.w,src.d));
+    for(const {o} of anchors){
+      const [a,b]=size(o),cx=o.dx+(a>>1),cy=o.dy+(b>>1);
+      if(centers.some(([x,y])=>Math.abs(x-cx)<4&&Math.abs(y-cy)<4))continue;
+      centers.push([cx,cy]);
+      for(const r of [2,4,6]){
+        const x=cx-r,y=cy-r,endX=cx+r+1,endY=cy+r+1;
+        let crosses=0,total=0;
+        for(const m of src.items){
+          const [w,d]=size(m);
+          if(m.dx>=endX||m.dy>=endY||m.dx+w<=x||m.dy+d<=y)continue;
+          if(m.dx<x||m.dy<y||m.dx+w>endX||m.dy+d>endY){if(!plain(m))crosses++;}else total++;
+        }
+        if(total<3||total>300)continue;
+        const cut=cropScene(src,x,y,endX,endY);if(!cut)continue;
+        if(new Set(cut.items.map(m=>m.spriteId)).size<2&&cut.z<=1)continue;
+        cut.quality-=crosses*10+r*2;cut.center=[cx,cy];candidates.push(cut);
+      }
+      if(centers.length>=20)break;
+    }
+    const result=[];
+    for(const c of candidates.filter(Boolean).sort((a,b)=>b.quality-a.quality)){
+      if(result.some(k=>k.ref===c.ref||k.center&&c.center&&Math.abs(k.center[0]-c.center[0])<(k.w+c.w)*.33&&Math.abs(k.center[1]-c.center[1])<(k.d+c.d)*.33))continue;
+      result.push(c);if(result.length===8)break;
+    }
+    return result;
+  }
+  function arrangeCuts(lib,cuts,desc,variant,width,depth){
+    const dims=desc.match(/\b(\d{1,2})\s*[x×]\s*(\d{1,2})\b/i);
+    if(dims){width=Math.min(64,Math.max(6,+dims[1]));depth=Math.min(64,Math.max(6,+dims[2]));}
+    const plan={version:2,library:lib.libraryId,title:name(desc)||'Meus recortes',width,depth,groups:[]};
+    const ranked=cuts.map((c,i)=>({c,rank:score(c,desc)*100+c.quality+parseInt(hash(c.ref+'-'+variant+'#'+i).slice(-3),16)%35})).sort((a,b)=>b.rank-a.rank);
+    const cx=width>>1,cy=depth>>1,used=new Uint8Array(width*depth);
+    let total=0;
+    for(const {c} of ranked.slice(0,160)){
+      if(total+c.count>MAX_ITEMS||c.w>width||c.d>=depth)continue;
+      let pos=null,min=Infinity;
+      for(let y=0;y+c.d<depth;y++)for(let x=0;x+c.w<=width;x++){
+        if(x<=cx&&x+c.w>cx||variant%2&&y<=cy&&y+c.d>cy)continue;
+        let ok=true;for(let j=y;j<y+c.d&&ok;j++)for(let i=x;i<x+c.w;i++)if(used[j*width+i]){ok=false;break;}
+        if(!ok)continue;
+        const right=(plan.groups.length+variant)%2;
+        const weight=y*2+(right?width-x-c.w:x);
+        if(weight<min){min=weight;pos={x,y};}
+      }
+      if(!pos)continue;
+      plan.groups.push({ref:c.ref,...pos,rot:0,z:0});total+=c.count;
+      for(let j=Math.max(0,pos.y-1);j<Math.min(depth,pos.y+c.d+1);j++)used.fill(1,j*width+Math.max(0,pos.x-1),j*width+Math.min(width,pos.x+c.w+1));
+      if(plan.groups.length>=32)break;
+    }
+    if(!plan.groups.length)throw Error('Aumente o piso ou escolha recortes menores para manter a passagem central.');
+    return compose(plan,lib);
+  }
   function mount(parent,bridge){
-    let el=parent.querySelector('[data-native-architect]');if(el){el.style.display='block';return;}
+    let el=parent.querySelector('[data-native-architect]');if(el){el.style.display='block';el.scrollTop=0;return;}
     const doc=parent.ownerDocument||document;el=doc.createElement('div');el.dataset.nativeArchitect='1';el.style.cssText='position:fixed;inset:3vh 2vw auto;max-width:1260px;max-height:94vh;margin:auto;overflow:auto;z-index:2147483647;pointer-events:auto;';
     const sh=el.attachShadow({mode:'open'});sh.innerHTML=`<style>
     :host{font:14px/1.5 Ubuntu,ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,sans-serif;color:#f4fcf2;display:block;box-sizing:border-box}*{box-sizing:border-box}h2,h3,p{margin:0}h2{font-size:21px;font-weight:800;line-height:1.25}h3{font-size:15px;color:#92f050;margin-bottom:8px}small,.hint{color:#bdd7c3;font-size:12.5px;line-height:1.5}
@@ -12512,9 +12611,136 @@
     .studio{background:#0b1610;border:1px solid #53956a;border-radius:16px;box-shadow:0 14px 40px #000a;padding:0 16px 16px}.head{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 -16px 28px;padding:10px 10px 10px 16px;background:linear-gradient(180deg,#c3f79d,#92f050 46%,#6fc83f);color:#0b2a0c;border-radius:15px 15px 0 0}.head :is(h2,small,.hint){color:#0b2a0c}.head button{background:#0b2a0c24;color:#0b2a0c;border:0}.head button:hover{background:#0b2a0c;color:#92f050}.drip{position:absolute;left:0;top:calc(100% - 1px);width:100%;height:18px;fill:#6fc83f;pointer-events:none}
     .bar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:10px 0}.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:12px}.card{background:#12231a;border:1px solid #2c4c3b;border-radius:12px;padding:12px 14px;min-width:0}.list{max-height:240px;overflow:auto;scrollbar-width:thin;scrollbar-color:#53956a transparent}.entry{display:flex;align-items:center;gap:8px;border-bottom:1px solid #2c4c3b;padding:8px 0}.entry span{flex:1;overflow-wrap:anywhere}.entry small{display:block}.entry button{min-height:32px;padding:4px 10px}canvas{width:100%;height:390px;background:#070f0a;border:1px solid #2c4c3b;border-radius:12px;display:block;touch-action:none}.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:8px}.fields label{font-size:12.5px;color:#bdd7c3}.fields :is(input,select){width:100%;padding:5px 7px}#status{padding:10px 0 0;min-height:30px;white-space:pre-wrap;overflow-wrap:anywhere}#search{width:100%}.links{gap:16px}#external{margin-bottom:12px}.chip{font-size:12.5px;font-weight:600;padding:5px 10px;background:#22402a;color:#92f050;border-radius:8px}
     @media(max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}canvas{height:310px}.studio{padding:0 10px 12px}.head{margin-inline:-10px}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    </style><div class="studio"><div class="head"><div><h2>Architect Fusion</h2><p class="hint">Sua biblioteca é o material de criação. Combine construções inteiras e mobis reais.</p></div><button id="close">Fechar</button><svg class="drip" aria-hidden="true"><path id="drip" d="M0 0H820V4H814C806.2 4 809.0 12 800.0 12S793.8 4 786 4H774C765.6 4 768.6 8 759.0 8S752.4 4 744 4H730C722.7 4 725.3 16 717.0 16S711.3 4 704 4H692C680.2 4 684.4 9 671.0 9S661.8 4 650 4H634C625.0 4 628.2 15 618.0 15S611.0 4 602 4H590C583.3 4 585.7 9 578.0 9S572.7 4 566 4H550C537.7 4 542.1 14 528.0 14S518.3 4 506 4H492C483.6 4 486.6 8 477.0 8S470.4 4 462 4H448C441.3 4 443.7 17 436.0 17S430.7 4 424 4H408C396.8 4 400.8 12 388.0 12S379.2 4 368 4H352C345.8 4 348.0 7 341.0 7S336.2 4 330 4H316C308.7 4 311.3 16 303.0 16S297.3 4 290 4H272C259.1 4 263.7 10 249.0 10S238.9 4 226 4H206C197.6 4 200.6 13 191.0 13S184.4 4 176 4H162C155.3 4 157.7 8 150.0 8S144.7 4 138 4H124C112.2 4 116.4 17 103.0 17S93.8 4 82 4H72C66.4 4 68.4 7 62.0 7S57.6 4 52 4H44C34.5 4 37.9 12 27.0 12S19.5 4 10 4H0Z"/><use href="#drip" x="820"/></svg></div><div class="bar"><span id="counts" class="chip"></span><label class="hint" for="scope">Materiais:</label><select id="scope"><option value="private">Minha biblioteca (privado)</option><option value="catalog">Catálogo completo do jogo</option></select><button id="refresh">Reler biblioteca</button><button id="inventory">Atualizar inventário</button></div><label for="desc" class="hint">O que você quer construir?</label><textarea id="desc" maxlength="1500" placeholder="Ex.: uma cidade medieval, com castelo central e jardins simétricos"></textarea><div class="bar"><button id="local">Gerar composição</button><button id="variant">Outra composição</button><button id="blank">Projeto vazio</button></div><details id="external" class="card"><summary>Importar composição</summary><textarea id="json" spellcheck="false" placeholder="Cole o JSON gerado aqui"></textarea><div class="bar"><button class="primary" id="import">Validar projeto</button><button id="fileOpen">Importar arquivo</button><input id="file" type="file" accept=".json,application/json" hidden></div></details><div class="grid"><div><div class="bar"><span id="summary" class="chip">Nenhum projeto</span><button id="rotateView">Girar câmera</button><button id="top">Vista superior</button><button id="move">Mover módulo</button><button id="undo">Desfazer</button></div><canvas id="canvas" aria-label="Prévia isométrica da geometria de mobis reais"></canvas><p class="hint"><span id="artInfo"></span> · Clique para selecionar um módulo. O modo Mover reposiciona o módulo no piso.</p><div class="bar"><button id="buyRoom">Comprar tudo</button><button id="placeRoom">Colar tudo</button><button class="primary" id="bothRoom">Comprar e colar tudo</button><button id="haltRoom" hidden>Parar</button></div><p class="hint" id="roomProgress" role="status">Visor do quarto · A compra desconta o que você já tem. Colar tudo aplica o floor e usa os itens disponíveis.</p><div class="bar"><button class="primary" id="save">Salvar em Construções</button><button id="export">Exportar composição JSON</button></div><div class="card"><h3>Materiais e estoque</h3><div id="stock" class="list"></div></div></div><div><div class="card"><h3>Dimensões do projeto</h3><div class="fields"><label>Largura<input id="width" type="number" min="1" max="64" value="24"></label><label>Prof.<input id="depth" type="number" min="1" max="64" value="24"></label></div><button id="resize">Aplicar piso</button></div><div class="card" style="margin-top:8px"><h3>Biblioteca viva</h3><input id="search" placeholder="Buscar meus projetos e mobis"><div class="bar"><button id="projects">Construções</button><button id="materials">Mobis reais</button></div><div id="library" class="list"></div><p class="hint">+ adiciona uma fonte inteira em um local livre. Seus originais não são alterados.</p></div><div class="card" style="margin-top:8px"><h3>Composição editável</h3><div id="groups" class="list"></div><div id="selection" class="hint"></div><div class="fields"><label>X<input id="x" type="number"></label><label>Y<input id="y" type="number"></label><label>Z<input id="z" type="number" step=".1"></label><label>Giro<select id="rot"><option value="0">0°</option><option value="2">90°</option><option value="4">180°</option><option value="6">270°</option></select></label></div><div class="fields"><label>Rep. X<input id="nx" type="number" min="1" max="64"></label><label>Rep. Y<input id="ny" type="number" min="1" max="64"></label><label>Rep. Z<input id="nz" type="number" min="1" max="64"></label><label>Passo Z<input id="stepZ" type="number" step=".1"></label><label>Passo X<input id="stepX" type="number"></label><label>Passo Y<input id="stepY" type="number"></label></div><div class="bar"><button id="apply">Aplicar</button><button id="duplicate">Duplicar</button><button id="remove">Excluir</button></div></div></div></div><div id="status" role="status" aria-live="polite"></div></div>`;
+    #ideas [hidden]{display:none!important}.cutGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}#cutCanvas{height:auto;aspect-ratio:16/9;cursor:crosshair;image-rendering:pixelated}#scene{max-width:45%}#cutTitle{flex:1;overflow-wrap:anywhere;font-size:13px}#cutList{max-height:206px}#ideas{margin-bottom:12px}@media(max-width:720px){.cutGrid{grid-template-columns:1fr}#scene{max-width:100%}}
+    </style><div class="studio"><div class="head"><div><h2>Architect Fusion</h2><p class="hint">Sua biblioteca é o material de criação. Combine construções inteiras e mobis reais.</p></div><button id="close">Fechar</button><svg class="drip" aria-hidden="true"><path id="drip" d="M0 0H820V4H814C806.2 4 809.0 12 800.0 12S793.8 4 786 4H774C765.6 4 768.6 8 759.0 8S752.4 4 744 4H730C722.7 4 725.3 16 717.0 16S711.3 4 704 4H692C680.2 4 684.4 9 671.0 9S661.8 4 650 4H634C625.0 4 628.2 15 618.0 15S611.0 4 602 4H590C583.3 4 585.7 9 578.0 9S572.7 4 566 4H550C537.7 4 542.1 14 528.0 14S518.3 4 506 4H492C483.6 4 486.6 8 477.0 8S470.4 4 462 4H448C441.3 4 443.7 17 436.0 17S430.7 4 424 4H408C396.8 4 400.8 12 388.0 12S379.2 4 368 4H352C345.8 4 348.0 7 341.0 7S336.2 4 330 4H316C308.7 4 311.3 16 303.0 16S297.3 4 290 4H272C259.1 4 263.7 10 249.0 10S238.9 4 226 4H206C197.6 4 200.6 13 191.0 13S184.4 4 176 4H162C155.3 4 157.7 8 150.0 8S144.7 4 138 4H124C112.2 4 116.4 17 103.0 17S93.8 4 82 4H72C66.4 4 68.4 7 62.0 7S57.6 4 52 4H44C34.5 4 37.9 12 27.0 12S19.5 4 10 4H0Z"/><use href="#drip" x="820"/></svg></div><section id="ideas" class="card">
+<div class="bar"><strong>✂ Meus recortes</strong><button class="primary" id="pickIdeas">Importar pasta</button><button id="pickFiles">Escolher arquivos</button><input id="ideaDir" type="file" webkitdirectory multiple hidden><input id="ideaFiles" type="file" accept=".json,.txt" multiple hidden><button id="savedIdeas">Usar Construções salvas</button></div>
+<p class="hint" role="status" id="cutStatus">Escolha Habblet → ideias. Use arquivos JSON do CobraTools ou cópias JSON em TXT. Nada é enviado ou comprado ao importar.</p>
+<div id="cutBody" hidden>
+<div class="bar"><select id="scene" aria-label="Construção para recortar"></select><button id="cropMode">Recortar à mão</button><label><input id="favOnly" type="checkbox"> Só favoritos</label><input id="filterCuts" placeholder="Filtrar por nome ou mobi" aria-label="Filtrar recortes"></div>
+<div class="cutGrid"><div><canvas id="cutCanvas" width="640" height="360" aria-label="Prévia do trecho"></canvas><div class="bar"><button id="cutPrev">‹</button><strong id="cutTitle"></strong><button id="cutNext">›</button></div></div><div><div class="list" id="cutList"></div><div class="bar"><button class="primary" id="cutAdd">Adicionar ao projeto</button><button id="cutStar">☆ Favoritar</button><button id="cutSave">Salvar recorte em Construções</button></div><p class="hint" id="cutHint"></p></div></div>
+</div></section>
+<div class="bar"><span id="counts" class="chip"></span><label class="hint" for="scope">Materiais:</label><select id="scope"><option value="private">Minha biblioteca (privado)</option><option value="catalog">Catálogo completo do jogo</option></select><button id="refresh">Reler biblioteca</button><button id="inventory">Atualizar inventário</button></div><label for="desc" class="hint">O que você quer construir?</label><textarea id="desc" maxlength="1500" placeholder="Ex.: uma cidade medieval, com castelo central e jardins simétricos"></textarea><div class="bar"><button id="local">Gerar composição</button><button id="variant">Outra composição</button><button id="blank">Projeto vazio</button></div><details id="external" class="card"><summary>Importar composição</summary><textarea id="json" spellcheck="false" placeholder="Cole o JSON gerado aqui"></textarea><div class="bar"><button class="primary" id="import">Validar projeto</button><button id="fileOpen">Importar arquivo</button><input id="file" type="file" accept=".json,application/json" hidden></div></details><div class="grid"><div><div class="bar"><span id="summary" class="chip">Nenhum projeto</span><button id="rotateView">Girar câmera</button><button id="top">Vista superior</button><button id="move">Mover módulo</button><button id="undo">Desfazer</button></div><canvas id="canvas" aria-label="Prévia isométrica da geometria de mobis reais"></canvas><p class="hint"><span id="artInfo"></span> · Clique para selecionar um módulo. O modo Mover reposiciona o módulo no piso.</p><div class="bar"><button id="buyRoom">Comprar tudo</button><button id="placeRoom">Colar tudo</button><button class="primary" id="bothRoom">Comprar e colar tudo</button><button id="haltRoom" hidden>Parar</button></div><p class="hint" id="roomProgress" role="status">Visor do quarto · A compra desconta o que você já tem. Colar tudo aplica o floor e usa os itens disponíveis.</p><div class="bar"><button class="primary" id="save">Salvar em Construções</button><button id="export">Exportar composição JSON</button></div><div class="card"><h3>Materiais e estoque</h3><div id="stock" class="list"></div></div></div><div><div class="card"><h3>Dimensões do projeto</h3><div class="fields"><label>Largura<input id="width" type="number" min="1" max="64" value="24"></label><label>Prof.<input id="depth" type="number" min="1" max="64" value="24"></label></div><button id="resize">Aplicar piso</button></div><div class="card" style="margin-top:8px"><h3>Biblioteca viva</h3><input id="search" placeholder="Buscar meus projetos e mobis"><div class="bar"><button id="projects">Construções</button><button id="materials">Mobis reais</button></div><div id="library" class="list"></div><p class="hint">+ adiciona uma fonte inteira em um local livre. Seus originais não são alterados.</p></div><div class="card" style="margin-top:8px"><h3>Composição editável</h3><div id="groups" class="list"></div><div id="selection" class="hint"></div><div class="fields"><label>X<input id="x" type="number"></label><label>Y<input id="y" type="number"></label><label>Z<input id="z" type="number" step=".1"></label><label>Giro<select id="rot"><option value="0">0°</option><option value="2">90°</option><option value="4">180°</option><option value="6">270°</option></select></label></div><div class="fields"><label>Rep. X<input id="nx" type="number" min="1" max="64"></label><label>Rep. Y<input id="ny" type="number" min="1" max="64"></label><label>Rep. Z<input id="nz" type="number" min="1" max="64"></label><label>Passo Z<input id="stepZ" type="number" step=".1"></label><label>Passo X<input id="stepX" type="number"></label><label>Passo Y<input id="stepY" type="number"></label></div><div class="bar"><button id="apply">Aplicar</button><button id="duplicate">Duplicar</button><button id="remove">Excluir</button></div></div></div></div><div id="status" role="status" aria-live="polite"></div></div>`;
     parent.append(el);const $=id=>sh.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');let scope='private',lib=snapshot(bridge.read(scope)),result=null,undo=[],selected=-1,view=0,top=false,moving=false,mode='projects',variant=0,lastError='',hits=[],tiles=[],frame=0;
     const msg=s=>{$('status').textContent=String(s);};const guard=fn=>async(...args)=>{try{await fn(...args);}catch(e){lastError=e.message;msg(e.message);}};
+    const scenes=[],clips=new Map(),favorites=new Set();
+    let activeCut=null,cropping=false,corner=null,cutFrame=0,mapView=null,loadingCuts=false;
+    const floor=()=>bridge.floor();
+    const cutStatus=s=>{$('cutStatus').textContent=s;};
+    function checkCut(c){
+      const db=floor();
+      if(c.items.some(o=>{const f=db.get(o.spriteId);return !f||f.classname!==o.classname||f.xdim!==o.w||f.ydim!==o.d;}))throw Error('Um mobi do recorte mudou. Importe a pasta novamente.');
+    }
+    function withCuts(source){
+      for(const c of clips.values())source.refs.push(c);
+      return source;
+    }
+    function remember(c){
+      if(!c||clips.has(c.ref))return false;
+      clips.set(c.ref,c);lib.refs.push(c);return true;
+    }
+    function filteredCuts(){
+      const q=norm($('filterCuts').value.trim());
+      return [...clips.values()].filter(c=>!$('favOnly').checked||favorites.has(c.ref)).filter(c=>!q||norm(c.name).includes(q)||c.items.some(o=>norm(o.name+' '+o.classname).includes(q))).sort((a,b)=>b.quality-a.quality);
+    }
+    function previewSoon(){if(!cutFrame)cutFrame=requestAnimationFrame(previewCut);}
+    function previewCut(){
+      cutFrame=0;
+      const cv=$('cutCanvas'),g=cv.getContext('2d'),src=cropping?scenes[+$('scene').value]:activeCut;
+      g.clearRect(0,0,640,360);
+      $('cutStar').disabled=$('cutAdd').disabled=$('cutSave').disabled=cropping||!src;
+      $('cutStar').textContent=favorites.has(src?.ref)?'★ Favorito':'☆ Favoritar';
+      $('cropMode').disabled=!scenes.length;
+      $('cropMode').textContent=cropping?'Cancelar recorte':'Recortar à mão';
+      $('cutTitle').textContent=src?src.name+' · '+src.w+'×'+src.d+' · '+src.items.length+' mobis':'Sem recortes';
+      if(!src){$('cutHint').textContent='Use Recortar à mão para escolher um trecho.';return;}
+      if(cropping){
+        const scale=Math.min(620/src.w,340/src.d),x=(640-src.w*scale)/2,y=(360-src.d*scale)/2;
+        mapView={scale,x,y};
+        g.fillStyle='#254231';g.fillRect(x,y,src.w*scale,src.d*scale);
+        for(const o of src.items){const [w,d]=size(o);g.fillStyle='hsl('+(o.spriteId*47%360)+' 45% 60%)';g.fillRect(x+o.dx*scale,y+o.dy*scale,w*scale-.6,d*scale-.6);}
+        if(corner){g.strokeStyle='#e2ff53';g.lineWidth=3;g.strokeRect(x+corner.x*scale,y+corner.y*scale,scale,scale);}
+        $('cutHint').textContent=corner?'Clique no canto oposto. Só entram mobis inteiros.':'Clique em dois cantos do trecho na planta. As pilhas mantêm as alturas relativas.';
+        return;
+      }
+      const art=bridge.art?.(previewSoon,false),scale=Math.min(570/(src.w+src.d),285/((src.w+src.d)*.5+src.z*.76));
+      const pt=(x,y,z)=>[320+(x-y-(src.w-src.d)/2)*scale,195+((x+y)*.5-(src.w+src.d)*.25+(src.z/2-z)*.76)*scale];
+      for(const o of [...src.items].sort((a,b)=>a.dx+a.dy-b.dx-b.dy||a.rz-b.rz)){
+        const [w,d]=size(o),x=o.dx,y=o.dy,z=o.rz,face=[pt(x,y,z),pt(x+w,y,z),pt(x+w,y+d,z),pt(x,y+d,z)];
+        if(art?.paint(g,o.spriteId,o.rot,o.state,face,scale,false))continue;
+        g.fillStyle='hsl('+(o.spriteId*47%360)+' 35% 50%)';g.beginPath();for(const [a,b] of face)g.lineTo(a,b);g.closePath();g.fill();g.stroke();
+      }
+      $('cutHint').textContent=(art?.label()||'Prévia')+' · '+[...new Set(src.items.map(o=>o.name))].slice(0,5).join(' · ');
+    }
+    function chooseCut(c){cropping=false;corner=null;activeCut=c;previewSoon();}
+    function listCuts(){
+      const list=filteredCuts(),box=$('cutList');box.replaceChildren();
+      for(const c of list.slice(0,120))box.append(row(c.name,c.w+'×'+c.d+' · '+c.count+' mobis','Ver',()=>chooseCut(c)));
+      if(list.length>120)box.append(doc.createTextNode('Use o filtro ou as setas para ver os demais.'));
+      chooseCut(list[0]||null);
+    }
+    async function importIdeas(files,saved=false){
+      if(loadingCuts||!files.length)return;
+      loadingCuts=true;
+      try{
+        const db=floor();if(!db.size)throw Error('Aguarde o catálogo de mobis do Habblet.');
+        const before=clips.size,limit=120000;
+        let ignored=0,added=0,missing=0,used=scenes.reduce((n,s)=>n+s.items.length,0),reason='';
+        for(const file of files){
+          if(!saved&&!/\.(json|txt)$/i.test(file.name)){ignored++;continue;}
+          try{
+            if(!saved&&file.size>12000000)throw Error('Arquivo acima de 12 MB.');
+            const raw=saved?file:JSON.parse((await file.text()).replace(/^\uFEFF/,''));
+            const s=readScene(raw,file.name,db);
+            if(used+s.items.length>limit||scenes.length>=500)throw Error('Limite por sessão de 500 projetos ou 120 mil mobis.');
+            const cuts=bestCuts(s);
+            const op=doc.createElement('option');op.textContent=s.name;op.value=String(scenes.length);$('scene').append(op);
+            scenes.push(s);used+=s.items.length;added++;missing+=s.skipped;
+            for(const c of cuts)remember(c);
+          }catch(e){ignored++;reason=e instanceof SyntaxError?'JSON inválido.':e.message;}
+          if((added+ignored)%5===0){cutStatus('Lendo construções… '+(added+ignored)+' / '+files.length);await new Promise(r=>setTimeout(r,0));}
+        }
+        $('cutBody').hidden=!scenes.length;$('filterCuts').value='';$('favOnly').checked=false;listCuts();
+        cutStatus('Construções lidas · '+added+'  |  Novos recortes · '+(clips.size-before)+'  |  Arquivos ignorados · '+ignored+'  |  Mobis incompatíveis · '+missing+'  '+reason);
+        $('local').textContent=clips.size?'Gerar com meus recortes':'Gerar composição';
+      }catch(e){cutStatus(e.message);}finally{loadingCuts=false;}
+    }
+    for(const [button,input] of [['pickIdeas','ideaDir'],['pickFiles','ideaFiles']]){
+      $(button).onclick=()=>$(input).click();
+      $(input).onchange=()=>{const files=Array.from($(input).files);$(input).value='';importIdeas(files);};
+    }
+    $('savedIdeas').onclick=guard(()=>{const list=bridge.read('private').projects;if(!list.length){cutStatus('Nenhuma construção salva nesta conta.');return;}return importIdeas(list,true);});
+    $('scene').onchange=()=>{cropping=true;corner=null;previewSoon();};
+    $('cropMode').onclick=()=>{cropping=!cropping;corner=null;previewSoon();};
+    $('cutCanvas').onclick=e=>{
+      if(!cropping||!mapView)return;
+      const cv=$('cutCanvas'),b=cv.getBoundingClientRect(),m=mapView,s=scenes[+$('scene').value];
+      const x=Math.floor(((e.clientX-b.left)*640/b.width-m.x)/m.scale),y=Math.floor(((e.clientY-b.top)*360/b.height-m.y)/m.scale);
+      if(!int(x,0,s.w-1)||!int(y,0,s.d-1))return;
+      if(!corner){corner={x,y};previewSoon();return;}
+      const c=cropScene(s,Math.min(x,corner.x),Math.min(y,corner.y),Math.max(x,corner.x)+1,Math.max(y,corner.y)+1);corner=null;
+      if(!c){cutStatus('Selecione uma área com mobis inteiros, até 64 × 64 e altura 63.');previewSoon();return;}
+      const added=remember(c);$('filterCuts').value='';$('favOnly').checked=false;listCuts();chooseCut(clips.get(c.ref));$('local').textContent='Gerar com meus recortes';
+      cutStatus(added?'Recorte pronto para revisar.':'Esse trecho já estava na lista.');
+    };
+    $('favOnly').onchange=listCuts;
+    $('cutStar').onclick=()=>{
+      if(!activeCut||cropping)return;
+      const key=activeCut.ref;
+      if(favorites.has(key))favorites.delete(key);else favorites.add(key);
+      if($('favOnly').checked)listCuts();else previewSoon();
+      cutStatus(favorites.size+' favoritos nesta sessão. Ative Só favoritos para gerar com essa seleção.');
+    };
+    $('filterCuts').oninput=listCuts;
+    for(const [id,n] of [['cutPrev',-1],['cutNext',1]])$(id).onclick=()=>{const l=filteredCuts();if(l.length)chooseCut(l[(l.indexOf(activeCut)+n+l.length)%l.length]);};
+    $('cutAdd').onclick=()=>{try{checkCut(activeCut);addRef(activeCut.ref);cutStatus('Recorte na prévia. Ajuste a posição antes de colar.');}catch(e){cutStatus(e.message);}};
+    $('cutSave').onclick=async()=>{try{const c=activeCut;checkCut(c);await bridge.save(c.name,c.items.map(({w,d,...o})=>o));cutStatus('Confira o salvamento em Construções.');}catch(e){cutStatus(e.message);}};
+    function generateFusion(n){
+      const desc=$('desc').value;
+      if(!clips.size)return auto(lib,desc,n);
+      const list=filteredCuts();if(!list.length){cutStatus('Escolha favoritos ou limpe o filtro para gerar.');throw Error('Nenhum recorte com esse filtro.');}
+      const r=arrangeCuts(lib,list,desc,n,+$('width').value,+$('depth').value);
+      cutStatus(r.plan.groups.length+' recortes combinados na prévia. Veja o projeto abaixo.');return r;
+    }
     const blank=()=>({version:2,library:lib.libraryId,title:$('desc').value.trim().slice(0,100)||'Architect Fusion',width:Number($('width').value),depth:Number($('depth').value),groups:[]});
     function set(r,history=true){if(result&&history){undo.push(copy(result.plan));if(undo.length>25)undo.shift();}result=r;selected=Math.min(selected,r.plan.groups.length-1);refresh();}
     function commit(p){set(compose(p,lib));}
@@ -12527,7 +12753,7 @@
       throw Error('Não há área livre para esse módulo nas dimensões atuais.');}
     function addRef(ref){const p=copy(result?.plan||blank());findSpace(p,{ref,x:0,y:0,z:0,rot:0});msg('Fonte adicionada: '+getRef(ref).name);}
     function refresh(){ $('counts').textContent=(lib.catalogMode?'Catálogo · ':'Biblioteca privada · ')+lib.templates.length+' construções · '+lib.singles.length+' materiais reais'+(lib.skipped.length?' · '+lib.skipped.length+' aguardando dimensões/compatibilidade':'');
-      if(!result){$('summary').textContent='Nenhum projeto';$('groups').replaceChildren();$('stock').replaceChildren();}else{const p=result.plan;$('width').value=p.width;$('depth').value=p.depth;$('summary').textContent=p.width+'×'+p.depth+' · '+result.items.length+' mobis · '+p.groups.length+' módulos';$('groups').replaceChildren();p.groups.forEach((g,i)=>$('groups').append(row((i===selected?'▸ ':'')+(getRef(g.ref)?.name||g.ref),'#'+(i+1)+' · X '+g.x+' Y '+g.y+' Z '+g.z,'Editar',()=>{selected=i;refresh();})));$('stock').replaceChildren();for(const s of result.stock)$('stock').append(row(s.name,s.need+' necessários · '+(s.have===null?'estoque não consultado':s.have+' disponíveis · '+s.missing+' faltando')));}
+      if(!result){$('summary').textContent='Nenhum projeto';$('groups').replaceChildren();$('stock').replaceChildren();}else{const p=result.plan;$('width').value=p.width;$('depth').value=p.depth;$('summary').textContent=p.width+'×'+p.depth+' · '+result.items.length+' mobis · '+p.groups.length+(p.groups.length===1?' módulo':' módulos');$('groups').replaceChildren();p.groups.forEach((g,i)=>$('groups').append(row((i===selected?'▸ ':'')+(getRef(g.ref)?.name||g.ref),'#'+(i+1)+' · X '+g.x+' Y '+g.y+' Z '+g.z,'Editar',()=>{selected=i;refresh();})));$('stock').replaceChildren();for(const s of result.stock)$('stock').append(row(s.name,s.need+' necessários · '+(s.have===null?'estoque não consultado':s.have+' disponíveis · '+s.missing+' faltando')));}
       const g=result?.plan.groups[selected];$('selection').textContent=g?'Selecionado: '+getRef(g.ref).name:'Selecione um módulo.';
       for(const k of ['x','y','z','rot','nx','ny','nz','stepX','stepY','stepZ']){$(k).disabled=!g;$(k).value=g?(g[k]??g.repeat?.[k]??0):'';}
       for(const k of ['apply','duplicate','remove'])$(k).disabled=!g;$('save').disabled=!result?.items.length;$('export').disabled=!result;$('undo').disabled=!undo.length;showLibrary();schedule();}
@@ -12551,11 +12777,25 @@
     }
     function inside(x,y,pts){let v=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [a,b]=pts[i],[c,d]=pts[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)v=!v;}return v;}
     canvas.addEventListener('pointerdown',guard(e=>{const b=canvas.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;if(moving&&selected>=0){const t=[...tiles].reverse().find(t=>inside(x,y,t.pts));if(t)update(p=>Object.assign(p.groups[selected],{x:t.x,y:t.y}));return;}const o=[...hits].reverse().find(o=>inside(x,y,o.pts));if(o){selected=o.group;refresh();msg(o.name);}}));
-    function reload(nextScope=scope){const next=snapshot(bridge.read(nextScope));if(nextScope==='catalog'&&!next.singles.length)throw Error('Catálogo ainda não carregado. Recarregue o jogo e tente novamente.');if(result&&result.plan.library!==next.libraryId&&!globalThis.confirm('A biblioteca mudou. Recarregar limpa apenas a composição aberta, não seus projetos salvos. Continuar?'))return;scope=nextScope;lib=next;if(result&&result.plan.library!==lib.libraryId){result=null;undo=[];selected=-1;}else if(result)result=compose(result.plan,lib);refresh();msg('Biblioteca atualizada.');}
+    function reload(nextScope=scope){const next=withCuts(snapshot(bridge.read(nextScope)));if(nextScope==='catalog'&&!next.singles.length)throw Error('Catálogo ainda não carregado. Recarregue o jogo e tente novamente.');if(result&&result.plan.library!==next.libraryId&&!globalThis.confirm('A biblioteca mudou. Recarregar limpa apenas a composição aberta, não seus projetos salvos. Continuar?'))return;scope=nextScope;lib=next;if(result&&result.plan.library!==lib.libraryId){result=null;undo=[];selected=-1;}else if(result)result=compose(result.plan,lib);refresh();msg('Biblioteca atualizada.');}
     $('close').onclick=()=>{el.style.display='none';};$('refresh').onclick=guard(()=>reload());$('scope').onchange=guard(()=>{try{reload($('scope').value);if(scope==='catalog'){mode='materials';showLibrary();}}finally{$('scope').value=scope;}});$('inventory').onclick=guard(async()=>{msg('Consultando inventário…');await bridge.inventory();reload();});$('search').oninput=showLibrary;$('projects').onclick=()=>{mode='projects';showLibrary();};$('materials').onclick=()=>{mode='materials';showLibrary();};
-    $('import').onclick=guard(()=>{set(parse($('json').value,lib));msg('Composição validada. Nenhum item foi colocado.');});
-    $('fileOpen').onclick=()=>$('file').click();$('file').onchange=guard(async()=>{const f=$('file').files[0];if(!f)return;try{if(f.size>1000000)throw Error('Arquivo acima de 1 MB.');set(parse(await f.text(),lib));msg('Arquivo importado.');}finally{$('file').value='';}});
-    $('local').onclick=guard(()=>{variant=0;set(auto(lib,$('desc').value,variant));msg('Composição procedural usando fontes reais.');});$('variant').onclick=guard(()=>{set(auto(lib,$('desc').value,++variant));msg('Nova combinação local.');});$('blank').onclick=guard(()=>{commit(blank());selected=-1;refresh();});
+    function reopen(text){
+      if(text.length>5000000)throw Error('Composição acima de 5 MB.');
+      let data;try{data=JSON.parse(text);}catch{return parse(text,lib);}
+      if(!Array.isArray(data?.cuts))return parse(text,lib);
+      if(data.cuts.length>400||!Array.isArray(data.groups))throw Error('Lista de recortes inválida.');
+      const loaded=data.cuts.map(raw=>{
+        const src=readScene(raw,'Recorte',floor()),c=cropScene(src,0,0,src.w,src.d);
+        if(!c||src.skipped||c.ref!==raw.ref)throw Error('Recorte incompatível com o catálogo.');
+        return {...c,name:name(raw.name)};
+      });
+      if(data.groups.every(g=>loaded.some(c=>c.ref===g.ref)))data.library=lib.libraryId;
+      const r=compose(data,{...lib,refs:[...lib.refs,...loaded]});
+      loaded.forEach(remember);$('cutBody').hidden=false;listCuts();$('local').textContent='Gerar com meus recortes';return r;
+    }
+    $('import').onclick=guard(()=>{set(reopen($('json').value));msg('Composição validada. Nenhum item foi colocado.');});
+    $('fileOpen').onclick=()=>$('file').click();$('file').onchange=guard(async()=>{const f=$('file').files[0];if(!f)return;try{if(f.size>5000000)throw Error('Arquivo acima de 5 MB.');set(reopen(await f.text()));msg('Arquivo importado.');}finally{$('file').value='';}});
+    $('local').onclick=guard(()=>{variant=0;set(generateFusion(variant));msg('Prévia pronta. Revise os módulos antes de colar.');});$('variant').onclick=guard(()=>{set(generateFusion(++variant));msg('Nova combinação local.');});$('blank').onclick=guard(()=>{commit(blank());selected=-1;refresh();});
     $('resize').onclick=guard(()=>update(p=>{p.width=Number($('width').value);p.depth=Number($('depth').value);}));$('apply').onclick=guard(()=>update(p=>{const g=p.groups[selected];if(!g)throw Error('Selecione um módulo.');for(const k of ['x','y','z','rot'])g[k]=Number($(k).value);for(const k of ['nx','ny','nz','stepX','stepY','stepZ'])g.repeat[k]=Number($(k).value);}));
     $('duplicate').onclick=guard(()=>{if(selected<0)return;findSpace(copy(result.plan),copy(result.plan.groups[selected]));});$('remove').onclick=guard(()=>{if(selected<0)return;update(p=>p.groups.splice(selected,1));});$('undo').onclick=guard(()=>{if(undo.length)set(compose(undo.pop(),lib),false);});
     $('rotateView').onclick=()=>{view=(view+1)%4;schedule();};$('top').onclick=()=>{top=!top;$('top').textContent=top?'Vista isométrica':'Vista superior';schedule();};$('move').onclick=()=>{moving=!moving;$('move').textContent=moving?'Mover: ativo':'Mover módulo';};
@@ -12565,7 +12805,10 @@
       const report=t=>{$('roomProgress').textContent=t;};
       try{
         if(!result?.items.length)throw Error('Gere ou importe um projeto primeiro.');
-        const current=snapshot(bridge.read(scope));
+        const current=withCuts(snapshot(bridge.read(scope)));
+        for(const g of result.plan.groups)if(clips.has(g.ref))checkCut(clips.get(g.ref));
+        if(result.plan.groups.every(g=>clips.has(g.ref)))current.libraryId=lib.libraryId;
+        
         if(current.libraryId!==lib.libraryId)throw Error('A biblioteca mudou. Atualize as fontes.');
         const r=compose(result.plan,current);
         for(const k of Object.keys(actions))$(k).disabled=true;
@@ -12574,11 +12817,14 @@
       }catch(e){report(e.message);}
       finally{for(const k of Object.keys(actions))$(k).disabled=false;$('haltRoom').hidden=true;}
     });
-    $('save').onclick=guard(async()=>{if(!result?.items.length)throw Error('Projeto vazio.');const current=snapshot(bridge.read(scope));if(current.libraryId!==lib.libraryId)throw Error('Sua biblioteca mudou. Exporte o projeto antes de reler as fontes.');const r=compose(result.plan,current);await bridge.save(r.plan.title,r.native);msg('Projeto entregue ao sistema de Construções. Confira a confirmação de armazenamento do Cobra Tools; nada foi colocado ou comprado.');});
-    $('export').onclick=guard(()=>{if(!result)return;const url=URL.createObjectURL(new Blob([JSON.stringify(result.plan,null,2)],{type:'application/json'}));const a=doc.createElement('a');a.href=url;a.download='cobra-fusion.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);});
+    $('save').onclick=guard(async()=>{if(!result?.items.length)throw Error('Projeto vazio.');const current=withCuts(snapshot(bridge.read(scope)));
+        for(const g of result.plan.groups)if(clips.has(g.ref))checkCut(clips.get(g.ref));
+        if(result.plan.groups.every(g=>clips.has(g.ref)))current.libraryId=lib.libraryId;
+        if(current.libraryId!==lib.libraryId)throw Error('Sua biblioteca mudou. Exporte o projeto antes de reler as fontes.');const r=compose(result.plan,current);await bridge.save(r.plan.title,r.native);msg('Projeto entregue ao sistema de Construções. Confira a confirmação de armazenamento do Cobra Tools; nada foi colocado ou comprado.');});
+    $('export').onclick=guard(()=>{if(!result)return;const url=URL.createObjectURL(new Blob([JSON.stringify(result.plan.groups.some(g=>clips.has(g.ref))?{...result.plan,cuts:[...new Set(result.plan.groups.map(g=>g.ref))].filter(k=>clips.has(k)).map(k=>({ref:k,name:clips.get(k).name,items:clips.get(k).items,pruned:clips.get(k).pruned}))}:result.plan,null,2)],{type:'application/json'}));const a=doc.createElement('a');a.href=url;a.download='cobra-fusion.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);});
     for(const e of ['keydown','keyup','keypress'])sh.addEventListener(e,event=>event.stopPropagation());new ResizeObserver(schedule).observe(canvas);refresh();
   }
-  return {snapshot,compose,spaceFinder,transform,prompt,parse,auto,mount};
+  return {snapshot,compose,spaceFinder,transform,prompt,parse,auto,mount,readScene,cropScene,bestCuts,arrangeCuts};
 })();
   function nativeArchitectRead(scope='private') {
     const ids=new Map(), stockKnown=CNC.carregado&&CNC.dono===S.me?.id;
@@ -12608,7 +12854,7 @@
   function nativeArchitectOpen(){
     if(!ui||!S.liberado||S.bloqueado)throw Error('Acesso ao construtor indisponível.');
     if(buildStorage.loading)throw Error('Aguarde a leitura dos projetos salvos e tente novamente.');
-    NATIVE_ARCHITECT.mount(ui.root,{read:nativeArchitectRead,art:architectArt.begin,stop:stopViewer,room:(r,a,report)=>runViewer(fusionRoomCopy(r),a,report),inventory:async()=>{if(!S.liberado||S.bloqueado||!S.me)throw Error('Acesso indisponível.');await cncCarrega(true);},save:async(name,items)=>{if(!S.liberado||S.bloqueado||buildStorage.loading)throw Error('Acesso ou armazenamento indisponível.');if(!items.length||items.some(i=>!S.furni.floor.has(i.spriteId)||isWiredCls(S.furni.floor.get(i.spriteId).classname)))throw Error('A biblioteca de mobis mudou. Releia a biblioteca.');const variant={items,...buildDimensions({items})};buildSaveVariant({name},'Fusion',variant);}});
+    NATIVE_ARCHITECT.mount(ui.root,{floor:()=>S.furni.floor,read:nativeArchitectRead,art:architectArt.begin,stop:stopViewer,room:(r,a,report)=>runViewer(fusionRoomCopy(r),a,report),inventory:async()=>{if(!S.liberado||S.bloqueado||!S.me)throw Error('Acesso indisponível.');await cncCarrega(true);},save:async(name,items)=>{if(!S.liberado||S.bloqueado||buildStorage.loading)throw Error('Acesso ou armazenamento indisponível.');if(!items.length||items.some(i=>!S.furni.floor.has(i.spriteId)||isWiredCls(S.furni.floor.get(i.spriteId).classname)))throw Error('A biblioteca de mobis mudou. Releia a biblioteca.');const variant={items,...buildDimensions({items})};buildSaveVariant({name},'Fusion',variant);}});
   }
   // Cobra Experience: estúdio visual local, integrado ao menu existente.
   const COBRA_EXPERIENCE = (function createCobraExperience(){
@@ -20425,7 +20671,7 @@ function loadCatalog(data){
     const rawHeight=f.height??f.stackheight??f.zdim,h=Number(rawHeight),known=rawHeight!==null&&rawHeight!==undefined&&rawHeight!==''&&Number.isFinite(h)&&h>=0&&h<=12;
     const cands=f.partcolors?.color||f.partcolors||[],tint=Array.isArray(cands)?cands.find(v=>typeof v==='string'&&/^#?[0-9a-f]{6}$/i.test(v)):null;
     const tintValue=String(f.tint||tint||'').replace(/^#/,'');
-    const walk=yes(f.canstandon)||yes(f.walk)||yes(f.pisa);
+    const walk=yes(f.canstandon)||yes(f.walk);
     const c=color(f.color,/^[0-9a-f]{6}$/i.test(tintValue)?'#'+tintValue:'#82958a');
     REAL.set(key,{type:key,id,name,tags,walk,knownHeight:known,def:[name,w,d,known?Math.max(.05,h):1,c,tags],search:norm(name+' '+tags).replace(/_/g,' ')});added++;
   }
@@ -20508,7 +20754,7 @@ function useReal(p,description){
 }
 const THEMES={medieval:['#768274','#9b9e91'],jardim:['#5c875c','#a0b77e'],praia:['#d9c18d','#6dadd0'],moderno:['#909ca9','#e1e4e6'],futurista:['#343e59','#526789'],boate:['#46405d','#674f81'],restaurante:['#b79b7f','#d4c2a8'],casa:['#a99580','#dbd0c0']};
 function rng(seed){let n=2166136261;for(const c of String(seed)){n^=c.charCodeAt(0);n=Math.imul(n,16777619);}return ()=>{n=(Math.imul(n,1664525)+1013904223)|0;return (n>>>0)/4294967296;};}
-function themeFor(s){s=norm(s);return /castelo|medieval|fortaleza|castle|fantasia/.test(s)?'medieval':/futur|cyber|espacial|space/.test(s)?'futurista':/boate|discoteca|club|festa|dj/.test(s)?'boate':/restaurante|cafe|restaurant|bar\b|pizzaria/.test(s)?'restaurante':/praia|beach|resort|piscina/.test(s)?'praia':/jardim|floresta|parque|garden|bosque/.test(s)?'jardim':/moderno|minimal|luxo|modern/.test(s)?'moderno':'casa';}
+function themeFor(s){s=norm(s);return /castelo|medieval|fortaleza|castle|fantasia|palacio|reino|cidadela/.test(s)?'medieval':/futur|cyber|espacial|space/.test(s)?'futurista':/boate|discoteca|club|festa|dj/.test(s)?'boate':/restaurante|cafe|restaurant|bar\b|pizzaria|sushi|lanchonete|hamburgueria|bistro|confeitaria|padaria|pub\b/.test(s)?'restaurante':/praia|beach|resort|piscina/.test(s)?'praia':/jardim|floresta|parque|garden|bosque/.test(s)?'jardim':/moderno|minimal|luxo|modern/.test(s)?'moderno':'casa';}
 function footprint(type,rot){const t=typeDef(type);return rot%2?[Math.ceil(t[2]),Math.ceil(t[1])]:[Math.ceil(t[1]),Math.ceil(t[2])];}
 function occupied(p,x,y,w,h,exclude){return p.items.some(o=>{if(o.id===exclude)return false;const [a,b]=footprint(o.type,o.rot);return x<o.x+a&&x+w>o.x&&y<o.y+b&&y+h>o.y;});}
 function canPlace(p,type,x,y,rot,exclude){if(!hasType(type)||!Number.isInteger(x)||!Number.isInteger(y))return false;const [w,h]=footprint(type,rot);return x>=0&&y>=0&&x+w<=p.width&&y+h<=p.depth&&!occupied(p,x,y,w,h,exclude);}
@@ -20547,29 +20793,55 @@ const palettes={
  casa:'shelf lamp plant chair table sofa bed rug',
  moderno:'pillar screen lamp chair table sofa plant rug'
 };
-function localPalette(text,real){
+const roleNames={
+ tower:'torre tower turret',wall:'muralha parede wall muro baluarte',throne:'trono throne',pillar:'coluna pillar column pilastra',
+ tree:'arvore tree pinheiro palmeira palm bambu bamboo pinheiro coqueiro',flower:'flor flores flower rose rosa tulipa margarida',
+ hedge:'cerca hedge bush arbusto sebe',water:'agua water lago piscina pool pond lagoa rio river',bridge:'ponte bridge passarela',
+ fountain:'fonte fountain chafariz',sofa:'sofa couch poltrona armchair',chair:'cadeira chair stool banqueta assento banco seat',
+ table:'mesa table desk escrivaninha',bed:'cama bed beliche',counter:'balcao counter bar caixa registradora bancada',
+ lamp:'luminaria lampada lamp light lanterna lantern lustre chandelier abajur',rug:'tapete rug carpet passadeira',
+ stage:'palco stage estrado pista dancefloor',speaker:'speaker som amplificador subwoofer',screen:'painel screen television tv tela monitor telao',
+ rock:'rocha pedra rock boulder',sand:'areia sand',plant:'planta plant vaso cactus cacto samambaia bonsai',
+ shelf:'estante shelf bookcase prateleira biblioteca bookshelf',block:'bloco block cubo',gate:'portal gate arch arco portao',
+ poolchair:'espreguicadeira lounger sunbed',torch:'tocha torch candelabro vela candle',statue:'estatua statue escultura sculpture'
+};
+const rolePatterns=Object.entries(roleNames).map(([role,words])=>[role,new RegExp('\\b(?:'+words.split(' ').join('|')+')(?:s|es|[0-9]+)?\\b')]);
+function localPalette(text,real,opts){
   const q=norm(text),theme=themeFor(q),roles=palettes[theme].split(' ');
-  for(const [role,t] of Object.entries(TYPES))if(norm(t[5]).split(' ').some(k=>k.length>3&&q.includes(k))&&!roles.includes(role))roles.unshift(role);
-  const omit=/sem (arvore|arvores)|no trees/.test(q)?['tree']:[];
-  if(/sem (agua|lago|piscina)|no water/.test(q))omit.push('water');
-  const deny=omit.flatMap(k=>norm(TYPES[k][5]).split(' '));
-  const keys=roles.filter(k=>!omit.includes(k));
-  if(!real)return {keys,groups:new Map(keys.map(k=>[k,[k]])),paths:[]};
-  const pool=[...REAL.values()].filter(m=>m.tags&&!deny.some(k=>m.search.includes(k)));
-  const words=[...new Set(q.match(/[a-z0-9]{3,}/g)||[])].filter(w=>!['com','sem','uma','para','quarto','grande','crie','muitos','mobis'].includes(w)).slice(0,24);
-  const hints=THEME_HINTS.filter(([re])=>re.test(q)).flatMap(([,s])=>s.split(' '));
-  const scored=pool.map(m=>({m,score:words.reduce((n,k)=>n+Number(m.search.includes(k))*10,0)+hints.reduce((n,k)=>n+Number(m.search.includes(k)),0)})).sort((a,b)=>b.score-a.score||a.m.id-b.m.id);
-  const groups=new Map();
-  for(const key of keys){
-    const tokens=norm(TYPES[key][5]).split(' ');
-    const rows=scored.filter(({m})=>tokens.some(t=>m.search.includes(t)));
-    if(rows.length)groups.set(key,rows.slice(0,72).map(r=>r.m.type));
+  const negatives=[...q.matchAll(/\b(?:sem|tirar|without|no)\s+([^.;\n]*?)(?=\s+(?:com|with|mas|e com|ate)\b|[.;\n]|$)/g)].map(m=>m[1]).join(' ');
+  const omit=new Set(),requested=[];
+  for(const [role,re] of rolePatterns){
+    if(re.test(negatives))omit.add(role);
+    else if(re.test(q))requested.push(role);
   }
-  const exact=scored.filter(r=>r.score>=10).slice(0,120);
-  if(exact.length)groups.set('pedido',exact.map(r=>r.m.type));
-  if(!groups.size&&scored.length)groups.set('catalogo',scored.slice(0,120).map(r=>r.m.type));
-  const paths=scored.filter(({m})=>m.walk&&m.def[1]===1&&m.def[2]===1&&/tile|floor|piso|grama|grass|areia|sand|carpet|tapete/.test(m.search)).slice(0,12).map(r=>r.m.type);
-  return {keys:[...groups.keys()],groups,paths};
+  const keys=[...new Set([...requested,...roles])].filter(k=>!omit.has(k));
+  if(!real)return {keys,requested,groups:new Map(keys.map(k=>[k,[k]])),paths:[]};
+  const {stock,offers={},onlyOwned}=opts;
+  const words=[...new Set(q.match(/[a-z]{3,}/g)||[])].filter(w=>!['com','sem','uma','para','quarto','grande','crie','muitos','mobis','ate','maximo','estilo','the','and','with'].includes(w)).slice(0,24);
+  const hints=THEME_HINTS.filter(([re])=>re.test(q)).flatMap(([,s])=>s.split(' '));
+  const groups=new Map(),paths=[],accents=[];
+  const denied=rolePatterns.filter(([k])=>omit.has(k)),active=rolePatterns.filter(([k])=>keys.includes(k));
+  for(const m of REAL.values()){
+    const qty=stock?.get(m.id)||0;
+    if(!m.tags||(onlyOwned&&!qty)||denied.some(([,re])=>re.test(m.search)))continue;
+    const tokens=m.search.split(/[^a-z0-9]+/);
+    const exact=words.filter(k=>tokens.includes(k)).length,style=hints.filter(k=>tokens.includes(k)).length;
+    const score=exact*10+style*4+(qty?6:0)+(offers['floor:'+m.id]?3:0);
+    const row={type:m.type,score,id:m.id};
+    const tile=/\b(tile|floor|piso|grama|grass|areia|sand|carpet|tapete|calcada|ladrilho|pavimento)\b/.test(m.search);
+    if(tile&&m.walk&&m.def[1]===1&&m.def[2]===1){paths.push(row);continue;}
+    let matched=false;
+    for(const [key,re] of active)if(re.test(m.search)){
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(row);matched=true;
+    }
+    if(!matched&&!tile&&(exact||style))accents.push(row);
+  }
+  const best=rows=>rows.sort((a,b)=>b.score-a.score||a.id-b.id).slice(0,onlyOwned?512:80).map(r=>r.type);
+  if(accents.length)groups.set('pedido',accents);
+  for(const [k,rows] of groups)groups.set(k,best(rows));
+  if(!groups.size&&!paths.length)throw Error(onlyOwned?'Nenhum mobi do inventário combina com o pedido. Tente outro tema ou use o catálogo.':'Nenhum mobi compatível. Tente outro tema ou releia o catálogo.');
+  return {keys:[...groups.keys()],requested,groups,paths:best(paths),stock:onlyOwned?stock:null};
 }
 function localRoom(text,palette,layout,seed,density){
   const q=norm(text),dim=q.match(/\b(\d{1,2})\s*[x×]\s*(\d{1,2})\b/);
@@ -20577,8 +20849,9 @@ function localRoom(text,palette,layout,seed,density){
   const w=integer(dim?.[1],side,6,64),h=integer(dim?.[2],side,6,64),cx=w>>1,cy=h>>1;
   const theme=themeFor(q),random=rng(text+'|'+seed+'|'+layout);
   const p={version:1,title:(designs[layout]+' · '+text).slice(0,100),theme,width:w,depth:h,floor:THEMES[theme][0],wall:THEMES[theme][1],items:[]};
-  const {keys,groups,paths}=palette;
-  if(!keys.length)throw Error('Nenhum material adequado. Releia o catálogo de piso.');
+  const {keys,groups,paths,requested,stock}=palette,spent=new Map();
+  const cap=integer(q.match(/\b(?:ate|limite de|maximo de)\s+(\d+)\s+mobis?\b/)?.[1],4095,1,4095);
+  if(!keys.length&&!paths.length)throw Error('Nenhum material adequado. Releia o catálogo de piso.');
   const used=new Uint8Array(w*h),route=new Uint8Array(w*h),door=(h-1)*w+cx;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const dx=Math.abs(x-cx),dy=Math.abs(y-cy);
@@ -20587,58 +20860,92 @@ function localRoom(text,palette,layout,seed,density){
   let serial=0;
   function place(type,x,y,rot,ground=false){
     const [a,b]=footprint(type,rot);
-    if(x+a>w||y+b>h)return false;
+    if(x<0||y<0||x+a>w||y+b>h||p.items.length>=cap)return false;
+    const id=REAL.get(type)?.id;if(stock&&(spent.get(id)||0)>=(stock.get(id)||0))return false;
     for(let j=y;j<y+b;j++)for(let i=x;i<x+a;i++){
       const k=j*w+i;if(k===door||used[k]||(!ground&&route[k]))return false;
     }
     for(let j=y;j<y+b;j++)used.fill(1,j*w+x,j*w+x+a);
+    if(stock)spent.set(id,(spent.get(id)||0)+1);
     p.items.push({id:'m'+(++serial),type,x,y,rot,z:0,color:typeDef(type)[4]});return true;
   }
-  const accent=groups.has('pedido')?'pedido':keys.at(-1);
-  function put(role,x,y,r,n){
+  function put(role,x,y,r=0,n=layout+seed){
     const list=groups.get(role);if(!list)return false;
-    for(let i=0;i<Math.min(list.length,12);i++){
-      const type=list[(n+i)%list.length];
+    for(let i=0;i<Math.min(list.length,stock?list.length:12);i++){
+      const type=list[(n%Math.min(list.length,4)+i)%list.length];
       if(place(type,x,y,r)||place(type,x,y,(r+1)%4))return true;
     }
     return false;
   }
-  const focus={medieval:'throne',jardim:'fountain',praia:'water',boate:'stage',restaurante:'counter',casa:'bed',moderno:'sofa',futurista:'screen'}[theme];
-  const focalX=Math.max(0,cx-3);
-  put(focus,focalX,1,1,layout);put(accent,Math.min(w-1,cx+2),1,1,layout);
-  // Módulos funcionais antes de preencher os espaços menores.
-  if(theme==='restaurante'||/banquete|refeitorio/.test(q)){
-    for(let y=2;y<h-2;y+=4)for(let x=1;x<w-2;x+=4){
-      if(put('table',x,y,0,layout)){put('chair',x,y-1,2,layout);put('chair',x,y+1,0,layout);}
-    }
-  }
+  const left=Math.max(0,cx-4),right=cx+2,focus=layout%2?right:left;
+  const lamps=groups.has('torch')?'torch':'lamp';
+  const banquet=theme==='restaurante'||/banquete|refeitorio|jantar|sala de aula|biblioteca/.test(q);
   if(theme==='medieval'){
-    for(const x of [0,w-2])for(const y of [0,h-2])put('tower',x,y,0,layout);
-    for(let y=2;y<h-1;y+=4)for(const x of [cx-2,cx+2])put('pillar',x,y,0,layout);
+    for(const x of [0,w-2])for(const y of [0,h-2])put('tower',x,y);
+    put('throne',focus,2,2);
+    for(const x of [left-1,left+2,right-1,right+2])put(lamps,x,2);
+    for(let y=4;y<h-2;y+=4)for(const x of [cx-2,cx+2]){
+      put('pillar',x,y);put(lamps,x,y+1);
+    }
+    for(let x=0;x<w;x++){put('wall',x,0);if(Math.abs(x-cx)>2)put('wall',x,h-1,2);}
+    for(let y=1;y<h-1;y++){put('wall',0,y,1);put('wall',w-1,y,3);}
+    for(const x of [cx-2,cx+2])put('gate',x,h-2);
   }
   if(theme==='boate'||theme==='futurista'){
-    for(const x of [1,w-3]){put('stage',x,0,0,layout);put('speaker',x,2,0,layout);}
+    for(const x of [left,right]){
+      put('screen',x,0,2);put('stage',x,1);put('speaker',x-1,1);put('speaker',x+2,1);
+      put('sofa',x,h-3,0);
+    }
+    for(let y=4;y<h-3;y+=3){put('counter',1,y,1);put('lamp',w-2,y);}
   }
-  if(groups.has('water')&&/lago|agua|piscina|pool|praia/.test(q)){
-    for(let y=1;y<=Math.floor(h/3);y++)for(let x=w-2;x>=w-Math.floor(w/3);x--)put('water',x,y,0,layout);
+  if(theme==='casa'||theme==='moderno'){
+    put('bed',1,1,2);put('lamp',3,1);put('shelf',1,0,2);
+    put('screen',right,0,2);put('rug',right,2);put('sofa',right,4,0);
+    put('table',left,cy+2);put('chair',left,cy+1,2);put('chair',left,cy+3,0);
   }
-  const trim=keys[0],light=groups.has('torch')?'torch':groups.has('lamp')?'lamp':keys[1]||trim;
-  const zones=Array.from({length:12},(_,i)=>keys[(i+layout+seed)%keys.length]);
-  const cells=[];
+  if(theme==='jardim'||/jardim|fonte|fountain|garden/.test(q)){
+    for(const x of [left,right]){
+      put('fountain',x,cy-3);put('flower',x-1,cy-3);put('flower',x+2,cy-3);
+      put('tree',x,h-3);put('hedge',x+1,h-3);
+    }
+  }
+  if(groups.has('water')&&/lago|agua|piscina|pool|praia|water|beach|lagoa|rio\b/.test(q)){
+    const start=layout%2?1:w-Math.floor(w/3)-1,end=start+Math.floor(w/3);
+    for(let y=1;y<=Math.floor(h/3);y++)for(let x=start;x<end;x++)put('water',x,y);
+    for(let x=start;x<end;x+=3)put('poolchair',x,Math.floor(h/3)+1);
+  }
+  if(banquet){
+    for(let x=1;x<w-1;x+=2){put('shelf',x,0,2);put('counter',x,1,2);}
+    for(let y=4;y<h-1;y+=density==='open'?5:4)for(let x=1;x<w-1;x+=layout===2?5:4){
+      if(put('table',x,y,0)){
+        const o=p.items.at(-1),[a,b]=footprint(o.type,o.rot);
+        for(let i=0;i<Math.min(3,a);i++){put('chair',x+i,y-1,2);put('chair',x+i,y+b,0);}
+      }
+    }
+  }
+  // Give explicitly requested pieces a place before repeating decorative groups.
+  for(const key of [...requested,'pedido']){
+    if(!groups.has(key)||p.items.some(o=>groups.get(key).includes(o.type)))continue;
+    for(let i=0;i<w*h;i++){const k=(i+cy*w+focus)%(w*h);if(put(key,k%w,Math.floor(k/w)))break;}
+  }
+  const borders={medieval:'wall pillar torch',jardim:'hedge tree flower',praia:'tree rock plant',boate:'lamp screen speaker',futurista:'pillar lamp screen',restaurante:'plant lamp shelf',casa:'plant shelf lamp',moderno:'pillar plant lamp'};
+  const details={medieval:'tree flower hedge statue rock torch',jardim:'flower plant hedge tree rock lamp',praia:'sand poolchair rock plant tree',boate:'rug sofa lamp',futurista:'block lamp rug',restaurante:'plant lamp',casa:'rug plant lamp',moderno:'rug plant lamp'};
+  const choose=s=>s.split(' ').filter(k=>groups.has(k));
+  const border=choose(borders[theme]),decor=choose(details[theme]+' pedido');
+  const fill=density==='max'?.86:density==='open'?.19:.50;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     if(route[y*w+x]||used[y*w+x])continue;
     const edge=x===0||y===0||x===w-1||y===h-1;
     const zone=Math.floor(3*x/w)+3*Math.floor(4*y/h);
-    const role=edge?((x+y)%4===0?light:trim):((x+y)%5===0?accent:zones[zone]);
-    cells.push({x,y,role,edge,r:x<cx?1:3,priority:edge?0:random()});
-  }
-  cells.sort((a,b)=>a.priority-b.priority);
-  const fill=density==='max'?1:density==='open'?.35:.68;
-  for(const {x,y,role,r,priority,edge} of cells){
-    if(priority>fill||used[y*w+x])continue;
-    const n=edge?layout+seed:role==='pedido'?(layout+seed+Math.floor(random()*4)):Math.floor(random()*12);
-    if(put(role,x,y,r,n))continue;
-    for(let i=0;i<keys.length;i++)if(put(keys[(i+n)%keys.length],x,y,r,n))break;
+    if(!edge){
+      if(random()>fill)continue;
+      if((banquet||theme==='boate'||theme==='futurista')&&x>2&&x<w-3&&y<h-3)continue;
+      if(theme!=='jardim'&&theme!=='praia'&&(x+y+layout)%3!==0)continue;
+    }
+    const choices=edge&&border.length?border:decor;
+    if(!choices.length)continue;
+    const role=choices[(edge?x+y:zone+Number((x+y)%4===0)+layout)%choices.length];
+    put(role,x,y,x<cx?1:3,seed+layout+(edge?0:zone%3));
   }
   // Carve paths only where solid decorations isolate an empty tile.
   const owner=new Int32Array(w*h).fill(-1),removed=new Set();
@@ -20656,12 +20963,25 @@ function localRoom(text,palette,layout,seed,density){
     flood();
   }
   p.items=p.items.filter((_,i)=>!removed.has(i));
-  if(paths.length&&density==='max')for(let k=0;k<w*h;k++)if(route[k])place(paths[(seed+layout)%paths.length],k%w,Math.floor(k/w),0,true);
+  if(paths.length&&(density==='max'||!p.items.length)){
+    used.fill(0);spent.clear();
+    for(const o of p.items){
+      const [a,b]=footprint(o.type,o.rot),id=REAL.get(o.type)?.id;
+      for(let j=o.y;j<o.y+b;j++)used.fill(1,j*w+o.x,j*w+o.x+a);
+      spent.set(id,(spent.get(id)||0)+1);
+    }
+    for(let k=0;k<w*h&&p.items.length<cap;k++)if(!used[k]&&k!==door){
+      for(let i=0;i<paths.length;i++)if(place(paths[((seed+layout+route[k])%Math.min(paths.length,3)+i)%paths.length],k%w,Math.floor(k/w),0,true))break;
+    }
+  }
+  const selectedTypes=new Set(p.items.map(o=>o.type));
+  const missing=requested.filter(k=>!groups.get(k)?.some(t=>selectedTypes.has(t))&&!paths.some(t=>selectedTypes.has(t)&&rolePatterns.find(([r])=>r===k)[1].test(REAL.get(t).search)));
+  Object.defineProperty(p,'missingRoles',{value:missing.map(k=>TYPES[k][0])});
   if(!p.items.length||reachable(p).ratio!==1)throw Error('Não há peças compatíveis com esta planta.');
   return p;
 }
 function generateRooms(text,opts={}){
-  const palette=localPalette(text,opts.real);
+  const palette=localPalette(text,opts.real,opts);
   const list=[],seen=new Set();
   for(let i=0;i<4;i++){
     try{
@@ -20716,9 +21036,16 @@ function mount(container,embedded=false){if(container.dataset.cobraMounted)retur
     input,textarea,select{color:#f4fcf2;background:#070f0a;border:1px solid #53956a;padding:7px 10px;min-height:36px}textarea{width:100%;resize:vertical;min-height:84px}input[type=color]{padding:3px}:is(button,input,textarea,select,summary,a):focus-visible{outline:3px solid #92f050;outline-offset:2px}a{color:#92f050}summary{cursor:pointer;font-weight:700;color:#92f050}
     @media(min-width:2200px) and (min-height:1100px){:host{font-size:16px}small,.hint{font-size:14px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
     label{display:block;color:#bdd7c3;font-size:12.5px;margin:6px 0 4px}.app{background:#0b1610;border:1px solid #53956a;border-radius:16px;padding:0 16px 16px;box-shadow:0 14px 40px #0008}header{position:relative;display:flex;align-items:center;justify-content:space-between;margin:0 -16px 28px;padding:10px 12px 10px 16px;background:linear-gradient(180deg,#c3f79d,#92f050 46%,#6fc83f);border-radius:15px 15px 0 0}header :is(h2,small){color:#0b2a0c}.drip{position:absolute;left:0;top:calc(100% - 1px);width:100%;height:18px;fill:#6fc83f;pointer-events:none}.close{background:#0b2a0c24;color:#0b2a0c;border:0}.close:hover{background:#0b2a0c;color:#92f050}.toolbar,.line{display:flex;flex-wrap:wrap;gap:7px;align-items:center}.toolbar{margin:10px 0}.layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:12px}.stage{position:relative;background:#070f0a;border:1px solid #2c4c3b;border-radius:12px;overflow:hidden;min-height:360px}.stage canvas{width:100%;height:430px;display:block;touch-action:none}.side{display:grid;align-content:start;gap:10px;max-height:560px;overflow:auto;scrollbar-width:thin;scrollbar-color:#53956a transparent}.panel{background:#12231a;border:1px solid #2c4c3b;border-radius:12px;padding:12px 14px}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.fields input{width:100%;padding:5px 7px}.status{min-height:32px;margin-top:8px;overflow-wrap:anywhere}.items{max-height:160px;overflow:auto;font-size:13px}.item{padding:8px 0;border-bottom:1px solid #2c4c3b}.grow{flex:1}select{max-width:100%}@media(max-width:820px){.layout{grid-template-columns:minmax(0,1fr)}.side{max-height:none}.stage canvas{height:350px}.app{padding:0 10px 12px}header{margin-inline:-10px}}
-    #options{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:7px}#options button{display:grid;gap:4px;text-align:left}#options button[aria-pressed=true]{border-color:#b3ff66;background:#25451e;color:white}#options canvas{width:100%;height:78px;background:#0a150e;border-radius:6px;image-rendering:pixelated}#viewer{min-width:0}#expand{margin-left:auto}#viewer.expanded{position:fixed;inset:1vh 1vw;z-index:2147483640;padding:12px;background:#0b1610;border:1px solid #599852;border-radius:14px;overflow:auto}#viewer.expanded .stage :is(canvas,svg){height:60vh!important}#viewer.expanded .stage{min-height:0}#activity{padding:9px 12px;border-left:3px solid #92f050;background:#142b1e;overflow-wrap:anywhere;white-space:pre-line;max-height:105px;overflow:auto}#viewerActions button{flex:1 1 auto}#viewerActions [hidden]{display:none!important}#roomPlace{border-color:#92f050}#roomStop{color:#ffb8ad}</style><div class="app"><header><div><h2>Cobra Architect</h2><small>Estúdio de construção • v0.6.0 · montar quarto real</small></div><button id="close" class="close" ${embedded?'':'hidden'}>Fechar</button><svg class="drip" aria-hidden="true"><path id="drip" d="M0 0H820V4H814C806.2 4 809.0 12 800.0 12S793.8 4 786 4H774C765.6 4 768.6 8 759.0 8S752.4 4 744 4H730C722.7 4 725.3 16 717.0 16S711.3 4 704 4H692C680.2 4 684.4 9 671.0 9S661.8 4 650 4H634C625.0 4 628.2 15 618.0 15S611.0 4 602 4H590C583.3 4 585.7 9 578.0 9S572.7 4 566 4H550C537.7 4 542.1 14 528.0 14S518.3 4 506 4H492C483.6 4 486.6 8 477.0 8S470.4 4 462 4H448C441.3 4 443.7 17 436.0 17S430.7 4 424 4H408C396.8 4 400.8 12 388.0 12S379.2 4 368 4H352C345.8 4 348.0 7 341.0 7S336.2 4 330 4H316C308.7 4 311.3 16 303.0 16S297.3 4 290 4H272C259.1 4 263.7 10 249.0 10S238.9 4 226 4H206C197.6 4 200.6 13 191.0 13S184.4 4 176 4H162C155.3 4 157.7 8 150.0 8S144.7 4 138 4H124C112.2 4 116.4 17 103.0 17S93.8 4 82 4H72C66.4 4 68.4 7 62.0 7S57.6 4 52 4H44C34.5 4 37.9 12 27.0 12S19.5 4 10 4H0Z"/><use href="#drip" x="820"/></svg></header><label for="prompt">Descreva seu quarto (português ou inglês)</label><textarea id="prompt" maxlength="1200">Castelo medieval 20x18 com jardim, lago, torres e trono</textarea><div class="toolbar"><button class="primary" id="gen">Gerar 4 quartos</button><select id="density" aria-label="Densidade"><option value="max">Máximo de mobis</option><option value="standard">Equilibrado</option><option value="open">Mais espaço</option></select><button id="variant">Mais opções</button><button id="undo">Desfazer</button><button id="redo">Refazer</button><button id="save">Exportar projeto JSON</button><button class="primary" id="roomExport">Exportar quarto Habblet + floor</button><button id="roomSend" hidden>Enviar para aba Colar</button><button id="load">Importar JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div><div class="panel" style="margin-bottom:10px"><h3>Montar no Habblet · catálogo, compras e floor</h3><div id="mountActions" class="toolbar"><button id="roomCatalog">1. Ler catálogo</button><button id="roomOffers">Consultar ofertas do projeto</button></div><p id="mountHint" class="hint">Abra o Architect dentro do Habblet para montar o quarto. No site, exporte o JSON e importe na aba Colar.</p></div><div id="options" class="toolbar" aria-label="Quartos gerados"></div><details id="external" class="panel"><summary>Importar projeto salvo</summary><textarea id="aiJson" rows="4" placeholder="Cole o JSON do projeto"></textarea><button id="aiImport">Validar e importar JSON</button></details><div id="status" class="status" style="padding:8px;background:#1a3022;border-radius:8px;margin-bottom:8px" role="status" aria-live="polite"></div><div class="layout"><div id="viewer"><div class="toolbar"><strong>Visor do quarto</strong><span id="measure" class="hint"></span><button id="expand" aria-pressed="false">Ampliar</button></div><div id="artInfo" class="hint" style="padding:0 0 8px;color:#b9ec93"></div><div class="stage"><canvas id="canvas" aria-label="Prévia isométrica editável do quarto"></canvas><svg id="fallbackPreview" hidden viewBox="0 0 760 430" style="width:100%;height:430px;display:none" aria-label="Prévia alternativa do quarto"></svg></div><div class="toolbar"><button id="left">↶ Girar</button><button id="right">Girar ↷</button><button id="zoomout">−</button><button id="zoomin">+</button><button id="top">Vista superior</button><button id="move">Mover por clique</button><button id="png">Salvar imagem</button></div><div class="toolbar" id="viewerActions"><button id="roomBuy">Comprar tudo</button><button id="roomFloor">Só floor</button><button id="roomPlace">Colar tudo</button><button class="primary" id="roomAll">Comprar e colar tudo</button><button id="roomStop" hidden>Parar</button></div><div id="activity" role="status">Comprar tudo desconta o que já existe. Colar tudo aplica o floor e usa os mobis disponíveis.</div><p class="hint">Clique em um mobi para selecionar. Ative Mover por clique e clique no piso para reposicionar. A entrada é marcada em verde. No Habblet, a vista isométrica usa imagens do jogo. A planta superior mostra o espaço ocupado.</p></div><div class="side"><div class="panel"><h3>Projeto</h3><div id="stats" class="hint"></div><div class="fields"><div><label>Largura</label><input id="width" type="number" min="6" max="64"></div><div><label>Profund.</label><input id="depth" type="number" min="6" max="64"></div><div><label>Piso</label><input id="floor" type="color"></div></div><button id="resize" style="margin-top:8px">Aplicar dimensões</button></div><div class="panel"><h3>Editor de mobis</h3><label>Tipo para adicionar</label><select id="type"></select><div class="line" style="margin-top:8px"><button id="add">Adicionar</button><button id="del">Excluir</button></div><div id="selected" class="hint" style="margin-top:7px">Nenhum item selecionado.</div><div class="fields"><div><label>X</label><input id="x" type="number" min="0" max="39"></div><div><label>Y</label><input id="y" type="number" min="0" max="39"></div><div><label>Altura</label><input id="z" type="number" min="0" max="12"></div></div><div class="line" style="margin-top:8px"><button id="apply">Aplicar</button><button id="rotate">Rotacionar</button><input id="itemColor" aria-label="Cor do mobi" type="color"></div></div><div class="panel"><h3>Lista de mobis sugeridos</h3><div id="materials" class="items"></div><button id="catalog" style="margin-top:8px">Importar FurnitureData</button><button id="gameCatalog" style="margin-top:8px">Ler catálogo do jogo</button><label for="realMode">Materiais do projeto</label><select id="realMode"><option value="generic">Genéricos (v1)</option><option value="real">Mobis reais do catálogo</option></select><label for="catalogSearch">Pesquisar mobi real</label><input id="catalogSearch" placeholder="Nome ou ID"><div id="catalogResults" class="items"></div><p id="catalogCount" class="hint"></p><input id="catfile" type="file" accept=".json,application/json" hidden><p class="hint">Importe FurnitureData ou leia o catálogo capturado pelo app. Projetos com furni:ID precisam do mesmo catálogo ao reabrir. A imagem do jogo depende do catálogo do Habblet.</p></div></div></div></div>`;
-const $=id=>sh.getElementById(id),canvas=$('canvas');let ctx=null;try{ctx=canvas.getContext('2d');}catch{}const fallback=$('fallbackPreview');let project=generate($('prompt').value),selected=null,undo=[],redo=[],angle=0,zoom=1,top=false,moving=false,seed=0,catalog=[],hits=[],tiles=[],busy=false,frame=0;const status=t=>{$('status').textContent=t;};let edited=false;const viewWin=container.ownerDocument?.defaultView||root;const raf=cb=>typeof viewWin.requestAnimationFrame==='function'?viewWin.requestAnimationFrame(cb):setTimeout(cb,16);const caf=id=>typeof viewWin.cancelAnimationFrame==='function'?viewWin.cancelAnimationFrame(id):clearTimeout(id);
-for(const [k,v] of Object.entries(TYPES)){const op=document.createElement('option');op.value=k;op.textContent=v[0];$('type').append(op);}
+    #options{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:7px}#options button{display:grid;gap:4px;text-align:left}#options button[aria-pressed=true]{border-color:#b3ff66;background:#25451e;color:white}#options canvas{width:100%;height:78px;background:#0a150e;border-radius:6px;image-rendering:pixelated}#viewer{min-width:0}#expand{margin-left:auto}#viewer.expanded{position:fixed;inset:1vh 1vw;z-index:2147483640;padding:12px;background:#0b1610;border:1px solid #599852;border-radius:14px;overflow:auto}#viewer.expanded .stage :is(canvas,svg){height:60vh!important}#viewer.expanded .stage{min-height:0}#activity{padding:9px 12px;border-left:3px solid #92f050;background:#142b1e;overflow-wrap:anywhere;white-space:pre-line;max-height:105px;overflow:auto}#viewerActions button{flex:1 1 auto}#viewerActions [hidden]{display:none!important}#roomPlace{border-color:#92f050}#roomStop{color:#ffb8ad}</style><div class="app"><header><div><h2>Cobra Architect</h2><small>Estúdio de construção • v0.6.1 · montar quarto real</small></div><button id="close" class="close" ${embedded?'':'hidden'}>Fechar</button><svg class="drip" aria-hidden="true"><path id="drip" d="M0 0H820V4H814C806.2 4 809.0 12 800.0 12S793.8 4 786 4H774C765.6 4 768.6 8 759.0 8S752.4 4 744 4H730C722.7 4 725.3 16 717.0 16S711.3 4 704 4H692C680.2 4 684.4 9 671.0 9S661.8 4 650 4H634C625.0 4 628.2 15 618.0 15S611.0 4 602 4H590C583.3 4 585.7 9 578.0 9S572.7 4 566 4H550C537.7 4 542.1 14 528.0 14S518.3 4 506 4H492C483.6 4 486.6 8 477.0 8S470.4 4 462 4H448C441.3 4 443.7 17 436.0 17S430.7 4 424 4H408C396.8 4 400.8 12 388.0 12S379.2 4 368 4H352C345.8 4 348.0 7 341.0 7S336.2 4 330 4H316C308.7 4 311.3 16 303.0 16S297.3 4 290 4H272C259.1 4 263.7 10 249.0 10S238.9 4 226 4H206C197.6 4 200.6 13 191.0 13S184.4 4 176 4H162C155.3 4 157.7 8 150.0 8S144.7 4 138 4H124C112.2 4 116.4 17 103.0 17S93.8 4 82 4H72C66.4 4 68.4 7 62.0 7S57.6 4 52 4H44C34.5 4 37.9 12 27.0 12S19.5 4 10 4H0Z"/><use href="#drip" x="820"/></svg></header><label for="prompt">Descreva seu quarto (português ou inglês)</label><textarea id="prompt" maxlength="1200">Castelo medieval 20x18 com jardim, lago, torres e trono</textarea><div class="toolbar"><button id="openCuts" hidden>✂ Meus recortes · importar pasta</button><button class="primary" id="gen">Gerar 4 quartos</button><select id="density" aria-label="Densidade"><option value="max">Máximo de mobis</option><option value="standard">Equilibrado</option><option value="open">Mais espaço</option></select><label id="stockLabel" hidden><input type="checkbox" id="owned"> Só meu inventário</label><button id="variant">Mais opções</button><button id="undo">Desfazer</button><button id="redo">Refazer</button><button id="save">Exportar projeto JSON</button><button class="primary" id="roomExport">Exportar quarto Habblet + floor</button><button id="roomSend" hidden>Enviar para aba Colar</button><button id="load">Importar JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div><div class="panel" style="margin-bottom:10px"><h3>Montar no Habblet · catálogo, compras e floor</h3><div id="mountActions" class="toolbar"><button id="roomCatalog">1. Ler catálogo</button><button id="roomOffers">Consultar ofertas do projeto</button></div><p id="mountHint" class="hint">Abra o Architect dentro do Habblet para montar o quarto. No site, exporte o JSON e importe na aba Colar.</p></div><div id="options" class="toolbar" aria-label="Quartos gerados"></div><details id="external" class="panel"><summary>Importar projeto salvo</summary><textarea id="aiJson" rows="4" placeholder="Cole o JSON do projeto"></textarea><button id="aiImport">Validar e importar JSON</button></details><div id="status" class="status" style="padding:8px;background:#1a3022;border-radius:8px;margin-bottom:8px" role="status" aria-live="polite"></div><div class="layout"><div id="viewer"><div class="toolbar"><strong>Visor do quarto</strong><span id="measure" class="hint"></span><button id="expand" aria-pressed="false">Ampliar</button></div><div id="artInfo" class="hint" style="padding:0 0 8px;color:#b9ec93"></div><div class="stage"><canvas id="canvas" aria-label="Prévia isométrica editável do quarto"></canvas><svg id="fallbackPreview" hidden viewBox="0 0 760 430" style="width:100%;height:430px;display:none" aria-label="Prévia alternativa do quarto"></svg></div><div class="toolbar"><button id="left">↶ Girar</button><button id="right">Girar ↷</button><button id="zoomout">−</button><button id="zoomin">+</button><button id="top">Vista superior</button><button id="move">Mover por clique</button><button id="png">Salvar imagem</button></div><div class="toolbar" id="viewerActions"><button id="roomBuy">Comprar tudo</button><button id="roomFloor">Só floor</button><button id="roomPlace">Colar tudo</button><button class="primary" id="roomAll">Comprar e colar tudo</button><button id="roomStop" hidden>Parar</button></div><div id="activity" role="status">Comprar tudo desconta o que já existe. Colar tudo aplica o floor e usa os mobis disponíveis.</div><p class="hint">Clique em um mobi para selecionar. Ative Mover por clique e clique no piso para reposicionar. A entrada é marcada em verde. No Habblet, a vista isométrica usa imagens do jogo. A planta superior mostra o espaço ocupado.</p></div><div class="side"><div class="panel"><h3>Projeto</h3><div id="stats" class="hint"></div><div class="fields"><div><label>Largura</label><input id="width" type="number" min="6" max="64"></div><div><label>Profund.</label><input id="depth" type="number" min="6" max="64"></div><div><label>Piso</label><input id="floor" type="color"></div></div><button id="resize" style="margin-top:8px">Aplicar dimensões</button></div><div class="panel"><h3>Editor de mobis</h3><label>Tipo para adicionar</label><select id="type"></select><div class="line" style="margin-top:8px"><button id="add">Adicionar</button><button id="del">Excluir</button></div><div id="selected" class="hint" style="margin-top:7px">Nenhum item selecionado.</div><div class="fields"><div><label>X</label><input id="x" type="number" min="0" max="63"></div><div><label>Y</label><input id="y" type="number" min="0" max="63"></div><div><label>Altura</label><input id="z" type="number" min="0" max="12"></div></div><div class="line" style="margin-top:8px"><button id="apply">Aplicar</button><button id="rotate">Rotacionar</button><input id="itemColor" aria-label="Cor do mobi" type="color"></div></div><div class="panel"><h3>Lista de mobis sugeridos</h3><div id="materials" class="items"></div><button id="catalog" style="margin-top:8px">Importar FurnitureData</button><button id="gameCatalog" style="margin-top:8px">Ler catálogo do jogo</button><label for="realMode">Materiais do projeto</label><select id="realMode"><option value="generic">Genéricos (v1)</option><option value="real">Mobis reais do catálogo</option></select><label for="catalogSearch">Pesquisar mobi real</label><input id="catalogSearch" placeholder="Nome ou ID"><div id="catalogResults" class="items"></div><p id="catalogCount" class="hint"></p><input id="catfile" type="file" accept=".json,application/json" hidden><p class="hint">Importe FurnitureData ou leia o catálogo capturado pelo app. Projetos com furni:ID precisam do mesmo catálogo ao reabrir. A imagem do jogo depende do catálogo do Habblet.</p></div></div></div></div>`;
+const $=id=>sh.getElementById(id),canvas=$('canvas');let ctx=null;try{ctx=canvas.getContext('2d');}catch{}const fallback=$('fallbackPreview');const inGame=!!root.__roomCopier?.paste?.architectViewer;let project=generate($('prompt').value),selected=null,undo=[],redo=[],angle=0,zoom=1,top=false,moving=false,seed=0,catalog=[],hits=[],tiles=[],busy=false,frame=0;const status=t=>{$('status').textContent=t;};let edited=false;const viewWin=container.ownerDocument?.defaultView||root;const raf=cb=>typeof viewWin.requestAnimationFrame==='function'?viewWin.requestAnimationFrame(cb):setTimeout(cb,16);const caf=id=>typeof viewWin.cancelAnimationFrame==='function'?viewWin.cancelAnimationFrame(id):clearTimeout(id);
+let catalogMap=null,catalogSize=0,readingStock=false;
+if(inGame){
+ project.items=[];
+ $('realMode').value='real';$('realMode').disabled=true;$('catalog').style.display='none';
+ $('stockLabel').hidden=false;$('openCuts').hidden=false;
+ $('openCuts').onclick=()=>{try{root.__roomCopier.paste.openCuts();container.style.display='none';}catch(e){status(e.message);}};
+}
+if(!inGame)for(const [k,v] of Object.entries(TYPES)){const op=document.createElement('option');op.value=k;op.textContent=v[0];$('type').append(op);}
 function commit(p){undo.push(copy(project));if(undo.length>40)undo.shift();redo=[];project=p;selected=project.items.some(o=>o.id===selected)?selected:null;refresh();}
 function edit(fn){const p=copy(project);if(fn(p)===false)return;if(reachable(p).ratio<1){status('Edição rejeitada: entrada bloqueada ou área isolada.');return;}edited=true;commit(p);}
 function select(id){selected=id;refresh();}
@@ -20737,18 +21064,27 @@ const b=(dx,dy,a,b,h,hh,col)=>box(x+dx,y+dy,a,b,z+h,hh,col,o.id,hi);if(top){box(
 $('artInfo').textContent=art?art.label():'Prévia geométrica do site · abra no Habblet para ver as imagens reais.';
 }
 function safeDraw(){try{draw();}catch(e){if(ctx){ctx=null;try{draw();return;}catch(err){status('Erro na prévia: '+err.message);return;}}status('Erro na prévia: '+e.message);}}function schedule(){if(!frame)frame=raf(safeDraw);}
-function refresh(){$('measure').textContent=project.width+' × '+project.depth+' · '+project.items.length+' mobis · '+new Set(project.items.map(o=>o.type)).size+' tipos';const r=reachable(project);$('stats').textContent=`${project.width} × ${project.depth} • ${project.items.length}/4095 mobis • ${Math.round(r.ratio*100)}% das células livres acessíveis pela entrada (estimativa).`;$('width').value=project.width;$('depth').value=project.depth;$('floor').value=project.floor;const o=project.items.find(x=>x.id===selected);$('selected').textContent=o?`${typeDef(o.type)[0]} — ${REAL.has(o.type)?o.type:o.id}`:'Nenhum item selecionado.';for(const k of ['x','y','z']){$(k).disabled=!o;$(k).value=o?.[k]??'';}$('itemColor').disabled=!o;$('itemColor').value=o?.color??'#6a9c77';for(const k of ['del','apply','rotate'])$(k).disabled=!o;$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('move').textContent=moving?'Mover: ativo':'Mover por clique';const target=$('materials');target.replaceChildren();for(const m of suggestions(project,catalog)){const d=document.createElement('div');d.className='item';const strong=document.createElement('strong');strong.textContent=`${m.count} × ${m.name}`;d.append(strong);if(m.realId){const p=document.createElement('div');p.textContent='ID real: '+m.realId;d.append(p);}if(m.matches.length){const p=document.createElement('div');p.textContent=m.matches.map(x=>x.name).join(' • ');d.append(p);}target.append(d);}schedule();}
-function generateLocal(){
+function refresh(){syncMountActions();$('measure').textContent=project.width+' × '+project.depth+' · '+project.items.length+' mobis · '+new Set(project.items.map(o=>o.type)).size+' tipos';const r=reachable(project);$('stats').textContent=`${project.width} × ${project.depth} • ${project.items.length}/4095 mobis • ${Math.round(r.ratio*100)}% das células livres acessíveis pela entrada (estimativa).`;$('width').value=project.width;$('depth').value=project.depth;$('floor').value=project.floor;const o=project.items.find(x=>x.id===selected);$('selected').textContent=o?`${typeDef(o.type)[0]} — ${REAL.has(o.type)?o.type:o.id}`:'Nenhum item selecionado.';for(const k of ['x','y','z']){$(k).disabled=!o;$(k).value=o?.[k]??'';}$('itemColor').disabled=!o;$('itemColor').value=o?.color??'#6a9c77';for(const k of ['del','apply','rotate'])$(k).disabled=!o;$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('move').textContent=moving?'Mover: ativo':'Mover por clique';const target=$('materials');target.replaceChildren();for(const m of suggestions(project,catalog)){const d=document.createElement('div');d.className='item';const strong=document.createElement('strong');strong.textContent=`${m.count} × ${m.name}`;d.append(strong);if(m.realId){const p=document.createElement('div');p.textContent='ID real: '+m.realId;d.append(p);}if(m.matches.length){const p=document.createElement('div');p.textContent=m.matches.map(x=>x.name).join(' • ');d.append(p);}target.append(d);}schedule();}
+async function generateLocal(){
+ if(readingStock)return;
  try{
   const text=$('prompt').value.trim();if(!text)throw Error('Descreva o quarto primeiro.');
-  if(root.__roomCopier?.state?.furni?.floor?.size&&!REAL.size){const auto=!edited;gameCatalog(true);if(auto)return;}
-  const real=$('realMode').value==='real';
-  const rooms=generateRooms(text,{real,seed,density:$('density').value});
+  const live=root.__roomCopier?.state?.furni?.floor;
+  if(inGame&&(!live?.size||live!==catalogMap||catalogSize!==live.size))throw Error('Aguarde o catálogo do Habblet e clique em Ler catálogo.');
+  const real=inGame||$('realMode').value==='real',onlyOwned=inGame&&$('owned').checked;
+  let stock=null;
+  if(onlyOwned){readingStock=true;status('Conferindo seu inventário…');stock=await root.__roomCopier.paste.architectStock();}
+  const rooms=generateRooms(text,{real,seed,density:$('density').value,stock,onlyOwned,offers:root.__roomCopier?.state?.catalog?.offers});
   const box=$('options');box.replaceChildren();
   const selectRoom=(p,button)=>{
-    selected=null;commit(copy(p));edited=true;
+    selected=null;
+    if(inGame){
+      $('type').replaceChildren();
+      for(const type of new Set(p.items.map(o=>o.type))){const op=document.createElement('option');op.value=type;op.textContent=typeDef(type)[0];$('type').append(op);}
+    }
+    commit(copy(p));edited=true;
     for(const b of box.children)b.setAttribute('aria-pressed',String(b===button));
-    status(p.title+' · '+p.width+' × '+p.depth+' · '+p.items.length+(real?' mobis do catálogo':' peças genéricas')+' · entrada livre');
+    status(p.title+' · '+p.width+' × '+p.depth+' · '+p.items.length+(real?' mobis do catálogo':' peças genéricas')+' · entrada livre'+(onlyOwned?' · só inventário':'')+(p.missingRoles.length?' · Não incluídos nesta planta: '+p.missingRoles.join(', '):''));
   };
   for(const p of rooms){
     const b=document.createElement('button'),mini=document.createElement('canvas'),info=document.createElement('small');
@@ -20760,25 +21096,29 @@ function generateLocal(){
       g.fillStyle='#bcff5a';g.fillRect((p.width>>1)*scale,(p.depth-1)*scale,scale,scale);
     }
     info.textContent=p.items.length+' mobis · '+new Set(p.items.map(o=>o.type)).size+' tipos';
+    if(inGame){const ids=new Set(p.items.map(o=>REAL.get(o.type).id));const known=[...ids].filter(id=>root.__roomCopier.state.catalog?.offers?.['floor:'+id]).length;info.textContent+=onlyOwned?' · em estoque':' · '+known+' tipos com oferta conhecida';}
     b.append(mini,p.title.split(' · ')[0],info);b.onclick=()=>selectRoom(p,b);box.append(b);
   }
   selectRoom(rooms[0],box.firstElementChild);
- }catch(e){status(e.message);}
+ }catch(e){status(e.message);}finally{readingStock=false;}
 }
 $('gen').onclick=()=>{seed=0;generateLocal();};$('variant').onclick=()=>{seed++;generateLocal();};$('undo').onclick=()=>{if(!undo.length)return;redo.push(copy(project));project=undo.pop();selected=null;refresh();};$('redo').onclick=()=>{if(!redo.length)return;undo.push(copy(project));project=redo.pop();selected=null;refresh();};
 $('left').onclick=()=>{angle=(angle+3)%4;schedule();};$('right').onclick=()=>{angle=(angle+1)%4;schedule();};$('zoomin').onclick=()=>{zoom=clamp(zoom+.15,.5,1.8);schedule();};$('zoomout').onclick=()=>{zoom=clamp(zoom-.15,.5,1.8);schedule();};$('top').onclick=()=>{top=!top;$('top').textContent=top?'Vista isométrica':'Vista superior';schedule();};$('move').onclick=()=>{moving=!moving;refresh();};
 $('resize').onclick=()=>edit(p=>{const w=integer($('width').value,p.width,6,64),d=integer($('depth').value,p.depth,6,64);if(p.items.some(o=>{const [a,b]=footprint(o.type,o.rot);return o.x+a>w||o.y+b>d;})){status('Dimensão rejeitada: há mobis fora do novo limite. Mova-os ou exclua-os primeiro.');return false;}p.width=w;p.depth=d;p.floor=$('floor').value;});
 $('add').onclick=()=>edit(p=>{if(p.items.length>=4095){status('Limite de 4095 itens.');return false;}for(let y=0;y<p.depth;y++)for(let x=0;x<p.width;x++){if(x===Math.floor(p.width/2)&&y===p.depth-1)continue;if(add(p,$('type').value,x,y)){if(reachable(p).ratio<1){p.items.pop();continue;}selected=p.items.at(-1).id;return true;}}status('Não há espaço para este mobi.');return false;});$('del').onclick=()=>edit(p=>{p.items=p.items.filter(o=>o.id!==selected);selected=null;});
 function reposition(x,y,rot,z,c){edit(p=>{const o=p.items.find(o=>o.id===selected);if(!o)return false;const r=rot??o.rot;if(!canPlace(p,o.type,x,y,r,o.id)){status('Posição inválida: colisão ou limite do quarto.');return false;}Object.assign(o,{x,y,rot:r,z:z??o.z,color:c??o.color});status('Mobi atualizado.');return true;});}
-$('apply').onclick=()=>reposition(integer($('x').value,0,0,39),integer($('y').value,0,0,39),undefined,integer($('z').value,0,0,12),$('itemColor').value);$('rotate').onclick=()=>{const o=project.items.find(o=>o.id===selected);if(o)reposition(o.x,o.y,(o.rot+1)%4);};
+$('apply').onclick=()=>reposition(integer($('x').value,0,0,63),integer($('y').value,0,0,63),undefined,integer($('z').value,0,0,12),$('itemColor').value);$('rotate').onclick=()=>{const o=project.items.find(o=>o.id===selected);if(o)reposition(o.x,o.y,(o.rot+1)%4);};
 function inside(x,y,pts){let v=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [a,b]=pts[i],[c,d]=pts[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)v=!v;}return v;}
 canvas.addEventListener('pointerdown',e=>{const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(moving&&selected){const t=tiles.findLast(t=>inside(x,y,t.pts));if(t)reposition(t.x,t.y);return;}const o=hits.findLast(t=>inside(x,y,t.pts));select(o?.id??null);});
 function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 $('save').onclick=()=>download('cobra-projeto.json',JSON.stringify(project,null,2),'application/json');
-$('roomExport').onclick=()=>{try{const room=toRoomCopy(project);download('cobra-quarto-habblet.json',JSON.stringify(room,null,2),'application/json');status('Quarto exportado com floor '+project.width+'×'+project.depth+'. No Habblet: Colar → Abrir JSON → Colar tudo.');}catch(e){status(e.message);}};
+$('roomExport').onclick=()=>{try{const room=toRoomCopy(project,inGame?root.__roomCopier.state.furni.floor:null);download('cobra-quarto-habblet.json',JSON.stringify(room,null,2),'application/json');status('Quarto exportado com floor '+project.width+'×'+project.depth+'. No Habblet: Colar → Abrir JSON → Colar tudo.');}catch(e){status(e.message);}};
 $('roomSend').hidden=typeof root.__roomCopier?.paste?.importArchitect!=='function';
 const mountActions={roomOffers:'architectCatalog',roomBuy:'buy',roomFloor:'applyPlan',roomPlace:'place',roomAll:'pasteAll'};
-function syncMountActions(){const ready=typeof root.__roomCopier?.paste?.architectViewer==='function';for(const id of Object.keys(mountActions))$(id).disabled=!ready||running;$('roomCatalog').disabled=!root.__roomCopier?.state?.furni?.floor;
+function syncMountActions(){const ready=typeof root.__roomCopier?.paste?.architectViewer==='function';const valid=!inGame||(project.items.length>0&&project.items.every(o=>REAL.has(o.type)));
+  for(const id of Object.keys(mountActions))$(id).disabled=!ready||running||!valid;
+  $('roomExport').disabled=$('roomSend').disabled=!valid;
+  if(inGame)$('add').disabled=!$('type').value;$('roomCatalog').disabled=!root.__roomCopier?.state?.furni?.floor;
   if(!ready)report('Para comprar ou colar, abra o Cobra Architect dentro do Habblet. No site, use Exportar quarto Habblet + floor.');
   $('mountHint').textContent=ready?'Ler catálogo reutiliza os mobis e ofertas já conhecidos pelo CobraTools, sem consultar inventário. Consultar ofertas verifica preços do projeto. Compras e alterações no quarto exigem confirmação.':'No site, exporte o JSON do quarto e abra no Habblet → Colar. Estes botões só executam dentro do jogo com CobraTools atualizado.';
 }
@@ -20800,16 +21140,24 @@ for(const [id,action] of Object.entries(mountActions))$(id).onclick=async()=>{
 };
 syncMountActions();
 $('roomSend').onclick=()=>{try{root.__roomCopier.paste.importArchitect(project);container.style.display='none';status('Quarto carregado na aba Colar.');}catch(e){status(e.message);}};$('png').onclick=()=>{safeDraw();if(ctx&&typeof canvas.toBlob==='function')canvas.toBlob(b=>{if(b)download('cobra-quarto.png',b,'image/png');else status('Não foi possível exportar a imagem.');});else{download('cobra-quarto.svg',new XMLSerializer().serializeToString(fallback),'image/svg+xml');}};$('load').onclick=()=>$('file').click();$('file').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>1000000)throw Error('Arquivo acima de 1 MB.');importExternal(await f.text());}catch(e){status(e.message);}finally{$('file').value='';}};
-function showCatalog(){const q=norm($('catalogSearch').value.trim()),target=$('catalogResults');target.replaceChildren();let n=0;for(const m of REAL.values()){if(q&&!m.search.includes(q)&&!String(m.id).includes(q))continue;if(n++>=60)break;const d=document.createElement('div');d.className='item';const b=document.createElement('button');const offer=root.__roomCopier?.state?.catalog?.offers?.['floor:'+m.id];b.textContent=m.name+' · '+m.def[1]+'×'+m.def[2]+(offer?' · '+offer.credits+' moedas'+(offer.points?' + '+offer.points+' pontos':'')+(offer.count>1?' / '+offer.count+' un.':''):'');b.onclick=()=>{let op=[...$('type').options].find(o=>o.value===m.type);if(!op){op=document.createElement('option');op.value=m.type;op.textContent=m.name+' ('+m.id+')';$('type').append(op);}$('type').value=m.type;$('add').click();};d.append(b);target.append(d);} $('catalogCount').textContent=REAL.size+' mobis de piso carregados'+(n>60?' · refine a busca':'');}
-function applyCatalog(data){const r=loadCatalog(data);catalog=[...REAL.values()].map(m=>({name:m.name,id:m.id,tags:m.tags}));$('realMode').value='real';showCatalog();if(!edited){generateLocal();}refresh();safeDraw();status(r.total+' mobis de piso carregados; '+r.skipped+' entradas ignoradas. Clique em Gerar 4 quartos para criar outro projeto.');}
-function gameCatalog(quiet=false){const map=root.__roomCopier?.state?.furni?.floor;if(!map||typeof map.entries!=='function'||!map.size){if(!quiet)status('Catálogo do jogo indisponível. Abra o Habblet com CobraTools ou importe FurnitureData JSON.');return false;}applyCatalog([...map.entries()].map(([id,f])=>({...f,id})));const offers=root.__roomCopier?.state?.catalog?.offers||{};status(REAL.size+' mobis no catálogo · '+Object.keys(offers).filter(k=>k.startsWith('floor:')).length+' tipos com ofertas · '+project.items.length+' mobis na prévia. Clique em Gerar 4 quartos para criar outro.');return true;}
+function showCatalog(){const q=norm($('catalogSearch').value.trim()),target=$('catalogResults');target.replaceChildren();let n=0;for(const m of REAL.values()){if(q&&!m.search.includes(q)&&!String(m.id).includes(q))continue;if(n++>=60)break;const d=document.createElement('div');d.className='item';const b=document.createElement('button');const offer=root.__roomCopier?.state?.catalog?.offers?.['floor:'+m.id];b.textContent=m.name+' · '+m.def[1]+'×'+m.def[2]+(offer?' · '+offer.credits+' moedas'+(offer.points?' + '+offer.points+' pontos':'')+(offer.count>1?' / '+offer.count+' un.':''):'');b.onclick=()=>{let op=[...$('type').options].find(o=>o.value===m.type);if(!op){op=document.createElement('option');op.value=m.type;op.textContent=m.name+' ('+m.id+')';$('type').append(op);}$('type').value=m.type;$('add').disabled=false;$('add').click();};d.append(b);target.append(d);} $('catalogCount').textContent=REAL.size+' mobis de piso carregados'+(n>60?' · refine a busca':'');}
+function applyCatalog(data){const r=loadCatalog(data);catalog=inGame?[]:[...REAL.values()].map(m=>({name:m.name,id:m.id,tags:m.tags}));$('realMode').value='real';showCatalog();if(!edited){generateLocal();if(inGame)return;}refresh();safeDraw();status(r.total+' mobis de piso carregados; '+r.skipped+' entradas ignoradas. Clique em Gerar 4 quartos para criar outro projeto.');}
+function gameCatalog(quiet=false){const map=root.__roomCopier?.state?.furni?.floor;if(!map||typeof map.entries!=='function'||!map.size){if(!quiet)status('Catálogo do jogo indisponível. Abra o Habblet com CobraTools ou importe FurnitureData JSON.');return false;}catalogMap=map;catalogSize=map.size;applyCatalog([...map.entries()].map(([id,f])=>({...f,id})));if(inGame)return true;const offers=root.__roomCopier?.state?.catalog?.offers||{};status(REAL.size+' mobis no catálogo · '+Object.keys(offers).filter(k=>k.startsWith('floor:')).length+' tipos com ofertas · '+project.items.length+' mobis na prévia. Clique em Gerar 4 quartos para criar outro.');return true;}
 $('catalog').onclick=()=>$('catfile').click();$('catfile').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>32000000)throw Error('Catálogo acima de 32 MB.');applyCatalog(JSON.parse(await f.text()));}catch(e){status(e.message);}finally{$('catfile').value='';}};
 $('gameCatalog').onclick=$('roomCatalog').onclick=()=>{try{gameCatalog();}catch(e){status(e.message);}};$('catalogSearch').oninput=showCatalog;
-try{gameCatalog(true);}catch(e){status(e.message);}
+let retry=0;
+function watchCatalog(){
+ clearTimeout(retry);
+ if(!inGame)return;
+ const m=root.__roomCopier.state.furni.floor;
+ if(!m?.size){status('Aguardando catálogo do Habblet…');if(container.isConnected&&container.style.display!=='none')retry=setTimeout(watchCatalog,1000);return;}
+ if(m!==catalogMap||catalogSize!==m.size)try{gameCatalog(true);}catch(e){status(e.message);}
+}
+watchCatalog();
 let lastExternalError='';
 function importExternal(source){try{let candidate=source;try{const raw=JSON.parse(source);if(raw?.source==='cobra-architect'&&raw.architect)candidate=JSON.stringify(raw.architect);}catch{}const p=parseExternal(candidate);selected=null;commit(p);edited=true;safeDraw();lastExternalError='';status('Projeto importado e validado: '+p.items.length+' mobis. Prévia atualizada.');return true;}catch(e){lastExternalError=e.message;status(e.message);return false;}}
 $('aiImport').onclick=()=>importExternal($('aiJson').value);
 for(const event of ['keydown','keyup','keypress'])sh.addEventListener(event,e=>e.stopPropagation());
-$('close').onclick=()=>{container.style.display='none';};const RO=viewWin.ResizeObserver;const ro=typeof RO==='function'?new RO(schedule):null;ro?.observe(canvas);refresh();safeDraw();return {getProject:()=>copy(project),redraw:()=>{syncMountActions();safeDraw();schedule();},destroy:()=>{ro?.disconnect();if(frame)caf(frame);container.remove();}};}
+$('close').onclick=()=>{container.style.display='none';};const RO=viewWin.ResizeObserver;const ro=typeof RO==='function'?new RO(schedule):null;ro?.observe(canvas);refresh();safeDraw();return {getProject:()=>copy(project),redraw:()=>{watchCatalog();syncMountActions();safeDraw();schedule();},destroy:()=>{ro?.disconnect();if(frame)caf(frame);container.remove();}};}
 api.mount=mount;let host,mounted;api.open=function(){if(!host||!host.isConnected){host=document.createElement('div');Object.assign(host.style,{position:'fixed',top:'5vh',left:'0',right:'0',margin:'0 auto',width:'min(1080px,96vw)',maxHeight:'90vh',overflow:'auto',zIndex:'2147483001'});document.body.append(host);try{mounted=mount(host,true);}catch(e){host.remove();host=null;throw e;}}host.style.display='block';mounted?.redraw();return host;};
 })(typeof unsafeWindow!=='undefined'?unsafeWindow:globalThis);

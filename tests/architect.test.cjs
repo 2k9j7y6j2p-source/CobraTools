@@ -66,3 +66,28 @@ for(const p of dense){
 }
 assert.ok(a.generateRooms('castelo 64x64',{real:true,density:'open'})[0].items.length<dense[0].items.length);
 console.log('Local generator OK',dense.map(p=>p.items.length));
+const fusionCode=main.slice(main.indexOf('const NATIVE_ARCHITECT ='),main.indexOf('function nativeArchitectRead('));
+const fusion=Function(fusionCode+';return NATIVE_ARCHITECT')();
+const db=new Map([[71,{name:'Mesa de jantar',classname:'table',xdim:2,ydim:1}],[72,{name:'Cadeira',classname:'chair',xdim:1,ydim:1}],[73,{name:'Luminária',classname:'lamp',xdim:1,ydim:1}],[74,{name:'Wired',classname:'wf_trg_enter',xdim:1,ydim:1}]]);
+const floor=[[71,8,2,2,2],[72,7,2,2,2],[72,9,2,2,6],[73,8,2,2.85,0],[74,10,5,0,0],[999,11,2,0,0]].map(([spriteId,x,y,z,rot])=>({spriteId,x,y,z,rot,state:'1'}));
+const scene=fusion.readScene({floor},'Bistrô.json',db);
+assert.equal(scene.skipped,2);
+const clip=fusion.bestCuts(scene)[0];
+assert.ok(clip);assert.equal(clip.count,4);assert.equal(clip.w,3);assert.equal(clip.d,2);
+assert.equal(clip.items[3].rz,.85);assert.equal(clip.items[3].state,'1');assert.equal(clip.items[0].rot,2);
+assert.ok(!fusion.cropScene(scene,0,0,3,1).items.some(o=>o.spriteId===71));
+assert.equal(fusion.bestCuts(fusion.readScene({items:clip.items},'Copy',db))[0].ref,clip.ref);
+const lib=fusion.snapshot({projects:[],materials:[]});lib.refs.push(clip);
+const mix=fusion.arrangeCuts(lib,[clip],'Restaurante 18x16',1,12,12);
+assert.equal(mix.items.length,4);assert.equal(mix.plan.width,18);
+assert.equal(mix.native[3].rz,.85);assert.ok(mix.items.every(o=>o.dx!==9));
+a.loadCatalog([...db].map(([id,f])=>({id,...f})));
+const owned=a.generateRooms('Restaurante 18x16 sem luminárias',{real:true,stock:new Map([[71,2],[72,4],[73,4]]),onlyOwned:true});
+for(const p of owned){
+ assert.ok(p.items.some(o=>o.type==='furni:71'));
+ assert.ok(p.items.every(o=>['furni:71','furni:72'].includes(o.type)));
+ assert.ok(p.items.filter(o=>o.type==='furni:71').length<=2&&p.items.filter(o=>o.type==='furni:72').length<=4);
+}
+assert.throws(()=>a.generateRooms('Restaurante',{real:true,stock:new Map(),onlyOwned:true}));
+assert.ok(a.generateRooms('Castelo 18x18 até 30 mobis',{real:true})[0].items.length<=30);
+console.log('Recortes, pilhas, rotação e estoque OK');
