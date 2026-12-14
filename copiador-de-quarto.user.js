@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.92
+// @version      3.2.93
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.92';
+  const VERSION = '3.2.93';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -999,13 +999,23 @@
     toast('Cursor oculto no jogo. Repita :hidemouse para restaurar.');
   }
   let catalogAreaBusy = false;
+  // Ajudante de construção: mostra uma seção; com um seletor, abre a seção onde ele está.
+  function cnSection(target) {
+    const view = ui.root.querySelector('.cnview'); if (!view) return;
+    const el = /^[a-z]+$/.test(target) ? null : view.querySelector(target);
+    const card = el && el.closest('.cnview > [data-sec]');
+    const sec = card ? card.dataset.sec : el ? null : target;
+    if (!sec || !ui.root.querySelector('.cnsecs [data-sec="' + sec + '"]')) return;
+    if (view.dataset.sec !== sec) { view.dataset.sec = sec; view.scrollTop = 0; }
+    for (const b of ui.root.querySelectorAll('.cnsecs button')) b.setAttribute('aria-pressed', String(b.dataset.sec === sec));
+  }
   function catalogAssistant(selector) {
     ui.cntab = 'ajudante';
     const view = ui.root.querySelector('.cnview');
     if (view) view.dataset.cntab = ui.cntab;
     ui.cnpanel.hidden = false;
     ui.root.appendChild(ui.cnpanel);
-    renderCn();
+    renderCn(); cnSection(selector);
     ui.root.querySelector(selector)?.scrollIntoView({block:'center'});
   }
   function catalogAreaAllowed() {
@@ -1363,7 +1373,7 @@
     const banner = document.createElement('div');
     banner.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:2147483647;';
     const shadow = banner.attachShadow({mode:'closed'});
-    shadow.innerHTML = '<style>.vip{box-sizing:border-box;width:min(420px,90vw);padding:30px 20px;text-align:center;border:2px solid #d5bd57;border-radius:20px;background:linear-gradient(145deg,#254921,#0a1e10);color:#e8ffca;font:600 16px system-ui;box-shadow:0 12px 50px #000b}.crown{font-size:40px}.title{font-size:clamp(23px,6vw,32px);font-weight:900;color:#ffdf77;margin:8px 0}.nick{overflow-wrap:anywhere}.bar{height:5px;background:#b9e66d;border-radius:9px;margin-top:22px;transform-origin:left;animation:count 4s linear forwards}@keyframes count{to{transform:scaleX(0)}}@media(prefers-reduced-motion:reduce){.bar{animation:none}}</style><div class="vip" role="status"><div class="crown" aria-hidden="true">👑 🐍</div><div class="title">JOGADOR/A VIP</div><div class="nick"></div><p>Bem-vindo à Cobra Tools!</p><div class="bar" aria-hidden="true"></div></div>';
+    shadow.innerHTML = '<style>.vip{position:relative;box-sizing:border-box;width:min(400px,90vw);padding:0 22px 22px;text-align:center;border:1px solid #ffd36b;border-radius:18px;background:#0b1610;color:#f4fcf2;font:600 16px/1.5 Ubuntu,ui-rounded,system-ui,sans-serif;box-shadow:0 14px 50px #000b;animation:in .4s cubic-bezier(.16,1,.3,1)}.top{position:relative;margin:0 -22px 34px;padding:16px;border-radius:17px 17px 0 0;background:linear-gradient(180deg,#ffe9a8,#ffd36b 50%,#eab23c);color:#3a2600}.ct-snake{width:60px;height:60px;display:block;margin:0 auto 4px}.ct-drip{position:absolute;left:0;top:calc(100% - 1px);width:100%;height:18px;fill:#eab23c}.title{font-size:clamp(22px,6vw,28px);font-weight:850;line-height:1.2}.nick{font-size:20px;color:#ffd36b;overflow-wrap:anywhere}p{margin:4px 0 0;color:#bdd7c3}.bar{height:5px;background:#92f050;border-radius:9px;margin-top:20px;transform-origin:left;animation:count 4s linear forwards}@keyframes count{to{transform:scaleX(0)}}@keyframes in{from{opacity:0;transform:translateY(14px)}}@media(prefers-reduced-motion:reduce){.bar,.vip{animation:none}}</style><div class="vip" role="status"><div class="top">' + COBRA_SNAKE + '<div class="title">Jogador/a VIP</div>' + COBRA_DRIP + '</div><div class="nick"></div><p>Boas-vindas ao CobraTools!</p><div class="bar" aria-hidden="true"></div></div>';
     shadow.querySelector('.nick').textContent = S.me.name;
     (document.fullscreenElement || document.body).appendChild(banner);
     accounts.add(S.me.id); cobraVipWelcomed.set(S.ws, accounts);
@@ -1381,7 +1391,7 @@
       entryCard.id = 'cobra-live-entry';
       entryCard.style.cssText = 'position:fixed;top:18px;right:18px;z-index:2147483647;pointer-events:none;max-width:calc(100vw - 36px);';
       entryShadow = entryCard.attachShadow({mode:'closed'});
-      entryShadow.innerHTML = '<style>:host{font-family:system-ui,sans-serif}.live{width:min(310px,calc(100vw - 36px));box-sizing:border-box;color:#edf9ef;background:linear-gradient(135deg,#203f2b,#101e16 72%);border:1px solid #4d8761;border-radius:17px;padding:14px;box-shadow:0 12px 36px #0007;animation:arrive .25s ease-out}.head{display:flex;align-items:center;gap:12px}.logo{font-size:25px;display:grid;place-items:center;width:45px;height:45px;border-radius:13px;background:#315b3c}.brand{font-size:16px;font-weight:800;letter-spacing:.1px}.version{font-size:11px;color:#b8d3c0}.title{font-size:14px;font-weight:750;margin:12px 0 3px}.message{font-size:12px;line-height:1.55;color:#c1d9c8;overflow-wrap:anywhere}.track{height:4px;background:#31543c;border-radius:8px;overflow:hidden;margin-top:12px}.track:after{content:"";display:block;width:40%;height:100%;background:#8af5a5;border-radius:8px;animation:travel 1.4s ease-in-out infinite}.live[data-state="ready"] .track:after{width:100%;animation:none}.live[data-state="wait"] .track:after,.live[data-state="offline"] .track:after{width:100%;background:#e2bf79;animation:none}.pill{display:inline-block;font-size:10px;font-weight:700;color:#e3fbe8;background:#2c5237;border-radius:6px;padding:3px 7px;margin-top:9px}.live[data-state="ready"] .pill{color:#ffe2a0}.live[data-state="offline"] .pill,.live[data-state="wait"] .pill{color:#f5d28f}@keyframes travel{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}@keyframes arrive{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.live,.track:after{animation:none}}</style><div class="live" role="status" aria-live="polite"><div class="head"><div class="logo" aria-hidden="true">🐍</div><div><div class="brand">CobraTools</div><div class="version"></div></div></div><div class="title"></div><div class="message"></div><div class="pill"></div><div class="track" aria-hidden="true"></div></div>';
+      entryShadow.innerHTML = '<style>:host{font-family:Ubuntu,ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,sans-serif}.live{width:min(330px,calc(100vw - 36px));box-sizing:border-box;color:#f4fcf2;background:#0b1610;border:1px solid #53956a;border-radius:16px;box-shadow:0 14px 40px #0009;animation:arrive .3s cubic-bezier(.16,1,.3,1)}.head{position:relative;display:flex;align-items:center;gap:9px;padding:8px 14px;border-radius:15px 15px 0 0;background:linear-gradient(180deg,#c3f79d,#92f050 46%,#6fc83f);color:#0b2a0c}.ct-snake{width:28px;height:28px}.ct-drip{position:absolute;left:0;top:calc(100% - 1px);width:100%;height:18px;fill:#6fc83f}.brand{font-size:16px;font-weight:800}.body{padding:26px 14px 14px}.title{font-size:15px;font-weight:750;margin:0 0 3px}.message{font-size:13.5px;line-height:1.5;color:#bdd7c3;overflow-wrap:anywhere}.track{height:5px;background:#1b3327;border-radius:8px;overflow:hidden;margin-top:12px}.track:after{content:"";display:block;width:40%;height:100%;background:#92f050;border-radius:8px;animation:travel 1.4s ease-in-out infinite}.live[data-state="ready"] .track:after{width:100%;animation:none}.live[data-state="wait"] .track:after,.live[data-state="offline"] .track:after{width:100%;background:#ffd36b;animation:none}.pill{display:inline-block;font-size:12.5px;font-weight:700;color:#92f050;background:#1b3327;border-radius:8px;padding:4px 9px;margin-top:10px}.live[data-state="offline"] .pill,.live[data-state="wait"] .pill{color:#ffd36b}@keyframes travel{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}@keyframes arrive{from{opacity:0;transform:translateY(-10px)}}@media(prefers-reduced-motion:reduce){.live,.track:after{animation:none}}</style><div class="live" role="status" aria-live="polite"><div class="head">' + COBRA_SNAKE + '<div class="brand">CobraTools</div><div class="version"></div>' + COBRA_DRIP + '</div><div class="body"><div class="title"></div><div class="message"></div><div class="pill"></div><div class="track" aria-hidden="true"></div></div></div>';
       entryShadow.querySelector('.version').hidden = true;
       document.body.appendChild(entryCard);
       setTimeout(showWelcome, 18000);
@@ -1559,22 +1569,10 @@
     txt.textContent = msg;
     const ok = document.createElement('button');
     ok.textContent = 'OK';
-    if (proprio) { // aviso feito para um nick (ex.: Construtora): vermelho
-      card.style.cssText = 'background:#b00020;color:#fff;padding:32px 40px;border-radius:12px;text-align:center;max-width:80vw;box-shadow:0 8px 40px rgba(0,0,0,.6);';
-      txt.style.cssText = 'font-size:40px;font-weight:900;letter-spacing:1px;line-height:1.2;';
-      ok.style.cssText = 'margin-top:22px;font-size:18px;padding:8px 28px;border:0;border-radius:8px;background:#fff;color:#b00020;font-weight:700;cursor:pointer;';
-    } else { // sem acesso: o mesmo verde das boas-vindas, com brilho leve
-      const st = document.createElement('style');
-      st.textContent = '@keyframes copiadorAvisoBrilho{0%,100%{text-shadow:0 0 3px rgba(75,224,143,.35);box-shadow:0 0 10px rgba(75,224,143,.12)}' +
-        '50%{text-shadow:0 0 8px rgba(75,224,143,.6);box-shadow:0 0 18px rgba(75,224,143,.25)}}';
-      box.append(st);
-      card.style.cssText = 'background:rgba(4,12,7,.9);color:#9cf5c2;padding:26px 34px;border:1px solid rgba(75,224,143,.4);border-radius:16px;text-align:center;' +
-        'max-width:80vw;animation:copiadorAvisoBrilho 2.8s ease-in-out infinite;';
-      txt.style.cssText = 'font:600 22px "JetBrains Mono","SF Mono",ui-monospace,Menlo,Consolas,monospace;letter-spacing:.6px;line-height:1.45;' +
-        'text-shadow:0 0 3px rgba(75,224,143,.45);animation:copiadorAvisoBrilho 2.8s ease-in-out infinite;';
-      ok.style.cssText = 'margin-top:20px;font:600 14px "JetBrains Mono","SF Mono",ui-monospace,Menlo,Consolas,monospace;padding:7px 26px;border-radius:999px;' +
-        'border:1px solid rgba(75,224,143,.55);background:rgba(75,224,143,.12);color:#9cf5c2;cursor:pointer;';
-    }
+    const cor = proprio ? '#ff8d84' : '#92f050'; // aviso feito para um nick: vermelho; sem acesso: verde
+    card.style.cssText = 'box-sizing:border-box;width:min(460px,calc(100vw - 32px));background:#0b1610;color:#f4fcf2;padding:28px 26px 24px;border:1px solid ' + cor + ';border-top:8px solid ' + cor + ';border-radius:16px;text-align:center;box-shadow:0 14px 50px #000b;';
+    txt.style.cssText = 'font:' + (proprio ? '800 26px' : '600 19px') + '/1.45 Ubuntu,ui-rounded,"Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere;';
+    ok.style.cssText = 'margin-top:20px;min-height:42px;font:750 16px Ubuntu,ui-rounded,system-ui,sans-serif;padding:8px 34px;border-radius:10px;border:0;background:' + cor + ';color:#0b2a0c;cursor:pointer;';
     ok.addEventListener('click', () => box.remove());
     card.append(txt, ok);
     box.append(card);
@@ -9292,105 +9290,6 @@
     :host([data-cobra-theme="cobra"]) :is(.fab:not(.fabvip),.cobra-launch) { background:linear-gradient(#315c3e,#193322); color:#c4ffd2; border-color:#609e73; }
 
 
-    /* Tema padrão. Cada superfície tem seu próprio par de cores. */
-    :host([data-cobra-theme="slime"]) {
-      --cb-bg:#0d1311; --cb-surface:#151f1b; --cb-raised:#203029; --cb-hover:#294438;
-      --cb-line:#365044; --cb-border:#629d6b; --cb-ink:#f2faf4; --cb-muted:#b8cdbf;
-      --cb-accent:#a5f673; --cb-input:#0a100e; --warn:#ffd183; --bad:#ff9e9e; --hb-ok:#95ed99;
-      --cb-gel:linear-gradient(180deg,#c7ff94,#a9f378 43%,#8fe163 46%,#79cd53);
-      --cb-button:linear-gradient(180deg,#284937,#193026);
-      --cb-small:12px;
-      color-scheme:dark;
-    }
-    :host([data-cobra-theme="slime"][data-cobra-display="large"]) { --cb-small:14px; }
-    :host([data-cobra-theme="slime"]) :is(.panel,.cobra-dock,.negprev,.iapanel,.iabar,.toast) {
-      background:var(--cb-bg);color:var(--cb-ink);border:1px solid var(--cb-border);border-radius:14px;
-      box-shadow:inset 0 1px #b1ff9630,0 8px 26px #0008;
-    }
-    :host([data-cobra-theme="slime"]) .panel header {
-      border-radius:13px 13px 0 0;border-top:3px solid var(--tool-accent);
-      background:linear-gradient(105deg,var(--tool-tint),var(--cb-bg) 92%);color:var(--cb-ink);
-      border-bottom:1px solid var(--cb-line);box-shadow:none;
-    }
-    :host([data-cobra-theme="slime"]) .panel header .hd {color:var(--tool-accent);text-shadow:none;font-weight:800;}
-    :host([data-cobra-theme="slime"]) .panel header .role {color:var(--cb-ink);}
-    :host([data-cobra-theme="slime"]) :is(.panel,.iapanel) :is(.cncard,.cb-metrics>div,.rr-budget,.rrit,.lvbox,.height,.floorbox,.acst,.lgbox,.cnquick,.rrlog,.log,.empty,.row2,.plan,.wmprompt,.viplist li,.iam.ia,footer) {
-      background:var(--cb-surface);color:var(--cb-ink);border-color:var(--cb-line);box-shadow:none;
-    }
-    :host([data-cobra-theme="slime"]) .panel .cncard {border-left:3px solid var(--card-accent,var(--tool-accent));}
-    :host([data-cobra-theme="slime"]) .panel :is(.cb-metrics>div,.rrit) {border-inline-start:3px solid var(--tool-accent);}
-    :host([data-cobra-theme="slime"]) .panel .vipmsg {background:#302815;color:#ffe399;animation:none;border:1px solid #816331;}
-    :host([data-cobra-theme="slime"]) .panel .vipmsg::before,
-    :host([data-cobra-theme="slime"]) .panel .vipmsg::after {animation:none;}
-    :host([data-cobra-theme="slime"]) :is(.panel,.cobra-dock,.negprev,.iabar,.iapanel) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea,option) {
-      background:var(--cb-input);color:var(--cb-ink);border-color:#507261;caret-color:var(--cb-accent);max-width:100%;
-    }
-    :host([data-cobra-theme="slime"]) :is(input,textarea)::placeholder {color:#b4c6bc!important;opacity:1;}
-    :host([data-cobra-theme="slime"]) :is(.panel,.cobra-dock) :is(.verdinho,.act,.lgt) {color:var(--cb-accent);text-shadow:none;}
-    :host([data-cobra-theme="slime"]) :is(.panel,.cobra-dock) :is(.dim,.muted,.cd-label,.cls,.more) {color:var(--cb-muted);}
-    :host([data-cobra-theme="slime"]) .panel :is(.dim,.muted,.cls,footer,.cb-metrics small,.cmd-kick-info,.chatinfo) {font-size:var(--cb-small);line-height:1.45;}
-    :host([data-cobra-theme="slime"]) .panel footer {color:var(--cb-muted);padding:6px 12px;border-radius:0 0 13px 13px;}
-    :host([data-cobra-theme="slime"]) .panel :is(.iam.eu,.acst.on) {background:#1c3e2a;color:var(--cb-ink);}
-    :host([data-cobra-theme="slime"]) .panel :is(th,td) {font-size:var(--cb-small);padding:7px 8px;text-shadow:none;}
-    :host([data-cobra-theme="slime"]) .panel th {background:#20352b;color:#ccf6bd;}
-    :host([data-cobra-theme="slime"]) .panel tbody tr:nth-child(even) td {background:#16211c;}
-    :host([data-cobra-theme="slime"]) .panel tbody tr:hover td {background:var(--cb-hover);}
-    :host([data-cobra-theme="slime"]) .panel.chatpanel {
-      --dc-bg:var(--cb-bg);--dc-side:var(--cb-surface);--dc-dark:var(--cb-input);--dc-tx:var(--cb-ink);--dc-mute:var(--cb-muted);
-      --dc-hov:var(--cb-hover);--dc-sel:#31583d;--dc-blu:var(--cb-accent);--dc-blu-tx:#0d250d;--dc-line:var(--cb-line);--dc-gold:#ffda8b;
-    }
-    :host([data-cobra-theme="slime"]) .panel.chatpanel :is(.chatin,.chatvoz,.pvbox,.pvpick.on,.pvcod) {background:var(--cb-surface);color:var(--cb-ink);border-color:var(--cb-line);}
-    :host([data-cobra-theme="slime"]) .panel.chatpanel .chatin input {background:transparent;}
-    :host([data-cobra-theme="slime"]) .panel.chatpanel :is(.dcm,.dct,.dcb) {font-size:var(--cb-font);line-height:1.5;}
-    :host([data-cobra-theme="slime"]) .panel.chatpanel .dcm:hover {background:var(--cb-raised);}
-    :host([data-cobra-theme="slime"]) .panel.chatpanel .dch .cht {font-size:var(--cb-small);}
-    :host([data-cobra-theme="slime"]) .panel.chatpanel .dcjoin {color:#112809!important;}
-    :host([data-cobra-theme="slime"]) :is(button,:where(input[type="button"],input[type="submit"],.dcjoin,details.exp>summary)) {
-      background:var(--cb-button)!important;color:#efffea!important;border:1px solid #507b59!important;border-radius:8px!important;
-      box-shadow:inset 0 1px #ccffbb24,inset 0 -2px #081b0f66!important;text-shadow:none!important;
-      font-weight:650;letter-spacing:0;filter:none!important;transition:border-color .12s,box-shadow .12s;
-    }
-    :host([data-cobra-theme="slime"]) :is(button,.dcjoin,details.exp>summary):not(:disabled):hover {
-      border-color:var(--cb-accent)!important;box-shadow:inset 0 0 0 1px #c5ff9766,0 0 6px #9cff4d30!important;
-    }
-    :host([data-cobra-theme="slime"]) :is(.cobra-launch,.fab,button.primary,button.on,button[aria-pressed="true"],button[aria-selected="true"],.dcjoin) {
-      background:var(--cb-gel)!important;color:#112809!important;border-color:#a6ef76!important;
-      box-shadow:inset 0 1px #e6ffc7,inset 0 -2px #40792899,0 2px #091a0a!important;font-weight:750;
-    }
-    :host([data-cobra-theme="slime"]) :is(button.danger,.cmdpanel button.cmd-kick-all,button.cd-stop-ops:not(:disabled),button.cmd-enable-pair[aria-pressed="true"],button[data-a="cnPrevNao"]) {
-      color:#ffdfdc!important;background:#632a2a!important;border-color:#c66764!important;
-    }
-    :host([data-cobra-theme="slime"]) .panel button.rrquickitem:not(:disabled):hover {background:var(--cb-hover)!important;}
-    :host([data-cobra-theme="slime"]) .iain {color:var(--cb-ink)!important;}
-    :host([data-cobra-theme="slime"]) .panel button.rrquickitem :is(b,span,small) {color:inherit;}
-    :host([data-cobra-theme="slime"]) .panel button.rrquickitem small {color:#b2ff97;}
-    :host([data-cobra-theme="slime"]) button:not(:disabled):active {box-shadow:inset 0 2px 6px #08150588!important;}
-    :host([data-cobra-theme="slime"]) button:disabled {background:#1b2520!important;border-color:#37473d!important;color:#9eb0a4!important;opacity:1;cursor:not-allowed!important;box-shadow:none!important;}
-    :host([data-cobra-theme="slime"]) :is(button,summary,.dcjoin,input,select,textarea):focus-visible {outline:2px solid #ceff99!important;outline-offset:2px;}
-    :host([data-cobra-theme="slime"]) .fab {animation:none;}
-    :host([data-cobra-theme="slime"]) :is(progress,input[type="checkbox"],input[type="radio"],input[type="range"]) {accent-color:#98e664;}
-    :host([data-cobra-theme="slime"]) .toast.err {color:#ffdcda;border-color:#de7979;}
-    :host([data-cobra-theme="slime"]) .cd-mini-tabs button[aria-pressed="true"],
-    :host([data-cobra-theme="slime"]) .ac-subtabs button[aria-pressed="true"] {outline:none;}
-    :host([data-cobra-theme="slime"]) .cd-row .cobra-dock-item {
-      background:var(--cb-surface)!important;border-color:transparent!important;box-shadow:none!important;
-    }
-    :host([data-cobra-theme="slime"]) .cd-row .cobra-dock-item:is(:hover,:focus-visible) {background:var(--cb-hover)!important;border-color:var(--cb-border)!important;}
-    :host([data-cobra-theme="slime"]) .cd-row .cd-state {color:var(--cb-muted);}
-    :host([data-cobra-theme="slime"]) .cd-row[data-active] .cd-state {color:#b8ff9a;}
-    :host([data-cobra-theme="slime"]) .cobra-dock :is(.cd-fav,.cd-close,.cd-restart) {background:transparent!important;box-shadow:none!important;border-color:transparent!important;color:var(--cb-muted)!important;}
-    :host([data-cobra-theme="slime"]) .cobra-dock .cd-fav[aria-pressed="true"] {color:#ffdb78!important;}
-    :host([data-cobra-theme="slime"]) .cobra-dock :is(.cd-fav,.cd-close,.cd-restart):hover {background:var(--cb-hover)!important;border-color:var(--cb-border)!important;}
-    :host([data-cobra-theme="slime"]) .cobra-launch {padding:8px 14px;display:inline-flex;align-items:center;gap:8px;border-radius:11px!important;}
-    :host([data-cobra-theme="slime"]) .cobra-launch.cd-running {outline:2px solid #e6ffbd;outline-offset:2px;}
-    :host([data-cobra-theme="slime"]) .cobra-dock-head strong {display:flex;align-items:center;gap:8px;color:var(--cb-accent);font-size:17px;}
-    :host([data-cobra-theme="slime"]) .cobra-launch::before,
-    :host([data-cobra-theme="slime"]) .cobra-dock-head strong::before {
-      content:"";width:20px;height:20px;flex:none;background:currentColor;
-      clip-path:polygon(25% 0,75% 0,75% 10%,90% 10%,90% 20%,100% 20%,100% 50%,90% 50%,90% 60%,75% 60%,75% 75%,65% 75%,65% 90%,85% 90%,85% 100%,15% 100%,15% 90%,35% 90%,35% 75%,25% 75%,25% 60%,10% 60%,10% 50%,0 50%,0 20%,10% 20%,10% 10%,25% 10%);
-      mask:linear-gradient(#000 0 0),linear-gradient(#000 0 0) 24% 40% / 20% 14% no-repeat,linear-gradient(#000 0 0) 76% 40% / 20% 14% no-repeat,linear-gradient(#000 0 0) center 80% / 10% 20% no-repeat;
-      mask-composite:exclude;
-    }
     .cobra-dock {width:min(360px,calc(100vw - 24px));padding:0;scrollbar-color:var(--cb-border) var(--cb-bg);scrollbar-width:thin;}
     .cobra-dock .cd-top {padding:12px 12px 9px;border-bottom:1px solid var(--cb-line);background:var(--cb-bg);border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;}
     @media(min-height:620px) {.cobra-dock .cd-top {position:sticky;top:0;z-index:2;}}
@@ -9621,6 +9520,379 @@
     }
 `;
 
+  // Cobra Slime: identidade visual. Vem depois do CSS antigo; "@@" vale para todos os temas, menos o Clássico cinza.
+  const COBRA_SLIME_CSS = `
+    /* ================= Estrutura (vale para todos os temas) ================= */
+    :host { --cb-font:14px; --cb-small:12.5px; --cb-control:36px; --cb-gap:12px; }
+    :host([data-cobra-display="large"]) { --cb-font:16px; --cb-small:14px; --cb-control:44px; }
+    :host([data-cobra-density="compact"]) { --cb-control:32px; --cb-gap:8px; }
+    /* Telas 2K e 4K sem zoom do sistema: texto e controles acompanham. */
+    @media(min-width:2200px) and (min-height:1100px) {
+      :host { --cb-font:16px; --cb-small:14px; --cb-control:42px; --cb-gap:14px; }
+      :host([data-cobra-display="large"]) { --cb-font:19px; --cb-small:16px; --cb-control:50px; }
+      .cobra-dock { width:min(470px,calc(100vw - 24px)); }
+      .panel { width:min(720px,calc(100vw - 24px)); }
+      .panel.wpanel { width:min(800px,calc(100vw - 24px)); }
+      .panel:is(.cnpanel,.rrpanel,.acpanel,.gamepanel,.vippanel) { width:min(540px,calc(100vw - 24px)); }
+      .panel.cmdpanel { width:min(620px,calc(100vw - 24px)); }
+    }
+    .ct-ico { width:1.35em; height:1.35em; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .ct-snake { width:26px; height:26px; flex:none; display:block; }
+    .panel header .hd { display:inline-flex; align-items:center; gap:8px; min-width:0; }
+    .ct-drip { display:none; }
+
+    /* Menu: ferramentas e ajustes em vistas separadas. */
+    .cobra-dock { display:flex; flex-direction:column; overflow:hidden; width:min(410px,calc(100vw - 24px)); }
+    .cobra-dock .cd-top { position:static; flex:none; }
+    .cobra-dock-head strong { display:flex; align-items:center; gap:9px; font-size:17px; }
+    .cd-scroll { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--cb-border) transparent; padding-bottom:6px; }
+    .cobra-dock[data-view="settings"] :is(.cd-find,.cd-tools) { display:none; }
+    .cobra-dock:not([data-view="settings"]) .cd-config { display:none; }
+    .cd-mini-tabs { display:flex; flex-wrap:wrap; gap:5px; margin:9px 0 0; }
+    .cd-mini-tabs button { flex:0 1 auto; padding:5px 8px; min-height:30px; font-size:var(--cb-small); overflow-wrap:normal; white-space:nowrap; }
+    .cobra-dock .cd-recent { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:10px 12px 0; padding:0; border:0; }
+    .cobra-dock .cd-recent-title { font-size:var(--cb-small); font-weight:600; margin:0 2px 0 0; }
+    .cobra-dock .cd-recent button { width:auto; margin:0; padding:3px 10px; min-height:28px; font-size:var(--cb-small); }
+    .cd-row .cobra-dock-item { min-height:52px; padding:8px 10px; gap:12px; }
+    .cobra-dock-item .cd-icon { display:grid; place-items:center; width:34px; height:34px; flex:none; font-size:16px; }
+    .cobra-dock .cd-tool-desc { font-size:var(--cb-small); line-height:1.35; }
+    .cobra-dock .cd-fav { width:36px; min-height:40px; font-size:19px; }
+    .cobra-dock .cd-ops { flex:none; display:flex; align-items:center; gap:10px; margin:10px 12px 0; padding:8px 10px; }
+    .cobra-dock .cd-ops > div { flex:1; min-width:0; }
+    .cobra-dock .cd-ops-title { font-size:var(--cb-small); letter-spacing:0; }
+    .cobra-dock .cd-ops-state { font-size:var(--cb-small); margin:0; }
+    .cobra-dock .cd-stop-ops { width:auto; padding:6px 12px; font-size:var(--cb-small); }
+    .cd-nav { flex:none; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:7px; border-top:1px solid var(--cb-line); }
+    .cd-nav button { display:flex; align-items:center; justify-content:center; gap:7px; width:100%; min-height:40px; margin:0; padding:6px; font-size:var(--cb-small); font-weight:650; }
+    .cd-config { padding:12px; }
+    .cd-block { border:1px solid var(--cb-line); border-radius:12px; padding:10px 12px; margin:0 0 10px; }
+    .cobra-dock .cd-performance { margin:0 0 10px; padding:10px 12px; border:1px solid var(--cb-line); }
+    .cd-block h3 { margin:0 0 4px; font-size:var(--cb-font); font-weight:700; }
+    .cobra-dock .cd-block label { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:36px; padding:4px 0; line-height:1.4; cursor:pointer; }
+    .cobra-dock .cd-block label > input { order:2; flex:none; }
+    .cobra-dock .cd-block select { min-width:0; max-width:58%; min-height:34px; font-size:var(--cb-font); }
+    .cobra-dock .cd-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+    .cobra-dock .cd-actions button { min-height:34px; padding:5px 11px; margin:0; font-size:var(--cb-small); text-decoration:none; }
+    .cobra-dock .cd-portal { display:block; text-align:center; padding:6px; font-size:var(--cb-small); }
+
+    /* Seções do Ajudante de construção: um assunto por vez. */
+    .cnsecs { flex:none; display:flex; flex-wrap:wrap; gap:5px; padding:0 14px 10px; }
+    .cnsecs button { flex:1 1 auto; min-height:34px; padding:5px 9px; font-size:var(--cb-small); white-space:nowrap; }
+    .cnview > [data-sec] { display:none; }
+    .cnview[data-sec="pos"] > [data-sec="pos"], .cnview[data-sec="area"] > [data-sec="area"], .cnview[data-sec="wall"] > [data-sec="wall"],
+    .cnview[data-sec="tools"] > [data-sec="tools"], .cnview[data-sec="help"] > [data-sec="help"] { display:block; }
+    .cnview .cnoffhint { display:none; }
+    .cnview.desligado[data-sec="pos"] .cnoffhint { display:block; }
+    .cnview.desligado .cncard { opacity:1; }
+
+    .panel .cncard { padding:var(--cb-gap) 14px; margin:10px 14px 0; }
+    .panel .cnrow { gap:8px; }
+    .panel :is(.actions,.opts,.lvpad,.lvbox,.lgbox,.cnrow,.cnquick,.ac-subtabs,.rrtabs,.planbar,.pastebox) button { min-height:var(--cb-control); padding:6px 13px; font-size:var(--cb-font); line-height:1.3; }
+    .panel :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),select) { min-height:var(--cb-control); padding:6px 10px; font-size:var(--cb-font); }
+    .panel textarea { padding:8px 10px; font-size:var(--cb-font); line-height:1.45; }
+    .panel :is(input[type="checkbox"],input[type="radio"]):not([role="switch"]) { width:18px; height:18px; flex:none; margin:0; }
+    .panel :is(select,.chk select) { min-width:0; max-width:100%; }
+    .panel .chk:has(select) { flex-wrap:wrap; }
+    .panel :is(.chk,.acop,.acrow label) { gap:9px; min-height:32px; }
+    .panel .cnrow input[type="number"] { width:96px; font-size:17px; font-variant-numeric:tabular-nums; }
+    .panel .acrow input[type="number"] { width:92px; }
+    .panel :is(.chatping,.role,.cn-switch) { font-size:var(--cb-small); }
+    .cn-switch { gap:8px; }
+    .cn-switch input { width:44px; height:24px; border-radius:24px; transition:background-color .18s,border-color .18s; }
+    .cn-switch input:before { width:18px; height:18px; transition:transform .24s cubic-bezier(.2,.9,.3,1.3),background-color .18s; }
+    .cn-switch input:checked:before { left:2px; transform:translateX(20px); }
+    .panel header .x { min-width:32px; min-height:32px; }
+    .panel :is(.wvstudio,.pxstudio) button { min-height:34px; padding:5px 12px; }
+    .panel .lvbox :is(button,input,select) { margin-block:3px; vertical-align:middle; }
+
+    /* Celular e janelas estreitas: a ferramenta vira uma folha na base da tela. */
+    @media(max-width:560px) {
+      .panel, .panel[data-movido] { left:8px!important; right:8px!important; top:auto!important; bottom:64px!important; width:auto!important; max-height:calc(100vh - 76px)!important; }
+      .panel.chatpanel, .panel.chatpanel[data-movido] { height:calc(100vh - 76px); }
+      .cobra-dock { left:8px; right:8px; bottom:62px; width:auto; max-height:calc(100vh - 74px); }
+      .cobra-launch { bottom:14px; }
+      .panel .cncard { margin-inline:10px; }
+      .cnsecs { padding-inline:10px; }
+      .cb-metrics b { font-size:15px; }
+    }
+    @media(max-height:540px) {
+      .cobra-dock { bottom:auto; top:8px; right:10px; max-height:calc(100vh - 16px); }
+      .cobra-dock .cd-tool-desc { display:none; }
+      .cd-row .cobra-dock-item { min-height:42px; padding-block:4px; }
+      .cobra-dock .cobra-dock-head { padding-block:4px; }
+      .cobra-launch { bottom:12px; }
+      .panel[data-movido] { max-height:calc(100vh - 16px); }
+    }
+
+    /* ================= Slime (todos os temas, menos o Clássico cinza) ================= */
+    :host([data-cobra-theme="slime"]) {
+      --cb-bg:#0b1610; --cb-surface:#12231a; --cb-raised:#1b3327; --cb-hover:#264736;
+      --cb-line:#2c4c3b; --cb-border:#53956a; --cb-ink:#f4fcf2; --cb-muted:#bdd7c3;
+      --cb-accent:#92f050; --cb-input:#070f0a; --warn:#ffd36b; --bad:#ffa39a; --hb-ok:#92f050;
+    }
+    @@ {
+      color-scheme:dark;
+      --sl-on:#0b2a0c; --sl-gel:var(--cb-accent); --sl-drip:var(--cb-accent); --sl-soft:var(--cb-hover); --sl-edge:var(--cb-border);
+      --sl-spring:cubic-bezier(.2,.9,.3,1.25); --sl-out:cubic-bezier(.16,1,.3,1);
+      --warn:#ffd36b; --bad:#ffa39a;
+    }
+    @supports(color:color-mix(in srgb,red,blue)) {
+      @@ {
+        --sl-gel:linear-gradient(180deg,color-mix(in srgb,var(--cb-accent) 58%,#fff),var(--cb-accent) 46%,color-mix(in srgb,var(--cb-accent) 80%,#0c6a1c));
+        --sl-drip:color-mix(in srgb,var(--cb-accent) 80%,#0c6a1c);
+        --sl-soft:color-mix(in srgb,var(--cb-accent) 15%,var(--cb-surface));
+        --sl-edge:color-mix(in srgb,var(--cb-accent) 70%,var(--cb-surface));
+      }
+    }
+    @@ * { font-family:Ubuntu,ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif; }
+    @@ :is(code,.log,.plancode,.givecode,.lvexporttext,.pvcod) { font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; }
+
+    /* superfícies */
+    @@ :is(.panel,.cobra-dock,.negprev,.iapanel,.iabar) {
+      background:var(--cb-bg); background-image:none; color:var(--cb-ink); border:1px solid var(--cb-border); border-radius:16px;
+      box-shadow:0 14px 40px #000a; font-size:var(--cb-font); line-height:1.5;
+    }
+    @@ .panel header, @@ .panel.chatpanel header {
+      position:sticky; top:0; z-index:6; flex:none; min-height:48px; margin:0 0 16px; padding:7px 9px 7px 14px; gap:8px;
+      background:var(--sl-gel); color:var(--sl-on); border:0; border-radius:15px 15px 0 0; box-shadow:none;
+    }
+    @@ .panel header :is(.hd,.hd .ver,.role,.sp,.cn-switch,.cn-switch-state,.chatping) { color:var(--sl-on); text-shadow:none; }
+    @@ .panel header .hd { font-size:16px; font-weight:750; letter-spacing:0; line-height:1.2; }
+    @@ .panel header .hd .ver { font-size:var(--cb-small); font-weight:600; }
+    @@ .panel header .x, @@ .panel header .x[title="Fechar"] {
+      width:auto; height:32px; min-height:32px; padding:0 10px; background:#0b2a0c24!important; color:var(--sl-on)!important; border:0!important; border-radius:10px!important; box-shadow:none!important; font-weight:700;
+    }
+    @@ .panel header .x[title="Fechar"] { width:32px; padding:0; font-size:0; }
+    @@ .panel header .x[title="Fechar"]::after { content:"✕"; font-size:14px; }
+    @@ .panel header .x:hover { background:#0b2a0c!important; color:var(--cb-accent)!important; }
+    @@ .ct-drip { display:block; position:absolute; left:0; top:calc(100% - 1px); width:100%; height:18px; pointer-events:none; fill:var(--sl-drip); transform-origin:top; }
+    @@ .cobra-dock .cobra-dock-head { position:relative; margin:0 0 20px; padding:8px 9px 8px 13px; min-height:52px; background:var(--sl-gel); color:var(--sl-on); border-radius:15px 15px 0 0; }
+    @@ .cobra-dock .cd-top { padding:0; border:0; background:transparent; }
+    @@ .cobra-dock .cd-find { padding:0 12px 10px; border-bottom:1px solid var(--cb-line); }
+    @@ .cobra-dock-head strong { color:var(--sl-on); font-size:18px; font-weight:800; flex:1; }
+    @@ .cobra-dock .cobra-dock-head :is(.cd-close,.cd-restart) { min-height:34px; padding:0 10px; background:#0b2a0c24!important; color:var(--sl-on)!important; border:0!important; font-size:13px; font-weight:700; }
+    @@ .cobra-dock .cobra-dock-head .cd-close { width:34px; padding:0; font-size:18px; }
+    @@ .cobra-dock .cobra-dock-head :is(.cd-close,.cd-restart):hover { background:#0b2a0c!important; color:var(--cb-accent)!important; }
+
+    @@ :is(.panel,.iapanel) :is(.cncard,.rr-budget,.rrit,.lvbox,.height,.floorbox,.acst,.lgbox,.rrlog,.plan,.wmprompt,.wgc,.cdnotes,.pq,.planbox,.viplist li,.iam.ia,.floormaxbox,.pxstudio,.wvnode),
+    @@ .cobra-dock :is(.cd-block,.cd-ops) {
+      background:var(--cb-surface); color:var(--cb-ink); border:1px solid var(--cb-line); border-radius:12px; box-shadow:none;
+    }
+    @@ .panel .cncard .cncard { background:var(--cb-bg); margin-inline:0; }
+    @@ .panel .wvnode { border-left:4px solid var(--wire); }
+    @@ .panel .wmprompt { border-color:var(--sl-edge); background:var(--sl-soft); }
+    @@ .panel :is(.row2,footer,.status,.src) { background:transparent; border:0; color:var(--cb-muted); }
+    @@ .panel .row2 { padding:6px 14px 10px; }
+    @@ .panel footer { padding:8px 14px 10px; border-top:1px solid var(--cb-line); font-size:var(--cb-small); letter-spacing:0; }
+    @@ .panel :is(.body,.paste,.levelview,.buildview,.wguia,.wperg,.wmview,.aprview,.cdview,.login,.ceoview,.cnview) { border-top:1px solid var(--cb-line); }
+    @@ .panel.cnpanel .cnview { border-top:0; }
+    @@ .panel :is(.paste,.levelview,.buildview,.wguia,.wperg,.wmview,.aprview,.cdview,.login,.ceoview,.cnview,.acview,.rrview,.body,.vipview,.wvstudio) { scrollbar-width:thin; scrollbar-color:var(--cb-border) transparent; }
+    @@ .panel .log { background:var(--cb-input); color:var(--cb-ink); border:1px solid var(--cb-line); border-radius:10px; font-size:var(--cb-small); }
+    @@ .panel :is(.cb-metrics > div) { background:var(--cb-surface); border:1px solid var(--cb-line); border-radius:12px; padding:9px 10px; }
+    @@ .panel .cb-metrics { gap:8px; padding:10px 14px; }
+    @@ .panel .cncard .cb-metrics { padding-inline:0; }
+    @@ .panel .cb-metrics small { font-size:var(--cb-small); color:var(--cb-muted); }
+    @@ .panel .cb-metrics b { margin-top:2px; font-size:18px; font-weight:750; font-variant-numeric:tabular-nums; color:var(--cb-ink); }
+
+    /* texto */
+    @@ :is(.panel,.cobra-dock) b { color:inherit; }
+    @@ .panel :is(.verdinho,.act,.lgt,.vipt,h3,h4), @@ .cobra-dock :is(h3,.cd-ops-title) { color:var(--cb-accent); text-shadow:none; font-size:15px; font-weight:700; letter-spacing:0; }
+    @@ .panel .verdinho .dim { font-weight:400; }
+    @@ :is(.panel,.cobra-dock) :is(.dim,.muted,.cls,.cht,small,.cmd-kick-info,.chatinfo,.acdica,.hstatus,.wlog,.pvconta,.pvvazio,.pvmem,.vipsub) { color:var(--cb-muted); font-size:var(--cb-small); line-height:1.5; }
+    @@ :is(.panel,.cobra-dock) a:not(.dcjoin):not(.vzbtn) { color:var(--cb-accent); text-underline-offset:3px; }
+    @@ .panel code { color:var(--cb-accent); font-size:var(--cb-small); }
+    @@ .panel .warn { color:var(--warn); } @@ .panel .bad { color:var(--bad); } @@ .panel .ok { color:var(--cb-accent); }
+    @@ .panel :is(th,td) { padding:8px 10px; font-size:var(--cb-small); text-shadow:none; }
+    @@ .panel th { background:var(--cb-raised); color:var(--cb-ink); font-weight:700; text-transform:none; letter-spacing:0; border-bottom:1px solid var(--cb-line); }
+    @@ .panel td { border-bottom:1px solid var(--cb-line); }
+    @@ .panel td.num { color:var(--cb-ink); font-variant-numeric:tabular-nums; }
+    @@ .panel tbody tr:hover td { background:var(--cb-raised); }
+
+    /* controles */
+    @@ :is(button,.dcjoin,.vzbtn,details.exp > summary,input[type="button"],input[type="submit"]) {
+      background:var(--cb-raised)!important; color:var(--cb-ink)!important; border:1px solid var(--cb-line)!important; border-radius:10px!important;
+      box-shadow:none!important; text-shadow:none!important; filter:none!important; font-weight:600; letter-spacing:0; text-transform:none;
+      transition:background-color .16s,border-color .16s,color .16s,transform .26s var(--sl-spring);
+    }
+    @@ :is(button,.dcjoin,.vzbtn,details.exp > summary):not(:disabled):hover { background:var(--cb-hover)!important; border-color:var(--cb-border)!important; }
+    @@ :is(button,.dcjoin,.vzbtn):not(:disabled):active { transform:scale(.97,.92); transition-duration:.05s; }
+    @@ :is(button.primary,.dcjoin,.vzbtn.primary,.iago,.cobra-launch) {
+      background:var(--sl-gel)!important; color:var(--sl-on)!important; border-color:var(--sl-drip)!important; font-weight:750;
+    }
+    @@ :is(button.primary,.dcjoin,.iago,.cobra-launch):not(:disabled):hover { background:var(--cb-accent)!important; border-color:var(--cb-accent)!important; }
+    @@ :is(button[aria-pressed="true"],button[aria-selected="true"],button.on:not(.fab)) {
+      background:var(--sl-soft)!important; color:var(--cb-accent)!important; border-color:var(--sl-edge)!important; font-weight:700; text-decoration:none!important;
+    }
+    @@ :is(button.danger,.cmdpanel button.cmd-kick-all,button.cd-stop-ops:not(:disabled),button.cmd-enable-pair[aria-pressed="true"],button[data-a="cnPrevNao"],.brec.on) {
+      background:#4c2023!important; color:#ffd9d5!important; border-color:#a5494a!important;
+    }
+    @@ :is(button.danger,.cmdpanel button.cmd-kick-all,button.cd-stop-ops:not(:disabled)):hover { background:#6a2a2d!important; border-color:#d46a66!important; }
+    @@ button:disabled { background:transparent!important; color:var(--cb-muted)!important; border:1px dashed var(--cb-line)!important; opacity:.8; cursor:not-allowed!important; }
+    @@ :is(button,summary,a,input,select,textarea):focus-visible { outline:3px solid var(--cb-accent)!important; outline-offset:2px; }
+    @@ .panel header :is(button,input):focus-visible { outline-color:var(--sl-on)!important; outline-offset:1px; }
+    @@ .cobra-dock-head button:focus-visible { outline-color:var(--sl-on)!important; outline-offset:1px; }
+    @@ :is(.panel,.cobra-dock,.negprev,.iabar,.iapanel) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea,option) {
+      background-color:var(--cb-input); color:var(--cb-ink); border:1px solid var(--cb-border); border-radius:10px; caret-color:var(--cb-accent); max-width:100%; text-shadow:none; box-shadow:none;
+      transition:border-color .16s,box-shadow .16s;
+    }
+    @@ :is(.panel,.cobra-dock) :is(input,select,textarea):focus { border-color:var(--cb-accent); }
+    @@ :is(input,textarea)::placeholder { color:var(--cb-muted)!important; opacity:.85; }
+    @@ :is(progress,input[type="checkbox"],input[type="radio"],input[type="range"]) { accent-color:var(--cb-accent); }
+    @@ .cn-switch input { background:var(--cb-input); border:2px solid var(--cb-border); }
+    @@ .cn-switch input:before { background:var(--cb-muted); left:1px; top:1px; }
+    @@ .cn-switch input:checked { background:var(--cb-accent); border-color:var(--cb-accent); }
+    @@ .cn-switch input:checked:before { left:1px; background:var(--sl-on); }
+    @@ .panel header .cn-switch input { background:#0b2a0c24; border-color:var(--sl-on); }
+    @@ .panel header .cn-switch input:before { background:var(--sl-on); }
+    @@ .panel header .cn-switch input:checked { background:var(--sl-on); }
+    @@ .panel header .cn-switch input:checked:before { background:var(--cb-accent); }
+    @@ progress { height:10px; border-radius:10px; overflow:hidden; }
+
+    /* abas: seleção discreta; o gel fica para a ação principal */
+    @@ .panel :is(.tabs,.wtabs,.wmgroups,.wcats,.lvtabs,.ac-subtabs,.rrtabs,.cnsecs) { gap:6px; }
+    @@ .panel :is(.tabs,.wtabs,.wmgroups,.wcats,.lvtabs) button { min-height:34px; margin:0; padding:5px 11px; font-size:var(--cb-font); }
+    @@ .panel .ac-subtabs { border:0; padding:0 14px 2px; }
+    @@ .panel .rrtabs { padding:0 14px 8px; }
+    @@ :is(.cd-mini-tabs,.cnsecs) button:not([aria-pressed="true"]) { background:transparent!important; color:var(--cb-muted)!important; }
+    @@ :is(.cd-mini-tabs,.cnsecs) button:not([aria-pressed="true"]):hover { background:var(--cb-raised)!important; color:var(--cb-ink)!important; }
+    @@ :is(.cd-mini-tabs,.ac-subtabs) button[aria-pressed="true"] { outline:none; }
+
+    /* menu */
+    @@ .cobra-launch { display:inline-flex; align-items:center; gap:9px; min-height:44px; padding:6px 16px 6px 10px; border-radius:14px!important; font-size:15px; box-shadow:0 6px 18px #0009!important; }
+    @@ .cobra-launch.cd-running { outline:3px solid var(--warn); outline-offset:2px; }
+    @@ .cd-group .cobra-dock-label { color:var(--cb-muted); font-size:var(--cb-small); font-weight:650; padding:4px 2px 0; }
+    @@ .cd-group .cobra-dock-label::before { content:none; }
+    @@ .cd-row { position:relative; margin:5px 0; }
+    @@ .cd-row .cobra-dock-item { background:var(--cb-surface)!important; border-color:transparent!important; }
+    @@ .cd-row .cobra-dock-item:is(:hover,:focus-visible) { background:var(--cb-raised)!important; border-color:var(--cb-line)!important; }
+    @@ .cd-row .cobra-dock-item .cd-icon { color:var(--cb-accent)!important; background:var(--sl-soft); border-radius:10px; transition:transform .3s var(--sl-spring); }
+    @@ .cd-row .cobra-dock-item:hover .cd-icon { transform:scale(1.08,.94); }
+    @@ .cd-row[data-active] .cobra-dock-item { border-color:var(--sl-edge)!important; }
+    @@ .cd-row .cd-state { color:var(--cb-muted); font-weight:600; }
+    @@ .cd-row[data-active] .cd-state { color:var(--cb-accent); }
+    @@ .cobra-dock .cd-items .cd-row .cd-fav { background:transparent!important; border-color:transparent!important; color:var(--cb-muted)!important; }
+    @@ .cobra-dock .cd-items .cd-row .cd-fav:hover { background:var(--cb-raised)!important; }
+    @@ .cobra-dock .cd-items .cd-row .cd-fav[aria-pressed="true"] { color:var(--cb-accent)!important; }
+    @@ .cd-nav { background:var(--cb-surface); border-radius:0 0 15px 15px; }
+    @@ .cd-nav button { background:transparent!important; border-color:transparent!important; color:var(--cb-muted)!important; }
+    @@ .cd-nav button:hover { background:var(--cb-raised)!important; color:var(--cb-ink)!important; }
+    @@ .cd-nav button[aria-pressed="true"] { background:var(--sl-soft)!important; color:var(--cb-accent)!important; }
+    @@ .cobra-dock .cd-recent-title { color:var(--cb-muted); }
+
+    /* botões soltos na tela */
+    @@ .fab { min-height:38px; padding:7px 14px; background:var(--cb-raised)!important; color:var(--cb-accent)!important; border:1px solid var(--cb-border)!important; border-radius:12px!important; font-size:13.5px; font-weight:700; animation:none; box-shadow:0 4px 14px #0008!important; }
+    @@ .fab:hover { background:var(--cb-hover)!important; }
+    @@ .fab:is(.on,.fabvip) { background:var(--sl-gel)!important; color:var(--sl-on)!important; border-color:var(--sl-drip)!important; }
+    @@ .fab :is(.mkon,.acon) { color:inherit; }
+    @@ .fab.fabchat.pisca { animation:slimePulse 1.1s ease-in-out infinite; }
+
+    /* telas específicas */
+    @@ .panel .acop { padding:5px 9px; margin:2px -9px; border-radius:10px; border:1px solid transparent; transition:background-color .16s,border-color .16s; }
+    @@ .panel .acop:hover { background:var(--cb-raised); }
+    @@ .panel .acop:has(input:checked) { background:var(--sl-soft); border-color:var(--sl-edge); }
+    @@ .panel .acst.on { background:var(--sl-soft); border-color:var(--sl-edge); color:var(--cb-ink); }
+    @@ .panel .acbar { padding:10px 14px; border:0; }
+    @@ .panel .acbar .acgo { min-height:44px; font-size:16px; }
+    @@ .panel .vipmsg { background:var(--cb-raised); color:var(--warn); border:1px solid var(--cb-line); border-radius:12px; animation:none; text-shadow:none; }
+    @@ .panel .vipmsg::before, @@ .panel .vipmsg::after { content:none; }
+    @@ .panel .vipcurrent { background:var(--sl-soft); color:var(--cb-ink); border:1px solid var(--sl-edge); border-radius:12px; }
+    @@ .panel .viplist li { padding:9px 12px; margin:6px 0; }
+    @@ .panel .viplist li b { color:var(--cb-accent); }
+    @@ .panel button.rrquickitem { min-height:52px; }
+    @@ .panel button.rrquickitem :is(b,span,small) { color:inherit; }
+    @@ .rrview .rrit { padding:10px 12px; }
+    @@ .panel .cnbcmd { background:var(--cb-bg); border:1px solid var(--cb-line); border-radius:10px; }
+    @@ .cb-command-kind[data-kind] { color:var(--cb-muted); border-color:var(--cb-line); font-size:12px; }
+    @@ .cb-command-kind[data-kind="manual"], @@ .cb-command-kind[data-kind="hotel"] { color:var(--warn); }
+    @@ .panel .cmd-shortcuts { padding-top:0; }
+    @@ .panel .iam.eu { background:var(--sl-soft); border-color:var(--sl-edge); color:var(--cb-ink); }
+    @@ .iain { color:var(--cb-ink)!important; }
+    @@ .panel .floor-tutorial { background:var(--cb-surface); border-color:var(--cb-line); border-radius:12px; color:var(--cb-ink); }
+    @@ .panel .cnoffhint { margin:0 14px; padding:10px 12px; border:1px solid var(--sl-edge); border-radius:12px; background:var(--sl-soft); color:var(--cb-ink); }
+    @@ .negprev, @@ .negprev.np-spatial { background:var(--cb-bg)!important; color:var(--cb-ink)!important; border:1px solid var(--cb-border)!important; border-radius:16px!important; box-shadow:0 14px 40px #000a!important; padding:14px; }
+    @@ .np-spatial .np-title { color:var(--cb-accent); font-size:15px; font-weight:750; letter-spacing:0; border-color:var(--cb-line); }
+    @@ .np-spatial .np-title span { color:var(--cb-muted); border-color:var(--cb-line); font-size:12px; }
+    @@ .np-spatial .np-coords span { background:var(--cb-surface); border-color:var(--cb-line); color:var(--cb-muted); border-radius:10px; font-size:12.5px; }
+    @@ .np-spatial .np-coords b { color:var(--cb-ink); font-size:17px; }
+    @@ .np-spatial .npdica { color:var(--cb-muted)!important; font-size:var(--cb-small); }
+    @@ .np-spatial .npbts button { min-height:36px; font-size:var(--cb-font); }
+
+    /* chat */
+    @@ .panel.chatpanel {
+      --dc-bg:var(--cb-bg); --dc-side:var(--cb-surface); --dc-dark:var(--cb-input); --dc-tx:var(--cb-ink); --dc-mute:var(--cb-muted);
+      --dc-hov:var(--cb-raised); --dc-sel:var(--sl-soft); --dc-blu:var(--cb-accent); --dc-blu-tx:var(--sl-on); --dc-line:var(--cb-line); --dc-gold:var(--cb-accent);
+      border-color:var(--cb-border); box-shadow:0 14px 40px #000a;
+    }
+    @@ .panel.chatpanel header { margin-bottom:0; }
+    @@ .panel.chatpanel .dcside { padding-top:16px; }
+    @@ .panel.chatpanel .dctop { padding-top:22px; }
+    @@ .panel.chatpanel :is(.chatin,.chatvoz,.pvbox,.pvpick.on,.pvcod,.chatsem,.chatoff) { background:var(--cb-surface); color:var(--cb-ink); border-color:var(--cb-line); border-radius:12px; }
+    @@ .panel.chatpanel :is(.chatvoz .vzt,.pvvoz span,.dchash) { color:var(--cb-accent); }
+    @@ .panel.chatpanel .chatin input { background:transparent; border-color:transparent; }
+    @@ .panel.chatpanel :is(.dcm,.dct,.dcb,.chtab) { font-size:var(--cb-font); line-height:1.5; }
+    @@ .panel.chatpanel .chtab { background:transparent!important; border-color:transparent!important; color:var(--cb-muted)!important; min-height:34px; }
+    @@ .panel.chatpanel .chtab:hover { background:var(--cb-raised)!important; color:var(--cb-ink)!important; }
+    @@ .panel.chatpanel .chtab.on { background:var(--sl-soft)!important; color:var(--cb-accent)!important; }
+    @@ .panel.chatpanel :is(.dccat,.dcmen span,.dch .cht,.chatinfo) { font-size:var(--cb-small); text-transform:none; letter-spacing:0; }
+    @@ .panel.chatpanel .dcm:hover { background:var(--cb-surface); }
+
+    /* avisos */
+    @@ .toast { bottom:110px; max-width:min(560px,calc(100vw - 32px)); padding:11px 18px; background:var(--cb-bg); color:var(--cb-ink); border:1px solid var(--cb-accent); border-radius:14px; box-shadow:0 10px 30px #000a; font-size:15px; line-height:1.4; transform:translate(-50%,10px); transition:opacity .2s,transform .34s var(--sl-spring); }
+    @@ .toast.show { transform:translate(-50%,0); }
+    @@ .toast.err { color:#ffe1de; border-color:#ef8079; background:#331719; }
+    @@ .welcome { background:var(--cb-bg); color:var(--cb-ink); border:1px solid var(--cb-accent); font:600 15px/1.4 Ubuntu,system-ui,sans-serif; letter-spacing:0; text-shadow:none; animation:none; box-shadow:0 10px 30px #000a; }
+    @@ .welcome .vip { color:var(--cb-accent); font-size:13px; }
+    @@ .rvfala { background:var(--cb-bg); color:var(--cb-ink); border-color:var(--cb-accent); border-radius:14px; animation:none!important; box-shadow:0 8px 24px #000a; }
+    @@ .rvfala::after { border-top-color:var(--cb-accent); } @@ .rvfala::before { border-top-color:var(--cb-bg); }
+    @@ .rvfala b { font-size:14px; color:var(--cb-ink); } @@ .rvfala .rvv { color:var(--cb-accent); font-size:20px; } @@ .rvfala .rvl { color:var(--warn); font-size:12.5px; } @@ .rvfala .rvf { color:var(--cb-muted); font-size:12px; }
+
+    /* movimento: a janela sobe e o slime escorre; só transform e opacity */
+    @keyframes slimeIn { from { opacity:0; transform:translateY(12px); } }
+    @keyframes slimeDrip { from { transform:scaleY(0); } 60% { transform:scaleY(1.28); } }
+    @keyframes slimeFade { from { opacity:0; transform:translateY(5px); } }
+    @keyframes slimePulse { 50% { transform:scale(1.06,.95); } }
+    @@ :is(.panel,.cobra-dock,.negprev):not([hidden]) { animation:slimeIn .28s var(--sl-out); }
+    @@ .ct-drip { animation:slimeDrip .6s .08s var(--sl-out) backwards; }
+    @@ .cobra-launch:hover .ct-snake { animation:slimePulse .5s var(--sl-spring); }
+    @@ .cnview > [data-sec] { animation:slimeFade .2s var(--sl-out); }
+    @media(prefers-reduced-motion:reduce) {
+      @@ *, @@ *::before, @@ *::after { animation:none!important; transition:none!important; }
+    }
+    :host([data-cobra-lite="on"]) :is(.panel,.cobra-dock,.negprev,.toast,button,.ct-drip,.ct-snake,.cnview > [data-sec]) { animation:none!important; transition:none!important; }
+    @media(max-width:560px) { @@ .panel.chatpanel .chtab { gap:4px; padding-inline:5px; font-size:13px; }
+      .cd-nav button { gap:5px; padding-inline:3px; } }
+    @media(max-width:560px) { @@ .panel header { min-height:46px; } @@ .panel header .hd { font-size:15px; } }
+
+    /* Clássico cinza: mantém a cara dele, com contraste suficiente */
+    :host([data-cobra-theme="classic"]) .cobra-launch { display:inline-flex; align-items:center; gap:8px; }
+    :host([data-cobra-theme="classic"]) .panel header .x, :host([data-cobra-theme="classic"]) .cobra-dock .cd-close { background:#3f3f3f!important; color:#fff!important; }
+    :host([data-cobra-theme="classic"]) .panel button.primary { background:#333!important; color:#fff!important; }
+    :host([data-cobra-theme="classic"]) .panel button.danger { background:#8c2323!important; color:#fff!important; }
+    :host([data-cobra-theme="classic"]) :is(.panel,.cobra-dock) a, :host([data-cobra-theme="classic"]) .chatpanel .dchash { color:#173f7a!important; }
+    :host([data-cobra-theme="classic"]) .panel :is(small,.acdica,.dccat,.chatinfo) { font-size:12px; }
+    :host([data-cobra-theme="classic"]) .panel .cnoffhint { margin:0 14px; padding:10px 12px; border:1px solid #8c8c8c; border-radius:6px; background:#f5f5f5; }
+    :host([data-cobra-theme="classic"]) .ct-drip { display:none; }
+`.replace(/@@/g, ':host(:not([data-cobra-theme="classic"]))');
+  // Desenhos próprios (traço), para o visual não depender dos emojis de cada sistema.
+  const COBRA_ICONS = {
+    build:'<path d="M14 6l4-3 3 3-3 4z"/><path d="M15 8L5 18a2 2 0 0 0 3 3L18 11"/><path d="M4 4l5 5"/>',
+    commands:'<path d="M5 7l5 5-5 5"/><path d="M13 18h6"/>',
+    mode:'<path d="M3 5h18v14H3z"/><path d="M3 12h18M9 5v7M15 12v7"/>',
+    wired:'<path d="M13 2L5 13h6l-1 9 9-12h-6z"/>',
+    vip:'<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+    rare:'<path d="M6 4h12l4 6-10 11L2 10z"/><path d="M2 10h20M9 10l3 11 3-11"/>',
+    value:'<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><path d="M8 8h.01"/>',
+    click:'<path d="M5 3l14 8-6 2-3 6z"/><path d="M14 14l5 6"/>',
+    chat:'<path d="M4 4h16v12H10l-5 4v-4H4z"/><path d="M8 9h8M8 12.5h5"/>',
+    tools:'<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
+    look:'<path d="M12 3c5 0 9 3.4 9 7.6 0 3-2.400 4.400-5 4.400h-1.500a1.800 1.800 0 0 0-1 3.200c.8.800.2 2.800-1.500 2.800-5 0-9-4-9-9s4-9 9-9z"/><path d="M7.500 11h.01M10.500 7h.01M15 7.500h.01"/>',
+    prefs:'<path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/>',
+    home:'<path d="M3 11l9-7 9 7"/><path d="M6 9.500V20h12V9.500"/><path d="M10 20v-6h4v6"/>'
+  };
+  const cobraIcon = (id) => '<svg class="ct-ico" viewBox="0 0 24 24" aria-hidden="true">' + (COBRA_ICONS[id] || '') + '</svg>';
+  const COBRA_SNAKE = '<svg class="ct-snake" viewBox="36 4 80 68" shape-rendering="crispEdges" aria-hidden="true"><path fill="#12301f" d="M37 72V61H43V26H49V15H57V8H89V15H98V30H105V50H96V63H83V72Z"/><path fill="#2f7845" d="M43 72V64H51V27H58V18H86V25H94V36H98V48H88V60H75V72Z"/><path fill="#7ccc5f" d="M58 25H66V17H85V24H93V38H58Z"/><path fill="#efe6ad" d="M57 45H84V55H75V72H56V71H63V58H57Z"/><path fill="#fff" d="M62 29H74V40H62Z M83 29H94V40H83Z"/><path fill="#0b170f" d="M69 30H74V39H69Z M89 30H94V39H89Z M80 49H91V53H80Z"/><path fill="#ff7f7c" d="M88 52H100V55H108V51H112V59H100V56H88Z"/></svg>';
+  const COBRA_DRIP = '<svg class="ct-drip" aria-hidden="true"><path d="M0 0H820V4H814C806.2 4 809.0 12 800.0 12S793.8 4 786 4H774C765.6 4 768.6 8 759.0 8S752.4 4 744 4H730C722.7 4 725.3 16 717.0 16S711.3 4 704 4H692C680.2 4 684.4 9 671.0 9S661.8 4 650 4H634C625.0 4 628.2 15 618.0 15S611.0 4 602 4H590C583.3 4 585.7 9 578.0 9S572.7 4 566 4H550C537.7 4 542.1 14 528.0 14S518.3 4 506 4H492C483.6 4 486.6 8 477.0 8S470.4 4 462 4H448C441.3 4 443.7 17 436.0 17S430.7 4 424 4H408C396.8 4 400.8 12 388.0 12S379.2 4 368 4H352C345.8 4 348.0 7 341.0 7S336.2 4 330 4H316C308.7 4 311.3 16 303.0 16S297.3 4 290 4H272C259.1 4 263.7 10 249.0 10S238.9 4 226 4H206C197.6 4 200.6 13 191.0 13S184.4 4 176 4H162C155.3 4 157.7 8 150.0 8S144.7 4 138 4H124C112.2 4 116.4 17 103.0 17S93.8 4 82 4H72C66.4 4 68.4 7 62.0 7S57.6 4 52 4H44C34.5 4 37.9 12 27.0 12S19.5 4 10 4H0Z"/></svg>';
+
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   let ui = null;
@@ -9676,13 +9948,13 @@
   const COBRA_NATIVE_STYLE='cobra-tools-native-skin';
   const COBRA_NATIVE_CSS = `
     :root[data-cobra-native="on"] {
-      --ct-deep:#0b120f;--ct-panel:#121d18;--ct-raised:#1b2b23;--ct-edge:#629d6b;
-      --ct-light:#f2faf4;--ct-muted:#c1d5c7;--ct-lime:#a5f673;
-      --ct-head:linear-gradient(110deg,#214933,#12231b);
-      --ct-button:linear-gradient(#2c513d,#1b3529);
-      --ct-gel:linear-gradient(#c7ff94,#a9f378 43%,#8fe163 46%,#79cd53);
+      --ct-deep:#0b1610;--ct-panel:#12231a;--ct-raised:#1b3327;--ct-edge:#53956a;
+      --ct-light:#f4fcf2;--ct-muted:#bdd7c3;--ct-lime:#92f050;
+      --ct-head:linear-gradient(180deg,#2a5738,#1b3b28);
+      --ct-button:linear-gradient(#284a38,#1b3327);
+      --ct-gel:linear-gradient(180deg,#c3f79d,#92f050 46%,#6fc83f);
     }
-    :root[data-cobra-native="on"][data-cobra-lite="on"] {--ct-gel:#a6f173;--ct-button:#1b3529;--ct-head:#173325;}
+    :root[data-cobra-native="on"][data-cobra-lite="on"] {--ct-gel:#92f050;--ct-button:#1b3327;--ct-head:#1f4530;}
     :root[data-cobra-native="on"] :is(.nitro-toolbar,.toolbar-navigation,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,.nitro-room-info,.nitro-room-tools-info) {
       color:var(--ct-light)!important;background-color:var(--ct-deep)!important;border-color:var(--ct-edge)!important;
     }
@@ -9951,7 +10223,7 @@
         overlay.setAttribute('aria-hidden','true');
         overlay.style.cssText='all:initial;position:fixed;inset:0;display:block;overflow:hidden;pointer-events:none;z-index:2147483647;';
         const sr=overlay.attachShadow({mode:'closed'});
-        sr.innerHTML='<style>:host{pointer-events:none!important}.ground{position:absolute;left:50%;bottom:10vh;width:clamp(120px,24vw,240px);height:clamp(106px,21vw,212px);transform:translateX(-50%);pointer-events:none}.snake{position:absolute;inset:0;width:100%;height:100%;transform-origin:50% 91%;filter:drop-shadow(0 4px 0 #0005);pointer-events:none}.shadow{position:absolute;bottom:2px;left:20%;width:60%;height:9%;background:#0007;border-radius:50%;opacity:0}.impact{position:absolute;bottom:0;left:50%;width:12px;height:12px;border:4px solid #9aff48;border-radius:50%;opacity:0;box-shadow:0 0 20px #9aff48}.caption{position:absolute;bottom:-29px;left:50%;transform:translateX(-50%);white-space:nowrap;font:bold 16px system-ui;color:#d4ffad;text-shadow:0 2px 4px #071b08,0 0 12px #8aff3c;opacity:0}</style><div class="ground"><div class="shadow"></div><div class="impact"></div><svg class="snake" viewBox="0 0 120 106" shape-rendering="crispEdges" aria-hidden="true"><path fill="#183929" d="M24 91V83H14V66H22V56H43V26H49V15H57V8H89V15H98V30H105V50H96V63H83V75H109V83H116V94H104V101H34V97Z"/><path fill="#2f7845" d="M31 91V83H22V68H29V64H51V27H58V18H86V25H94V36H98V48H88V60H75V81H102V87H108V93H36V91Z"/><path fill="#61ad59" d="M58 25H66V17H85V24H93V38H58Z M29 69H49V76H31Z M40 87H95V92H40Z"/><path fill="#d9d09b" d="M57 45H84V55H75V74H67V84H56V71H63V58H57Z"/><path fill="#f3f0d7" d="M62 29H74V40H62Z M83 29H94V40H83Z"/><path fill="#172019" d="M69 30H74V39H69Z M89 30H94V39H89Z M80 49H91V53H80Z"/><path fill="#e47776" d="M88 52H100V55H108V51H112V59H100V56H88Z"/><path fill="#3c864b" d="M35 83H50V88H35Z M92 86H104V90H92Z"/></svg><div class="caption">COBRATOOLS</div></div>';
+        sr.innerHTML='<style>:host{pointer-events:none!important}.ground{position:absolute;left:50%;bottom:10vh;width:clamp(120px,24vw,240px);height:clamp(106px,21vw,212px);transform:translateX(-50%);pointer-events:none}.snake{position:absolute;inset:0;width:100%;height:100%;transform-origin:50% 91%;filter:drop-shadow(0 4px 0 #0005);pointer-events:none}.shadow{position:absolute;bottom:2px;left:20%;width:60%;height:9%;background:#0007;border-radius:50%;opacity:0}.impact{position:absolute;bottom:0;left:50%;width:12px;height:12px;border:4px solid #9aff48;border-radius:50%;opacity:0;box-shadow:0 0 20px #9aff48}.caption{position:absolute;bottom:-29px;left:50%;transform:translateX(-50%);white-space:nowrap;font:800 18px Ubuntu,ui-rounded,system-ui;color:#92f050;text-shadow:0 2px 0 #071b08,0 0 6px #071b08;opacity:0}</style><div class="ground"><div class="shadow"></div><div class="impact"></div><svg class="snake" viewBox="0 0 120 106" shape-rendering="crispEdges" aria-hidden="true"><path fill="#183929" d="M24 91V83H14V66H22V56H43V26H49V15H57V8H89V15H98V30H105V50H96V63H83V75H109V83H116V94H104V101H34V97Z"/><path fill="#2f7845" d="M31 91V83H22V68H29V64H51V27H58V18H86V25H94V36H98V48H88V60H75V81H102V87H108V93H36V91Z"/><path fill="#61ad59" d="M58 25H66V17H85V24H93V38H58Z M29 69H49V76H31Z M40 87H95V92H40Z"/><path fill="#d9d09b" d="M57 45H84V55H75V74H67V84H56V71H63V58H57Z"/><path fill="#f3f0d7" d="M62 29H74V40H62Z M83 29H94V40H83Z"/><path fill="#172019" d="M69 30H74V39H69Z M89 30H94V39H89Z M80 49H91V53H80Z"/><path fill="#e47776" d="M88 52H100V55H108V51H112V59H100V56H88Z"/><path fill="#3c864b" d="M35 83H50V88H35Z M92 86H104V90H92Z"/></svg><div class="caption">COBRATOOLS</div></div>';
         (document.fullscreenElement||document.body).appendChild(overlay);
         host.dataset.cobraIntro='playing';
         const snake=sr.querySelector('.snake'),shadow=sr.querySelector('.shadow'),impact=sr.querySelector('.impact'),caption=sr.querySelector('.caption');
@@ -10050,7 +10322,7 @@
     }
 
     const meter=document.createElement('div');
-    meter.style.cssText='position:fixed;top:8px;left:8px;z-index:2147483646;background:#102017;color:#a8f5b0;padding:4px 8px;border-radius:6px;pointer-events:none';
+    meter.style.cssText='position:fixed;top:8px;left:8px;z-index:2147483646;background:#0b1610;color:#92f050;border:1px solid #53956a;font:700 14px Ubuntu,system-ui,sans-serif;padding:5px 10px;border-radius:10px;pointer-events:none';
     document.body.appendChild(meter);catalogMeter=meter;
     let start=null, frames=0;
     const update=now=>{
@@ -10089,7 +10361,7 @@
     if (!S.liberado) host.style.display = 'none';
     const root = host.attachShadow({ mode: 'closed' });
     root.innerHTML = `
-      <style>${CSS}</style>
+      <style>${CSS}${COBRA_SLIME_CSS}</style>
       <button class="fab fabvip" title="V.I.P (arraste para mudar de lugar)"><span class="mkon" hidden>📍 marcando · </span>👑 V.I.P <span class="n">0</span></button>
       <button class="fab fabcnmode" title="Modo construtor separado (arraste para mudar de lugar)">🧱 Modo construtor: OFF</button>
       <button class="fab fabcn" title="Ajudante de construção (arraste para mudar de lugar)">🧰 Ajudante de construção</button>
@@ -10100,7 +10372,7 @@
       <button class="fab fabgame" hidden aria-hidden="true" tabindex="-1">Colorindo <span class="gameon" hidden>● ligado</span></button>
       <button class="fab fabrv" title="Valor do raro ao clicar num mobi (arraste para mudar de lugar)">💎 Valor do raro: ON</button>
       <div class="panel" hidden>
-        <header title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">CobraTools</span><span class="sp"></span><span class="role"></span><button class="x lo" data-a="logout" hidden>sair</button><button class="x" data-a="close" title="Fechar">[x]</button></header>
+        <header title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">${cobraIcon('vip')}Copiar quartos</span><span class="sp"></span><span class="role"></span><button class="x lo" data-a="logout" hidden>sair</button><button class="x" data-a="close" title="Fechar">[x]</button></header>
         <div class="login" hidden>
           <div class="lgbox">
             <div class="lgt">Login</div>
@@ -10331,7 +10603,7 @@
       </div>
       <button class="fab fabw" title="Wired (arraste para mudar de lugar)">⚡ Wired</button>
       <div class="panel wpanel" hidden>
-        <header class="whead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">⚡ Wired</span><span class="sp"></span><button class="x" data-a="wmFechar" title="Fechar">[x]</button></header>
+        <header class="whead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">${cobraIcon('wired')}Wired</span><span class="sp"></span><button class="x" data-a="wmFechar" title="Fechar">[x]</button></header>
         <div class="lvpad wmtabs wtabs"><button data-a="wmSub" data-s="guia">📖 Guia</button> <button data-a="wmSub" data-s="visual">Wired Visual</button> <button data-a="wmSub" data-s="montar">🧱 Pedir e montar</button> <button data-a="wmReady">⚡ Avançados prontos</button>
           <button data-a="wmSub" data-s="ler">🔎 Ler wired do quarto</button> <button data-a="wmSub" data-s="aprender">🎓 Aprender</button>
           <button data-a="wmSub" data-s="perg">❓ Perguntar</button></div>
@@ -10404,7 +10676,7 @@
         <pre class="log wlog"></pre>
       </div>
       <div class="panel rrpanel" hidden>
-        <header class="rrhead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">💎 Comprar Raros</span><span class="sp"></span><button class="x" data-a="rrFechar" title="Fechar">[x]</button></header>
+        <header class="rrhead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">${cobraIcon('rare')}Comprar Raros</span><span class="sp"></span><button class="x" data-a="rrFechar" title="Fechar">[x]</button></header>
         <div class="rrtabs" role="group" aria-label="Abas de raros"><button data-a="rrTab" data-tab="config">⚙ Vigia e ajustes</button><button data-a="rrTab" data-tab="novos">💎 Raros novos</button></div>
         <div class="rrview rrquickview" hidden><div class="rrquickstatus"></div><div class="rrquicklist"></div><div class="actions"><button class="danger" data-a="rrLigaQuickStop">■ Parar compras e vigia</button></div></div>
         <div class="rrview rrnormalview">
@@ -10447,13 +10719,14 @@
         </div>
       </div>
       <div class="panel cnpanel" hidden>
-        <header class="cnhead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">🧰 Ajudante de construção</span><span class="sp"></span><label class="cn-switch"><input type="checkbox" role="switch" aria-label="Modo construtor" data-o="cnModo"><b class="cn-switch-state">OFF</b></label><button class="x" data-a="cnFechar" title="Fechar">[x]</button></header>
-          <div class="cnview">
-            <div class="lvpad"><button data-a="cnOpenCommands">⌘ Abrir Comandos em janela separada</button></div>
-            <div class="lvpad"><span class="dim">Mude o número e eu mando o comando no jogo por você: nada de digitar.
-              Use ▲ ▼, digite o número ou as setinhas do teclado.</span></div>
-            <div class="cncard cnlaunch">
-              <div class="verdinho"><b>🚀 Abrir ferramentas</b> <span class="dim">Atalhos rápidos no mesmo estilo do painel</span></div>
+        <header class="cnhead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">${cobraIcon('build')}Ajudante de construção</span><span class="sp"></span><label class="cn-switch"><input type="checkbox" role="switch" aria-label="Modo construtor" data-o="cnModo"><b class="cn-switch-state">OFF</b></label><button class="x" data-a="cnFechar" title="Fechar">[x]</button></header>
+          <div class="cnsecs" role="group" aria-label="Seções do Ajudante de construção">
+            <button data-a="cnSec" data-sec="pos" aria-pressed="true">Posição</button><button data-a="cnSec" data-sec="area" aria-pressed="false">Área e medidas</button><button data-a="cnSec" data-sec="wall" aria-pressed="false">Parede</button><button data-a="cnSec" data-sec="tools" aria-pressed="false">Ferramentas</button><button data-a="cnSec" data-sec="help" aria-pressed="false">Ajuda</button>
+          </div>
+          <div class="cnview" data-sec="pos">
+            <div class="cnoffhint" data-sec="pos"><b>O Modo construtor está desligado.</b> Ligue a chave no topo desta janela para altura, estado e giro valerem no jogo.</div>
+            <div data-sec="tools" class="cncard cnlaunch">
+              <div class="verdinho"><b>Abrir ferramentas</b></div>
               <div class="cnquick">
                 <button data-a="cnAbrirConstrucoes">🧱 Construções</button>
                 <button data-a="cnArchitectOpen">🐍 Architect Fusion</button>
@@ -10464,10 +10737,11 @@
                 <button data-a="cnWallOpen">Parede no chão</button>
                 <button data-a="cnAbrirFloor">🗺 Floor</button>
                 <button data-a="cnAbrirWired">⚡ Wired</button>
+                <button data-a="cnOpenCommands">⌘ Comandos</button>
               </div>
             </div>
-            <div class="cncard cncreative">
-              <div class="verdinho"><b>✨ Extras criativos</b></div>
+            <div data-sec="tools" class="cncard cncreative">
+              <div class="verdinho"><b>Backup e extras</b></div>
               <div class="cnrow">
                 <button data-a="cnBackup">💾 Salvar backup</button>
                 <button data-a="cnRestore">♻️ Restaurar backup</button>
@@ -10481,8 +10755,8 @@
               </div>
               <div class="cncreatest dim"></div>
             </div>
-            <div class="cncard cnr-card">
-              <div class="verdinho"><b>📏 Régua de construção</b></div>
+            <div data-sec="area" class="cncard cnr-card">
+              <div class="verdinho"><b>Régua de construção</b></div>
               <div class="dim">Marcar pontos não altera os mobis. Mover e recolher exigem confirmação.</div>
               <div class="cnrow"><button data-a="cnRulerA">Marcar A onde estou</button><button data-a="cnRulerB">Marcar B onde estou</button><button data-a="cnRulerCoords">Digitar A e B</button><button data-a="cnRulerClear">Limpar</button><button data-a="cnRulerCopy">Copiar medidas</button></div>
               <div class="cnr-result"></div>
@@ -10490,8 +10764,8 @@
               <div class="cnrow"><button data-a="cnbRun" data-cmd=":mover">Mover A → B</button><button data-a="cnbRun" data-cmd=":moverarea">Mover área</button>
                 <button data-a="cnbRun" data-cmd=":duplicar">Salvar projeto</button><button data-a="cnbRun" data-cmd=":pickarea">Recolher área</button></div>
             </div>
-            <div class="cncard cnwallfree">
-              <label class="chk verdinho"><input type="checkbox" data-o="cnWallFree"> <b>🖼 Parede livre · Colocar no chão</b></label>
+            <div data-sec="wall" class="cncard cnwallfree">
+              <label class="chk verdinho"><input type="checkbox" data-o="cnWallFree"> <b>Parede livre: colocar no chão</b></label>
               <div class="plwstatus dim" role="status"></div>
               <div class="plwtools" hidden>
                 <div class="cnrow"><button data-a="cnWallList" data-source="inv">Inventário</button><button data-a="cnWallList" data-source="room">Meus mobis no quarto</button></div>
@@ -10513,15 +10787,15 @@
               </div>
             </div>
 
-            <div class="cncard">
-              <div class="verdinho"><b>▦ Preencher área / linha de mobis</b> <span class="dim">(o mesmo mobi em linha reta, no mesmo :up)</span></div>
+            <div data-sec="area" class="cncard">
+              <div class="verdinho"><b>Preencher área ou linha</b> <span class="dim">(o mesmo mobi em linha reta, no mesmo :up)</span></div>
               <div class="cnrow"><button data-a="cnAreaSel">📐 selecionar área</button>
                 <button data-a="cnAreaLimpa">cancelar</button>
                 <button data-a="cnAreaPara" hidden>⏹ parar</button></div>
               <div class="cnareast dim"></div>
             </div>
-            <div class="cncard">
-              <div class="verdinho"><b>⬆ Altura</b> <span class="dim">(:up · de −25 a 63)</span></div>
+            <div data-sec="pos" class="cncard">
+              <div class="verdinho"><b>Altura</b> <span class="dim">(:up · de −25 a 63)</span></div>
               <div class="cnrow"><button data-a="cnUpMenos" title="diminuir">▼</button>
                 <input type="number" data-o="cnUp" value="0" step="0.5" min="-25" max="63">
                 <button data-a="cnUpMais" title="aumentar">▲</button>
@@ -10534,28 +10808,28 @@
               <div class="dim">Posicionador Espacial: solte o mobi, ajuste posição, altura e giro, depois confirme. A altura automática fica suspensa neste modo.</div>
               <div class="cnupst dim"></div>
             </div>
-            <div class="cncard">
-              <div class="verdinho"><b>🔁 Estado do mobi</b> <span class="dim">(:state)</span></div>
+            <div data-sec="pos" class="cncard">
+              <div class="verdinho"><b>Estado do mobi</b> <span class="dim">(:state)</span></div>
               <div class="cnrow"><button data-a="cnStMenos" title="diminuir">▼</button>
                 <input type="number" data-o="cnSt" value="0" step="1" min="0" max="99">
                 <button data-a="cnStMais" title="aumentar">▲</button>
                 <button data-a="cnStDesliga">desligar</button></div>
               <div class="cnstst dim"></div>
             </div>
-            <div class="cncard">
-              <div class="verdinho"><b>🔄 Girar o mobi</b> <span class="dim">(:spin · <span class="cnspmax">0, 2, 4 ou 6</span>)</span></div>
+            <div data-sec="pos" class="cncard">
+              <div class="verdinho"><b>Giro do mobi</b> <span class="dim">(:spin · <span class="cnspmax">0, 2, 4 ou 6</span>)</span></div>
               <div class="cnrow"><button data-a="cnSpMenos" title="diminuir">▼</button>
                 <input type="number" data-o="cnSp" value="0" step="2" min="0" max="6">
                 <button data-a="cnSpMais" title="aumentar">▲</button>
                 <button data-a="cnSpDesliga">desligar</button></div>
               <div class="cnspst dim"></div>
             </div>
-            <div class="cncard">
-              <div class="verdinho"><b>⚡ Atalhos</b></div>
+            <div data-sec="tools" class="cncard">
+              <div class="verdinho"><b>Wired no quarto</b></div>
               <div class="cnrow"><button data-a="cnHideWired">mostrar / esconder os wired (:hidewired)</button></div>
             </div>
-            <div class="cncard cnperg">
-              <div class="verdinho"><b>❓ Dúvida? Pergunte ao Claude</b></div>
+            <div data-sec="help" class="cncard cnperg">
+              <div class="verdinho"><b>Pergunte ao Claude</b></div>
               <div class="cnrow pergrow"><textarea data-o="pergTxt" rows="2" spellcheck="false" placeholder="ex.: como coloco um mobi em cima do outro?"></textarea></div>
               <div class="cnrow"><button class="primary" data-a="cnPergunta">perguntar</button> <span class="pergst dim"></span></div>
               <div class="pergout"></div>
@@ -10563,7 +10837,7 @@
           </div>
       </div>
       <div class="panel cmdpanel" hidden>
-        <header class="cmdhead"><span class="hd">⌘ Comandos</span><span class="sp"></span><button class="x" data-a="cnCloseCommands" title="Fechar">[x]</button></header>
+        <header class="cmdhead"><span class="hd">${cobraIcon('commands')}Comandos</span><span class="sp"></span><button class="x" data-a="cnCloseCommands" title="Fechar">[x]</button></header>
         <div class="cmd-shortcuts">
         <div class="cmd-moderation"><button type="button" class="danger cmd-kick-all" data-a="cnbKickAll">🚪 Kikar todos</button><small class="cmd-kick-info">Expulsar jogadores do seu próprio quarto, com confirmação.</small></div>
         <div class="cmd-effects"><button type="button" class="primary cmd-enable-pair" data-a="cnbEnablePair">✨ Iniciar efeitos 24 + 25</button><small>:enable 24 → 200 ms → :enable 25 · repete até parar, com pausa de 900 ms entre pares</small></div>
@@ -10578,7 +10852,7 @@
             </div>
       </div>
       <div class="panel cnmodepanel" hidden>
-        <header class="cnmodehead"><span class="hd">🧱 Modo construtor</span><span class="sp"></span><button class="x" data-a="cnModeFechar" title="Fechar">[x]</button></header>
+        <header class="cnmodehead"><span class="hd">${cobraIcon('mode')}Modo construtor</span><span class="sp"></span><button class="x" data-a="cnModeFechar" title="Fechar">[x]</button></header>
         <div class="cnmodeview">
           <label class="cn-switch">Modo construtor<input type="checkbox" class="cn-mode-toggle" role="switch" aria-label="Modo construtor"><b class="cn-switch-state">OFF</b></label>
           <button data-a="cnOpenAssistant">Abrir Ajudante de construção</button>
@@ -10591,7 +10865,7 @@
       </div>
       <div class="acmks"></div>
       <div class="panel acpanel" hidden>
-        <header class="achead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">🖱 Autoclick</span><span class="sp"></span><button class="x" data-a="autoFechar" title="Fechar">[x]</button></header>
+        <header class="achead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">${cobraIcon('click')}Autoclick</span><span class="sp"></span><button class="x" data-a="autoFechar" title="Fechar">[x]</button></header>
         <div class="ac-subtabs" role="group" aria-label="Modo do Autoclick"><button data-a="autoTab" data-tab="click" aria-pressed="true">🖱 Autoclick</button><button data-a="autoTab" data-tab="color" aria-pressed="false">🎨 Colorindo</button></div>
         <div class="acview ac-standard">
           <div class="cncard">
@@ -10680,7 +10954,7 @@
         </div>
       </div>
       <div class="panel chatpanel" hidden>
-        <header class="chathead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">👑 Chat CobraTools</span><span class="sp"></span><span class="chatping" title="Ping da conexão">⌁ -- ms</span><button class="x som" data-a="chatSom" title="Som das mensagens novas">🔔</button><button class="x" data-a="chatFechar" title="Fechar">[x]</button></header>
+        <header class="chathead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">${cobraIcon('chat')}Chat CobraTools</span><span class="sp"></span><span class="chatping" title="Ping da conexão">⌁ -- ms</span><button class="x som" data-a="chatSom" title="Som das mensagens novas">🔔</button><button class="x" data-a="chatFechar" title="Fechar">[x]</button></header>
         <div class="dcwrap">
           <nav class="dcside">
             <div class="dcsrv" title="CobraTools">CobraTools</div>
@@ -10721,7 +10995,7 @@
         </div>
       </div>
       <div class="panel vippanel" hidden>
-        <header class="viphead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">👑 V.I.P</span><span class="sp"></span><button class="x" data-a="vipFechar" title="Fechar">[x]</button></header>
+        <header class="viphead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">${cobraIcon('vip')}V.I.P</span><span class="sp"></span><button class="x" data-a="vipFechar" title="Fechar">[x]</button></header>
         <div class="vipview">
           <div class="vipmsg">Contactar vinipetter</div>
         <div class="lvpad" style="text-align:center">
@@ -10749,6 +11023,7 @@
       <input type="file" class="file" accept=".json,.txt,application/json,text/plain" hidden>
       <div class="rvfala" hidden></div>
       <div class="toast"></div>`;
+    for (const h of root.querySelectorAll('.panel > header')) h.insertAdjacentHTML('beforeend', COBRA_DRIP);
     document.documentElement.appendChild(host);
 
     const $ = (sel) => root.querySelector(sel);
@@ -11151,15 +11426,15 @@
       const themes = new Set(['slime','classic','cobra','graphite','ocean','violet','contrast']);
       // IDs estáveis: os favoritos não dependem de rótulos ou idioma.
       const sources = [
-        ['build', 'Construção', ui.fabcn, '🧰', 'Ajudante de construção', ui.cnpanel],
-        ['commands', 'Comandos', fabcmd, '⌘', 'Comandos', cmdpanel],
-        ['mode', 'Construção', ui.fabcnmode, '🧱', 'Modo construtor', ui.cnmodepanel],
-        ['wired', 'Construção', ui.fabw, '⚡', 'Wired', ui.wpanel],
-        ['vip', 'VIP', ui.fab, '👑', 'Copiar quartos / VIP', null],
-        ['rare', 'VIP', ui.fabrr, '💎', 'Comprar raros', ui.rrpanel],
-        ['value', 'VIP', ui.fabrv, '💎', 'Valor do raro', null],
-        ['click', 'Autoclick', ui.fabac, '🖱', 'Autoclick / Colorindo', ui.acpanel],
-        ['chat', 'Chat', ui.fabchat, '💬', 'Chat', ui.chatpanel]
+        ['build', 'Construção', ui.fabcn, 'Ajudante de construção', ui.cnpanel],
+        ['commands', 'Comandos', fabcmd, 'Comandos', cmdpanel],
+        ['mode', 'Construção', ui.fabcnmode, 'Modo construtor', ui.cnmodepanel],
+        ['wired', 'Construção', ui.fabw, 'Wired', ui.wpanel],
+        ['vip', 'VIP', ui.fab, 'Copiar quartos / VIP', null],
+        ['rare', 'VIP', ui.fabrr, 'Comprar raros', ui.rrpanel],
+        ['value', 'VIP', ui.fabrv, 'Valor do raro', null],
+        ['click', 'Autoclick', ui.fabac, 'Autoclick / Colorindo', ui.acpanel],
+        ['chat', 'Chat', ui.fabchat, 'Chat', ui.chatpanel]
       ];
       const categories = ['Construção','VIP','Autoclick','Comandos','Chat'];
       const saved = store.get(favKey);
@@ -11171,6 +11446,7 @@
       launch.className = 'cobra-launch';
       launch.type = 'button';
       launch.textContent = 'CobraTools';
+      launch.insertAdjacentHTML('afterbegin', COBRA_SNAKE);
       launch.setAttribute('aria-expanded', 'false');
       launch.setAttribute('aria-controls', 'cobra-clean-dock');
       const dock = document.createElement('div');
@@ -11182,43 +11458,52 @@
       dock.innerHTML = `
         <div class="cd-top">
           <div class="cobra-dock-head">
-            <strong>CobraTools</strong>
-            <button type="button" class="cd-restart" title="Parar atividades e recarregar o jogo">↻ Reiniciar</button>
+            <strong>${COBRA_SNAKE}CobraTools</strong>
             <button type="button" class="cd-close" aria-label="Fechar menu">×</button>
+            ${COBRA_DRIP}
           </div>
-          <p class="cd-welcome">Tudo em um só lugar · busque por recurso, fixe seus favoritos ou descubra o estúdio visual.</p>
-          <input class="cd-search" type="search" placeholder="Buscar em todas as ferramentas…" aria-label="Buscar em todas as ferramentas" autocomplete="off" spellcheck="false">
-          <div class="cd-mini-tabs" role="group" aria-label="Categorias"></div>
-          <button type="button" class="cd-experience">✨ Experience · Personalizar meu jogo</button>
+          <div class="cd-find">
+            <input class="cd-search" type="search" placeholder="Buscar ferramenta…" aria-label="Buscar em todas as ferramentas" autocomplete="off" spellcheck="false">
+            <div class="cd-mini-tabs" role="group" aria-label="Categorias"></div>
+          </div>
         </div>
         <div class="cd-ops">
-          <div class="cd-ops-title">ATIVIDADES</div>
-          <div class="cd-ops-state" role="status">Nenhuma atividade em execução</div>
-          <button type="button" class="cd-stop-ops" disabled>■ Interromper atividades</button>
+          <div><div class="cd-ops-title">Em andamento</div>
+          <div class="cd-ops-state" role="status">Nenhuma atividade em execução</div></div>
+          <button type="button" class="cd-stop-ops" disabled>■ Parar tudo</button>
         </div>
-        <div class="cd-recent" hidden><div class="cd-recent-title">USADOS RECENTEMENTE</div></div>
-        <div class="cd-items"></div>
-        <div class="cd-empty" role="status" hidden>Nenhuma ferramenta encontrada.</div>
-        <details class="cd-performance">
-          <summary>Desempenho e FPS</summary>
-          <label>Limite de FPS <select data-ct-fps aria-label="Limite de FPS"></select></label>
-          <div class="dim ct-fps-status" role="status">Modo normal.</div>
-        </details>
-        <div class="cobra-dock-footer"><details class="cd-settings"><summary>Preferências de interface</summary><label><input type="checkbox" class="cd-clean"> Agrupar atalhos no menu</label>
-            <label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label>
-            <label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">CobraTools (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label>
-            <div class="cd-palette" aria-hidden="true"><i></i><i></i><i></i><i></i></div><label class="cd-pref-row">Tamanho <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label>
-            <label><input type="checkbox" class="cd-lite"> Reduzir efeitos e pular a entrada</label>
-            <label><input type="checkbox" class="cd-native"> Tema CobraTools no chat, barra e janelas do jogo</label>
-            <label><input type="checkbox" class="cd-group-auto"> Entrar automaticamente no grupo CobraTools (585560)</label>
-            <label><input type="checkbox" class="cd-group-favorite"> Favoritar CobraTools automaticamente (substitui o favorito atual)</label>
-            <div class="cd-group-status" role="status">Adesão automática desligada</div><button type="button" class="cd-group-copy">Copiar ID do grupo</button>
-            <button type="button" class="cd-group-retry">Tentar adesão novamente</button>
-            <button type="button" class="cd-native-report">Copiar diagnóstico visual</button>
-            <button type="button" class="cd-replay">🐍 Repetir entrada da cobra</button>
-            <button type="button" class="cd-reset">Restaurar visual padrão</button>
-            </details>
-          <a href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a></div>`;
+        <div class="cd-scroll">
+          <div class="cd-tools">
+            <div class="cd-recent" hidden><div class="cd-recent-title">Recentes</div></div>
+            <div class="cd-items"></div>
+            <div class="cd-empty" role="status" hidden>Nenhuma ferramenta com esse nome. Tente outra palavra ou limpe a busca.</div>
+          </div>
+          <div class="cd-config">
+            <section class="cd-block"><h3>Aparência</h3>
+              <label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">Slime (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label>
+              <label class="cd-pref-row">Tamanho do texto <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label>
+              <label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label>
+              <label><input type="checkbox" class="cd-native"> Usar o tema no chat, na barra e nas janelas do jogo</label>
+              <label><input type="checkbox" class="cd-clean"> Agrupar os atalhos neste menu</label>
+            </section>
+            <section class="cd-block cd-performance"><h3>Desempenho</h3>
+              <label>Limite de FPS <select data-ct-fps aria-label="Limite de FPS"></select></label>
+              <div class="dim ct-fps-status" role="status">Modo normal.</div>
+              <label><input type="checkbox" class="cd-lite"> Reduzir efeitos e pular a entrada</label>
+            </section>
+            <section class="cd-block"><h3>Grupo CobraTools</h3>
+              <label><input type="checkbox" class="cd-group-auto"> Entrar automaticamente no grupo (585560)</label>
+              <label><input type="checkbox" class="cd-group-favorite"> Favoritar o grupo automaticamente (substitui o favorito atual)</label>
+              <div class="cd-group-status dim" role="status">Adesão automática desligada</div>
+              <div class="cd-actions"><button type="button" class="cd-group-copy">Copiar ID do grupo</button><button type="button" class="cd-group-retry">Tentar entrar de novo</button></div>
+            </section>
+            <section class="cd-block"><h3>Manutenção</h3>
+              <div class="cd-actions"><button type="button" class="cd-restart" title="Parar atividades e recarregar o jogo">Reiniciar o jogo</button><button type="button" class="cd-replay">Repetir entrada da cobra</button><button type="button" class="cd-native-report">Copiar diagnóstico visual</button><button type="button" class="cd-reset">Restaurar visual padrão</button></div>
+            </section>
+            <a class="cd-portal" href="https://cobratools.shardweb.app/" target="_blank" rel="noopener noreferrer">Portal de instalação e atualizações ↗</a>
+          </div>
+        </div>
+        <div class="cd-nav"><button type="button" class="cd-nav-tools">${cobraIcon('tools')}Ferramentas</button><button type="button" class="cd-experience">${cobraIcon('look')}Visual</button><button type="button" class="cd-nav-prefs">${cobraIcon('prefs')}Ajustes</button></div>`;
       dock.querySelector('[data-ct-fps]').innerHTML=CT_FPS_OPTIONS;
       const items = dock.querySelector('.cd-items');
       const check = dock.querySelector('.cd-clean');
@@ -11227,6 +11512,17 @@
       const theme = dock.querySelector('.cd-theme');
       const display = dock.querySelector('.cd-display');
       const lite = dock.querySelector('.cd-lite');
+      const scroller = dock.querySelector('.cd-scroll');
+      const navTools = dock.querySelector('.cd-nav-tools'), navPrefs = dock.querySelector('.cd-nav-prefs');
+      function view(next) { // Ferramentas ou Ajustes: um de cada vez
+        dock.dataset.view = next;
+        navTools.setAttribute('aria-pressed', String(next === 'tools'));
+        navPrefs.setAttribute('aria-pressed', String(next === 'settings'));
+        scroller.scrollTop = 0;
+      }
+      navTools.addEventListener('click', () => view('tools'));
+      navPrefs.addEventListener('click', () => view('settings'));
+      view('tools');
       function setLite(value) {
         lite.checked = value === true;
         host.dataset.cobraLite = lite.checked ? 'on' : 'off';
@@ -11241,7 +11537,7 @@
       for (const category of ['Todas', ...categories]) {
         const tab = document.createElement('button'); tab.type = 'button'; tab.textContent = category; tab.dataset.category = category;
         tab.setAttribute('aria-pressed', String(category === activeCategory));
-        tab.addEventListener('click', () => { activeCategory = category; search.value = ''; arrange(); sync(); dock.scrollTop = 0; }); miniTabs.appendChild(tab);
+        tab.addEventListener('click', () => { activeCategory = category; search.value = ''; arrange(); sync(); scroller.scrollTop = 0; }); miniTabs.appendChild(tab);
       }
       const groups = new Map();
       for (const section of ['Favoritos', ...categories]) {
@@ -11256,13 +11552,13 @@
       let recent=COBRA_EXPERIENCE.cleanRecent(store.get(recentKey),sources.map(x=>x[0]));
       const recentBar=dock.querySelector('.cd-recent'),recentButtons=[];
       const links = [];
-      for (const [id, section, source, icon, title, panel] of sources) {
+      for (const [id, section, source, title, panel] of sources) {
         if (!source) continue;
         const row = document.createElement('div'); row.className = 'cd-row'; row.dataset.tool = id;
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'cobra-dock-item';
-        const glyph = document.createElement('span'); glyph.className = 'cd-icon'; glyph.textContent = icon; glyph.setAttribute('aria-hidden', 'true');
+        const glyph = document.createElement('span'); glyph.className = 'cd-icon'; glyph.insertAdjacentHTML('beforeend', cobraIcon(id)); glyph.setAttribute('aria-hidden', 'true');
         const label = document.createElement('span'); label.className = 'cd-title'; label.textContent = title;
         const state = document.createElement('span'); state.className = 'cd-state';
         const star = document.createElement('button'); star.type = 'button'; star.className = 'cd-fav';
@@ -11318,7 +11614,7 @@
         }
         for (const group of groups.values()) group.hidden = !links.some(x => x.row.parentElement === group && !x.row.hidden);
         empty.hidden = links.some(x => !x.row.hidden);
-        if(recentBar){const visible=recent.map(id=>links.find(x=>x.id===id)).filter(x=>x&&available(x.source)&&!x.source.disabled);recentBar.hidden=!!terms.length||activeCategory!=='Todas'||!visible.length;for(let i=0;i<recentButtons.length;i++){const b=recentButtons[i],link=visible[i];b.hidden=!link;if(link){b.dataset.tool=link.id;b.textContent='↗ '+link.title;}else b.dataset.tool='';}}
+        if(recentBar){const visible=recent.map(id=>links.find(x=>x.id===id)).filter(x=>x&&available(x.source)&&!x.source.disabled);recentBar.hidden=!!terms.length||activeCategory!=='Todas'||!visible.length;for(let i=0;i<recentButtons.length;i++){const b=recentButtons[i],link=visible[i];b.hidden=!link;if(link){b.dataset.tool=link.id;b.textContent=link.title;}else b.dataset.tool='';}}
       }
       function mode(value) {
         host.dataset.cobraClean = value ? 'on' : 'off';
@@ -11352,7 +11648,7 @@
       arrange(); mode(store.get(key) !== false); setDensity(store.get(densityKey)); setTheme(store.get(themeKey)); setDisplay(store.get(displayKey)); updateLaunch();
       launch.addEventListener('click', () => {
         if (!dock.hidden) return close(false);
-        search.value = ''; sync(); root.appendChild(dock); dock.hidden = false; dock.scrollTop = 0; launch.setAttribute('aria-expanded', 'true');
+        search.value = ''; sync(); root.appendChild(dock); dock.hidden = false; view('tools'); launch.setAttribute('aria-expanded', 'true');
       });
       dock.querySelector('.cd-close').addEventListener('click', () => close(true));
       dock.querySelector('.cd-experience')?.addEventListener('click',()=>{close(false);try{cobraExperienceOpen();}catch(e){toast(e.message,true);}});
@@ -11367,7 +11663,7 @@
       display.addEventListener('change', () => setDisplay(display.value));
       search.addEventListener('input', () => {
         if (search.value && activeCategory !== 'Todas') { activeCategory = 'Todas'; arrange(); }
-        sync(); dock.scrollTop = 0;
+        sync(); scroller.scrollTop = 0;
       });
       const nativeCheck=dock.querySelector('.cd-native');
       nativeCheck.checked=cobraNativeOn;
@@ -11396,7 +11692,7 @@
       dock.querySelector('.cd-reset').addEventListener('click', () => {
         favorites = new Set(['mode','wired']); store.set(favKey, [...favorites]);
         recent=[];store.set(recentKey,[]);root.querySelector('[data-cobra-experience]')?.__reset?.();
-        activeCategory = 'Todas'; dock.scrollTop = 0; setLite(false);
+        activeCategory = 'Todas'; setLite(false);
         mode(true); setDensity('comfort'); setTheme('slime'); setDisplay('normal'); ctFpsSet('default'); nativeCheck.checked=true; cobraNativeSet(true); search.value = ''; arrange(); sync();
       });
       for (const type of ['keydown','keyup','keypress']) dock.addEventListener(type, e => {
@@ -11867,8 +12163,14 @@
     let el=parent.querySelector('[data-native-architect]');if(el){el.style.display='block';return;}
     const doc=parent.ownerDocument||document;el=doc.createElement('div');el.dataset.nativeArchitect='1';el.style.cssText='position:fixed;inset:3vh 2vw auto;max-width:1260px;max-height:94vh;margin:auto;overflow:auto;z-index:2147483647;pointer-events:auto;';
     const sh=el.attachShadow({mode:'open'});sh.innerHTML=`<style>
-    :host{font:14px system-ui,sans-serif;color:#d9f9e4}*{box-sizing:border-box} .studio{padding:18px;background:#0d1d16;border:1px solid #55a971;border-radius:17px;box-shadow:0 12px 55px #000b} h2,h3,p{margin:0}h2{font-size:23px;color:#a6f6b6}h3{font-size:14px;color:#b9f4ce;margin-bottom:8px}small,.hint{color:#b4cfbf;font-size:12px;line-height:1.5}button,input,textarea,select{font:inherit;color:#f0fff4;border:1px solid #47755a;border-radius:8px;background:#192f22;padding:8px;min-width:0}button{cursor:pointer;font-weight:650}button:hover{background:#315c40}button:disabled{opacity:.45;cursor:default}.primary{background:#9df4b1;color:#0c2915}.bar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:9px 0}.head{display:flex;justify-content:space-between;align-items:center;gap:8px}.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(270px,1fr);gap:12px}.card{background:#15281d;border:1px solid #355542;border-radius:11px;padding:11px;min-width:0}.list{max-height:230px;overflow:auto}.entry{display:flex;align-items:center;gap:8px;border-bottom:1px solid #2e4938;padding:7px 0}.entry span{flex:1;overflow-wrap:anywhere}.entry small{display:block}.entry button{padding:4px 8px}textarea{width:100%;resize:vertical;min-height:75px}canvas{width:100%;height:390px;background:#09160e;border-radius:9px;display:block;touch-action:none}.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.fields label{font-size:11px;color:#b4cfbf}.fields input{width:100%;padding:6px}#status{padding:10px 0;min-height:30px;white-space:pre-wrap;overflow-wrap:anywhere}#search{width:100%}.links a{color:#9df4b1}details summary{cursor:pointer;font-weight:bold;color:#a6f6b6}.chip{font-size:12px;padding:4px 7px;background:#254331;border-radius:7px} @media(max-width:800px){.grid{grid-template-columns:1fr}canvas{height:310px}.studio{padding:10px}}
-    </style><div class="studio"><div class="head"><div><small>COBRA LABS · BIBLIOTECA NATIVA</small><h2>🐍 Architect Fusion</h2><p class="hint">Sua biblioteca é o material de criação. Combine construções inteiras e mobis reais.</p></div><button id="close">Fechar</button></div><div class="bar"><span id="counts" class="chip"></span><button id="refresh">Reler biblioteca</button><button id="inventory">Atualizar inventário</button></div><label for="desc" class="hint">O que você quer construir?</label><textarea id="desc" maxlength="1500" placeholder="Ex.: uma cidade medieval, com castelo central e jardins simétricos"></textarea><div class="bar"><button class="primary" id="ai">Copiar prompt da minha biblioteca</button><button id="local">Composição local</button><button id="variant">Outra composição</button><button id="blank">Projeto vazio</button></div><details id="external" class="card"><summary>Importar criação da sua IA</summary><p class="hint">O prompt inclui somente referências, nomes e dimensões dos projetos e mobis selecionados pela relevância (até 80 módulos e 180 mobis). Você decide se compartilha essas informações com sua IA. Nenhuma chave de API e nenhum envio automático.</p><div class="bar links"><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Gemini</a><a href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Claude</a></div><textarea id="prompt" readonly placeholder="Prompt pronto para copiar"></textarea><textarea id="json" spellcheck="false" placeholder="Cole o JSON gerado aqui"></textarea><div class="bar"><button class="primary" id="import">Validar projeto</button><button id="repair">Copiar pedido de correção</button><button id="fileOpen">Importar arquivo</button><input id="file" type="file" accept=".json,application/json" hidden></div></details><div class="grid"><div><div class="bar"><span id="summary" class="chip">Nenhum projeto</span><button id="rotateView">Girar câmera</button><button id="top">Vista superior</button><button id="move">Mover módulo</button><button id="undo">Desfazer</button></div><canvas id="canvas" aria-label="Prévia isométrica da geometria de mobis reais"></canvas><p class="hint">Prévia volumétrica de mobis reais: altura, dimensão e rotação registradas; ainda não usa sprites oficiais. Clique para selecionar um módulo. O modo Mover reposiciona o módulo no piso.</p><div class="bar"><button class="primary" id="save">Salvar em Construções</button><button id="export">Exportar composição JSON</button></div><div class="card"><h3>Materiais e estoque</h3><div id="stock" class="list"></div></div></div><div><div class="card"><h3>Dimensões do projeto</h3><div class="fields"><label>Largura<input id="width" type="number" min="1" max="64" value="24"></label><label>Prof.<input id="depth" type="number" min="1" max="64" value="24"></label></div><button id="resize">Aplicar piso</button></div><div class="card" style="margin-top:8px"><h3>Biblioteca viva</h3><input id="search" placeholder="Buscar meus projetos e mobis"><div class="bar"><button id="projects">Construções</button><button id="materials">Mobis reais</button></div><div id="library" class="list"></div><p class="hint">+ adiciona uma fonte inteira em um local livre. Seus originais não são alterados.</p></div><div class="card" style="margin-top:8px"><h3>Composição editável</h3><div id="groups" class="list"></div><div id="selection" class="hint"></div><div class="fields"><label>X<input id="x" type="number"></label><label>Y<input id="y" type="number"></label><label>Z<input id="z" type="number" step=".1"></label><label>Giro<select id="rot"><option value="0">0°</option><option value="2">90°</option><option value="4">180°</option><option value="6">270°</option></select></label></div><div class="fields"><label>Rep. X<input id="nx" type="number" min="1" max="64"></label><label>Rep. Y<input id="ny" type="number" min="1" max="64"></label><label>Rep. Z<input id="nz" type="number" min="1" max="64"></label><label>Passo Z<input id="stepZ" type="number" step=".1"></label><label>Passo X<input id="stepX" type="number"></label><label>Passo Y<input id="stepY" type="number"></label></div><div class="bar"><button id="apply">Aplicar</button><button id="duplicate">Duplicar</button><button id="remove">Excluir</button></div></div></div></div><div id="status" role="status" aria-live="polite"></div></div>`;
+    :host{font:14px/1.5 Ubuntu,ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,sans-serif;color:#f4fcf2;display:block;box-sizing:border-box}*{box-sizing:border-box}h2,h3,p{margin:0}h2{font-size:21px;font-weight:800;line-height:1.25}h3{font-size:15px;color:#92f050;margin-bottom:8px}small,.hint{color:#bdd7c3;font-size:12.5px;line-height:1.5}
+    button,input,textarea,select{font:inherit;min-width:0;border-radius:10px}button{min-height:36px;cursor:pointer;border:1px solid #2c4c3b;background:#1b3327;color:#f4fcf2;padding:6px 13px;font-weight:600;transition:background-color .16s,border-color .16s,transform .26s cubic-bezier(.2,.9,.3,1.25)}button:hover{background:#264736;border-color:#53956a}button:active{transform:scale(.97,.92)}button:disabled{background:transparent;border-style:dashed;color:#bdd7c3;opacity:.8;cursor:default}.primary{background:linear-gradient(180deg,#c3f79d,#92f050 46%,#6fc83f);color:#0b2a0c;border-color:#6fc83f;font-weight:750}.primary:hover{background:#92f050;border-color:#92f050}
+    input,textarea,select{color:#f4fcf2;background:#070f0a;border:1px solid #53956a;padding:7px 10px;min-height:36px}textarea{width:100%;resize:vertical;min-height:84px}input[type=color]{padding:3px}:is(button,input,textarea,select,summary,a):focus-visible{outline:3px solid #92f050;outline-offset:2px}a{color:#92f050}summary{cursor:pointer;font-weight:700;color:#92f050}
+    @media(min-width:2200px) and (min-height:1100px){:host{font-size:16px}small,.hint{font-size:14px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+    .studio{background:#0b1610;border:1px solid #53956a;border-radius:16px;box-shadow:0 14px 40px #000a;padding:0 16px 16px}.head{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 -16px 28px;padding:10px 10px 10px 16px;background:linear-gradient(180deg,#c3f79d,#92f050 46%,#6fc83f);color:#0b2a0c;border-radius:15px 15px 0 0}.head :is(h2,small,.hint){color:#0b2a0c}.head button{background:#0b2a0c24;color:#0b2a0c;border:0}.head button:hover{background:#0b2a0c;color:#92f050}.drip{position:absolute;left:0;top:calc(100% - 1px);width:100%;height:18px;fill:#6fc83f;pointer-events:none}
+    .bar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:10px 0}.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:12px}.card{background:#12231a;border:1px solid #2c4c3b;border-radius:12px;padding:12px 14px;min-width:0}.list{max-height:240px;overflow:auto;scrollbar-width:thin;scrollbar-color:#53956a transparent}.entry{display:flex;align-items:center;gap:8px;border-bottom:1px solid #2c4c3b;padding:8px 0}.entry span{flex:1;overflow-wrap:anywhere}.entry small{display:block}.entry button{min-height:32px;padding:4px 10px}canvas{width:100%;height:390px;background:#070f0a;border:1px solid #2c4c3b;border-radius:12px;display:block;touch-action:none}.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:8px}.fields label{font-size:12.5px;color:#bdd7c3}.fields :is(input,select){width:100%;padding:5px 7px}#status{padding:10px 0 0;min-height:30px;white-space:pre-wrap;overflow-wrap:anywhere}#search{width:100%}.links{gap:16px}#external{margin-bottom:12px}.chip{font-size:12.5px;font-weight:600;padding:5px 10px;background:#22402a;color:#92f050;border-radius:8px}
+    @media(max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}canvas{height:310px}.studio{padding:0 10px 12px}.head{margin-inline:-10px}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    </style><div class="studio"><div class="head"><div><h2>Architect Fusion</h2><p class="hint">Sua biblioteca é o material de criação. Combine construções inteiras e mobis reais.</p></div><button id="close">Fechar</button><svg class="drip" aria-hidden="true"><path id="drip" d="M0 0H820V4H814C806.2 4 809.0 12 800.0 12S793.8 4 786 4H774C765.6 4 768.6 8 759.0 8S752.4 4 744 4H730C722.7 4 725.3 16 717.0 16S711.3 4 704 4H692C680.2 4 684.4 9 671.0 9S661.8 4 650 4H634C625.0 4 628.2 15 618.0 15S611.0 4 602 4H590C583.3 4 585.7 9 578.0 9S572.7 4 566 4H550C537.7 4 542.1 14 528.0 14S518.3 4 506 4H492C483.6 4 486.6 8 477.0 8S470.4 4 462 4H448C441.3 4 443.7 17 436.0 17S430.7 4 424 4H408C396.8 4 400.8 12 388.0 12S379.2 4 368 4H352C345.8 4 348.0 7 341.0 7S336.2 4 330 4H316C308.7 4 311.3 16 303.0 16S297.3 4 290 4H272C259.1 4 263.7 10 249.0 10S238.9 4 226 4H206C197.6 4 200.6 13 191.0 13S184.4 4 176 4H162C155.3 4 157.7 8 150.0 8S144.7 4 138 4H124C112.2 4 116.4 17 103.0 17S93.8 4 82 4H72C66.4 4 68.4 7 62.0 7S57.6 4 52 4H44C34.5 4 37.9 12 27.0 12S19.5 4 10 4H0Z"/><use href="#drip" x="820"/></svg></div><div class="bar"><span id="counts" class="chip"></span><button id="refresh">Reler biblioteca</button><button id="inventory">Atualizar inventário</button></div><label for="desc" class="hint">O que você quer construir?</label><textarea id="desc" maxlength="1500" placeholder="Ex.: uma cidade medieval, com castelo central e jardins simétricos"></textarea><div class="bar"><button class="primary" id="ai">Copiar prompt da minha biblioteca</button><button id="local">Composição local</button><button id="variant">Outra composição</button><button id="blank">Projeto vazio</button></div><details id="external" class="card"><summary>Importar criação da sua IA</summary><p class="hint">O prompt inclui somente referências, nomes e dimensões dos projetos e mobis selecionados pela relevância (até 80 módulos e 180 mobis). Você decide se compartilha essas informações com sua IA. Nenhuma chave de API e nenhum envio automático.</p><div class="bar links"><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Gemini</a><a href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Claude</a></div><textarea id="prompt" readonly placeholder="Prompt pronto para copiar"></textarea><textarea id="json" spellcheck="false" placeholder="Cole o JSON gerado aqui"></textarea><div class="bar"><button class="primary" id="import">Validar projeto</button><button id="repair">Copiar pedido de correção</button><button id="fileOpen">Importar arquivo</button><input id="file" type="file" accept=".json,application/json" hidden></div></details><div class="grid"><div><div class="bar"><span id="summary" class="chip">Nenhum projeto</span><button id="rotateView">Girar câmera</button><button id="top">Vista superior</button><button id="move">Mover módulo</button><button id="undo">Desfazer</button></div><canvas id="canvas" aria-label="Prévia isométrica da geometria de mobis reais"></canvas><p class="hint">Prévia volumétrica de mobis reais: altura, dimensão e rotação registradas; ainda não usa sprites oficiais. Clique para selecionar um módulo. O modo Mover reposiciona o módulo no piso.</p><div class="bar"><button class="primary" id="save">Salvar em Construções</button><button id="export">Exportar composição JSON</button></div><div class="card"><h3>Materiais e estoque</h3><div id="stock" class="list"></div></div></div><div><div class="card"><h3>Dimensões do projeto</h3><div class="fields"><label>Largura<input id="width" type="number" min="1" max="64" value="24"></label><label>Prof.<input id="depth" type="number" min="1" max="64" value="24"></label></div><button id="resize">Aplicar piso</button></div><div class="card" style="margin-top:8px"><h3>Biblioteca viva</h3><input id="search" placeholder="Buscar meus projetos e mobis"><div class="bar"><button id="projects">Construções</button><button id="materials">Mobis reais</button></div><div id="library" class="list"></div><p class="hint">+ adiciona uma fonte inteira em um local livre. Seus originais não são alterados.</p></div><div class="card" style="margin-top:8px"><h3>Composição editável</h3><div id="groups" class="list"></div><div id="selection" class="hint"></div><div class="fields"><label>X<input id="x" type="number"></label><label>Y<input id="y" type="number"></label><label>Z<input id="z" type="number" step=".1"></label><label>Giro<select id="rot"><option value="0">0°</option><option value="2">90°</option><option value="4">180°</option><option value="6">270°</option></select></label></div><div class="fields"><label>Rep. X<input id="nx" type="number" min="1" max="64"></label><label>Rep. Y<input id="ny" type="number" min="1" max="64"></label><label>Rep. Z<input id="nz" type="number" min="1" max="64"></label><label>Passo Z<input id="stepZ" type="number" step=".1"></label><label>Passo X<input id="stepX" type="number"></label><label>Passo Y<input id="stepY" type="number"></label></div><div class="bar"><button id="apply">Aplicar</button><button id="duplicate">Duplicar</button><button id="remove">Excluir</button></div></div></div></div><div id="status" role="status" aria-live="polite"></div></div>`;
     parent.append(el);const $=id=>sh.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');let lib=snapshot(bridge.read()),result=null,undo=[],selected=-1,view=0,top=false,moving=false,mode='projects',variant=0,lastError='',hits=[],tiles=[],frame=0;
     const msg=s=>{$('status').textContent=String(s);};const guard=fn=>async(...args)=>{try{await fn(...args);}catch(e){lastError=e.message;msg(e.message);}};
     const blank=()=>({version:2,library:lib.libraryId,title:$('desc').value.trim().slice(0,100)||'Architect Fusion',width:Number($('width').value),depth:Number($('depth').value),groups:[]});
@@ -11936,7 +12238,7 @@
   const COBRA_EXPERIENCE = (function createCobraExperience(){
   'use strict';
   const defaults=Object.freeze({theme:'slime',light:0,contrast:100,saturation:100,particles:false,adaptive:true});
-  const themes=Object.freeze({slime:'#8cf5a7',neon:'#63f9ef',crystal:'#b9c9ff',classic:'#e6d5aa',dark:'#d0d5df'});
+  const themes=Object.freeze({slime:'#92f050',neon:'#63f9ef',crystal:'#b9c9ff',classic:'#e6d5aa',dark:'#d0d5df'});
   const presets=Object.freeze({original:{light:0,contrast:100,saturation:100,particles:false},cinema:{light:-5,contrast:112,saturation:85,particles:false},vivid:{light:7,contrast:108,saturation:125,particles:false},soft:{light:4,contrast:91,saturation:80,particles:false},night:{light:-17,contrast:106,saturation:78,particles:false}});
   const KEY='cobra-experience-v1';
   const clamp=(n,min,max,base)=>typeof n==='number'&&Number.isFinite(n)?Math.min(max,Math.max(min,n)):base;
@@ -11963,10 +12265,14 @@
     const existing=parent.querySelector('[data-cobra-experience]');if(existing&&existing.__show){existing.__show();return existing;}
     const host=doc.createElement('div');host.dataset.cobraExperience='1';host.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:2147483647;';parent.append(host);
     const sh=host.attachShadow({mode:'open'});sh.innerHTML=`<style>
-      :host{font:14px/1.45 system-ui,sans-serif;color:#e8f4eb}*{box-sizing:border-box}[hidden]{display:none!important}
-      button,select,input{font:inherit}button,select{background:#20352a;color:#f1fff5;border:1px solid #54725f;border-radius:9px;padding:8px 11px;cursor:pointer}button:hover{background:#345441}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-      #panel{position:absolute;right:16px;bottom:70px;width:min(410px,calc(100vw - 32px));max-height:calc(100vh - 92px);overflow:auto;background:#102019;border:1px solid var(--accent);border-radius:16px;padding:16px;pointer-events:auto;box-shadow:0 12px 45px #0009;scrollbar-width:thin}h2,h3,p{margin:0}h2{font-size:22px;color:var(--accent);line-height:1.2}h3{font-size:13px;margin:0 0 8px;color:#dcf4e3}p,.hint{font-size:12px;color:#bfd6c6;line-height:1.5}.head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:12px}.eyebrow{font-size:10px;font-weight:800;letter-spacing:1.5px;color:var(--accent)}.card{padding:12px;background:#172b20;border:1px solid #395e48;border-radius:11px;margin:10px 0}.bar{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:8px}.primary{background:var(--accent);color:#08241a;font-weight:750}.primary:hover{background:#baf3ce}.slider{display:grid;grid-template-columns:1fr 115px 38px;align-items:center;gap:7px;margin:10px 0}.slider output{font-size:12px;text-align:right;font-variant-numeric:tabular-nums}.slider input{width:100%;accent-color:var(--accent)}label.check{display:flex;gap:7px;align-items:center;margin:10px 0}#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#restoreView{position:absolute;right:12px;top:12px;pointer-events:auto;box-shadow:0 4px 20px #0008}#status{white-space:pre-wrap;overflow-wrap:anywhere}button[data-selected="yes"]{border:2px solid var(--accent)}@media(max-height:500px){#panel{bottom:12px;max-height:calc(100vh - 24px)}}@media(max-width:380px){.slider{grid-template-columns:1fr 85px 32px}}
-      </style><canvas id="fx" hidden></canvas><button id="restoreView" hidden>↩ Sair da fotografia (Esc)</button><section id="panel" aria-label="Cobra Experience" hidden><div class="head"><div><div class="eyebrow">COBRA EXPERIENCE · STUDIO</div><h2>Personalize seu jogo</h2><p>Visual local, sem alterar a física do servidor.</p></div><button id="close" aria-label="Fechar Experience">×</button></div><div class="card"><h3>Estilos de imagem</h3><div class="bar" id="presets"><button data-preset="original">Original</button><button data-preset="cinema">Cinema</button><button data-preset="vivid">Vibrante</button><button data-preset="soft">Suave</button><button data-preset="night">Noite</button></div><label class="slider">Brilho<input id="light" type="range" min="-30" max="30"><output id="lightValue"></output></label><label class="slider">Contraste<input id="contrast" type="range" min="80" max="130"><output id="contrastValue"></output></label><label class="slider">Saturação<input id="saturation" type="range" min="0" max="150"><output id="saturationValue"></output></label><p>Os filtros só atuam no canvas reconhecido do quarto.</p></div><div class="card"><h3>Atmosfera e desempenho</h3><label>Estilo do estúdio <select id="theme"><option value="slime">Slime</option><option value="neon">Neon</option><option value="crystal">Cristal</option><option value="classic">Clássico</option><option value="dark">Escuro</option></select></label><label class="check"><input id="particles" type="checkbox"> Partículas ambientais (opcional)</label><label class="check"><input id="adaptive" type="checkbox"> Reduzir partículas quando a tela perde fluidez</label><p>Respeita a preferência de movimento reduzido e pausa em segundo plano. O limite de FPS do jogo continua no menu Desempenho.</p></div><div class="card"><h3>Fotografia e recuperação</h3><div class="bar"><button class="primary" id="photo">📷 Ocultar interface Cobra</button><button id="reset">Restaurar efeitos</button><button id="off">Desativar estúdio</button></div><p style="margin-top:8px">A fotografia esconde somente a interface do CobraTools, não os controles oficiais do jogo. Esc ou o botão de retorno restaura a interface.</p></div><div class="card"><h3>Estado da sessão</h3><p id="status" role="status" aria-live="polite"></p><div class="bar"><button id="diagnostic">Copiar diagnóstico</button></div><p>Sem senha, token, conteúdo do chat ou dados de conta.</p></div></section>`;
+      :host{--accent:#92f050;font:14px/1.5 Ubuntu,ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,sans-serif;color:#f4fcf2}*{box-sizing:border-box}[hidden]{display:none!important}
+      button,select,input{font:inherit}button,select{min-height:36px;background:#1b3327;color:#f4fcf2;border:1px solid #2c4c3b;border-radius:10px;padding:6px 13px;font-weight:600;cursor:pointer;transition:background-color .16s,border-color .16s,transform .26s cubic-bezier(.2,.9,.3,1.25)}button:hover{background:#264736;border-color:#53956a}button:active{transform:scale(.97,.92)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}select{background:#070f0a;border-color:#53956a}
+      #panel{position:absolute;right:16px;bottom:106px;width:min(420px,calc(100vw - 16px));max-height:calc(100vh - 122px);overflow:auto;background:#0b1610;border:1px solid #53956a;border-radius:16px;pointer-events:auto;box-shadow:0 14px 40px #000a;scrollbar-width:thin;scrollbar-color:#53956a transparent;animation:up .28s cubic-bezier(.16,1,.3,1)}@keyframes up{from{opacity:0;transform:translateY(12px)}}
+      h2,h3,p{margin:0}h2{font-size:18px;font-weight:800;line-height:1.25}h3{font-size:15px;margin:0 0 6px;color:var(--accent)}p,.hint{font-size:12.5px;color:#bdd7c3;line-height:1.5}
+      .head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 9px 9px 14px;margin:0 0 20px;background:var(--accent);color:#0b2a0c;border-radius:15px 15px 0 0}.head p,.head h2{color:#0b2a0c}.head .drip{position:absolute;left:0;top:calc(100% - 1px);width:100%;height:18px;fill:var(--accent);pointer-events:none}.head button{width:34px;min-height:34px;padding:0;background:#0b2a0c24;color:#0b2a0c;border:0;font-size:18px}.head button:hover{background:#0b2a0c;color:var(--accent)}
+      .card{padding:12px 14px;background:#12231a;border:1px solid #2c4c3b;border-radius:12px;margin:10px 12px}.bar{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:8px}.primary{background:var(--accent);color:#0b2a0c;border-color:transparent;font-weight:750}.primary:hover{background:var(--accent);filter:brightness(1.08)}.slider{display:grid;grid-template-columns:1fr 130px 38px;align-items:center;gap:9px;margin:10px 0}.slider output{font-size:13px;text-align:right;font-variant-numeric:tabular-nums}.slider input{width:100%;accent-color:var(--accent)}label.check{display:flex;gap:9px;align-items:center;min-height:32px;margin:6px 0}label.check input{width:18px;height:18px;flex:none;accent-color:var(--accent)}#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#restoreView{position:absolute;right:12px;top:12px;pointer-events:auto;box-shadow:0 4px 20px #0008}#status{white-space:pre-wrap;overflow-wrap:anywhere}button[data-selected="yes"]{border-color:var(--accent);color:var(--accent);background:#22402a}
+      @media(max-width:560px){#panel{left:8px;right:8px;bottom:8px;width:auto;max-height:min(80vh,calc(100vh - 60px))}.slider{grid-template-columns:1fr 100px 34px}}@media(max-height:540px){#panel{bottom:8px;max-height:calc(100vh - 16px)}}@media(min-width:2200px) and (min-height:1100px){:host{font-size:16px}#panel{width:500px}p,.hint{font-size:14px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+    </style><canvas id="fx" hidden></canvas><button id="restoreView" hidden>↩ Sair da fotografia (Esc)</button><section id="panel" aria-label="Cobra Experience" hidden><div class="head"><div><h2>Visual do jogo</h2><p>Cobra Experience · só muda a sua tela</p></div><svg class="drip" aria-hidden="true"><path d="M0 0H820V4H814C806.2 4 809.0 12 800.0 12S793.8 4 786 4H774C765.6 4 768.6 8 759.0 8S752.4 4 744 4H730C722.7 4 725.3 16 717.0 16S711.3 4 704 4H692C680.2 4 684.4 9 671.0 9S661.8 4 650 4H634C625.0 4 628.2 15 618.0 15S611.0 4 602 4H590C583.3 4 585.7 9 578.0 9S572.7 4 566 4H550C537.7 4 542.1 14 528.0 14S518.3 4 506 4H492C483.6 4 486.6 8 477.0 8S470.4 4 462 4H448C441.3 4 443.7 17 436.0 17S430.7 4 424 4H408C396.8 4 400.8 12 388.0 12S379.2 4 368 4H352C345.8 4 348.0 7 341.0 7S336.2 4 330 4H316C308.7 4 311.3 16 303.0 16S297.3 4 290 4H272C259.1 4 263.7 10 249.0 10S238.9 4 226 4H206C197.6 4 200.6 13 191.0 13S184.4 4 176 4H162C155.3 4 157.7 8 150.0 8S144.7 4 138 4H124C112.2 4 116.4 17 103.0 17S93.8 4 82 4H72C66.4 4 68.4 7 62.0 7S57.6 4 52 4H44C34.5 4 37.9 12 27.0 12S19.5 4 10 4H0Z"/></svg><button id="close" aria-label="Fechar Experience">×</button></div><div class="card"><h3>Estilos de imagem</h3><div class="bar" id="presets"><button data-preset="original">Original</button><button data-preset="cinema">Cinema</button><button data-preset="vivid">Vibrante</button><button data-preset="soft">Suave</button><button data-preset="night">Noite</button></div><label class="slider">Brilho<input id="light" type="range" min="-30" max="30"><output id="lightValue"></output></label><label class="slider">Contraste<input id="contrast" type="range" min="80" max="130"><output id="contrastValue"></output></label><label class="slider">Saturação<input id="saturation" type="range" min="0" max="150"><output id="saturationValue"></output></label><p>Os filtros só atuam no canvas reconhecido do quarto.</p></div><div class="card"><h3>Atmosfera e desempenho</h3><label>Estilo do estúdio <select id="theme"><option value="slime">Slime</option><option value="neon">Neon</option><option value="crystal">Cristal</option><option value="classic">Clássico</option><option value="dark">Escuro</option></select></label><label class="check"><input id="particles" type="checkbox"> Partículas ambientais (opcional)</label><label class="check"><input id="adaptive" type="checkbox"> Reduzir partículas quando a tela perde fluidez</label><p>Respeita a preferência de movimento reduzido e pausa em segundo plano. O limite de FPS do jogo continua no menu Desempenho.</p></div><div class="card"><h3>Fotografia e recuperação</h3><div class="bar"><button class="primary" id="photo">📷 Ocultar interface Cobra</button><button id="reset">Restaurar efeitos</button><button id="off">Desativar estúdio</button></div><p style="margin-top:8px">A fotografia esconde somente a interface do CobraTools, não os controles oficiais do jogo. Esc ou o botão de retorno restaura a interface.</p></div><div class="card"><h3>Estado da sessão</h3><p id="status" role="status" aria-live="polite"></p><div class="bar"><button id="diagnostic">Copiar diagnóstico</button></div><p>Sem senha, token, conteúdo do chat ou dados de conta.</p></div></section>`;
     const $=id=>sh.getElementById(id),fx=$('fx'),ctx=fx.getContext('2d'),panel=$('panel');
     let s={...defaults};try{s=normalize(JSON.parse(win.localStorage.getItem(KEY)||'{}'));}catch{}
     // Stored values remain opt-in in each new game session: the first open applies them.
@@ -12343,6 +12649,7 @@
     if (a === 'cnAreaSel') { cnaSeleciona(); return; }
     if (a === 'cnAreaLimpa') { if (CNA.modo === 'colocando') CNA.parar = true; else cnaLimpa(); return; }
     if (a === 'cnAreaPara') { CNA.parar = true; toast('Parando…'); return; }
+    if (a === 'cnSec') { cnSection(el.dataset.sec); return; }
     if (a === 'cnModeFechar') { ui.cnmodepanel.hidden = true; return; }
     if (a === 'cnTab') {
       ui.cntab = el.dataset.cntab === 'comandos' ? 'comandos' : 'ajudante';
@@ -12376,7 +12683,7 @@
     if(a==='cnWallOpen'){
       if(!PLW.on)plwTroca();
       else if(!PLW.at&&!wallPick.rows.length&&!wallPick.pending&&!wallPick.loading)wallList('inv').catch(e=>toast(e.message,true));
-      $('.cnwallfree').scrollIntoView({block:'center'});return;
+      cnSection('.cnwallfree');$('.cnwallfree').scrollIntoView({block:'center'});return;
     }
     if(a==='cnWallList')return wallList(el.dataset.source);
     if(a==='cnWallPick'||a==='cnWallHere')return wallStart(a==='cnWallHere');
@@ -19557,8 +19864,12 @@ function externalPrompt(description){const types=Object.entries(TYPES).map(([k,v
 function parseExternal(text){if(typeof text!=='string'||text.length>1000000)throw Error('JSON acima de 1 MB ou inválido.');let source=text.trim();const fence=source.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);if(fence)source=fence[1];let raw;try{raw=JSON.parse(source);}catch{throw Error('JSON inválido. Cole somente o objeto JSON ou o bloco de código JSON da IA.');}if(!raw||typeof raw!=='object'||Array.isArray(raw)||raw.version!==1||typeof raw.title!=='string'||!raw.title.trim()||raw.title.length>100||!own(THEMES,raw.theme))throw Error('Formato inválido: version 1, title e theme válidos são obrigatórios.');if(!Number.isInteger(raw.width)||raw.width<6||raw.width>40||!Number.isInteger(raw.depth)||raw.depth<6||raw.depth>40||!/^#[0-9a-f]{6}$/i.test(raw.floor)||!/^#[0-9a-f]{6}$/i.test(raw.wall)||!Array.isArray(raw.items)||raw.items.length>400)throw Error('Dimensões, cores ou lista de itens inválidas.');for(let i=0;i<raw.items.length;i++){const o=raw.items[i];if(!o||!own(TYPES,o.type)||!Number.isInteger(o.x)||!Number.isInteger(o.y)||!Number.isInteger(o.rot)||o.rot<0||o.rot>3||!Number.isInteger(o.z)||o.z<0||o.z>12||!/^#[0-9a-f]{6}$/i.test(o.color))throw Error('Item '+(i+1)+' inválido: confira tipo, coordenadas, rot, z e cor.');}const r=sanitize(raw);if(r.rejected)throw Error(r.rejected+' itens fora do piso ou sobrepostos. Corrija o JSON na IA.');const walk=reachable(r.project);if(walk.ratio<1)throw Error('Entrada bloqueada ou área isolada. Peça à IA para manter a circulação livre.');return r.project;}
 const api={TYPES,THEMES,generate,sanitize,canPlace,footprint,add,reachable,suggestions,externalPrompt,parseExternal};if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}if(!root.document)return;root.CobraArchitect=api;
 function mount(container,embedded=false){if(container.dataset.cobraMounted)return;container.dataset.cobraMounted='1';const sh=container.attachShadow({mode:'open'});sh.innerHTML=`<style>
-:host{font:14px system-ui,sans-serif;color:#e5f4e9;display:block;box-sizing:border-box}*{box-sizing:border-box}button,input,textarea,select{font:inherit}button{cursor:pointer;border:1px solid #3c7254;border-radius:8px;background:#1f4933;color:#f1fff5;padding:8px 11px;font-weight:650}button:hover{background:#306b46}button:disabled{opacity:.45;cursor:default}input,textarea,select{color:#f2faf4;background:#14241c;border:1px solid #52745c;border-radius:7px;padding:8px;min-width:0}textarea{width:100%;resize:vertical;min-height:84px}label{display:block;color:#a8c8b3;font-size:12px;margin:6px 0 3px}h2,h3,p{margin:0}h3{font-size:14px;color:#d8f6df;margin-bottom:8px}small{color:#a7c7b2} .app{background:#101b15;border:1px solid #3b6449;border-radius:13px;padding:15px;box-shadow:0 12px 50px #0005}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}header h2{color:#8bf4ad;font-size:21px} .toolbar,.line{display:flex;flex-wrap:wrap;gap:7px;align-items:center}.toolbar{margin:9px 0}.primary{background:#9df4b1;color:#12251a;border-color:#9df4b1}.primary:hover{background:#c3ffd1}.layout{display:grid;grid-template-columns: minmax(0,1fr) 260px;gap:12px}.stage{position:relative;background:#0a130e;border:1px solid #31543d;border-radius:9px;overflow:hidden;min-height:360px}.stage canvas{width:100%;height:430px;display:block;touch-action:none}.side{display:grid;align-content:start;gap:10px;max-height:520px;overflow:auto}.panel{background:#17291f;border:1px solid #34533f;border-radius:9px;padding:10px}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.fields input{width:100%}.status{min-height:32px;margin-top:8px;color:#d5eedc;overflow-wrap:anywhere}.items{max-height:160px;overflow:auto;font-size:12px}.item{padding:7px 0;border-bottom:1px solid #385440}.item strong{color:#dff6e6}.hint{font-size:12px;color:#a8c8b3;line-height:1.45}.grow{flex:1}.close{background:#26382d}select{max-width:100%}@media(max-width:720px){.layout{grid-template-columns:1fr}.side{max-height:none}.stage canvas{height:350px}.app{padding:9px}}
-</style><div class="app"><header><div><h2>🐍 Cobra Architect</h2><small>Estúdio de construção • v0.2 · sem API</small></div><button id="close" class="close" ${embedded?'':'hidden'}>Fechar</button></header><label for="prompt">Descreva seu quarto (português ou inglês)</label><textarea id="prompt" maxlength="1200">Castelo medieval 20x18 com jardim, lago, torres e trono</textarea><div class="toolbar"><button class="primary" id="gen">Gerar local</button><button id="ai">Copiar prompt para IA</button><button id="variant">Outra versão</button><button id="undo">Desfazer</button><button id="redo">Refazer</button><button id="save">Exportar JSON</button><button id="load">Importar JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div><details id="external" class="panel" style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:700;color:#9df4b1">IA externa · tutorial e importação</summary><p class="hint" style="margin:8px 0">1. Descreva o quarto acima. 2. Copie o prompt e cole na sua IA. 3. Copie a resposta JSON e cole abaixo ou importe o arquivo .json. 4. Revise e edite a prévia. Nenhuma chave de API é necessária. Sua IA pode ter limites próprios.</p><div class="toolbar"><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="color:#a7f5ba">ChatGPT</a><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer" style="color:#a7f5ba">Gemini</a><a href="https://claude.ai/" target="_blank" rel="noopener noreferrer" style="color:#a7f5ba">Claude</a></div><label for="aiPrompt">Prompt para copiar manualmente, se necessário</label><textarea id="aiPrompt" readonly rows="3" placeholder="Clique em Copiar prompt para IA"></textarea><label for="aiJson">Resposta JSON da sua IA</label><textarea id="aiJson" rows="4" spellcheck="false" placeholder="Cole aqui o JSON ou bloco de código JSON"></textarea><div class="toolbar"><button class="primary" id="aiImport">Validar e importar JSON</button><button id="repair">Copiar instrução de correção</button></div><p class="hint">Os dados só vão à IA se você mesmo os enviar. Projetos inválidos não substituem o projeto aberto.</p></details><div class="layout"><div><div class="stage"><canvas id="canvas" aria-label="Prévia isométrica editável do quarto"></canvas></div><div class="toolbar"><button id="left">↶ Girar</button><button id="right">Girar ↷</button><button id="zoomout">−</button><button id="zoomin">+</button><button id="top">Vista superior</button><button id="move">Mover por clique</button><button id="png">Salvar imagem</button></div><p class="hint">Clique em um mobi para selecionar. Ative Mover por clique e clique no piso para reposicionar. A entrada é marcada em verde. Mobis são representações geométricas, não sprites oficiais.</p></div><div class="side"><div class="panel"><h3>Projeto</h3><div id="stats" class="hint"></div><div class="fields"><div><label>Largura</label><input id="width" type="number" min="6" max="40"></div><div><label>Profund.</label><input id="depth" type="number" min="6" max="40"></div><div><label>Piso</label><input id="floor" type="color"></div></div><button id="resize" style="margin-top:8px">Aplicar dimensões</button></div><div class="panel"><h3>Editor de mobis</h3><label>Tipo para adicionar</label><select id="type"></select><div class="line" style="margin-top:8px"><button id="add">Adicionar</button><button id="del">Excluir</button></div><div id="selected" class="hint" style="margin-top:7px">Nenhum item selecionado.</div><div class="fields"><div><label>X</label><input id="x" type="number" min="0" max="39"></div><div><label>Y</label><input id="y" type="number" min="0" max="39"></div><div><label>Altura</label><input id="z" type="number" min="0" max="12"></div></div><div class="line" style="margin-top:8px"><button id="apply">Aplicar</button><button id="rotate">Rotacionar</button><input id="itemColor" aria-label="Cor do mobi" type="color"></div></div><div class="panel"><h3>Lista de mobis sugeridos</h3><div id="materials" class="items"></div><button id="catalog" style="margin-top:8px">Importar catálogo</button><input id="catfile" type="file" accept=".json,application/json" hidden><p class="hint">Sem catálogo importado, nomes são categorias aproximadas. Não compra nem coloca itens no jogo.</p></div></div></div><div id="status" class="status" role="status" aria-live="polite"></div></div>`;
+    :host{font:14px/1.5 Ubuntu,ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,sans-serif;color:#f4fcf2;display:block;box-sizing:border-box}*{box-sizing:border-box}h2,h3,p{margin:0}h2{font-size:21px;font-weight:800;line-height:1.25}h3{font-size:15px;color:#92f050;margin-bottom:8px}small,.hint{color:#bdd7c3;font-size:12.5px;line-height:1.5}
+    button,input,textarea,select{font:inherit;min-width:0;border-radius:10px}button{min-height:36px;cursor:pointer;border:1px solid #2c4c3b;background:#1b3327;color:#f4fcf2;padding:6px 13px;font-weight:600;transition:background-color .16s,border-color .16s,transform .26s cubic-bezier(.2,.9,.3,1.25)}button:hover{background:#264736;border-color:#53956a}button:active{transform:scale(.97,.92)}button:disabled{background:transparent;border-style:dashed;color:#bdd7c3;opacity:.8;cursor:default}.primary{background:linear-gradient(180deg,#c3f79d,#92f050 46%,#6fc83f);color:#0b2a0c;border-color:#6fc83f;font-weight:750}.primary:hover{background:#92f050;border-color:#92f050}
+    input,textarea,select{color:#f4fcf2;background:#070f0a;border:1px solid #53956a;padding:7px 10px;min-height:36px}textarea{width:100%;resize:vertical;min-height:84px}input[type=color]{padding:3px}:is(button,input,textarea,select,summary,a):focus-visible{outline:3px solid #92f050;outline-offset:2px}a{color:#92f050}summary{cursor:pointer;font-weight:700;color:#92f050}
+    @media(min-width:2200px) and (min-height:1100px){:host{font-size:16px}small,.hint{font-size:14px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+    label{display:block;color:#bdd7c3;font-size:12.5px;margin:6px 0 4px}.app{background:#0b1610;border:1px solid #53956a;border-radius:16px;padding:0 16px 16px;box-shadow:0 14px 40px #0008}header{position:relative;display:flex;align-items:center;justify-content:space-between;margin:0 -16px 28px;padding:10px 12px 10px 16px;background:linear-gradient(180deg,#c3f79d,#92f050 46%,#6fc83f);border-radius:15px 15px 0 0}header :is(h2,small){color:#0b2a0c}.drip{position:absolute;left:0;top:calc(100% - 1px);width:100%;height:18px;fill:#6fc83f;pointer-events:none}.close{background:#0b2a0c24;color:#0b2a0c;border:0}.close:hover{background:#0b2a0c;color:#92f050}.toolbar,.line{display:flex;flex-wrap:wrap;gap:7px;align-items:center}.toolbar{margin:10px 0}.layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:12px}.stage{position:relative;background:#070f0a;border:1px solid #2c4c3b;border-radius:12px;overflow:hidden;min-height:360px}.stage canvas{width:100%;height:430px;display:block;touch-action:none}.side{display:grid;align-content:start;gap:10px;max-height:560px;overflow:auto;scrollbar-width:thin;scrollbar-color:#53956a transparent}.panel{background:#12231a;border:1px solid #2c4c3b;border-radius:12px;padding:12px 14px}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.fields input{width:100%;padding:5px 7px}.status{min-height:32px;margin-top:8px;overflow-wrap:anywhere}.items{max-height:160px;overflow:auto;font-size:13px}.item{padding:8px 0;border-bottom:1px solid #2c4c3b}.grow{flex:1}select{max-width:100%}@media(max-width:820px){.layout{grid-template-columns:minmax(0,1fr)}.side{max-height:none}.stage canvas{height:350px}.app{padding:0 10px 12px}header{margin-inline:-10px}}
+    </style><div class="app"><header><div><h2>Cobra Architect</h2><small>Estúdio de construção • v0.2 · sem API</small></div><button id="close" class="close" ${embedded?'':'hidden'}>Fechar</button><svg class="drip" aria-hidden="true"><path id="drip" d="M0 0H820V4H814C806.2 4 809.0 12 800.0 12S793.8 4 786 4H774C765.6 4 768.6 8 759.0 8S752.4 4 744 4H730C722.7 4 725.3 16 717.0 16S711.3 4 704 4H692C680.2 4 684.4 9 671.0 9S661.8 4 650 4H634C625.0 4 628.2 15 618.0 15S611.0 4 602 4H590C583.3 4 585.7 9 578.0 9S572.7 4 566 4H550C537.7 4 542.1 14 528.0 14S518.3 4 506 4H492C483.6 4 486.6 8 477.0 8S470.4 4 462 4H448C441.3 4 443.7 17 436.0 17S430.7 4 424 4H408C396.8 4 400.8 12 388.0 12S379.2 4 368 4H352C345.8 4 348.0 7 341.0 7S336.2 4 330 4H316C308.7 4 311.3 16 303.0 16S297.3 4 290 4H272C259.1 4 263.7 10 249.0 10S238.9 4 226 4H206C197.6 4 200.6 13 191.0 13S184.4 4 176 4H162C155.3 4 157.7 8 150.0 8S144.7 4 138 4H124C112.2 4 116.4 17 103.0 17S93.8 4 82 4H72C66.4 4 68.4 7 62.0 7S57.6 4 52 4H44C34.5 4 37.9 12 27.0 12S19.5 4 10 4H0Z"/><use href="#drip" x="820"/></svg></header><label for="prompt">Descreva seu quarto (português ou inglês)</label><textarea id="prompt" maxlength="1200">Castelo medieval 20x18 com jardim, lago, torres e trono</textarea><div class="toolbar"><button class="primary" id="gen">Gerar local</button><button id="ai">Copiar prompt para IA</button><button id="variant">Outra versão</button><button id="undo">Desfazer</button><button id="redo">Refazer</button><button id="save">Exportar JSON</button><button id="load">Importar JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div><details id="external" class="panel" style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:700;color:#92f050">IA externa · tutorial e importação</summary><p class="hint" style="margin:8px 0">1. Descreva o quarto acima. 2. Copie o prompt e cole na sua IA. 3. Copie a resposta JSON e cole abaixo ou importe o arquivo .json. 4. Revise e edite a prévia. Nenhuma chave de API é necessária. Sua IA pode ter limites próprios.</p><div class="toolbar"><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="color:#92f050">ChatGPT</a><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer" style="color:#92f050">Gemini</a><a href="https://claude.ai/" target="_blank" rel="noopener noreferrer" style="color:#92f050">Claude</a></div><label for="aiPrompt">Prompt para copiar manualmente, se necessário</label><textarea id="aiPrompt" readonly rows="3" placeholder="Clique em Copiar prompt para IA"></textarea><label for="aiJson">Resposta JSON da sua IA</label><textarea id="aiJson" rows="4" spellcheck="false" placeholder="Cole aqui o JSON ou bloco de código JSON"></textarea><div class="toolbar"><button class="primary" id="aiImport">Validar e importar JSON</button><button id="repair">Copiar instrução de correção</button></div><p class="hint">Os dados só vão à IA se você mesmo os enviar. Projetos inválidos não substituem o projeto aberto.</p></details><div class="layout"><div><div class="stage"><canvas id="canvas" aria-label="Prévia isométrica editável do quarto"></canvas></div><div class="toolbar"><button id="left">↶ Girar</button><button id="right">Girar ↷</button><button id="zoomout">−</button><button id="zoomin">+</button><button id="top">Vista superior</button><button id="move">Mover por clique</button><button id="png">Salvar imagem</button></div><p class="hint">Clique em um mobi para selecionar. Ative Mover por clique e clique no piso para reposicionar. A entrada é marcada em verde. Mobis são representações geométricas, não sprites oficiais.</p></div><div class="side"><div class="panel"><h3>Projeto</h3><div id="stats" class="hint"></div><div class="fields"><div><label>Largura</label><input id="width" type="number" min="6" max="40"></div><div><label>Profund.</label><input id="depth" type="number" min="6" max="40"></div><div><label>Piso</label><input id="floor" type="color"></div></div><button id="resize" style="margin-top:8px">Aplicar dimensões</button></div><div class="panel"><h3>Editor de mobis</h3><label>Tipo para adicionar</label><select id="type"></select><div class="line" style="margin-top:8px"><button id="add">Adicionar</button><button id="del">Excluir</button></div><div id="selected" class="hint" style="margin-top:7px">Nenhum item selecionado.</div><div class="fields"><div><label>X</label><input id="x" type="number" min="0" max="39"></div><div><label>Y</label><input id="y" type="number" min="0" max="39"></div><div><label>Altura</label><input id="z" type="number" min="0" max="12"></div></div><div class="line" style="margin-top:8px"><button id="apply">Aplicar</button><button id="rotate">Rotacionar</button><input id="itemColor" aria-label="Cor do mobi" type="color"></div></div><div class="panel"><h3>Lista de mobis sugeridos</h3><div id="materials" class="items"></div><button id="catalog" style="margin-top:8px">Importar catálogo</button><input id="catfile" type="file" accept=".json,application/json" hidden><p class="hint">Sem catálogo importado, nomes são categorias aproximadas. Não compra nem coloca itens no jogo.</p></div></div></div><div id="status" class="status" role="status" aria-live="polite"></div></div>`;
 const $=id=>sh.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');let project=generate($('prompt').value),selected=null,undo=[],redo=[],angle=0,zoom=1,top=false,moving=false,seed=0,catalog=[],hits=[],tiles=[],busy=false,frame=0;const status=t=>{$('status').textContent=t;};
 for(const [k,v] of Object.entries(TYPES)){const op=document.createElement('option');op.value=k;op.textContent=v[0];$('type').append(op);}
 function commit(p){undo.push(copy(project));if(undo.length>40)undo.shift();redo=[];project=p;selected=project.items.some(o=>o.id===selected)?selected:null;refresh();}
