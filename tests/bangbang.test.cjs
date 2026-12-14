@@ -58,30 +58,25 @@ test('alvo longe: anda até o bloco livre vizinho mais perto, sem reenviar à to
   assert.deepEqual(w.sent.at(-1).ints,[8,4],'alvo mudou: novo destino');
 });
 
-test('perto: gira, clica no alvo, pausa 350 ms e depois circula',()=>{
+test('perto: tracking contínuo sem pausa automática; trava manual respeitada',()=>{
   const f=foot(8,8);
   const w=world({mouse:{x:f.x,y:f.y-40,t:1}});
   Object.assign(w.me,{x:7,y:7,dir:2,st:'',t:Date.now()});
   w.bbCheck();
-  assert.equal(w.sent.at(-1).h,OUT.LOOK,'vira o corpo para o alvo');
-  assert.deepEqual(w.sent.at(-1).ints,[8,8]);
-  Object.assign(w.me,{dir:3,bodySeq:w.me.bodySeq+1});
-  w.bbCheck();
-  assert.equal(w.bb.shotReady,true);
+  assert.equal(w.sent.at(-1).h,OUT.LOOK);
   const t=Date.now();
   w.bbMouseClickTick(w.bb,t);
-  assert.equal(w.clicks.length,1,'clicou no avatar');
-  assert.ok(Math.abs(w.clicks[0].x-f.x)<2&&w.clicks[0].y<f.y&&w.clicks[0].y>f.y-112,'clique no corpo do alvo');
-  assert.ok(w.bb.holdUntil>=t+350);
-  const before=w.sent.length;
+  assert.ok(w.clicks.length>=1);
+  assert.equal(w.bb.holdUntil,0,'clique automático não trava');
+  const before=w.clicks.length;
+  w.bbMouseClickTick(w.bb,t+30);
+  assert.ok(w.clicks.length>before,'não espera confirmação de chegada');
+  w.bb.holdUntil=t+380;
+  const paused=w.clicks.length;
   w.bbMouseClickTick(w.bb,t+200);
-  assert.equal(w.sent.length,before,'nada durante a pausa');
-  w.bbMouseClickTick(w.bb,t+400);
-  const walk=w.sent.at(-1);
-  assert.equal(walk.h,OUT.WALK);
-  const [x,y]=walk.ints;
-  assert.equal(Math.max(Math.abs(x-8),Math.abs(y-8)),1,'continua colado no alvo');
-  assert.equal(Math.max(Math.abs(x-7),Math.abs(y-7)),1,'um passo pela órbita');
+  assert.equal(w.clicks.length,paused);
+  w.bbMouseClickTick(w.bb,t+381);
+  assert.ok(w.clicks.length>paused);
 });
 
 test('"mv" antigo não prende o boneco e destino manual sem caminho é liberado',()=>{

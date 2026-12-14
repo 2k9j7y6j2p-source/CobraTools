@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.81
+// @version      3.2.82
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.81';
+  const VERSION = '3.2.82';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -10531,14 +10531,14 @@
             <label class="acop"><input type="radio" name="acModo" value="bang"> 🎯 Bang Bang</label>
             <div class="ac-bang cncard" hidden>
               <div class="act">🎯 Bang Bang · tiro manual</div>
-              <div class="dim">Passe o mouse sobre um adversário (em qualquer distância) para fixar a mira. Longe, o personagem se aproxima; perto, circula pelos blocos livres, para e mira. Cada clique no alvo ou clique manual dá uma pausa de 350 ms. Ctrl continua manual. Use apenas em quartos que permitem automação.</div>
+              <div class="dim">Passe o mouse sobre um adversário para fixar a mira. Tracking rápido: cliques no avatar e no chão independentes, sem órbita forçada. Pausa de 350 ms apenas no clique manual ou Ctrl. Use apenas em quartos que permitem automação.</div>
               <div class="acrow">Intervalo dos cliques <select data-o="bbRepeat"><option value="30">30 ms</option><option value="50">50 ms</option><option value="100">100 ms</option><option value="150">150 ms</option><option value="200">200 ms</option><option value="300">300 ms</option><option value="500">500 ms</option></select></div>
               <div class="acrow"><label><input type="checkbox" data-o="bbRandom"> Jogadores aleatórios (todos os outros avatares)</label></div>
               <div class="acrow">Oponentes <input type="text" data-o="bbNames" placeholder="Nicks separados por vírgula"></div>
               <div class="dim">A mira só gira para alvos a 1–3 quadrados; mais longe, ele se aproxima primeiro. Sem o mouse sobre ninguém: com nicks, escolhe o nick mais perto; com jogadores aleatórios (inclui aliados), o mais perto dentro do alcance. Se a linha "Tela" pedir, clique no chão em 3 lugares diferentes para ele aprender a câmera.</div>
               <div class="acrow"><label><input type="checkbox" data-o="bbAim"> Mirar e prever movimentos nas 8 direções</label></div>
               <div class="act">Clique de proximidade</div>
-              <div class="acrow" hidden><input type="checkbox" data-o="bbNear" checked></div><div class="dim">Sem alvo: autoclick no chão. Com alvo longe: anda até ele. Perto: órbita pelos 8 blocos vizinhos e mira com pausa de 350 ms.</div>
+              <div class="acrow" hidden><input type="checkbox" data-o="bbNear" checked></div><div class="dim">Sem alvo: autoclick no chão. Com alvo longe: aproximação. Perto: tracking rápido e sensor dos 8 blocos livres.</div>
               <div class="acrow">Distância <select data-o="bbRange"><option value="1">1 quadrado</option><option value="2">2 quadrados</option><option value="3">3 quadrados</option></select></div>
               <div class="acrow" hidden><input data-o="bbCalNick" placeholder="Nick do jogador para calibrar"><button data-a="bbCal">Aprender clique</button></div>
               <div class="dim bbcalstatus" hidden>O clique tenta usar o renderizador. Se indisponível, calibre com dois jogadores diferentes.</div>
@@ -17363,28 +17363,21 @@
     const k=me.x+','+me.y;
     if(bb.stillKey!==k||bbMoving(me,now)){bb.stillKey=k;bb.stillSince=now;}
   }
-  // Ring order follows the native eight directions. Never select an occupied
-  // tile or walk through the target. Approach the ring before circling.
-  function bbOrbitChoice(me,u,tiles,direction,avoid){
-    if(!me||!u||!tiles.length)return null;
-    const dx=me.x-u.x,dy=me.y-u.y;
-    const d=Math.max(Math.abs(dx),Math.abs(dy));
-    const i=BB_DIRS.findIndex(([x,y])=>x===Math.sign(dx)&&y===Math.sign(dy));
-    const start=i<0?0:i;
-    const dist=q=>Math.max(Math.abs(q.x-me.x),Math.abs(q.y-me.y));
-    const valid=q=>!(avoid&&q.x===avoid.x&&q.y===avoid.y)&&dist(q)>0;
-    if(d===1){
-      for(const dir of [direction,-direction]){
-        for(let step=1;step<=2;step++){
-          const [x,y]=BB_DIRS[(start+dir*step+8)%8];
-          const q=tiles.find(p=>p.x===u.x+x&&p.y===u.y+y&&valid(p)&&dist(p)===1);
-          if(q)return {...q,direction:dir};
-        }
-      }
-      return null;
-    }
-    const nearest=tiles.filter(valid).sort((a,b)=>dist(a)-dist(b))[0];
-    return nearest?{...nearest,direction}:null;
+  // Tracking anterior: sensor escolhe um bloco livre próximo, sem
+  // exigir uma volta completa, confirmação de chegada ou pausa por avatar.
+  function bbSensorStep(bb,me,target,now){
+    if(!me||!target||bbKeepWalking(bb,me,now))return false;
+    if(now-(bb.sensorLast??-Infinity)<Math.max(120,bb.repeat))return false;
+    const rows=(S.room.heightmap||'').split(/\r\n?|\n/);
+    const tiles=bbSensorTiles(me,target.u,rows,dvBloqueado());
+    if(!tiles.length){bb.sensorDest=null;return false;}
+    const prev=bb.sensorDest;
+    const keep=prev&&prev.id===target.id&&tiles.find(q=>q.x===prev.x&&q.y===prev.y);
+    const q=keep||tiles.sort((a,b)=>Math.max(Math.abs(a.x-me.x),Math.abs(a.y-me.y))-Math.max(Math.abs(b.x-me.x),Math.abs(b.y-me.y)))[0];
+    send(OUT.WALK,w=>w.int(q.x).int(q.y));
+    bb.sensorDest={...q,id:target.id};bb.sensorLast=now;
+    bb.sensorClicks=(bb.sensorClicks||0)+1;AC.feitos++;
+    return true;
   }
   // Alvo fora do alcance (ou em outro nível): anda até o bloco livre vizinho dele
   // mais perto de você. Reenvia só quando o destino muda ou quando o boneco parou
@@ -17410,76 +17403,28 @@
   }
   function bbMouseClickTick(bb,now){
     if(!bb||bbTyping()||document.hidden||S.room.id!==AC.room||!S.liberado||S.bloqueado||!connected())return;
-    if(now<(bb.holdUntil||0)){
-      bb.nearStatus='Trava de clique · '+Math.ceil(bb.holdUntil-now)+' ms';
-      return;
-    }
+    if(now<(bb.holdUntil||0)){bb.nearStatus='Trava manual · '+Math.ceil(bb.holdUntil-now)+' ms';return;}
     if(now-(bb.freeClickLast??-Infinity)<bb.repeat)return;
     bb.freeClickLast=now;
     const me=bbOwnUnit(),u=bb.focusId==null?null:S.floorObs.units.get(bb.focusId);
     bbTrackStill(bb,me,now);
-    // Qualquer distância: o alcance só decide entre se aproximar e circular/mirar.
     const target=me&&u&&u.type===1&&!bbIsSelf(bb.focusId,u)&&Number.isInteger(u.x)&&Number.isInteger(u.y)?{id:bb.focusId,u}:null;
-    if(!target||!bb.aim){
-      bb.orbitPending=null;bb.orbitClicked=null;bb.chase=null;
-      if(bbDispatchClick(bb,MOUSE,'ground')){AC.feitos++;bb.groundClicks=(bb.groundClicks||0)+1;bb.nearStatus=target?'Autoclick no chão (mira desligada)':'Autoclick no chão';}
-      else {AC.fora++;bb.nearStatus='Passe o mouse sobre um adversário';}
-      return;
+    const manual=me&&bbKeepWalking(bb,me,now);
+    if(manual){bb.chase=null;bb.nearStatus='Movimento manual';return;}
+    if(target&&bb.aim&&(Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y))>bb.range||Math.abs((u.z||0)-(me.z||0))>.6)){
+      bbChase(bb,me,u,(S.room.heightmap||'').split(/\r\n?|\n/),dvBloqueado(),now);return;
     }
-    // A real ground click remains in charge until its destination is reached.
-    if(bbKeepWalking(bb,me,now)){
-      bb.orbitPending=null;bb.chase=null;bb.nearStatus='Movimento manual';return;
-    }
-    const rows=(S.room.heightmap||'').split(/\r\n?|\n/);
-    const d=Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y));
-    if(d>bb.range||Math.abs((u.z||0)-(me.z||0))>.6){bbChase(bb,me,u,rows,dvBloqueado(),now);return;}
     bb.chase=null;
-    const pending=bb.orbitPending;
-    if(pending){
-      if(me.x===pending.x&&me.y===pending.y&&!bbMoving(me,now)){
-        bb.orbitPending=null;bb.orbitRetry=null;
-      }else if(now-pending.t<1000||bbMoving(me,now)){
-        bb.nearStatus='Circulando · aguardando passo';return;
-      }else{
-        bb.orbitRetry={x:pending.x,y:pending.y,until:now+700};
-        bb.orbitPending=null;
-      }
-    }
-    if(bbMoving(me,now)){bb.nearStatus='Aguardando corpo parar';return;}
-    const ray=bbRay(me,u,rows,bb.range);
-    const key=target.id+':'+me.x+','+me.y+':'+u.x+','+u.y;
-    if(bb.posKey!==key){bb.posKey=key;bb.keySince=now;}
-    // Once per position: align, click the avatar, freeze 350 ms, then orbit.
-    // A espera da mira conta de quando o boneco parou ou o alvo mudou de bloco.
-    if(bb.orbitClicked!==key&&ray){
-      const ready=bbAligned(me,ray,bb.turnPending);
-      const since=Math.max(bb.stillSince||0,bb.keySince||0);
-      if(!ready&&now-since<700){bb.nearStatus='Aguardando confirmação da mira';return;}
-      if(ready){
-        const point=bbAvatarPoint(bbCanvas(),target.id);
-        if(point&&bbDispatchClick(bb,point,'avatar')){
-          bb.orbitClicked=key;bbHold(bb,now);
-          bb.nearClicks++;bb.nearTarget=target.id;AC.feitos++;
-          bb.nearStatus='Mira fixada · pausa de 350 ms';return;
-        }
-        bb.nearStatus='Alinhado, mas sem a posição do alvo na tela';
-      }
-      bb.orbitClicked=key;
-    }
-    if(now-(bb.sensorLast??-Infinity)<120)return;
-    const tiles=bbSensorTiles(me,u,rows,dvBloqueado());
-    const avoid=bb.orbitRetry?.until>now?bb.orbitRetry:null;
-    const q=bbOrbitChoice(me,u,tiles,bb.orbitDir||1,avoid);
-    if(!q){
-      // Cercado: fica no lugar e volta a mirar depois da pausa.
-      if(ray)bb.orbitClicked=null;
-      bb.nearStatus='Sem quadrado livre para circular';return;
-    }
-    send(OUT.WALK,w=>w.int(q.x).int(q.y));
-    bb.orbitDir=q.direction;bb.orbitPending={x:q.x,y:q.y,t:now};
-    bb.sensorDest={x:q.x,y:q.y,id:target.id};bb.sensorLast=now;
-    bb.sensorClicks=(bb.sensorClicks||0)+1;AC.feitos++;
-    bb.nearStatus='Circulando '+(u.name||'alvo');
+    const pt=target&&bb.aim&&bbAvatarPoint(bbCanvas(),target.id);
+    let avatarClicked=false,groundClicked=false;
+    if(pt)avatarClicked=bbDispatchClick(bb,pt,'avatar');
+    const samePoint=pt&&Math.abs(pt.x-MOUSE.x)<2&&Math.abs(pt.y-MOUSE.y)<2;
+    if(!samePoint||!avatarClicked)groundClicked=bbDispatchClick(bb,MOUSE,'ground');
+    if(avatarClicked){AC.feitos++;bb.nearClicks++;bb.nearTarget=target.id;}
+    if(groundClicked){AC.feitos++;bb.groundClicks=(bb.groundClicks||0)+1;}
+    if(!avatarClicked&&!groundClicked)AC.fora++;
+    const sensed=bb.aim&&bbSensorStep(bb,me,target,now);
+    bb.nearStatus=sensed?'Tracking · bloco '+bb.sensorDest.x+','+bb.sensorDest.y:avatarClicked?'Tracking rápido · '+(u.name||'alvo'):groundClicked?'Autoclick no chão':'Mouse fora do canvas';
   }
   function bbNearClick(me,bb,selectedId){
     if(!bb.near){bb.nearStatus='Desativado';return;}
@@ -17636,8 +17581,8 @@
       bb.target=null;
       bb.status=desired?'Corpo não confirmado na direção '+desired.dir:'Alvo fora da linha reta';
       bb.aimUntil=now+100;
-      // Nunca gira no meio de um passo da órbita: o giro poderia cancelar a caminhada.
-      if(bb.aim&&desired&&me.dir!==desired.dir&&now>=bb.holdUntil&&!bbMoving(me,now)&&!bb.orbitPending&&!bbKeepWalking(bb,me,now)){
+      // Tracking anterior: atualiza a direção sem esperar o fim de cada passo.
+      if(bb.aim&&desired&&me.dir!==desired.dir&&now>=bb.holdUntil&&!bbKeepWalking(bb,me,now)){
         const key=target+':'+desired.dir;
         if(now-bb.aimLast>=50&&(key!==bb.aimKey||now-bb.aimLast>=180)){
           bb.turnPending={dir:desired.dir,seq:me.bodySeq||0};
