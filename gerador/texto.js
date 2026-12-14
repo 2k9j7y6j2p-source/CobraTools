@@ -26,7 +26,7 @@
     return new RegExp('(?:^| )('+MATERIAIS[material]+')(?: |$)').test(norm((m.n||'')+' '+c));
   };
   const NEG = { planta: 'plantas|planta', tv: 'tv|televisao', tapete: 'tapetes|tapete', janela: 'janelas|janela', luz: 'luzes|luz', enfeite: 'enfeites|decoracao', jardim: 'jardim|quintal', cozinha: 'cozinha', banheiro: 'banheiro', telhado: 'telhado', piscina: 'piscina' };
-  const ARQ = { H: 'em h|formato de h|planta em h', cruz: 'em cruz|formato de cruz|planta cruciforme|planta em cruz', L: 'em l|formato de l', U: 'em u|formato de u', T: 'em t|formato de t', torres: 'torres|torre', patio: 'patio|patio interno', mezanino: 'mezanino', pavilhoes: 'anexos|pavilhoes', degraus: 'terracos|em degraus' };
+  const ARQ = { Z: 'em z|formato de z|planta em z', H: 'em h|formato de h|planta em h', cruz: 'em cruz|formato de cruz|planta cruciforme|planta em cruz', L: 'em l|formato de l', U: 'em u|formato de u', T: 'em t|formato de t', torres: 'torres|torre', patio: 'patio|patio interno', mezanino: 'mezanino', pavilhoes: 'anexos|pavilhoes', degraus: 'terracos|em degraus' };
 
 
   const ANDAR = 'terreo|terrea|andar superior|piso superior|primeiro andar|segundo andar|terceiro andar|quarto andar|primeiro pavimento|segundo pavimento|terceiro pavimento|quarto pavimento|[1-4] (?:andar|pavimento)';
