@@ -17,6 +17,10 @@
       "status": "vip",
       "expires": "2027-12-13T23:59:59Z"
     },
+    "duque": {
+      "status": "vip",
+      "expires": "2027-12-13T23:59:59Z"
+    },
     "felipeonobre": {
       "status": "vip",
       "expires": "2027-12-13T23:59:59Z"
@@ -73,9 +77,13 @@
       "status": "vip",
       "expires": "2027-12-13T23:59:59Z"
     },
-    "duque": {
+    "zack.cooper": {
       "status": "vip",
-      "expires": "2027-12-13T23:59:59Z"
+      "expires": "2027-12-14T05:07:00Z"
+    },
+    "zackcooper": {
+      "status": "vip",
+      "expires": "2027-12-14T05:07:00Z"
     }
   }
 }

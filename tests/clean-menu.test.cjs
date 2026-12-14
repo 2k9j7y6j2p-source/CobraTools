@@ -6,7 +6,10 @@ const src = fs.readFileSync('copiador-de-quarto.user.js','utf8');
 const start = src.indexOf('    // Menu Clean:');
 const end = src.indexOf('    setTimeout(showWelcome',start);
 assert.ok(start >= 0 && end > start);
-const mount = new Function('document','root','host','ui','store','CN','AC','raroValorLigado','MutationObserver','VERSION','cobraIntro','cobraNativeOn','cobraNativeSet','cobraNativeReport','copy','toast','cobraOpsRender','cobraStopTasks','fabcmd','cmdpanel','CT_FPS_OPTIONS','cobraNativeSync','ctFpsMount','ctFpsSet',src.slice(start,end));
+const COBRA_EXPERIENCE=require('../cobra-experience.js');
+const icons = src.slice(src.indexOf('  const COBRA_ICONS = {'), src.indexOf("  const esc = (s) =>"));
+assert.ok(icons.includes('COBRA_DRIP'));
+const mount = new Function('COBRA_EXPERIENCE','document','root','host','ui','store','CN','AC','raroValorLigado','MutationObserver','VERSION','cobraIntro','cobraNativeOn','cobraNativeSet','cobraNativeReport','copy','toast','cobraOpsRender','cobraStopTasks','fabcmd','cmdpanel','CT_FPS_OPTIONS','cobraNativeSync','ctFpsMount','ctFpsSet',icons+src.slice(start,end));
 
 class El {
   constructor(tag='div') { this.tagName=tag; this.children=[]; this.parentElement=null; this.dataset={}; this.style={}; this.attrs={}; this.listeners={}; this.hidden=false; this.disabled=false; this.value=''; this.textContent=''; this.checked=false; this.clicks=0;
@@ -15,13 +18,14 @@ class El {
     // The test only needs elements queried by the isolated menu, not the game.
     this.children=[];
     if(this.tagName==='select') return;
-    for(const name of ['cd-items','cd-clean','cd-search','cd-density','cd-theme','cd-display','cd-empty','cd-close','cd-replay','cd-native','cd-native-report','cd-ops-state','cd-stop-ops','cd-reset','cd-lite','cd-mini-tabs','cd-restart','cd-group-copy','cd-group-retry','cd-group-favorite','cd-group-auto']) {
+    for(const name of ['cd-items','cd-clean','cd-search','cd-density','cd-theme','cd-display','cd-empty','cd-close','cd-replay','cd-native','cd-native-report','cd-ops-state','cd-stop-ops','cd-reset','cd-lite','cd-mini-tabs','cd-restart','cd-group-copy','cd-group-retry','cd-group-favorite','cd-group-auto','cd-recent','cd-experience','cd-scroll','cd-nav-tools','cd-nav-prefs']) {
       assert.ok(html.includes('class="'+name+'"'),name);
       const child=new El(); child.className=name; this.appendChild(child);
     }
     assert.ok(html.includes('data-ct-fps'));
     const fps=new El('select'); fps.className='fps-select'; this.appendChild(fps);
   }
+  insertAdjacentHTML() {} // só desenho (ícones)
   appendChild(child) {
     if(child.parentElement) child.parentElement.children=child.parentElement.children.filter(x=>x!==child);
     this.children.push(child); child.parentElement=this; return child;
@@ -51,7 +55,7 @@ function setup(saved={},hide=[]) {
   let refresh=()=>{};
   class Observer {constructor(fn){refresh=fn;} observe(){}}
   const store={get:k=>values[k]??null,set:(k,v)=>{values[k]=v;}};
-  mount({createElement:tag=>new El(tag)},root,host,ui,store,{modo:false},{on:false},()=>true,Observer,'3.2.8',()=>{},values.native!==false,on=>{values.native=on;},()=>({}),async()=>true,()=>{},()=>{},()=>{},new El(),new El(),'',()=>{},()=>{},()=>{});
+  mount(COBRA_EXPERIENCE,{createElement:tag=>new El(tag)},root,host,ui,store,{modo:false},{on:false},()=>true,Observer,'3.2.8',()=>{},values.native!==false,on=>{values.native=on;},()=>({}),async()=>true,()=>{},()=>{},()=>{},new El(),new El(),'',()=>{},()=>{},()=>{});
   const dock=root.querySelector('.cobra-dock'), launcher=root.querySelector('.cobra-launch');
   function rows(){return dock.querySelector('.cd-items').children.flatMap(g=>g.children.filter(x=>x.className==='cd-row'));}
   function row(title){return rows().find(x=>x.children[0].querySelector('.cd-title').textContent===title);}
@@ -155,4 +159,22 @@ test('atualização usa Slime por padrão sem perder favoritos',()=>{
 
 test('skin do hotel pode ser desativada e restaurada',()=>{
   const t=setup();const c=t.dock.querySelector('.cd-native');assert.equal(c.checked,true);c.checked=false;c.fire('change');assert.equal(t.values.native,false);const next=setup(t.values);assert.equal(next.dock.querySelector('.cd-native').checked,false);next.dock.querySelector('.cd-reset').click();assert.equal(next.values.native,true);
+});
+
+test('busca descobre recursos pelo conteúdo e atalhos recentes respeitam acesso',()=>{
+  const t=setup();t.search('escultura');assert.equal(t.row('Ajudante de construção').hidden,false);assert.equal(t.row('Chat').hidden,true);
+  t.search('');t.row('Ajudante de construção').children[0].click();assert.deepEqual(t.values['copiadorDeQuarto.experienceRecent.v1'],['build']);
+  const next=setup(t.values,['fabcn']);assert.equal(next.dock.querySelector('.cd-recent').hidden,true);
+});
+
+test('ferramentas e ajustes em vistas separadas; reabrir volta às ferramentas',()=>{
+  const t=setup(), tools=t.dock.querySelector('.cd-nav-tools'), prefs=t.dock.querySelector('.cd-nav-prefs');
+  assert.equal(t.dock.dataset.view,'tools');
+  prefs.click();
+  assert.equal(t.dock.dataset.view,'settings');
+  assert.equal(prefs.attrs['aria-pressed'],'true');
+  assert.equal(tools.attrs['aria-pressed'],'false');
+  t.dock.querySelector('.cd-close').click();
+  t.launcher.click();
+  assert.equal(t.dock.dataset.view,'tools');
 });
