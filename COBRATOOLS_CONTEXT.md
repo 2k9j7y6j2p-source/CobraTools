@@ -87,3 +87,4 @@ Arquivo novo: `gerador/relevo.js`, depois de `estudio.js` em `mods`.
 - `gerador/obras-dia2.js`: acougue, livraria, lavanderia, churrascaria, carro, helicoptero, trator, barco, shopping, creche, quiosque e aeroporto (77 obras). `tapaPorta` em conversa.js impede que uma obra nova feche o caminho até a porta da casa.
 - `gerador/obras-dia3.js`: cafeteria, boteco, academia, salao, biblioteca, campo, acampamento, motel, ambulancia, viatura, moto e foodtruck (89 obras). Reordena `E.OBRAS` para viatura e foodtruck serem lidos antes; deve ser carregado depois das outras obras. `VIRA_COMODO` em conversa.js: bar, academia, cafeteria e biblioteca dentro de casa continuam sendo cômodo.
 - `gerador/obras-dia4.js`: brinquedos, sapataria, joalheria, taxi, escavadeira e bicicleta (95 obras).
+- `gerador/obras-dia5.js`: prefeitura, clube (toboagua) e construcao/obra (98 obras). Ainda sem publicar.

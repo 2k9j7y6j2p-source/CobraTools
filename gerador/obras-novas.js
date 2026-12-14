@@ -54,7 +54,7 @@
     for (const x of [2, 6, W - 4, W - 8]) if (x > 0 && Math.abs(x - cx) > 3) k.poe('es_bench', x, k.D - 1, 0, 4, 'rua'); k.poe('br_c25_lamppost', 0, k.D - 1, 0, 4, 'luz'); k.poe('br_c25_lamppost', W - 1, k.D - 1, 0, 4, 'luz');
   } });
 
-  E.obra('museu', { nome: 'Museu', genero: 'o', palavras: /\b(museus?|bolsa de valores|prefeituras?|tribuna(?:l|is)|forum|congresso)\b/, tam: [19, 15], min: [15, 12], grupo: 'comercio', opcoes: 'cor', faz(k, p) {
+  E.obra('museu', { nome: 'Museu', genero: 'o', palavras: /\b(museus?|bolsa de valores|tribuna(?:l|is)|congresso)\b/, tam: [19, 15], min: [15, 12], grupo: 'comercio', opcoes: 'cor', faz(k, p) {
     const v = Vox(k), W = k.W, cor = p.cor || 'branco', d = k.D - 5, cx = W >> 1; v.box(0, 0, 0, W, d + 3, 1, 'cinza'); v.box(1, 1, 1, W - 2, d - 1, 7, (i, j, a) => { const f = j === d - 2 ? Math.abs(i - ((W - 2) >> 1)) : i === W - 3 ? j : 0; if (a === 6) return 'creme'; if (j === d - 2 && f < 2 && a < 4) return 'marrom'; return f % 3 === 2 && a > 0 && a < 5 ? VIDRO : cor; });
     for (let x = 1; x < W - 1; x += 3) v.box(x, d + 1, 1, 1, 1, 7, (i, j, a) => (a === 0 || a === 6 ? 'creme' : cor)); if ((W - 2 - 1) % 3) v.box(W - 2, d + 1, 1, 1, 1, 7, cor);
     v.box(0, 0, 8, W, d + 3, 1, 'creme'); const passos = Math.floor((W - 3) / 6); for (let a = 0; a <= passos; a++) v.box(a * 3, 0, 9 + a, W - 6 * a, d + 2, 1, a === 1 ? 'creme' : cor); for (let i = -2; i <= 2; i++) v.set(cx + i, d + 3, 0, 'branco'); v.flush();
