@@ -9635,7 +9635,7 @@
       --ct-gel:linear-gradient(#c7ff94,#a9f378 43%,#8fe163 46%,#79cd53);
     }
     :root[data-cobra-native="on"][data-cobra-lite="on"] {--ct-gel:#a6f173;--ct-button:#1b3529;--ct-head:#173325;}
-    :root[data-cobra-native="on"] :is(.nitro-toolbar,.toolbar-navigation,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,.nitro-room-info,.nitro-room-tools-info,.nitro-friend-bar,.nitro-friends-bar,#toolbar-friend-bar-container) {
+    :root[data-cobra-native="on"] :is(.nitro-toolbar,.toolbar-navigation,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container,.nitro-room-info,.nitro-room-tools-info) {
       color:var(--ct-light)!important;background-color:var(--ct-deep)!important;border-color:var(--ct-edge)!important;
     }
     :root[data-cobra-native="on"] :is(.nitro-toolbar,.nitro-toolbar-me,.nitro-room-tools,.nitro-room-tools-container) :is(.navigation-item,.toolbar-item) {
@@ -9647,11 +9647,8 @@
     :root[data-cobra-native="on"] :is(.nitro-room-info,.nitro-room-tools-info) .room-name {
       color:var(--ct-lime)!important;background-color:var(--ct-deep)!important;text-shadow:none!important;-webkit-text-stroke:0!important;
     }
-    :root[data-cobra-native="on"] :is(.nitro-toolbar,#toolbar-friend-bar-container) .friend-bar-item {
-      background:var(--ct-button)!important;color:var(--ct-light)!important;border-color:var(--ct-edge)!important;text-shadow:none!important;
-    }
-    :root[data-cobra-native="on"] :is(.nitro-toolbar,#toolbar-friend-bar-container) .friend-bar-item:is(.friend-bar-item-active,:hover) {border-color:var(--ct-lime)!important;background:#275437!important;}
-    :root[data-cobra-native="on"] .friend-bar-item .friend-name:not([data-cobra-verde]) {color:var(--ct-light)!important;text-shadow:none!important;}
+    /* Barra de amigos: o cliente controla o fundo, a expansão e os ícones.
+       Só os marcadores de nick, em stylesheet separado, continuam ativos. */
     /* O contêiner externo só posiciona o chat. Preservar a medida de data-value e os ícones. */
     :root[data-cobra-native="on"] #toolbar-chat-input-container {background:transparent!important;box-shadow:none!important;}
     :root[data-cobra-native="on"] :is(.nitro-chat-input-container,.chatinput-container) {
@@ -9745,7 +9742,7 @@
 
 `;
   // O console nativo deve manter as cores originais do cliente, inclusive seus balões e inputs.
-  const COBRA_CONSOLE_SELECTOR = ':is(.nitro-friends-messenger,.nitro-console,[data-cobra-console-native])';
+  const COBRA_CONSOLE_SELECTOR = ':is(.nitro-friends-messenger,.nitro-console,[data-cobra-console-native],.friend-bar,.friend-bar-item,.nitro-friend-bar,.nitro-friends-bar,#toolbar-friend-bar-container,.friend-search-container)';
   function cobraConsoleNative() {
     for (const card of document.querySelectorAll('.nitro-card')) {
       const title = card.querySelector('.nitro-card-header-text,.nitro-card-header,.card-header');
@@ -9795,7 +9792,7 @@
       style=document.createElement('style');style.id=COBRA_NATIVE_STYLE;
       (document.head||document.documentElement).appendChild(style);
     }
-    if(style.dataset.cobraVersion!==VERSION){style.textContent=COBRA_NATIVE_SCOPED_CSS;style.dataset.cobraVersion=VERSION;}
+    if(style.dataset.cobraVersion!==VERSION||style.textContent!==COBRA_NATIVE_SCOPED_CSS){style.textContent=COBRA_NATIVE_SCOPED_CSS;style.dataset.cobraVersion=VERSION;}
     cobraConsoleNative();
     if(page.dataset.cobraNative!=='on')page.setAttribute('data-cobra-native','on');
   }
