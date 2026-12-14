@@ -1,7 +1,7 @@
      // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.105
+// @version      3.2.106
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.105';
+  const VERSION = '3.2.106';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -17868,15 +17868,15 @@
     if (/^(parar?|pare|stop|chega|desliga o autoclick)\b/.test(t)) { if (AC.on || AC.pick) acPara('você mandou parar'); else iaMsg('ia', 'Nada ligado para parar.'); return; }
     // respondendo o assistente de autoclick
     if (ACW.espera && acRespostaDigitada(t)) return;
-    if (/^(oi|ola|eai|e ai|bom dia|boa tarde|boa noite|ajuda|help|menu|o que voce faz)\b/.test(t)) { iaMenu(); return; }
+    if (/^(ajuda|help|menu|o que voce faz|quais suas funcoes)[?! .]*$/.test(t)) { iaMenu(); return; }
+    if (iaSocial(t)) return;
     if (/auto ?cli(ck|que)|clicar sozinho|clique automatico|ficar clicando|clicar (varias|muitas) vezes|anti.?(afk|ausente)|nao ficar ausente/.test(t)) { acDoTexto(t); return; }
     if (/^(traduz|traduc|traduza|traduzir|translate)/.test(t) || /\b(traduz|traduza|traduzir)\b/.test(t)) { await iaTraduz(txt); return; }
     if (iaComandoTexto(t)) return;
-    const achou = iaResponde(txt);
+    const achou = iaResponde(iaContexto(txt));
     if (achou) return;
     const pode = await apiPronto();
-    iaMsg('ia', 'Não achei uma resposta pronta para isso. Tente com outras palavras (ex.: “teleporte”, “porta com senha”, “placar”), ' +
-      'ou veja o que eu sei fazer:', {
+    iaMsg('ia', iaVariar('fallback', ['Ainda não tenho uma resposta confiável para essa dúvida. Você quer falar de construção, wired ou catálogo?', 'Não consegui identificar o assunto. Diga o que pretende fazer no Habblet, ou qual ferramenta está dando erro.', 'Posso te orientar melhor se você mencionar o objetivo: montar um quarto, configurar wired, comprar mobis ou corrigir o piso.']), {
       botoes: [{ rot: '📋 o que você faz?', a: 'menu', v: 'menu' }, ...(S.nivel !== 'construcao' ? [{ rot: '📖 abrir o guia de wired', a: 'guia', filtro: '' }] : []),
         ...(pode ? [{ rot: '🤖 perguntar ao Claude (usa a sua chave)', a: 'claude', q: txt }] : [])],
     });
@@ -17911,7 +17911,7 @@
   const semAcento = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const IA_PARADAS = new Set(('a o as os um uma uns umas de do da dos das no na nos nas em e ou que pra pro para por com sem se eu me meu minha ' +
     'voce vc quero queria fazer faco faz como qual quais onde quando tem ter isso esse essa este esta ai la aqui mais muito pode posso consigo ' +
-    'usar uso ajuda oi ola sobre algum alguma alguem sei saber explica explique funciona serve wired wireds mobi mobis quarto coisa jeito').split(' '));
+    'usar uso ajuda oi ola sobre algum alguma alguem sei saber explica explique funciona serve wired wireds mobi mobis quarto coisa jeito tipo mano cara pf pfv porfavor favor obrigado valeu bom dia boa tarde noite uma vez mesmo isso ai ne ta to tou estou gostaria queria poderia tem como').split(' '));
   const IA_SINONIMOS = {
     teleporte: ['teleport', 'teletransport'], teleportar: ['teleport'], senha: ['senha', 'diz algo', 'palavra'], palavra: ['palavra', 'diz algo'],
     falar: ['diz algo', 'fala', 'palavra'], fala: ['diz algo', 'fala'], pontos: ['placar', 'pontu'], ponto: ['placar', 'pontu'], placar: ['placar'],
@@ -17924,15 +17924,76 @@
     velocidade: ['velocidade', 'rapido', 'lento'], rapido: ['rapido', 'velocidade'], altura: ['altura', ':up'], up: [':up', 'altura'],
     comprar: ['compr'], copiar: ['copi'], colar: ['col'], floor: ['floor', 'piso', 'planta'], planta: ['floor', 'planta'],
   };
-  function iaPalavras(x) { return semAcento(x).split(/[^a-z0-9:]+/).filter((w) => w.length > 2 && !IA_PARADAS.has(w)); }
-  function iaPontos(pal, campos) { // campos: [[texto, peso]]
-    let n = 0;
-    for (const w of pal) {
-      const alts = [w, ...(IA_SINONIMOS[w] || [])];
-      if (w.length >= 5) alts.push(w.slice(0, -1), w.slice(0, -2));
-      let melhor = 0;
-      for (const [txt, peso] of campos) if (alts.some((a) => txt.includes(a))) melhor = Math.max(melhor, peso);
-      n += melhor;
+  const IA_GRUPOS=[
+    'architect arquiteto arquitetura projeto gerador design decoracao decorar layout',
+    'catalogo catalog shop loja ofertas furnidata furnituredata furnis furniture',
+    'preco precos valor custo moedas creditos pagamento',
+    'inventario estoque bolsa mochila quantidade faltantes faltando',
+    'exportar exportacao baixar download salvar json arquivo importar importacao carregar',
+    'floor piso planta heightmap terreno chao pavimento nivel desnivel buraco',
+    'colar copiar duplicar replicar reproduzir clonar montagem reconstruir',
+    'imagem foto sprite render renderizar renderizacao previa preview visor desenho visualizacao',
+    'pixelart pixel arte mosaico retrato escultura estatua',
+    'construcao construir estrutura modulo modular plataforma escada muralha torre',
+    'rotacao rotacionar rodar virar girar spin direcao',
+    'altura empilhar pilha sobrepor subir elevar rebaixar descer up',
+    'teleporte teleport teleportar teletransportar portal transportar',
+    'senha codigo password chave acesso cadeado bloqueio',
+    'placar score pontuacao pontos ranking pontuar',
+    'cronometro timer contagem relogio atraso delay intervalo',
+    'aleatorio random sorteio sortear acaso dado',
+    'mensagem aviso notificacao alerta recado balao',
+    'entrar entrada chega chegada boasvindas welcome',
+    'sair saida expulsar kick banir',
+    'gatilho trigger evento disparador acionar ativar',
+    'condicao condition requisito regra verificar checar',
+    'efeito effect consequencia executar acao resultado',
+    'variavel variable contador memoria valor armazenar',
+    'sinal signal antena transmissor receptor',
+    'permissao acesso vip upgrade assinatura licenca',
+    'erro bug falha travou travando quebrado problema branco preta',
+    'atualizar update versao instalacao instalar tampermonkey extensao',
+    'velocidade rapido lentidao lento fps lag desempenho otimizacao',
+    'comprar compra adquirir pagamento moedas creditos custo',
+    'traduzir traducao translate idioma lingua',
+    'ajudante assistente ferramenta painel menu aba janela display'
+  ].map(s=>semAcento(s).split(' '));
+  const IA_ALIASES=new Map();
+  for(const g of IA_GRUPOS)for(const word of g){const prior=IA_ALIASES.get(word)||[];IA_ALIASES.set(word,[...new Set([...prior,...g])]);}
+  const IA_REPLIES=new Map();
+  function iaVariar(key,choices){const n=IA_REPLIES.get(key)||0;IA_REPLIES.set(key,n+1);return choices[n%choices.length];}
+  function iaSocial(t){
+    const q=t.replace(/[!?.,]+/g,' ').replace(/\s+/g,' ').trim();
+    const groups=[
+      [/^(oi+|ola+|opa+|e ?ai|salve|fala|bom dia|boa tarde|boa noite|iae|hey|hello)( tudo bem| mano| bot)?$/, 'hello',['Olá! O que vamos construir hoje?','Salve! Posso ajudar com quartos, catálogo, floor e wired.','Oi! Me conta o que você quer fazer no Habblet.']],
+      [/^(tudo bem|como vai|como voce ta|td bem|beleza|suave)( com voce)?$/, 'well',['Tudo certo por aqui! Qual ferramenta você quer usar?','Estou pronto para ajudar no seu quarto. E aí, qual é a ideia?']],
+      [/^(obrigad[oa]|obg|vlw|valeu|brigad[oa]|tmj|show|top|perfeito|boa)( mesmo| demais| mano)?$/, 'thanks',['De nada! Se precisar, é só chamar.','Por nada! Boa construção.','Valeu! Podemos continuar quando quiser.']],
+      [/^(tchau|ate logo|ate mais|flw|falou)$/, 'bye',['Até mais! Boa diversão no Habblet.','Falou! Até a próxima construção.']],
+      [/^(quem e voce|qual seu nome|voce e ia|vc e ia|voce e um bot|vc e um bot)$/, 'identity',['Sou o assistente local do CobraTools. Tenho respostas sobre o plugin e o Habblet; não sou uma IA generativa ilimitada.','Sou o bot de ajuda do CobraTools. Posso orientar nas ferramentas e recorrer ao Claude se você tiver configurado a integração.']],
+      [/^(sim|ss|s|ok|certo|beleza|entendi|pode ser)$/, 'ack',['Certo. Qual é o próximo passo que você quer fazer?','Beleza! Diga a ferramenta ou a dúvida que quer explorar.']],
+      [/^(nao|n|nn|nao era isso|n era isso|nao entendi|nao ajudou)$/, 'clarify',['Entendi. Qual parte ficou errada: o comando, a configuração ou o resultado?','Me descreva o que você esperava que acontecesse e o que ocorreu de verdade.']]
+    ];
+    for(const [re,key,answers] of groups)if(re.test(q)){iaMsg('ia',iaVariar(key,answers));return true;}return false;
+  }
+  function iaContexto(txt){
+    const q=semAcento(txt).trim();
+    if(!/^(e\s+)?(como( faz| faco| usar| uso| funciona)?|e depois|qual o proximo passo|onde fica|como abro|me explica melhor|explica melhor|mais detalhes|e isso|e se der erro|nao funcionou|deu erro)[?! .]*$/.test(q))return txt;
+    const prev=IA.hist.slice(0,-1).reverse().find(m=>m.de==='eu'&&iaPalavras(m.texto).length>=1&&!/^(oi|ola|menu|ajuda|sim|nao|ok)\b/.test(semAcento(m.texto)));
+    return prev?prev.texto+' — '+txt:txt;
+  }
+  function iaPalavras(x){return [...new Set(semAcento(x).replace(/\b(catlogo|catalago)\b/g,'catalogo').replace(/\b(archet?ect|archtect|arquteto)\b/g,'architect').split(/[^a-z0-9:]+/).filter(w=>w.length>2&&!IA_PARADAS.has(w)))];}
+  function iaPontos(pal,campos){
+    let n=0;
+    for(const w of pal){
+      const token=w.replace(/^:/,''),aliases=[...(IA_SINONIMOS[w]||[]),...(IA_ALIASES.get(token)||[])];let best=0;
+      for(const [raw,peso] of campos){
+        const words=semAcento(raw).split(/[^a-z0-9:]+/).filter(Boolean).map(x=>x.replace(/^:/,''));
+        if(words.includes(token)){best=Math.max(best,peso*2.4);continue;}
+        const related=token.length>=5&&words.some(x=>x.length>=4&&(x.startsWith(token.slice(0,-1))||token.startsWith(x)));
+        if(related)best=Math.max(best,peso*1.3);
+        if(aliases.some(z=>z.length>=3&&words.some(x=>x===z||(z.length>=4&&x.startsWith(z)))))best=Math.max(best,peso*.7);
+      }
+      n+=best;
     }
     return n;
   }
@@ -17949,7 +18010,7 @@
     ['hidewired esconder mostrar wired invisivel', '👁 Esconder os wired', 'Botão “mostrar / esconder os wired (:hidewired)” no 🧰 Ajudante, ou escreva aqui “esconde os wired”.'],
     ['copiar colar quarto copia inteiro', '🏠 Copiar e colar um quarto', 'Só contas com tudo (botão 👑 V.I.P). Entre no quarto e “Copiar quarto atual”; no seu quarto, “Colar tudo”: ' +
       'eu mostro o que falta, compro e coloco cada mobi no lugar, com altura, giro e estado.'],
-    ['floor piso planta altura chao lajota andavel', '🟫 Piso e floor', 'Na aba Piso do painel 👑 V.I.P (em “mais”): alturas do chão, código do floor para o Importar do editor de planta e lajotas andáveis.'],
+    ['floor piso planta altura chao lajota andavel', '🟫 Piso e floor', 'Abra Floor no menu principal: copie ou importe o quarto, confira a planta, consulte os materiais e escolha como colar. Para ajustar níveis, use Editar níveis do piso.'],
     ['ler copiar wired pilha configuracao outro quarto', '🔎 Ler e copiar wired', 'Na janela ⚡ Wired → “Ler wired do quarto”: eu abro cada wired, mostro o mapa das pilhas, ' +
       'você escolhe e copia; no seu quarto, “colar as pilhas copiadas” (eu compro e programo) ou “colar só as configurações”.'],
     ['aprender wired montar alguem personalizados', '🎓 Aprender wired', 'Na janela ⚡ Wired → Aprender: ligue “aprender junto” e fique no quarto enquanto alguém monta; eu guardo cada pilha em ⭐ PERSONALIZADOS.'],
@@ -17958,6 +18019,36 @@
     ['configurar wired salvar clique', '⚙ Configurar um wired', 'Coloque o wired no quarto, clique 2x nele, escolha os mobis clicando neles no quarto e salve.'],
     ['arrastar mover janela botao lugar', '↔ Mudar as janelas de lugar', 'Arraste as janelas pelo cabeçalho e os botões por eles mesmos; clique duplo no cabeçalho volta para o lugar. A barra 🤖 também se arrasta pelo 🤖.'],
     ['acesso nivel liberar conta bloqueado vip', '🔑 Acesso', `Cada conta tem um nível (tudo, wired + ajudante, ou só o ajudante). ${CONTATO}`],
+    ["architect arquiteto gerar quarto ia descricao prompt","🏰 Criar quarto com Architect","Abra Cobra Architect no painel. Leia o catálogo, descreva o quarto e gere a prévia ou copie o prompt para sua IA. Importe a resposta JSON e revise os mobis antes de enviar para a colagem."],
+    ["architect fusion biblioteca composicao modulo","🧩 Architect Fusion","Combine mobis reais e módulos da biblioteca. Escolha o catálogo ou a biblioteca privada, gere um prompt, importe a composição e revise a montagem."],
+    ["catalogo ler furnidata furnituredata furnis loja mobis","🛒 Ler catálogo","Abra Cobra Architect e clique em Ler catálogo. Ele reutiliza a FurnitureData capturada pelo plugin; isso não consulta o inventário. Para preços, use Consultar ofertas."],
+    ["oferta preco custo moedas creditos quanto custa","💰 Consultar preços","Na aba Floor, consulte o catálogo do projeto para localizar ofertas e preços. O valor final depende das quantidades, disponibilidade e itens que você já possui."],
+    ["inventario estoque faltando faltantes quantidade","📦 Conferir materiais","Use Verificar inventário na aba Floor para comparar a lista do quarto com os mobis que você já possui. A compra usa essa diferença para evitar gastos desnecessários."],
+    ["comprar faltantes compra quarto","🛍 Comprar mobis do quarto","Carregue a cópia e use Comprar faltantes. Confira os valores exibidos antes de autorizar. Mobis sem oferta localizada podem ficar pendentes."],
+    ["exportar json arquivo quarto download","📤 Exportar quarto","No Architect use Exportar quarto Habblet + floor. O projeto precisa ter referências reais de mobis; itens genéricos não podem ser comprados pelo jogo."],
+    ["importar json carregar arquivo resposta ia","📥 Importar projeto","Na aba Floor, use Abrir JSON. No Architect, cole a resposta da sua IA e use Validar e importar JSON. Revise as dimensões antes de montar."],
+    ["colar floor mobis montagem quarto tudo","🏠 Montar quarto","Na aba Floor, carregue o JSON, confira a planta e use Colar floor e mobis sem comprar ou Colar tudo. A alteração do piso e a compra dependem das confirmações e do seu acesso."],
+    ["planta heightmap codigo floor importar editor","🗺 Código da planta","Abra Floor e confira o código da planta. Cada caractere representa um quadrado; 0 é nível zero e x é ausência de piso. Aplique no editor de planta do seu quarto."],
+    ["floor erro planta nao aplica permissao","⚠ Floor não aplicado","Confira se está no seu quarto, se a planta foi carregada e se a função floor está liberada para sua conta. Se o hotel não confirmar a alteração, não force a montagem."],
+    ["imagem sprite previa render branco preta","🖼 Prévia do Architect","Use Gerar quarto e prévia. Dentro do jogo o visor pode usar imagens reais quando o renderizador está disponível; fora dele, a prévia é geométrica. Aguarde o carregamento das imagens."],
+    ["mobi generico exportar erro id inexistente","🧱 Mobi sem referência real","Leia o catálogo no Architect e gere usando Mobis reais do catálogo. Referências genéricas ou IDs desconhecidos precisam ser substituídos antes da exportação."],
+    ["pixel art pixelart imagem mosaico","🎨 Pixel Art","Na área de construções, abra Pixel Art, selecione a imagem, ajuste a grade e os materiais e confira a prévia antes de salvar o projeto."],
+    ["escultura estatua tridimensional 3d","🗿 Esculturas","Use o editor de esculturas na área de Pixel Art/construções. Escolha materiais e tamanho, confira a profundidade e a prévia antes de salvar."],
+    ["salvar construcao modulo biblioteca projeto","💾 Guardar construção","Na aba Construções, salve o projeto ou grave sua própria montagem. A biblioteca permite reutilizar módulos sem precisar reconstruí-los manualmente."],
+    ["decoracao decor collector coletar estruturas","🌿 Decor Collector","Analise seus próprios quartos para encontrar conjuntos de decoração e estruturas. Os módulos encontrados podem ser aproveitados na biblioteca do Architect Fusion."],
+    ["duplicar repetir modulo construcao varias copias","🔁 Repetir construções","Na aba Construções, selecione o projeto e ajuste a quantidade, a direção e a distância entre as cópias. Confira se existe espaço suficiente no quarto."],
+    ["raros rare comprador catalogo novos","💎 Comprar raros","Abra Comprar Raros, consulte as abas do catálogo e confira os itens encontrados antes de comprar. Use Parar para interromper a vigia ou uma tarefa."],
+    ["atualizar instalar versao tampermonkey extensao","⬇ Atualizar CobraTools","Acesse cobratools.shardweb.app, siga o tutorial de instalação ou atualização e confira a versão carregada. Recarregue o jogo depois."],
+    ["mac macos windows desktop aplicativo","💻 Aplicativo para computador","No portal CobraTools, abra a aba de downloads e escolha a versão correspondente ao seu sistema. Confira as instruções de instalação da plataforma."],
+    ["bot respostas inteligencia artificial claude api chave","🤖 Assistente e Claude","As respostas locais não usam API. Se tiver a integração Claude configurada, você pode usar o botão de pergunta ao Claude para dúvidas que exigem respostas mais abertas."],
+    ["travou travando erro bug falha recarregar","🛠 Quando uma ferramenta falha","Pare a tarefa, confira a conexão e a versão do CobraTools. Se persistir, copie o diagnóstico ou a mensagem de erro e informe qual botão você usou."],
+    ["parar cancelar interromper tarefa colagem","⏹ Interromper tarefa","Use Parar na aba da ferramenta que está executando a ação. Os mobis já colocados ou compras já concluídas não são automaticamente revertidos."],
+    ["gatilho trigger evento wired ativar","⚡ Gatilhos Wired","O gatilho define quando o sistema executa. Escolha um evento adequado no guia de Wired, como entrar no quarto ou interagir com um mobi."],
+    ["condicao condition regra requisito wired","⚡ Condições Wired","Uma condição verifica se o evento pode produzir o efeito. Use o guia para identificar o requisito correto e testar o sistema antes de utilizar."],
+    ["efeito effect acao resultado wired","⚡ Efeitos Wired","O efeito determina o que acontece após o gatilho e as condições. Escolha o efeito conforme o resultado esperado e configure os alvos."],
+    ["conectividade caminho entrada bloqueada architect","🚪 Circulação do quarto","Mantenha a porta e os caminhos livres. Se o Architect rejeitar a montagem, mova os itens que isolam regiões ou bloqueiam a entrada."],
+    ["projeto pequeno grande tamanho dimensoes bonito","📐 Dimensões e composição","Para um quarto completo, descreva tamanho, tema e áreas desejadas. Um exemplo é castelo 24x24 com salão, jardim e piscina. Reserve uma entrada e caminhos."],
+    ["copiar quarto protegido autoral copyright","🔒 Quartos protegidos","O CobraTools respeita a proteção autoral do quarto. Copie construções que você possui ou tem autorização para reproduzir."],
   ];
   function iaResponde(txt) {
     const pal = iaPalavras(txt);
@@ -17976,7 +18067,10 @@
     }
     const best = res.filter((x) => x.n >= 2).sort((a, b) => b.n - a.n);
     if (!best.length) return false;
-    const top = best.filter((x) => x.n >= best[0].n * 0.6).slice(0, 3);
+    const top=best.filter((x,i)=>i===0||(i<2&&x.n>=best[0].n*.88&&pal.length>=3)).slice(0,2);
+    const signature=top.map(x=>x.t||x.sy?.t||x.nome||x.c).join('|');
+    const repeated=IA_REPLIES.has('topic:'+signature);
+    const intro=iaVariar('topic:'+signature,['','Sobre essa parte:\n','Aqui está o caminho mais direto:\n']);
     const linhas = [], botoes = [];
     for (const x of top) {
       if (x.tipo === 'faq') linhas.push(`**${x.t}**\n${x.r}`);
@@ -17989,7 +18083,7 @@
     }
     if (w && top.some((x) => x.tipo !== 'faq')) botoes.push({ rot: '📖 ver no guia', a: 'guia', filtro: pal[0] });
     if (API.pronto) botoes.push({ rot: '🤖 não era isso: perguntar ao Claude', a: 'claude', q: txt });
-    iaMsg('ia', linhas.join('\n\n'), { botoes });
+    iaMsg('ia', intro+linhas.join('\n\n')+(repeated?'\n\nSe quiser aprofundar, diga qual etapa ou erro específico você encontrou.':''), { botoes });
     return true;
   }
   // "up 2.5", "liga o state 3", "spin 2", "desliga o up", "esconde os wired"
@@ -18003,7 +18097,7 @@
     const tipo = /up|altura/.test(m[1]) ? 'up' : /state|estado/.test(m[1]) ? 'state' : 'spin';
     const desliga = /deslig|tira|para de|sem /.test(t);
     if (!desliga && m[2] == null) return false; // é uma pergunta, não um comando
-    if (/^(como|o que|qual|pra que|para que)\b/.test(t) || /wired/.test(t)) return false;
+    if (/^(como|o que|qual|pra que|para que|onde|por que|quando|quanto|me explica)\b/.test(t) || /\?|wired/.test(t)) return false;
     const msg = iaMsg('ia', desliga ? `Desligando o ${tipo === 'up' ? ':up' : ':' + tipo}.` : `Ligando o ${tipo === 'up' ? ':up' : ':' + tipo} ${m[2].replace(',', '.')}.`);
     iaExecuta([{ a: tipo, valor: desliga ? null : m[2] }], msg);
     return true;
