@@ -144,3 +144,14 @@ const cafe=testPlan(fusion.createFromSamples(mats,'Café 36x36',0,36));
 assert.ok(cafe.items.some(o=>o.name==='Xícaras Pavin Café'&&o.rz===1));
 assert.ok(cafe.items.filter(o=>o.dx===18).every(o=>/^Piso/.test(o.name)));
 assert.ok(cafe.items.every(o=>o.dy<35));
+(async()=>{
+ const index=await a.fullCatalog();
+ assert.equal(index.floor.size,37982);assert.equal(index.walls.length,1386);
+ const shop=new Map([...index.floor].filter(([,v])=>v.code.startsWith('market_')).map(([id,v])=>[id,{classname:v.code,name:v.label,xdim:1,ydim:1}]));
+ a.loadCatalog([...shop].map(([id,v])=>({id,...v})));
+ assert.equal(a.linkCatalog(index,shop),shop.size);
+ const plans=a.generateRooms('Supermercado 30x30 market_c19_vegfruit',{real:true});
+ assert.equal(plans.length,4);
+ for(const p of plans){assert.ok(p.items.some(o=>o.type==='furni:1356476929'));assert.ok(p.items.every(o=>shop.has(+o.type.slice(6))));}
+ console.log('Catálogo e supermercado OK');
+})().catch(e=>{console.error(e.message);process.exitCode=1;});
