@@ -84,3 +84,4 @@ Arquivo novo: `gerador/relevo.js`, depois de `estudio.js` em `mods`.
 - É trava no navegador: quem editar o próprio script consegue tirar.
 - `gerador/obras-lenda.js`: dragao, esfinge e pagode (53 obras), feitas para sair digitando uma palavra. O pagode vai até 6 andares (com 7 passa da altura 63).
 - `gerador/obras-dia.js`: pizzaria, barbearia, floricultura, petshop, bombeiros, oficina, fabrica, rodoviaria, onibus, caminhao, aviao e banca (65 obras).
+- `gerador/obras-dia2.js`: acougue, livraria, lavanderia, churrascaria, carro, helicoptero, trator, barco, shopping, creche, quiosque e aeroporto (77 obras). `tapaPorta` em conversa.js impede que uma obra nova feche o caminho até a porta da casa.
