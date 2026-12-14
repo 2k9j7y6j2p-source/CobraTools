@@ -32,7 +32,7 @@ test('barra de amigos e menus expandidos mantêm o CSS original do jogo',()=>{
   for(const name of ['.friend-bar','.friend-bar-item','#toolbar-friend-bar-container','.friend-search-container']){
     assert.ok(api.scoped.includes(name));
   }
-  assert.ok(src.includes('[data-cobra-verde="vip"]::after'));
+  assert.ok(!src.includes('data-cobra-verde="vip"'));assert.ok(src.includes('[data-cobra-verde="basico"]'));
 });
 
 test('menu de amigos, busca, convites e remoção usam aparência nativa',()=>{
@@ -57,7 +57,7 @@ test('painel de mobis (:furni) fica com as cores do jogo e nick em fundo claro u
   assert.equal(f.ilegivel(painel('rgb(20,20,20)','rgb(27,51,39)').card),true);
   assert.equal(f.ilegivel(painel('rgb(244,252,242)','rgb(27,51,39)').card),false);
   assert.equal(f.ilegivel(painel('rgb(0,0,0)','rgb(240,240,240)').card),false);
-  const claro=painel('rgb(0,0,0)','rgb(240,240,240)').l[0];f.fundo(claro,'vip');assert.equal(claro.dataset.cobraFundo,'claro');
-  const escuro=painel('rgb(0,0,0)','rgb(20,30,20)').l[0];f.fundo(escuro,'vip');assert.equal(escuro.dataset.cobraFundo,undefined);
+  const claro=painel('rgb(0,0,0)','rgb(240,240,240)').l[0];f.fundo(claro,'basico');assert.equal(claro.dataset.cobraFundo,'claro');
+  const escuro=painel('rgb(0,0,0)','rgb(20,30,20)').l[0];f.fundo(escuro,'basico');assert.equal(escuro.dataset.cobraFundo,undefined);
   assert.ok(!api.css.includes('chooser'));
 });

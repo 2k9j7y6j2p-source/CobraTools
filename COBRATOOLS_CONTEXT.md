@@ -5,7 +5,7 @@ Atualização: 2026-12-14. Desenvolvimento: `architect-diversidade-32117`. Não 
 O ChatGPT passa a criar os projetos; Cobra Architect é o editor, renderizador, importador e montador no Habblet. Usar exclusivamente mobis reais com IDs e medidas confirmadas. 4.000 mobis são referência, não limite obrigatório; proprietário autorizou mais quando necessário. Respeitar limites técnicos confirmados. Preservar Floor, ferramentas existentes, cópias e dados locais. Não depender do Codex.
 
 ## Ponto de partida confirmado
-- main: 3.2.117, commit b0c2beb (publicada no Shard em 2026-12-14; a anterior era 6e574d4); branch: 3.2.118, ainda não publicada.
+- main: 3.2.117, commit b0c2beb (publicada no Shard em 2026-12-14; a anterior era 6e574d4); 3.2.119 publicada em seguida (leva também a 3.2.118).
 - Teste real: painel abriu, mas o pedido de casa de luxo na montanha produziu um terreno 64×64 com 3.225 mobis, incluindo 1.662 Tapetes Boas-Vindas, sem montanha reconhecível. Não aprovado para publicação.
 - Existem interfaces diferentes: Cobra Architect em cobra-architect.user.js, architect.html e trecho integrado em copiador-de-quarto.user.js (seletores #options, #viewer, .stage); Architect Fusion em cobra-architect-native.js; gerador procedural em gerador/.
 - CI: .github/workflows/validar-gerador.yml; scripts/sync-gerador.js reconstrói os módulos GQ. Verificar separadamente as três distribuições do Architect.
@@ -71,3 +71,9 @@ Arquivo novo: `gerador/relevo.js`, depois de `estudio.js` em `mods`.
 - **Item em cima, dentro ou perto**: por texto ou escolhendo o mobi e clicando no visor. `livre:true` no mobi dispensa a conferência de colisão e de apoio dele. `segue()` faz o item acompanhar o dono quando ele sobe, anda ou sai. "Elevação" de construção é a peça `base-<id>` e anda junto com ela.
 - **Não testado**: nada desta entrega foi montado dentro do Habblet. Itens "dentro" dependem do `:up` do app na montagem.
 - **Próxima tarefa**: montar no jogo um quarto com relevo e itens em alturas diferentes; publicar só com autorização do proprietário.
+
+## Entrega 7 — sem VIP e 50 construções (2026-12-14, versão 3.2.119)
+- Não existe mais VIP: `S.nivel` fica sempre 'total', sem `TRAVA`, sem `checkTrava` e sem consulta a `vip-users.json`. O arquivo e a ação do GitHub ficam só para versões antigas. Nicks conhecidos seguem em verde, sem etiqueta.
+- `gerador/obras-novas.js`: maia, tajmahal, pisa, bigben, arranhaceu, escola, museu, cinema, celeiro, cemiterio, navio, trem, foguete e vulcao (50 obras no total).
+- Conversa: pedir uma obra pelo nome não cria mais outra junto ("templo maia" criava dois templos); a cor das obras muda por texto.
+- Não testado dentro do hotel real; venda dos mobis não conferida.

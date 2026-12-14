@@ -48,7 +48,7 @@
     const tudo = partes.concat(indice, [fim]), o = new Uint8Array(pos + tamIndice + 22); let p = 0; for (const b of tudo) { o.set(b, p); p += b.length; } return o;
   };
   G.nomeArquivo = (t) => (String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '') || 'quarto');
-  const LEIAME = 'GERADOR DE QUARTOS\r\n\r\nCada arquivo .json desta pasta é um quarto.\r\n\r\nComo montar no hotel:\r\n1. Entre no seu quarto no Habblet, com o CobraTools ligado.\r\n2. Abra o painel V.I.P do CobraTools e vá na aba Colar.\r\n3. Abra o arquivo .json do quarto.\r\n4. Clique em "Colar tudo".\r\n\r\nQuem constrói é o CobraTools. Ele mostra o que falta e pede a sua confirmação antes de comprar.\r\n\r\nQuartos nesta pasta:\r\n';
+  const LEIAME = 'GERADOR DE QUARTOS\r\n\r\nCada arquivo .json desta pasta é um quarto.\r\n\r\nComo montar no hotel:\r\n1. Entre no seu quarto no Habblet, com o CobraTools ligado.\r\n2. Abra o painel Copiar quartos do CobraTools e vá na aba Colar.\r\n3. Abra o arquivo .json do quarto.\r\n4. Clique em "Colar tudo".\r\n\r\nQuem constrói é o CobraTools. Ele mostra o que falta e pede a sua confirmação antes de comprar.\r\n\r\nQuartos nesta pasta:\r\n';
   G.zipDosQuartos = function (lista, quando) {
     const n = String(lista.length).length, arq = lista.map((q, i) => ({ nome: String(i + 1).padStart(Math.max(2, n), '0') + '-' + G.nomeArquivo(q.titulo) + '.json', texto: JSON.stringify(q.copia) }));
     const guia = { nome: 'LEIA-ME.txt', texto: '﻿' + LEIAME + lista.map((q, i) => '- ' + arq[i].nome + ': ' + String(q.titulo).replace(/\s+/g, ' ') + ' (' + q.total + ' mobis)').join('\r\n') + '\r\n' };
@@ -574,7 +574,7 @@
     function noCobra(q, lugar, destino='paste') {
       const cobra = op.cobra ? op.cobra() : null, diz = (t, ...b) => lugar.replaceChildren(E('div', { classe: 'troca', role: 'status' }, E('span', { texto: t }), E('div', { classe: 'linha' }, b, bt('Fechar aviso', () => lugar.replaceChildren(), { classe: 'bt leve' }))));
       if (!cobra || !cobra.paste || typeof cobra.paste.setCopy !== 'function' || typeof cobra.paste.normalizeCopy !== 'function') return diz('Não achei o CobraTools nesta página. Ligue ele, recarregue o hotel e tente de novo. Se preferir, baixe o JSON.');
-      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q))),destino); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel V.I.P, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (e) { diz('Não foi possível carregar: ' + String(e && e.message || e)); } };
+      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q))),destino); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel Copiar quartos, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (e) { diz('Não foi possível carregar: ' + String(e && e.message || e)); } };
       let tem = null; try { tem = cobra.state && cobra.state.copy; } catch (_) { tem = null; }
       if (!tem) return poe();
       const n = ((tem.floor && tem.floor.length) || 0) + ((tem.wall && tem.wall.length) || 0);

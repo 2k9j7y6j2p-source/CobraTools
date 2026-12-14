@@ -142,7 +142,7 @@
     k.poe('Hellsinore_CasaBergstrom_06', g.ox + 1, g.oy + g.db + 1, 0, 4, 'caixa'); k.poe('Hellsinore_CasaBergstrom_06', g.ox + g.W - 3, g.oy + g.db + 1, 0, 4, 'caixa');
     exibe(k, g, [null, 'br_c25_vasogrande', null, null, 'br_c25_vasogrande'], { ini: 3 }); meiofio(k, g, ['br_c25_lamppost', 'es_bench', 'Habblet_HN_16']);
   } });
-  E.obra('apartamentos', { nome: 'Edifício de apartamentos', genero: 'o', palavras: /\b(apartamentos?|edificios? residenciais?|condominios?|predios? de apartamentos?|torres? residenciais?)\b/, grupo: 'residencial', tam: [8, 9], min: [6, 8], opcoes: 'andares:3..8, cor', faz(k, p) {
+  E.obra('apartamentos', { nome: 'Edifício de apartamentos', genero: 'o', palavras: /\b(apartamentos?|edificios? (?:residencia(?:l|is)|de apartamentos?)|condominios?|predios? de apartamentos?|torres? residenciais?)\b/, grupo: 'residencial', tam: [8, 9], min: [6, 8], opcoes: 'andares:3..8, cor', faz(k, p) {
     const n = nAnd(p, 3, 8, 5);
     const g = fachada(k, p, { cor: corDe(p, 'creme'), base: 'cinza', andares: n, telhado: 'laje', col: 'Bletween26_36', colTodos: true, colCanto: true, pinta: (q) => (q.topo ? 'cinza' : null) });
     k.poe('br_c25_caixadeagua', g.ox + 1, g.oy + 1, g.H, 4, 'topo'); k.poe('Ld_antena_parabolica_1', g.ox + g.wb - 2, g.oy + 1, g.H, 4, 'topo');

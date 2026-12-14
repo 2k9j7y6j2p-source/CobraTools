@@ -1,7 +1,7 @@
 'use strict';
 // Cobra Architect: importação, mudanças por texto que preservam o resto, exportação, conferência e desempenho.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const G = require('../base.js'); for (const f of ['kit', 'arquitetura', 'decoracao', 'correcao', 'texto', 'motor', 'previa', 'estudio', 'relevo', 'obras', 'obras-cidade', 'obras-lazer', 'obras-mundo', 'conversa']) require('../' + f + '.js');
+const G = require('../base.js'); for (const f of ['kit', 'arquitetura', 'decoracao', 'correcao', 'texto', 'motor', 'previa', 'estudio', 'relevo', 'obras', 'obras-cidade', 'obras-lazer', 'obras-mundo','obras-novas', 'conversa']) require('../' + f + '.js');
 const E = G.Estudio; let n = 0; const teste = (t, f) => { f(); n++; console.log('ok ' + t); };
 const itensDe = (P, id) => E.montar(P).itens.filter((i) => i.parte === id), forma = (P, id) => { const l = itensDe(P, id), x = Math.min(...l.map((i) => i.x)), y = Math.max(...l.map((i) => i.y)); return l.map((i) => [i.c, i.x - x, i.y - y, i.z, i.rot].join()).sort().join('|'); };
 const acha = (P, t) => P.parts.find((p) => p.tipo === t);
@@ -62,6 +62,10 @@ teste('cada obra pronta monta em vários tamanhos, dentro do quarto e só com mo
   const obras = Object.values(E.OBRAS); assert.ok(obras.length >= 25, 'obras: ' + obras.length);
   for (const o of obras) for (const [w, d] of [o.tam, o.min, [o.tam[0] + 3, o.tam[1] + 1]]) { const P = E.conferirProjeto({ version: 2, title: 't', theme: 'moderno', width: Math.max(16, w + 4), depth: Math.max(16, d + 6), parts: [{ tipo: o.tipo, id: 'o', x: 2, y: 2, w, d }, { tipo: 'gramado', id: 'g', x: 0, y: 0, w: Math.max(16, w + 4), d: Math.max(16, d + 6) }] }), m = E.montar(P), v = E.validar(P, m), l = m.itens.filter((i) => i.parte === 'o'), t = o.tipo + ' ' + w + 'x' + d; assert.deepEqual(v.erros, [], t); assert.ok(l.length > 5, t); assert.ok(l.length < 1600, t + ': ' + l.length);
     for (const i of l) { assert.ok(G.mobi(i.c)); for (const [x, y] of G.celulas(i)) assert.ok(x >= 2 && y >= 2 && x < 2 + w && y < 2 + d, t + ' sai do espaço: ' + i.c); } }
+});
+teste('pedir uma obra pronta não cria outra construção junto, e a cor dela muda na conversa', () => {
+  for (const o of Object.values(E.OBRAS)) { const c = G.Conversa(); c.dizer(o.nome.toLowerCase()); assert.deepStrictEqual(c.projeto.parts.map((p) => p.tipo).filter((t) => t !== 'gramado'), [o.tipo], o.nome); }
+  const c = G.Conversa(); c.dizer('um navio'); assert.ok(c.dizer('pinte o navio de azul').ok); assert.equal(c.projeto.parts.find((p) => p.tipo === 'navio').cor, 'azul');
 });
 teste('a conversa coloca cada obra pelo nome', () => { for (const o of Object.values(E.OBRAS)) { const c = G.Conversa(); c.dizer('casa moderna pequena'); const r = c.dizer('coloque ' + (o.genero === 'a' ? 'uma ' : 'um ') + o.nome.toLowerCase()); assert.ok(r.ok && c.projeto.parts.some((p) => p.tipo === o.tipo), o.nome + ' → ' + r.resposta); assert.deepEqual(E.validar(c.projeto).erros, [], o.nome); } });
 teste('cidade pronta e cidade pedida por texto', () => { const P = E.conferirProjeto(E.exemploCidade()), v = E.validar(P); assert.deepEqual(v.erros, []); assert.ok(P.parts.length >= 14, String(P.parts.length)); const c = G.Conversa(), r = c.dizer('cidade com ruas, praça, igreja e lojas'); assert.ok(r.ok, r.resposta); assert.ok(['rua', 'praca', 'igreja'].every((k) => c.projeto.parts.some((p) => p.tipo === k))); });

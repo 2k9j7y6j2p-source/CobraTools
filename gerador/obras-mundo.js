@@ -16,6 +16,7 @@
     };
     return v;
   }
+  E.Vox = Vox;
   const acha = (k, l) => l.find((c) => k.tem(c));
   const TELHAS = ['nify_toit_marron_chalet', 'br_c25_telhabaixa', 'cutiezor_roof_recolor_2', 'nify_toit_noir_chalet'];
   const pegaCor = (p, d) => p.cor || d;

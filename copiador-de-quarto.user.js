@@ -1,13 +1,12 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.118
+// @version      3.2.119
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        GM_xmlhttpRequest
 // @grant        unsafeWindow
-// @connect      raw.githubusercontent.com
 // @sandbox      raw
 // @inject-into  page
 // @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js
@@ -36,7 +35,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.118';
+  const VERSION = '3.2.119';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -848,25 +847,22 @@
   let sessionIdentitySeen = false;
   function setMe(id, name) {
     if (name) sessionIdentitySeen = true;
-    // mesma conta da última vez (o nick veio guardado): confere a trava e as boas-vindas do mesmo jeito
-    if (S.me && S.me.id === id && (!name || S.me.name === name)) { checkTrava(); showWelcome(); return; }
+    // mesma conta da última vez (o nick veio guardado): mostra as boas-vindas do mesmo jeito
+    if (S.me && S.me.id === id && (!name || S.me.name === name)) { showWelcome(); return; }
     S.me = { id, name: name || (S.me && S.me.id === id ? S.me.name : '') || '' };
     store.set(ME_KEY, S.me);
     restoreLogin();
-    checkTrava();
     showWelcome();
   }
 
   // Boas-vindas em cima do chat, só na tela de quem usa o plugin (não vai para o chat do quarto).
-  const WELCOME = 'Bem vindo ao čøbřǎ ťööłs - ADD DC PARA VERSAO COMPLETA: Vinipetter';
-  const WELCOME_VIP = ''; // segunda linha para quem não tem tudo: vazia, o convite já está no WELCOME
   // Valores dos raros do Império Habblet (imperiohabblet.com/valores), do arquivo que o bot botdiscordcobrita salva.
   // nome interno do mobi (minúsculo) → valor em reais, ou [valor, lotes] para LTD.
   // <valores-raros> (o gerar_versoes.py preenche este bloco; não edite à mão)
   const RAROS_FONTE = "28/11/2026";
   const RAROS_VALORES = {"diamond_painting70":25,"vikings_throne":4,"habblet_squidgame":3,"hogwarts_darkmark":[15,600],"habblet_queen":40,"pj_c26_nightlightbunny":0.2,"pj_c26_nightlightghost":0.2,"pj_c26_nightlightcat":0.2,"pj_c26_nightlightduck":0.2,"lodge_dark_lamp":0.5,"easter_c22_giantbee":120,"ducket_c26_beeplushie":1,"ducket_c25_autumnplushie":0.5,"fball_mascot":[5,450],"habblet_copa26_21":0.5,"habblet_copa26_24":0.5,"hubbe_pillow_apaixonado_fabiosmuu":4,"rare_colourable_pillow*3":[15,100],"rainbow_ltd22_pillow":[8,300],"lotus_pillow_boreal":[15,80],"pillow*6":4,"pillow*8":4,"hbt_v7_pillow_bliss":3,"pillow*0":4,"pillow_bronze":[15,100],"habblet_carebears_almofaduxa":0.5,"pixel_creeperpillow_rylai":0.5,"chups_c15_pillow":10,"shadow_rare_crystalpillow":4,"habblet_pack_ltd7":0.5,"recycler_patchpillow":1,"habblet_bonniepillow":[15,80],"pillow*4":4,"pj_c26_pillowdragon":0.5,"rare_colourable_pillow*2":5,"habblet_cosmic_01":3,"pillow*10":5,"habblet_raresrubi_01":[10,50],"nft_h24_xmas_pillow":[5,150],"rare_blackrosegold_pillow":4,"habblet_ourorubro_07":3,"shadow_rare_stonepillow":3,"pillow_silver":[13,100],"pillow*5":5,"pillow*1":[12,500],"pillow*7":6,"rare_colourable_pillow*1":5,"jp_c23_flowerpillow":1,"nft_h23_trippy_pillow":3,"pillow*3":4,"pillow*9":4,"pillow*2":4,"pj_c26_pillowcrackableb":0.2,"habblet_aloevera":[60,50],"nft_h23_trippy_aloe":2,"hween14_ltdalter":5,"eco_mush2":15,"nft_h24_cefalu_birdies":0.5,"valentinescreen":[800,3],"hobbies_c26_tool3":0.5,"nft_h24_cefalu_ampfora":0.5,"hween_c22_darkangelb":35,"stellar_c23_starcontainer":2,"habblet_rh_apaa_avatar":15,"thai_r21_babyele":[25,80],"hbt_tinyrainbowbush":0.5,"nft_h24_cefalu_pot1":0.5,"hbt_rainbowbush":0.5,"habblet_fruitybush_25":0.2,"habblet_classicbush02_25":0.2,"habblet_classicbush01_25":0.2,"habblet_sabugueiro_04":0.2,"nft_emerald_10000":0.5,"hween_c22_archdarkangelb":40,"habblet_carebears_arco":0.5,"habblet_festlant_06":0.2,"habblet_festlant_19":0.5,"habblet_festlant_03":0.1,"habblet_festlant_07":0.5,"mexico_c24_archway":0.2,"rainbow_r19_rainbowfloat":[8,500],"habblet_estatua_17":3,"habblet_estatua_03":[3,400],"ads_igorraygun":15,"wolver":50,"habblet_pack_ltd19":0.5,"habblet_doceencanto_02":0.5,"habblet_persia_99":[20,120],"habblet_thesubfurni_17":4,"catcafe_c23_cattree":40,"xmas_r23_candyflosstree":[5,400],"hbt_rainbowtree":0.5,"winter_r24_snowtree":[7,400],"thai_r21_waterfalltree":[8,300],"bolly_cherry":[15,100],"fiore_arvore_rara":[25,200],"habblet_arvoresakuraft*0":[20,100],"habblet_arvore_onirica":[20,100],"rare_r21_blossomtree":[10,100],"habblet_icetree":0.5,"habblet_arvoreparis":2,"xmas_c25_penguin2":2,"habblet_festlant_15":1,"jp_c23_sakuratree":2,"atlanta_elayne_tree":0.5,"nft_h22_bday_diamondhand":[8,100],"lipe_r22_goldenhand":[5,150],"nft_emerald_emerhand":[8,150],"byesw_hand":[15,100],"goldenglobe":2,"habblet_estatua_21":3,"habblet_estatua_07":[3,400],"habblet_plane_cosmic":12,"ltd23_plane":[15,50],"rare_prize23*8":2,"rare_prize23*4":2,"rare_prize23*3":2,"rare_prize23*6":2,"rare_prize23*11":2,"rare_prize23*5":2,"rare_prize23*12":2,"rare_prize23*9":2,"rare_prize23*10":2,"rare_prize23*7":2,"rare_prize23*13":2,"habblet_sabugueiro_02":0.5,"habblet_sabugueiro_01":0.5,"recycler_grungetyre":0.5,"recycler_bluetyre":0.5,"recycler_whitetyre":0.5,"recycler_pinktyre":0.5,"habblet_carebears_cloud":3,"xmas_r23_hangingseat_a":[8,300],"bubblet_balaopottsfield":8,"habblet_bubjuice_07":0.2,"habblet_doceencanto_01":0.5,"habblet_frost_14":0.5,"shtrdl_valentines_balloons":1,"habblet_carebears_balloons":0.5,"habblet_loveadv_18":0.5,"fall_r23_treebench":4,"garden_r21_rosebench":4,"shtrdl_valentines_bench":1,"habblet_festlant_12":0.5,"lodge_dark_bench":0.5,"hc26_11":0.5,"habbletxd_bandeirajv":3,"mexico_c24_festiveflags":0.2,"ads_drsports_flag":0.5,"nft_h26_bedtray":0.5,"habblet_bandeja":0.5,"ducket_c26_flowerbench":1,"habblet_mel_hottub":5,"mm_tub":3,"habblet_thesubfurni_05":0.4,"easter_c24_bathub":2,"lodge_dark_barrelstool":0.5,"habblet_doceencanto_06":0.5,"habblet_bubjuice_05":0.2,"lodge_dark_stool":0.5,"ducket_c25_cottagestool":0.5,"habblet_bubjuice_03":0.2,"exe_drinks_cabinet":[6,200],"summer_c22_rowboat":20,"barquinho_phy":4,"summer_r17_fishingboat":20,"ducket_c26_honeystall":2,"barrier*2":[6,250],"lodge_dark_minibar":0.5,"habblet_festlant_08":0.1,"habblet_circus_121":2,"habblet_circus_120":2,"habblet_circus_123":2,"habblet_circus_122":2,"habblet_loveadv_24":1,"magitech_c22_box":2,"habblet_loveadv_21":1,"rare_r25_pygmyhippo":[10,200],"habblet_bubjuice_06":0.1,"nft_c22_bday_cyberkongz":[3,400],"betinho_toy":3,"habblet_bicicleta":3,"svnr_uk":[700,10],"rare_blackrosegold_marquee":2,"habblet_thesubfurni_04":0.2,"habbo25_c25_ringfloat2":0.2,"habbo25_c25_ringfloat1":0.2,"habbo25_c25_ringfloat3":0.2,"habbo25_c25_duckfloat2":2,"habbo25_c25_lifering":0.2,"br_r25_boitata":[15,80],"fantasy_c25_bubble":1,"ads_teletubbies_cake":25,"habblet_doceencanto_19":0.5,"habblet_barbie_02":5,"habblet_pack_ltd2":1,"ads_drsports_bag":0.5,"habblet_adidaslea":3,"habblet_barbie_03":5,"shokinholaint_bonecacoraline":40,"nft_h22_xmas22princess1":0.5,"nft_h22_xmas22princess2":0.5,"nft_h22_xmas22princess_dlx":0.5,"nft_h22_xmas22cute1":0.5,"nft_h22_xmas22cute2":0.5,"nft_h22_xmas22cute_dlx":0.5,"nft_h22_xmas22fashion1":0.5,"nft_h22_xmas22fashion2":0.5,"nft_h22_xmas22fashion_dlx":0.5,"ads_drsports_tubeman":2,"rhabblet_chucky":40,"rare_vdoll":[40,150],"nft_h24_bday_haf_maude":[20,50],"nft_h26_haf_hologirl":[35,50],"nft_h24_haf_frosty":[20,50],"nft_h26_haf_holoboy":[50,50],"nft_h25_haf_squabble":[15,50],"nft_h24_xmas_haf_rastasanta":[20,50],"sid_c21_plush":3,"sid_c23_plush":3,"sid_c23_plush1":3,"sid_2026_phy":3,"nft_sc24_frozentree":0.5,"val_r22_butterfly":5,"habblet_cuca_butterfly":3,"uni_r23_gothcat":[15,300],"wf_button_yellow":0.2,"wf_button_blue":0.2,"wf_toggle":0.2,"wf_knob":0.2,"wf_button":0.2,"wf_button_arrow":0.2,"wf_button_green":0.2,"wf_button_red":0.2,"wf_button_x":0.2,"habbo25_c25_paddleboat3":0.5,"habbo25_c25_paddleboat1":0.2,"habblet_thesubfurni_15":3,"magitech_r22_mechhand":3,"habblet_copa26_20":0.5,"habblet_b_grass4":0.5,"habblet_copa26_13":0.5,"cine_r18_buggy":[13,550],"encanto_habblet_burrinho":[3,700],"hbt_goldprincess":3,"hbt_goldprince":3,"rare_habbonce_httydhiccuphouse":5,"easter_r20_mountaingoat":[4,350],"habblet_bluewaterfall":0.5,"habblet_b_grass5":0.5,"mexico_c24_pricklyplant":0.5,"nft_h24_bbchair":[3,300],"habblet_pack_ltd11":0.5,"habblet_frost_06":0.5,"rclr_chair":[25,80],"stellar_c23_spacechair":5,"cine_starchair":[250,20],"rubberchair*7":[8,100],"rubberchair*8":[10,100],"qt_val11_jellychair":1,"school_chairgold":[40,30],"nft_h24_cefalu_gardenchair":0.5,"magitech_c22_chair":2,"mexico_c24_paintedchair":0.5,"nft_cm2_sprucechair":[65,25],"nft_h25_zeuspod":[15,80],"habbo25_c25_lifeguardchair2":1,"habbo25_c25_lifeguardchair1":1,"hc26_10":0.5,"caju_liniker":50,"easter_r22_boutiquecoffee":[8,200],"rare_r21_coffeesiphon":[4,200],"habblet_cafeteira":0.2,"kiranha_barbiebox":10,"nft_h22_xmas22goldtoolbox_dlx":0.2,"nft_h22_xmas22toolbox":0.5,"nft_h22_xmas22goldtoolbox":0.2,"nft_h26_alarmboombox":0.5,"habblet_pack_ltd8":0.5,"st_hween14_closet":4,"hween_r22_coffin":[15,200],"habblet_doceencanto_13":0.5,"sapato_odf":0.5,"habblet_cauldron_folc":5,"lm_mcauldron":[5,500],"habblet_carebears_bed":3,"easter_r24_wheelbarrowbed":3,"habblet_frost_13":0.5,"habblet_frost_11":0.5,"lodge_dark_bed":0.5,"nft_h26_discobed":0.5,"lodge_dark_doublebed":0.5,"sf_pod_dark":[3,500],"xmas_c22_cosyhangingbed":[13,150],"cine_r18_camera":[7,650],"nft_h26_farmtruck":[10,120],"loyalty_mouse":[15,150],"habblet_sabugueiro_03":2,"ducket_c26_sweetflowers":0.5,"rare_daffodil_rug":1,"habblet_bubjuice_08":0.1,"habblet_frost_12":0.5,"habblet_festlant_25":0.5,"habblet_festlant_29":0.5,"habblet_festlant_18":0.5,"lodge_dark_cornerplinth":0.5,"ltd21_unicornpup":[13,200],"mexico_r24_goodboy":0.5,"rare_prize21*0":2,"rare_prize21*8":2,"rare_prize21*4":2,"rare_prize21*3":2,"gon_capivara_areia":2,"rare_prize21*6":2,"rare_prize21*11":2,"rare_prize21*5":2,"rare_prize21*2":2,"rare_prize21*12":2,"rare_prize21*9":2,"rare_prize21*1":2,"rare_prize21*10":2,"rare_prize21*7":2,"rare_prize21*13":2,"easter_r23_bunnypod":[7,200],"arpa_carabo1968":7,"habblet_copa26_27":0.5,"carmera_odf":0.5,"hubbe_carpa_apaixonado_fabiosmuu":4,"habblet_bdayfs_37":[4,600],"cmp_fish_b":[100,10],"cmp_fish_g":[100,10],"cmp_fish_r":[100,10],"habblet_bubjuice_09":0.2,"hobbies_c26_wheelbarrow":1,"habblet_carrinho_oriental":3,"habblet_carrinhodoces":0.5,"no_van":[4,350],"ro_van":[4,350],"ti_van":[4,350],"ch_van":[4,350],"ve_van":[4,350],"nft_h22_xmas22oldcar":0.5,"nft_h22_xmas22lowrider":0.2,"nft_h22_xmas22lowrider_dlx":0.2,"habblet_sportcar_01":5,"habblet_sportcar_02":5,"habblet_sportcar_03":5,"carro_prestigio":[20,54],"easter_r24_wagon":[8,300],"mexico_r24_tacotruck":[10,100],"xmas_ltd23_carousel":[15,100],"habblet_circus_43":[8,80],"habblet_circus_45":[10,60],"fiore_carruagem_rara":[10,400],"xmas_r17_carriage":[8,600],"mexico_c24_wall2":0.2,"mexico_c24_wall3":0.2,"mexico_c24_wall1":0.2,"school_ltd22_treehouse":[60,80],"hlive_r24_porcelanacha":[4,300],"habblet_copa26_12":0.5,"fiore_casinha":[8,350],"habblet_estatua_22":3,"habblet_estatua_08":[3,400],"sp_statue":[20,100],"val13_easel_5":[9,100],"val13_easel_4":[9,100],"rare_blackrosegold_barrier":2,"val13_easel_2":[9,100],"nft_u23_xmaseasel":[9,100],"yordi_c24_easel_mascduck":1,"val13_easel_1":[9,100],"val13_easel_3":[9,100],"china_horsefigure2":2,"china_horsefigure3":2,"china_horsefigure1":2,"fantasy_r22_regalhorse":[15,150],"coralking_ltd18_royalseahorse":35,"hbt_sealionbuoy":0.5,"caveira_espelhada":[5,200],"nft_h24_skull2":0.5,"nft_h24_skull1":0.5,"nft_h24_skull3":0.5,"habblet_estatua_27":3,"habblet_estatua_13":[3,400],"habblet_persia_85":[25,50],"habblet_carebears_cerca":0.5,"lodge_dark_reindeerhead":0.5,"hlive_r24_shtrdl_xmasdeer":2,"habblet_carebears_cestoca":1,"easter_r21_gianteggbasket":[4,300],"fall_c23_picnicbasketb":1,"fall_c23_deluxebasketb":1,"nft_h23_bday_hotairballoon":[4,400],"chaoriental_habblet":0.5,"hubbe_chafariz_apaixonado_luckun":4,"rare_colourable_fountain*3":3,"rare_fountain*3":[8,350],"lotus_fountain_boreal":[15,80],"shadow_rare_crystalfountain":4,"habbo25_sc25_goldenfountain":[5,100],"habblet_raresrubi_07":[10,50],"habblet_ourorubro_14":2,"shadow_rare_stonefountain":2,"rare_fountain*5":1,"rare_colourable_fountain*1":40,"rare_fountain":15,"easter_c24_cottage3":13,"easter_c24_cottage":5,"easter_c24_cottage2":10,"mushroom_r21_teapot":[4,400],"eco_mush1":[9,150],"mexico_c24_cobbledstreet":0.2,"ads_drsports_floor":0.2,"xmas_c23_advent3":2,"habblet_chuteira26_08":3,"habblet_chuteira26_09":5,"habblet_chuteira26_07":3,"habblet_chuteira26_bronze":3,"habblet_chuteira26_ouro":8,"habblet_chuteira26_prata":5,"habblet_chuteira26_02":3,"habblet_chuteira26_03":3,"habblet_chuteira26_01":3,"habblet_chuteira26_04":3,"habblet_chuteira26_05":3,"habblet_chuteira26_06":3,"habblet_chuteira26_11":3,"habblet_chuteira26_10":3,"habblet_bluevine":0.2,"xmas_sofaaaa":1,"svnr_aus":[400,10],"easter14_screen":15,"easter_c25_bunnypicnic":[12,500],"easter_c24_waterbunny":2,"easter_c24_shinywaterbunny":2,"easter_c24_darkbunny":2,"easter_c24_lightbunny":2,"easter_c24_shinylightbunny":2,"easter_c24_shinydarkbunny":2,"easter_c24_earthbunny":2,"easter_c24_shinyearthbunny":2,"easter_c24_airbunny":2,"easter_c24_shinyairbunny":2,"easter_c24_rainbowbunny":2,"easter_c24_shinyrainbowbunny":2,"easter_c24_firebunny":2,"easter_c24_shinyfirebunny":2,"nft_h24_shinythunderbunny":2,"easter_ltd24_bunnyride":[7,300],"easter_r23_bunnymech":[12,100],"saturno_cogumelo":15,"habbo25_c25_bedfloat3":0.2,"habbo25_c25_bedfloat2":0.2,"habblet_mel_beehive":5,"habblet_festlant_21":0.5,"ducket_c25_autumnconsoletable":0.5,"habblet_bletween24sl_prat7":0.1,"habblet_bletween24sl_white":0.2,"habblet_bletween24sl_black":0.2,"habblet_bletween24sl_prat4":0.1,"habblet_bletween24_white1":0.2,"habblet_bletween24_black1":0.2,"sprfestival_confetti_fufu":0.2,"wf_slider":0.2,"qt_val11_jellyheart":1,"habblet_coraline_bubblet":[4,600],"habblet_bletween24sl_fantdlx":5,"habblet_bletween24sl_fant":3,"bandstand_phy":3,"vogue_miss_universe_2025":3,"fall_c23_leafcurtains":0.5,"hlive_r24_shtrdl_xmasowl":2,"cf_350_skull":3,"st_wildwest_wallskull":5,"fball_ltd14":[7,1000],"habblet_doceencanto_22":0.5,"lion_art_phy":13,"habblet_cristal_sab1":4,"habblet_cristal_sab3":7,"irinc_everland_crystal_shadow":[8,200],"ltd22_giantcrystal":[15,100],"habblet_cristal_sab2":5,"habblet_b_grass6":5,"estatuaboy_fortune":[15,56],"estatuagirl_fortune":[15,55],"nft_cm2_secretsantavoucher":1,"habblet_persia_28":[2,500],"habblet_persia_46":[2,500],"bia_cybermoto":10,"bia_cybercar":8,"habblet_estatua_20":3,"habblet_estatua_06":[3,400],"habblet_b_grass1":0.5,"habblet_copa26_19":0.5,"habblet_copa26_11":0.5,"mexico_c24_tabledecorations":0.2,"habblet_mel_armchair":3,"hween_c23_bastetcraft":[6,200],"fiore_deusa":[35,50],"space_c23_ufo":[10,150],"habblet_doceencanto_07":1,"ltd_fashionistaf":[4,200],"habblet_r_ltd1":[5,100],"habblet_r_ltd5":[5,100],"habblet_r_ltd4":[5,100],"habblet_r_ltd3":[5,100],"habblet_r_ltd2":[5,100],"thai_ltd21_yakgodstatue":[13,100],"hween_c20_duckgoddessb":[5,500],"hc26_1":0.5,"ads_drsports_divider":0.5,"lodge_dark_divider":0.5,"ltd_fashionistam":[4,200],"habblet_doceencanto_10":0.5,"summer_c23_donutfloat":[20,60],"hbt_donutbuoy":0.5,"habblet_doceencanto_18":0.5,"habblet_copa26_18":0.5,"neopets_c26_draikval":3,"neopets_c25_draikxmas":2,"stellar_c23_galaxydragon":[160,40],"wniverso04_dragao_da_floresta":5,"qt_sum11_dragon":5,"val16_lovedragon_sky":[15,500],"val16_lovedragon_red":[15,500],"hween_ltd17_dragon":[9,1000],"seaside_ltd26_sanddragon":[25,50],"dragonlamp_shinobi":[35,150],"jp_r23_sakuradragon":[15,100],"baby_dragonlamp_red":[90,30],"gold_crystaldragon":[12,100],"holo_dragon":[8,500],"statue_dragon":[6,500],"habblet_drag_lunar5":[8,80],"habblet_drag_lunar1":[8,80],"habblet_drag_lunar15":[8,80],"habblet_drag_lunar10":[8,80],"habblet_drag_lunar13":[8,80],"habblet_drag_lunar8":[8,80],"habblet_drag_lunar11":[8,80],"habblet_drag_lunar12":[8,80],"habblet_drag_lunar7":[8,80],"habblet_drag_lunar3":[8,80],"habblet_drag_lunar2":[8,80],"habblet_drag_lunar14":[8,80],"habblet_drag_lunar6":[8,80],"habblet_drag_lunar4":[8,80],"habblet_drag_lunar9":[8,80],"rare_dragonlamp_army":[6,1000],"easter_r21_pasteldragon":[3,600],"wf_techfiredragon":150,"habblet_drone_cosmic":6,"ducket_c26_honeyfountain":1,"wonderland_r25_heartrabbit":[10,150],"habblet_copa26_23":0.5,"hubbe_elefante_apaixonado_luckun":4,"rare_colourable_elephant_statue*3":3,"rainbow_ltd22_elephant_statue":[10,200],"lotus_elephant_boreal":[8,80],"rare_elephant_statue*2":[100,50],"shadow_rare_crystalnelly":4,"rare_elephant_statue*1":[100,50],"rare_elephant_statue":[250,20],"rare_elephant_statue*3":6,"hween_r24_ele":[6,80],"rare_blackrosegold_elephant_statue":2,"habblet_ourorubro_02":2,"shadow_rare_stonenelly":2,"nft_h24_xmas_robotikelephant":[8,150],"nft_h23_trippy_elephant":[15,60],"habblet_duck25_05":2,"habblet_estatua_28":3,"habblet_estatua_14":[3,400],"habblet_book23":30,"habblet_copa26_25":0.5,"xmas_c22_ornament4":1,"xmas_c22_ornament3":1,"sprfestival_redenvelopes_fufu":0.5,"hbt_cb_cloudystairs":0.5,"hween_r23_goldenscarab":[3,600],"habblet_sliderare":[45,42],"lodge_dark_desk":0.5,"mexico_c24_oaxacan":0.5,"sculptures_c25_sheep":[5,300],"sculptures_c25_stag":[5,300],"sculptures_c25_lovelock":[5,300],"sculptures_c25_rabbit":[5,300],"nft_h25_owlsculpture":[5,300],"sculptures_c25_raccoon":[5,300],"sculptures_c25_lion":[5,300],"sculptures_c25_fox":[5,300],"magitech_c22_orb":1,"nft_emerald_100":0.5,"nft_emerald_1000":0.5,"xmas_r20_magicsword":[3,400],"hobbies_c26_tool1":0.5,"hween_r21_mirror":[7,120],"habblet_thesubfurni_06":0.5,"habblet_pack_ltd13":0.5,"habblet_pack_ltd9":0.5,"habblet_pack_ltd14":0.5,"habbo25_c25_sunlounger1":2,"nft_h22_dragonskeleton":[80,50],"dino_c22_brachiosaurus":[5,300],"dino_c22_carnotaurus":[5,300],"mexico_c24_doll11":0.5,"dino_c22_spinosaurus":[5,200],"dino_c22_stegosaurus":[4,300],"dino_c22_ichthyosaur":[3,500],"dino_c22_mosasaur":[4,400],"dino_c22_plesiosaur":[4,500],"rare_trex":[20,200],"dino_c22_velociraptor":[4,400],"habblet_frost_10":0.5,"lodge_dark_bookcase":0.5,"hc26_7":0.5,"hc19_11":8,"hc19_1":8,"shokinholaint_estatuacampista":[4,200],"hc19_4":8,"army17_statue":[3,1000],"hc19_10":8,"fest_r19_gemowl":[4,400],"hc26_8":0.5,"hween_c22_lucifer":60,"pirate_poseidon":8,"hween_c22_darkangelstatueb":40,"china_goldenox":[12,80],"china_goldenhorse":2,"china_goldenrabbit":3,"olympus_r25_zeusstatue":[20,100],"china_tigerstatue":4,"hbt_goldlightstatueb":4,"hbt_goldlightstatuea":4,"hween_r17_ancdrago":[8,1000],"hc19_8":8,"nft_h24_godfrank":3,"hc19_3":8,"fantasy_r22_herostatue":45,"hc19_5":8,"xmas_r17_lion":[4,700],"hc19_7":8,"marshmello_blet":5,"michael_blet":5,"missy_blet":5,"nina_blet":5,"hc19_9":8,"china_goldensnake":3,"thai_c21_woodenstatue":[4,700],"hc19_2":8,"tresgracas_phy":15,"hc19_6":8,"nft_c22_bday_metakey":30,"stellar_c23_starcageb":5,"habblet_pack_ltd23":0.5,"nft_h24_cefalu_greenhouse":7,"chase_ferrari":10,"habblet_copa26_10":0.5,"ehs_xd_sharpaycar":15,"arcanyan_fada_da_lagunaa":[8,300],"fada_da_lua":3,"arcanyan_fada_do_arvoredo":[12,100],"winter_r24_icefairy":[15,68],"habblet_bdayfs_21":[4,600],"catcafe_r23_catrobot":[8,400],"ads_fanta_vendingmachine":[4,300],"hween_ltd16_ghostcar":[20,500],"carebears_emotes":0.5,"hc26_4":1,"summer_r17_sealion":25,"recycler_ducktape":0.1,"recycler_ducktapeblue":0.1,"recycler_ducktapepink":0.1,"arcade_c23_amiami":[5,400],"arcade_c23_quackaduck":[5,400],"hbt_arcade_cb":3,"arcade_c23_duckhunt":[5,400],"arcade_c23_cyberpunk":[5,400],"arcade_c23_cupcakeduck":2,"graffiti_r24_arcademachine":[5,300],"arcade_c23_space":[5,400],"arcade_c23_pinball":[5,400],"arcade_c23_spinthewheel":[5,400],"wisp_c23_starflower":2,"habblet_carebears_flowers":0.5,"habblet_mxcfurni_01":0.2,"sprfestival_narcissu_fufu":0.2,"habblet_b_grass7":0.5,"habblet_b_grass2":0.5,"rare_prize20*8":2,"rare_prize20*4":2,"rare_prize20*3":2,"rare_prize20_xmas":2,"rare_prize20*6":2,"rare_prize20*11":2,"rare_prize20*5":2,"rare_prize20*12":2,"rare_prize20*9":2,"rare_prize20*10":2,"rare_prize20*7":2,"rare_prize20*13":2,"nft_h24_cb_animals23":5,"wisp_c23_willowisp":7,"fall_c23_campfire":2,"fall_c23_leafyfloor":0.5,"hween_ltd20_tearfountain":[4,600],"val13_statue":[15,150],"xmas_r20_icefountain":[13,150],"habblet_rareclass_03":[20,50],"hbt_froggyfountain":[4,200],"jp_r22_dragonfountain":[30,150],"font_elephant":[4,200],"hween_r26_gargoylefountain":[12,80],"loyalty_dolphin":[8,120],"gothicfountain2":[45,100],"xmas_r18_lightfountain":[15,100],"nft_h24_cefalu_duckpool":0.5,"hween14_rare1":15,"rare_blackrosegold_fountain":2,"mnstr_waterfall":[8,150],"nft_h22_trippyfountain":2,"rare_statue_fountain":[250,10],"summer_c17_burgertruck":[8,300],"pj_c26_frankplush":0.2,"habbo25_c25_poolfrank":0.2,"nft_h24_xmas_snowfrank":[10,80],"nft_h22_xmas22frosty":0.5,"habbo25_sc25_drinksdispenser":0.5,"habblet_pack_ltd5":0.5,"habblet_frost_04":0.5,"nft_h22_frosty":5,"finley_coussin_citron1":0.2,"saturno_carblet":2,"antique_r21_curiocabinet":[5,300],"habblet_copa26_17":0.5,"habblet_copa26_08":0.5,"catcafe_r23_catwaiter":[13,300],"halloweenrio25_gargula":15,"hlive_r24_shtrdl_xmascat":2,"cine_r18_catcopter":[5,550],"habblet_carebears_corets":2,"shtrdl_valentines_gazebo":1,"habblet_festlant_26":1,"habblet_bubblejuice_fridge_3":50,"habblet_bubblejuice_fridge_1":50,"habblet_bubblejuice_fridge_2":50,"ducket_c26_honeyvase":0.5,"habblet_mel_sunflower_pulapula":4,"catcafe_c23_sphynx":[8,300],"hubba_theconar_globetree":0.5,"ihubba_tom_schneemannkugel":0.5,"ihubba_tom_lebschneekugel":0.5,"cookie_snowglobe_lovelock":[40,38],"nft_h23_trippy_globe":1,"habblet_snow_globe":45,"nft_h24_xmas_snow":[15,57],"svnr_de":[180,13],"nft_h25_gnomeofdoom":[40,40],"ducket_c26_honeygnome":3,"nft_h26_sandmangnome":[10,70],"svnr_it":[350,10],"animal_r21_gorilla":[8,300],"habblet_thesubfurni_18":0.2,"magitech_c22_longtable":2,"habblet_telhadofada24":2,"habblet_neopet_love1":3,"neopets_c25_eyriexmas":2,"statue_griffin":[6,500],"rainbow_ltd19_parasol":[25,50],"irinc_shadow_rainbowparasol":[4,150],"rare_colourable_parasol*4":[8,70],"ducket_c26_honeyparasol":2,"rare_parasol*4":6,"rare_parasol*2":[4,500],"rare_blackrosegold_parasol":2,"habblet_ourorubro_05":2,"rare_colourable_parasol*6":1,"nft_h23_trippy_parasol":2,"rare_parasol*0":[5,500],"rare_parasol*3":[5,500],"habblet_doceencanto_23":0.2,"mushroom_ltd21_fairy":[12,300],"habblet_guardian_dreams":10,"hween_r22_hellhound":[9,200],"song_dragon_rh":25,"ducket_c25_autumndecor":0.5,"xmas_r25_festivenighthotel":[15,80],"habblet_bletween24sl_01":0.1,"hween13_sheep":8,"hhistory_c24_fluffby2":0.5,"hhistory_c24_fluffby4":0.5,"hhistory_c24_fluffby1":0.5,"hhistory_c24_fluffby3":0.5,"hhistory_c24_fluffby5":0.5,"xmas_r19_crystalharp":[6,400],"rare_prize15*13":2,"rare_prize15*6":2,"rare_prize15*4":2,"rare_prize15*22":2,"rare_prize15*20":2,"hlive_r24_porcelain_hipo":[4,300],"rare_prize15*18":2,"rare_prize15*16":2,"rare_prize15*8":2,"rare_prize15*14":2,"rare_prize15*17":2,"rare_prize15*19":2,"rare_prize15*23":2,"rare_prize15*9":[4,400],"rare_prize15*10":2,"rare_prize15*15":2,"rare_prize15*21":2,"rare_prize15*12":[3,500],"rare_prize15*5":2,"rare_prize15*1":2,"hippo_of_anubs":3,"habblet_raresrubi_11":[10,50],"nft_h24_bday_bobbaholo":[10,75],"ironhotel_holo_ball":[8,120],"irinc_shadow_holodog":[5,200],"qt_val11_holoheart":[35,50],"irinc_shadow_holodragon":[15,100],"holo_drago2":[4,500],"holo_drago8":[4,450],"shadow_rare_holo_star":[12,120],"hubba_wassereis_snowflakeholo":[8,100],"hologram":[40,100],"redhologram":[600,10],"holo_nelly":[9,100],"qt_val11_holoduck":[30,50],"hbt_hologram4":2,"hbt_hologram1":2,"hbt_hologram3":2,"hbt_hologram2":2,"nft_h22_xmas22hotrod":0.2,"nft_h22_xmas22hotrod_dlx":0.2,"rare_habbonce_hovercraft":3,"xmas_r22_husky":[7,200],"habblet_estatua_15":3,"habblet_estatua_01":[3,400],"xmas_ltd20_yak":[7,150],"habblet_copa26_26":0.5,"habblet_copa26_07":0.5,"crips_furniblet":50,"habblet25_verao_01":0.5,"habbo25_c25_gator2":0.2,"habbo25_c25_gator1":0.2,"ducket_c25_autumnwindow":0.5,"habblet_paredeprs5":0.2,"lodge_dark_window":0.2,"habblet_thesubfurni_16":0.2,"habblet_pack_ltd24":0.2,"habblet_pack_ltd3":0.5,"rclr_garden":[80,60],"habbo25_c25_jetski2":0.5,"habbo25_c25_jetski1":0.5,"habblet25_verao_02":0.5,"catcafe_c23_jellocat":[8,300],"pj_c26_boardgames":0.2,"catcafe_c23_conecat":[8,300],"diamond_painting66":3,"stark_katana_oriental":3,"neopets_c26_kacheekval":3,"neopets_c25_kacheekxmas":2,"pj_c26_toothbrushes":0.2,"habblet_pack_ltd10":0.5,"pirate_kraken":15,"lostc_octopus":[35,80],"habbonce_rare_kratos":8,"fest_r19_ladygaia":[10,150],"easter_r22_caterpillarsleepingbag":15,"habblet_create_pink_car":15,"habboncelambreta":8,"hubbe_ambar_apaixonado_luckun":4,"rclr_lamp":[80,60],"rare_colourable_beehive_bulb*3":3,"rare_beehive_bulb*2":[4,400],"rare_colourable_beehive_bulb*2":[4,400],"rare_blackrosegold_beehive_bulb":2,"habblet_ourorubro_11":2,"nft_h23_trippy_beehive":[10,71],"rare_beehive_bulb*1":[6,100],"habblet_persia_lampltd":[30,150],"hbt_v7_dragon_bliss":3,"hubbe_ducklamp_lubot":3,"habblet_mel_lamp1":3,"val14_lamp":1,"magitech_c22_lamp":2,"mm_lamp":2,"habblet_persia_lampr*0":[6,150],"habblet_bdayfs_05":[3,600],"sprfestival_lantern_fufu":1,"habblet_festlant_27":1,"svnr_fi":[15,100],"hween_c16_fireplace":[2500,1],"lodge_dark_fireplace":0.5,"hween_c18_labchair":[8,400],"habblet_ambar_egg_intern":50,"habblet_copa26_16":0.5,"catcafe_c23_loafcat":[8,300],"lostc_merdragon":[120,60],"dark_merdragon":3,"bia_lemon":0.2,"bia_lemon2":0.2,"mm_lemon_drink":4,"neopets_c25_xweetokxmas":2,"habblet_book":5,"ducket_c25_cottagebook":0.5,"wolf_fortune":[15,56],"rare_prize24*8":2,"rare_prize24*4":2,"hween_c24_prizefurni":[3,300],"rare_prize24*6":2,"rare_prize24*11":2,"rare_prize24*5":2,"rare_prize24*12":2,"nft_cm1_robotikotter":[5,300],"rare_prize24*9":2,"rare_prize24*10":2,"rare_prize24*7":2,"rare_prize24*13":2,"habblet_fl25_71":4,"wisp_c23_moon":10,"habblet_copa26_09":0.5,"habblet_copa26_06":0.5,"nft_h25_xmaslamp":2,"ducket_c25_autumnlamp":0.5,"pixel_neon_alien_rylai":0.5,"jp_c23_light":2,"neopets_c26_lupeval":3,"neopets_c25_lupexmas":2,"lodge_dark_chandelier":0.5,"habblet_estatua_16":3,"habblet_estatua_02":[3,400],"golden_apple":[5,200],"bazaar_r17_monkey":[5,1000],"nft_c22_babykong":[5,750],"magitech_r22_bigtube":3,"habblet_pack_ltd1":0.5,"habblet_bletween_malmar":7,"habblet_bletween24sl_04":20,"habblet_bletween24sl_03":15,"mala_torreta":0.5,"hobbies_c26_waterhose":0.5,"hhistory_r24_goldenhand":[5,200],"byesw_hotel":[700,10],"nft_h24_xmas_snowhotel":[50,50],"habblet_ebm_mqt3":[35,50],"habblet_ebm_mqt2":[35,50],"nft_h24_spookyhotel":[50,50],"lush19_bubblejuice":[3,200],"arcade_r23_bearbot":15,"xm09_cocoa":[12,100],"xmas_r21_luxuryhotchocolate":30,"typingmachine":[350,15],"habblet_raresrubi_06":[10,50],"nft_h23_trippy_hemingway":2,"hubbe_maquina_fumaca_apaixonado_luckun":4,"rare_colourable_scifirocket*3":3,"scifirocket*1":2,"scifirocket*2":2,"hbt_v7_rocket_bliss":2,"scifirocket*6":2,"rare_colourable_scifirocket*2":2,"gcifirocket*10":2,"scifirocket*3":2,"rare_blackrosegold_scifirocket":2,"habblet_ourorubro_16":2,"scifirocket*5":2,"scifirocket*8":2,"scifirocket*4":2,"rare_colourable_scifirocket*1":2,"scifirocket*7":[3,500],"scifirocket*0":2,"scifirocket*9":2,"gf_limukaappi":0.5,"nft_cm2_snowstormdrinks":[30,25],"habblet_machine_xd":20,"habblet_bubjuice_01":0.2,"ads_oc_soda_cherry":1,"md_limukaappi":[200,10],"ads_dtlrare_gold":[3,300],"ads_dtlrare_rc":[3,300],"mexico_c24_festivedrinks":0.5,"catcafe_c23_cattrap":[40,300],"habblet_copa26_15":0.5,"hubba_alp_eiskristallhammer":[3,400],"habblet_animalnevado":[25,25],"furnirh":12,"habblet_copa26_05":0.5,"habblet_estatua_26":3,"habblet_estatua_12":[3,400],"senna_mclaren":5,"wf_vu":0.2,"wf_teammeter1":0.2,"wf_teammeter2":0.2,"wf_teammeter4":0.2,"wf_teammeter3":0.2,"neopets_c25_acaraxmas":2,"f1_mercedes_w15":5,"lodge_dark_bardesk":0.5,"habblet_bubjuice_02":0.2,"habblet_pack_ltd15":0.5,"plushie_r20_picnictree":7,"habblet_doceencanto_05":0.5,"habblet_frost_08":0.5,"habblet_mesa_bolo":5,"habblet_pack_ltd4":0.5,"ads_drsports_counter":0.5,"dino_c22_table":5,"hween_r23_mummification":[4,500],"habblet_pack_ltd6":0.5,"mesa_oriental_habblet":0.5,"habblet_frost_07":0.5,"school_consolegold":[40,30],"habbo25_c25_drinksfloat3":0.2,"habbo25_c25_drinksfloat2":0.2,"habbo25_c25_drinksfloat1":0.2,"mexico_c24_partytable":0.5,"ducket_c25_autumntable":0.5,"habblet_doceencanto_04":0.5,"habblet_doceencanto_15":0.5,"habblet_festlant_20":0.5,"ween2023_tablecrafting":10,"lodge_dark_diningtable":0.5,"habblet_frost_05":0.5,"habblet_carebears_table":0.5,"habblet_frost_03":0.5,"nft_h24_cefalu_gardentable":0.5,"magitech_c22_endtable":2,"habblet_loveadv_19":0.5,"lodge_dark_endtable":0.5,"habblet_cosmic_stone":8,"ads_drsports_microphone":1,"nft_h24_haf_habbolympian":[20,50],"nft_h24_cb_haf":[20,50],"nft_h25_haf_penguin":[15,50],"nft_h23_xmas_haf_bonnie":[35,50],"nft_h22_xmas22van":0.5,"nft_h23_bday_haf_hank":[20,50],"rare_r19_car1":[20,150],"rare_r25_car2":[12,150],"nft_h24_cb_hhistory":[20,50],"hbt_haf_frank":[20,50],"memorial_size":[30,50],"mini_infobus_rare2":[15,50],"nft_h24_cb_gen2club":[20,50],"nft_h23_haf_mummy":[20,50],"nft_h23_haf_noob":[20,50],"nft_h24_haf_noobette":[20,50],"nft_h25_haf_reddevil":[20,50],"nft_h22_xmas22scalerailway":2,"nft_h24_haf_zombie":[20,50],"club_xs_sof2":[20,50],"vikings_thor":4,"mode_ceilinglight":0.1,"mode_clock*2":0.1,"mode_clock*3":0.1,"mode_clock*4":0.1,"mode_clock*5":0.1,"mode_clock*6":0.1,"mode_clock*7":0.1,"mode_clock*8":0.1,"mode_fridge":0.2,"mode_gold_armchair*0":0.1,"mode_gold_armchair*1":0.1,"mode_gold_armchair*2":0.1,"mode_gold_armchair*3":0.1,"mode_gold_armchair*4":0.1,"mode_gold_armchair*5":0.1,"mode_gold_armchair*6":0.1,"mode_gold_armchair*7":0.1,"mode_gold_armchair*8":0.1,"mode_gold_armchair*9":0.1,"mode_gold_bar":0.2,"mode_gold_bardesk*0":0.1,"mode_gold_bardesk*1":0.1,"mode_gold_bardesk*2":0.1,"mode_gold_bardesk*3":0.1,"mode_gold_bardesk*4":0.1,"mode_gold_bardesk*5":0.1,"mode_gold_bardesk*6":0.1,"mode_gold_bardesk*7":0.1,"mode_gold_bardesk*8":0.1,"mode_gold_bardesk*9":0.1,"mode_gold_bardeskcorner*0":0.1,"mode_gold_bardeskcorner*1":0.1,"mode_gold_bardeskcorner*2":0.1,"mode_gold_bardeskcorner*3":0.1,"mode_gold_bardeskcorner*4":0.1,"mode_gold_bardeskcorner*5":0.1,"mode_gold_bardeskcorner*6":0.1,"mode_gold_bardeskcorner*7":0.1,"mode_gold_bardeskcorner*8":0.1,"mode_gold_bardeskcorner*9":0.1,"mode_gold_bearug*0":0.1,"mode_gold_bearug*1":0.1,"mode_gold_bearug*2":0.1,"mode_gold_bearug*3":0.1,"mode_gold_bearug*4":0.1,"mode_gold_bearug*5":0.1,"mode_gold_bed*0":0.1,"mode_gold_bed*1":0.1,"mode_gold_bed*2":0.1,"mode_gold_bed*3":0.1,"mode_gold_bed*4":0.1,"mode_gold_bed*5":0.1,"mode_gold_bed*6":0.1,"mode_gold_bed*7":0.1,"mode_gold_bed*8":0.1,"mode_gold_bed*9":0.1,"mode_gold_bookcase":0.1,"mode_gold_ceilinglight":0.1,"mode_gold_clock*0":0.1,"mode_gold_clock*1":0.1,"mode_gold_clock*2":0.1,"mode_gold_clock*3":0.1,"mode_gold_clock*4":0.1,"mode_gold_clock*5":0.1,"mode_gold_clock*6":0.1,"mode_gold_clock*7":0.1,"mode_gold_clock*8":0.1,"mode_gold_clock*9":0.1,"mode_gold_diningchair":0.2,"mode_gold_doublebed*0":0.1,"mode_gold_doublebed*1":0.1,"mode_gold_doublebed*2":0.1,"mode_gold_doublebed*3":0.1,"mode_gold_doublebed*4":0.1,"mode_gold_doublebed*5":0.1,"mode_gold_doublebed*6":0.1,"mode_gold_doublebed*7":0.1,"mode_gold_doublebed*8":0.1,"mode_gold_doublebed*9":0.1,"mode_gold_fireplace":0.2,"mode_gold_fridge":0.2,"mode_gold_gate*0":0.1,"mode_gold_gate*1":0.1,"mode_gold_gate*2":0.1,"mode_gold_gate*3":0.1,"mode_gold_gate*4":0.1,"mode_gold_gate*5":0.1,"mode_gold_gate*6":0.1,"mode_gold_gate*7":0.1,"mode_gold_gate*8":0.1,"mode_gold_gate*9":0.1,"mode_gold_largecoffeetable":0.2,"mode_gold_largediningtable":0.2,"mode_gold_largetable":0.2,"mode_gold_partingscreen*0":0.1,"mode_gold_partingscreen*1":0.1,"mode_gold_partingscreen*2":0.1,"mode_gold_partingscreen*3":0.1,"mode_gold_partingscreen*4":0.1,"mode_gold_partingscreen*5":0.1,"mode_gold_partingscreen*6":0.1,"mode_gold_partingscreen*7":0.1,"mode_gold_partingscreen*8":0.1,"mode_gold_partingscreen*9":0.1,"mode_gold_smallcoffeetable":0.2,"mode_gold_sofa*0":0.1,"mode_gold_sofa*1":0.1,"mode_gold_sofa*2":0.1,"mode_gold_sofa*3":0.1,"mode_gold_sofa*4":0.1,"mode_gold_sofa*5":0.1,"mode_gold_sofa*6":0.1,"mode_gold_sofa*7":0.1,"mode_gold_sofa*8":0.1,"mode_gold_sofa*9":0.1,"mode_gold_vase*0":0.1,"mode_gold_vase*1":0.1,"mode_gold_vase*2":0.1,"mode_gold_vase*3":0.1,"mode_gold_vase*4":0.1,"mode_gold_vase*5":0.1,"mode_gold_vase*6":0.1,"mode_gold_vase*7":0.1,"mode_gold_vase*8":0.1,"mode_gold_vase*9":0.1,"mode_gold_zshelf":0.2,"mode_partingscreen*0":0.1,"mode_partingscreen*1":0.1,"mode_partingscreen*2":0.1,"mode_partingscreen*3":0.1,"mode_partingscreen*4":0.1,"mode_partingscreen*5":0.1,"mode_partingscreen*6":0.1,"mode_partingscreen*7":0.1,"mode_partingscreen*8":0.1,"mode_vase*0":0.1,"mode_vase*1":0.1,"mode_vase*2":0.1,"mode_vase*3":0.1,"mode_vase*4":0.1,"mode_vase*5":0.1,"mode_vase*6":0.1,"mode_vase*7":0.1,"mode_vase*8":0.1,"monitor_odf":0.5,"scifidoor*2":2,"scifidoor*7":2,"scifidoor*9":2,"hbt_v7_scifidoor_bliss":2,"scifidoor*5":2,"scifidoor*3":2,"rare_colourable_scifidoor*2":2,"gcifidoor*11":2,"scifidoor*4":2,"habblet_ourorubro_08":2,"scifidoor*6":2,"scifidoor*8":2,"scifidoor*1":2,"scifidoor*10":2,"rare_colourable_scifidoor*1":2,"nft_h22_xmas22monster":0.5,"nft_h22_xmas22monster_dlx":0.5,"hween_c25_infectedmonster":[8,200],"nft_h25_skelebutler":[8,150],"habblet_estatua_18":3,"habblet_estatua_04":[3,400],"habblet_carebears_motoca":5,"nyc_c23_pizzabike":[8,300],"vwave_r21_motorbike":[25,135],"habblet_motolover":[15,60],"habblet_persia_70":[30,55],"habblet_festlant_23":0.5,"habblet_festlant_24":0.5,"habblet_mossblue":0.2,"nft_h22_bday_shipinabottle":[6,150],"habblet_copa26_04":0.5,"hygge_r25_toastcat":[5,300],"qt_val11_nest":1,"habblet_nuvembears":0.5,"habblet_carebears_nuvpeq":0.2,"habblet_carebears_nuvemzisca":0.1,"diamond_painting67":15,"diamond_painting72":800,"rhabblet_cupoffice":15,"hween_ltd23_oasis":[13,200],"habblet_ade_01":15,"habblet_estatua_25":3,"habblet_estatua_11":[3,400],"hween_r20_meltingpainting":[13,500],"stellar_c23_mooncraftingtable":[8,300],"jp_r22_onsenpool":[10,150],"ovelha_twilight":4,"goldenegg":2,"rareblu18_spyro":4,"neopets_c25_crackablexmasb":2,"neopets_c26_crackablevalb":3,"black_dino_egg":[5,100],"nft_h23_trippy_dinoegg":2,"nft_h25_boogieblast_egg":[8,120],"nft_emerald_eggmerald":[5,100],"easter_c19_forrestegg2":[30,50],"rare17_flowerdinoei":0.5,"atlanta_egg_hanami":[8,70],"easter14_habberge6":[30,39],"shangrila_habberge":[25,60],"xmas_ltd21_artdecoegg":[12,200],"nyc_ltd23_applehabberge":[35,50],"easter_ltd18_habberge10":[8,1000],"xmas_ltd18_snowhabberge":[9,400],"easter_ltd21_springvibesegg":[7,300],"easter16_habberge8ltd":[25,89],"easter16_habberge7ltd":[25,86],"xmas_ltd22_sglobehabberge":[40,60],"habblet_raresrubi_09":[60,30],"easter16_habberge9ltd":[35,66],"habblet_porcelain_egg":[30,50],"easter_ltd23_steampunkhabberge":[28,50],"easter16_habberge6ltd":[15,75],"ltd_habberge1":400,"rare18_goblinspyro":[5,300],"ltd_habberge4":200,"habblet_raresrubi_04":[10,50],"ltd_habberge2":450,"ltd_habberge3":200,"ltd_habberge5":800,"egghubbe_ocdb_lubot":4,"wf_eg":[10,150],"hobbies_c26_shovel":0.5,"rare_stand":3,"uni_lectern":[120,50],"nft_h23_trippy_rarestand":2,"hc26_2":0.5,"habbo25_c25_palmdecor2":0.2,"habbo25_c25_palmdecor1":0.2,"rare_prize19*13":3,"rare_prize19*4":3,"rare_prize19*11":3,"rare_prize19*0":3,"rare_prize19*10":3,"rare_prize19*12":3,"rare_prize19_xmas":3,"rare_prize19*6":3,"rare_prize19*2":3,"rare_prize19*5":3,"rare_prize19*1":3,"rare_prize19*3":3,"rare_prize19*7":3,"rare_prize19*8":3,"rare_prize19*9":3,"panda_ballon":0.5,"habblet_doceencanto_09":0.5,"rare_mnstr":[35,80],"garden_r21_plantwall":3,"ducket_c25_autumnwall":0.2,"habblet_thesubfurni_03":0.5,"nft_cm1_wall":0.2,"habblet_festlant_11":0.1,"lodge_dark_brickwall":0.2,"nft_h24_cefalu_wall":0.5,"magitech_c22_wall":0.5,"habblet_festlant_05":0.1,"lodge_dark_wall":0.2,"easter_r26_snowfairybird":[15,80],"rare_r21_aussiedog":[6,300],"duckvaidosa_hubbe_luckbot":2,"duckbanana_hubbe_luckbot":2,"duckgordo_hubbe_luckbot":2,"cf_500_duckfigurine":2,"habblet_labububunny_25":[3,500],"duckladrao_hubbe_luckbot":2,"recycler_patchduck":0.1,"recycler_patchduck2":0.1,"recycler_patchduck3":0.1,"duckdorminhoco_hubbe_luckbot":2,"habblet_duck25_06":2,"habblet_duck25_15":2,"habblet_natal23_05":2,"xmas_c23_advent8":5,"xmas_c23_advent6":2,"habblet_duck25_03":2,"xmas_c23_advent7":2,"habblet_duck25_04":2,"easter_ltd20_fortuneduck":[15,100],"pj_c26_duckplush":0.2,"xmas_c23_advent5":2,"habblet_duck25_02":2,"habblet_duck25_13":2,"habblet_natal23_01":5,"habbo25_c25_duckfloat1":2,"xmas_c23_advent12":2,"habblet_duck25_08":2,"habblet_duck25_09":2,"habblet_patontlino":2,"habblet_duck25_14":2,"habblet_duck25_12":2,"habblet_natal23_04":2,"xmas_c23_advent4":2,"habblet_natal23_02":2,"pj_c26_sleepytimeduck":0.2,"habblet_natal23_06":2,"habblet_duck25_11":2,"habblet_natal23_03":2,"xmas_c23_advent10":2,"habblet_duck25_10":2,"ducket_c25_duckcake":0.1,"habblet_duck25_07":2,"xmas_c25_penguin5":2,"habblet_duck25_01":2,"hobbies_c26_tool2":0.5,"eco_tree1":[650,5],"eco_tree2":[650,5],"habblet_peachtree_25":[70,30],"habblet_bluerock2":0.2,"neopets_c26_unival":3,"neopets_c25_unixmas":2,"habblet_plushiesanrio_04":1,"gacha_c25_pokebulb":1,"habblet_plushiesanrio_06":1,"habblet_plushiesanrio_05":1,"shtrdl_valentines_bunny":1,"gacha_c25_royalowl":1,"gacha_c25_owl":1,"docinho_phy":5,"bonusrare25_1*3":1,"bonusrare25_1*5":1,"bonusrare25_1*4":1,"bonusrare25_1*2":1,"bonusrare25_1*1":1,"bonusrare25_1*0":1,"florzinha_phy":5,"habblet_plushiesanrio_03":2,"gacha_c25_royalhyena":1,"gacha_c25_hyena":1,"yordi_c22_eeyore":35,"habblet_plushiesanrio_07":1,"habblet_plushiesanrio_09":1,"pixel_kirby_rylai":1,"habblet_plushiesanrio_08":2,"habblet_plushiesanrio_01":1,"lindinha_phy":5,"habblet_plushiesanrio_02":1,"nft_sc24_nelly":5,"gacha_c25_royalsheep":1,"gacha_c25_sheep":1,"gacha_c25_duck":1,"gacha_c25_royalduck":1,"bonusrare25_3*1":1,"bonusrare25_3*2":1,"bonusrare25_3*3":1,"bonusrare25_3*5":1,"bonusrare25_3*4":1,"bonusrare25_3*0":1,"habblet_plushiesanrio_11":1,"gacha_c25_octopus":1,"gacha_c25_royaloctopus":1,"habblet_plushiesanrio_10":1,"pixel_poro_rylai":1,"nft_cm1_recyccoon":[5,300],"gacha_c25_royaltiger":1,"gacha_c25_tiger":1,"hbt_prideunicorn":2,"gacha_c25_teddyblet":1,"pixel_yoshi_rylai":1,"neopets_c26_cybunnyval":3,"neopets_c25_cybunnyxmas":2,"habblet_mel_queenbee":8,"pequena_jolie":5,"pequena_olivia":5,"blet_trophydiamante_04":5,"habblet_mel_bee":4,"habblet_estatua_24":3,"habblet_estatua_10":[3,400],"habblet_thesubfurni_02":1,"habblet_raresrubi_02":[10,50],"habbo25_r25_turntable":[5,300],"nft_h22_xmas22pickup":0.5,"djesko_turntable":[8,500],"habblet_carebears_toalhete":0.5,"hubbe_pilar_apaixonado_fabiosmuu":4,"habblet_pilarbliss":2,"habblet_carebears_pilheart":0.5,"pillar*3":[3,650],"pillar*7":[3,500],"shadow_rare_crystalpillar":4,"habblet_pilar_porcelain":[3,400],"rare_blackrosegold_pillar":2,"habblet_pilardraconico_01":[15,60],"habblet_pilardraconico_3":[15,60],"habblet_pilardraconico_2":[15,60],"xmsglr":1,"nft_h24_cefalu_pillar":0.5,"habblet_raresrubi_03":[9,50],"nft_h24_xmas_pillar":[3,300],"habblet_festlant_22":0.1,"habblet_ourorubro_06":2,"shadow_rare_stonepillar":2,"habblet_loveadv_23":0.5,"habblet_festlant_02":0.1,"uni_r23_plushiepile":[15,300],"fall_c23_leafpile":0.5,"cf_500_vikings":3,"neopets_c26_bruceval":3,"neopets_c25_brucexmas":2,"xmas_c22_penguin12":1,"xmas_c22_penguin11":1,"xmas_c22_penguin5":1,"xmas_c22_penguin2":1,"xmas_c25_penguin10":1,"xmas_c25_penguin9":1,"xmas_c25_penguin6":2,"xmas_c22_penguin8":1,"xmas_c22_penguin7":1,"xmas_c22_penguin3":1,"xmas_c22_penguin10":1,"habbo25_c25_summerpartypenguin":0.2,"xmas_c25_penguin4":2,"xmas_c25_penguin8":2,"nft_h25_robotikpenguin":[10,55],"xmas_c25_penguin3":2,"xmas_c25_penguin1":2,"xmas_c22_penguin4":1,"xmas_c22_penguin6":1,"xmas_c22_penguin9":1,"nft_h23_rare_prize23":[15,70],"xmas_c22_penguin1":1,"xmas_c25_penguin7":2,"mojo_jojo_phy":3,"hbt_spyramid":[9,150],"habblet_carebears_irisarco":0.2,"wf_teamcolortile":0.2,"wf_teamcolorquarter":0.2,"habblet_thesubfurni_01":0.1,"ducket_c25_warmfloor":0.2,"marsrug":1,"rare_snowrug":1,"habblet_carebears_nuvfloor":0.2,"habblet_festlant_01":0.1,"habblet_festlant_14":0.1,"habblet_carebears_pedrinhas":0.5,"sandrug":1,"nft_h24_cefalu_floor":0.2,"magitech_c22_floor":0.2,"habblet_bluefloor":0.5,"rare_moonrug":1,"habblet_bubjuice_04":0.1,"lodge_dark_floor":0.2,"habblet_circus_118":1,"planet_of_love":[7,300],"saturn":[6,400],"habblet_dragon_planet":[30,50],"habblet_totemsilver_01":[5,200],"nft_h24_cefalu_pothead":0.5,"habblet_pearplant_25":0.2,"habblet_festlant_09":0.2,"rare_r24_whippet":[3,600],"dia_podium":[25,80],"pixel_pokeplante_rylai":0.5,"ads_drsports_podchair":0.5,"habblet_carebears_armchair":1,"habbo25_c25_chairfloat2":0.2,"habbo25_c25_chairfloat3":0.2,"habbo25_c25_chairfloat1":0.2,"ducket_c25_autumnpod":0.5,"bia_habbletdreams":6,"hc26_12":0.5,"irinc_shadow_polarchair":[10,100],"shtrdl_valentines_pigeon":1,"hpq_snitch":[10,350],"habblet_carebears_irisarco2":0.5,"habblet_carebears_ponte":0.5,"loyalty_pig":[5,200],"sg_hohenheim_pigcash":8,"habblet_frost_15":0.5,"scifiport*1":2,"scifiport*2":2,"scifiport*6":[3,500],"rare_colourable_scifiport*2":2,"gcifiport*10":2,"scifiport*3":2,"habblet_ourorubro_15":2,"scifiport*5":2,"scifiport*8":2,"scifiport*4":2,"rare_colourable_scifiport*1":2,"scifiport*7":2,"scifiport*0":2,"scifiport*9":2,"rare_colourable_scifidoor*3":3,"rare_blackrosegold_scifidoor":2,"nft_h24_bday_robotik_scifidoor":[4,100],"lodge_dark_gate":0.5,"hbt_v7_port_bliss":2,"rare_blackrosegold_scifiport":2,"habblet_thesubfurni_07":2,"one_way_door*8":[25,1000],"one_way_door*6":[15,500],"one_way_door*4":700,"one_way_door*3":[30,150],"habblet_bday_01":[20,300],"habblet_onewaydoor_cosmic":[90,50],"onewaydoor_c22_rosegold":[20,400],"one_way_door*2":[25,650],"one_way_door*5":[20,300],"one_way_door*7":40,"one_way_door*9":30,"stark_porta_oriental":0.5,"wf_dice":[20,80],"nft_h24_cefalu_gate":0.5,"summer_c17_promenadelamp":[8,300],"md_can":0.2,"ads_drsports_poster":0.5,"sprfestival_couplets_fufu":1,"rare_stpat14":[5,400],"carebears_cloudyjar":0.5,"ducket_c26_honeypot":1,"habbo25_c25_surfboard3":0.5,"habbo25_c25_surfboard2":0.5,"magitech_c22_shelf":2,"habblet_pack_ltd16":0.2,"habblet_pack_ltd17":0.2,"hc26_6":0.5,"mexico_c24_minipumpkins":0.2,"mexico_c24_tacoplate":0.2,"mexico_c24_meatballskewers":0.2,"rare_prize16*14":2,"rare_prize16*12":2,"rare_prize16*2":2,"rare_prize16*13":[3,500],"rare_prize16*7":2,"rare_prize16*6":2,"rare_prize16*3":2,"rare_prize16*8":2,"rare_prize16*11":2,"rare_prize16*4":2,"rare_prize16*10":2,"rare_prize16*9":2,"rare_prize16*5":2,"shtrdl_valentines_gifts":1,"habblet_thesubfurni_14":0.5,"nft_h25_pumpkinpod":[8,120],"habblet_pack_ltd12":0.5,"habblet_quadroapaixonante":1,"jackpot_uniform":0.5,"radar_odf":0.5,"chase_prime_mobi2":1,"arcanyan_giraffe":[8,200],"wonderland_c25_queenhabblet":[15,100],"goldqueen":[13,100],"hween_r24_vintagepromqueen":[7,300],"habblet_copa26_03":0.5,"nft_h23_starfox":9,"hlive_r24_shtrdl_xmasfox":2,"habblet_bday_27":3,"xmas_r25_icepillow":4,"lava_kissen":3,"habblet_bday_12":4,"rarespring17_pillow":3,"xmas16_pillow":12,"nft_h25_alhambrapillowpile":7,"hween_c25_ambulance":5,"hween_r20_hourglass":15,"rare_r23_jellyfish":7,"nft_h22_sharkaquarium":5,"reef_aquarium":8,"hween_c23_crystalbasin":10,"fallguys_phy":25,"nft_h23_whaletent":5,"nyc_c23_starterstall":4,"nft_h23_bastetgoddess":9,"lava_truhe2":3,"nft_c22_cc_coolchest":2,"habbo25_c25_pearlchairfloat2":4,"shokinholaint_bolsadabonnie":15,"easter_c25_designerbag2b":7,"lavarare17_voodoo":3,"rarespring17_vpuppe":3,"xmasgb17_vdoll":8,"xmas16_vdoll":9,"shokinholaint_y2kbonniephonnie":130,"rare_r24_htuberchair":3,"habblet_aea_car":100,"veiculodoamor_habblet":5,"nft_h25_xmasgiftbox":5,"nft_c22_cc_chug":2,"pcpf_caldeirao_mistico":15,"nft_sc25_bigbunnybed":5,"nft_h24_habburgers":3,"hbt_sportscar":7,"hbt_sportscar3":7,"hbt_sportscar2":7,"ads_ontrackgp_f1car":7,"arcanyan_casinha_de_cogumelos":35,"hween_c17_flamingknight":2,"nft_c22_metams_easel":15,"easel_buildcomp":15,"easel_comp":15,"nft_h24_newyeareasel":10,"habblet_bday_17":2,"easel_designcomp":15,"gift_duck_flowerbasket":3,"habblet_bday_07":2,"hbt_smallkey":4,"hbt_bigkey":5,"fball_goldenboot":7,"nft_emerald_heart_2000":3,"fball_goldenboot2":7,"hween_c23_seth2":7,"hween_c23_seth4":7,"cookielily_rainbowsofa":5,"habblet_coelhodourado24":3,"hween_r24_pumpkindragon":4,"qt_xm10_icedragon":10,"baby_dragonlamp_black":2000,"fantasy_ltd22_dragon":7,"habblet_bday_20":2,"qt_lava_feuelephant":3,"xmasnellyraix1":3,"rarespring17_elephant":3,"xmas_c22_elfhelper":25,"arcanyan_staircase":40,"pirate_navdesk":15,"diamond_painting104":4,"coralking_r18_vanitytable":8,"diamond_painting103":4,"shadow_luciferstatue":15,"habblet_egito_shkm":3,"rare_venusstatue":35,"shadow_divinestatue":25,"shadow_herostatue":20,"china_goldendragon":2,"ads_kfp2statue":8,"hbt_vintaque_statue":3,"arcanyan_fada_da_campina":40,"arcanyan_fada_do_bosque":25,"arcanyan_fada_do_campo":25,"rare_r23_glassflower":8,"winter_c24_babyseal":2,"habblet_bday_22":2,"paris15_ltdfountain":9,"sculptures_r25_dragonfountain":5,"uni_ltd23_goldenfountain":4,"rarespring17_fountain":3,"nft_sc24_goldfishfountain":3,"hbt_icefrank":2,"nft_h22_prezfridge":5,"nft_h22_execfridge":4,"nft_h22_jrfridge":3,"nft_sc_snowglobe2":2,"nft_sc_snowglobe3":2,"nft_sc_snowglobe1":2,"qt_xm10_gnome":7,"habblet_bday_25":2,"habblet_bday_10":2,"arcade_c23_goldenconsole":2,"diamond_painting75":1,"nyc_r23_yellowbus":4,"habblet_herbie":5,"xmasgb17_hippo":4,"rarespring17_hippo":3,"xmas17_hippo":2,"lavaholo":3,"hbt_holoprofessor":3,"nft_h22_silver2decker":10,"hyacinth2":1,"hyacinth1":1,"shadow_xmas22_icegardenv2":8,"vwave_r21_jukebox":30,"habblet_bday_18":2,"hbt_dragondoglamp":8,"xmas_c15_fireplace":3,"celestial_c21_lamp":4,"nft_h25_gingerbreadhotel":8,"nft_h23_retrococoa":2,"nft_c22_ckbananashop":1,"xmasgb17_automat":5,"hbt_coffeemachine":2,"habblet_bday_29":2,"habblet_bday_14":2,"habbo25_ltd25_duckymachine":3,"nft_h26_hsthodl":5,"nft_h24_bday_napmaster":8,"disco_r26_sharkzone":5,"tardis0_bigdrago1":15,"tardis0_bigdrago2":20,"tardis0_bigdrago8":2000,"habblet_circus_126":4,"habblet_egito_27":120,"dino_r22_meteorlight":35,"habblet_natal24noz_07":2,"bonnie_motorhome_makeartnotwar":5,"nft_h24_bday_mnstrbaby":2,"nft_h25_alhambrahookah":5,"habblet_aea_bus3":5,"xmasgb17_spyro":5,"xmas_ltd25_frostegg":2,"easter_c23_chocoegg":2,"fuma18_springspyro":2,"habblet_space_egg":15,"habblet_circus_125":3,"shokinholaint_paletadabonnie":15,"arcade_r23_redpanda":4,"habblet_blue_slipper":70,"habblet_cream_slipper":70,"habblet_green_slipper":70,"habblet_pink_slipper":90,"hbt_invisible_duck2":4,"hbt_invisible_duck":7,"diamond_painting100":5,"habblet_peluciacervo":5,"shadow_rare_cc_seatblue":15,"shokinholaint_perfumedabonnie":35,"rare_r23_djesko_turntable_2":5,"habblet_bday_26":2,"xmasgb17_pillar":4,"lava_saeule":3,"rarespring17_pillar":3,"xms_lolly":2,"habblet_circus_124":4,"nft_h23_xmas_candypool":4,"magitech_c22_planets":6,"nft_h24_bday_mnstr":2,"nft_h23_bday_catpchair":2,"rare18_junglescifiport":2,"habblet_bday_28":2,"rainbow_r22_scifiport":30,"one_way_door*1":70,"nft_h23_xmas_bigpresent":5,"diamond_painting107":3,"nft_h23_xmas_donutpod":3,"habblet_quebranozesnt":3,"easter_c22_kioskshop":5,"xmas_c23_mousechef":25,"nft_h25_clamsofa":5,"wonderland_c25_whiteroseclock":12,"wonderland_c25_redroseclock":12,"rare_r22_bluerocococlock":5,"nft_h23_catcafebot":5,"teschietto_iron_wednesdayrose":15,"hween_c23_blessedisisbody":3,"hween_c23_blessedrabody":3,"hween_c23_blessedosirisbody":3,"habblet_bday_16":25,"habblet_bday_19":9,"xmasgb17_dragonlamp":13,"lava_dragonlamp_17":3,"xmas16_lightchaindragon":4,"habblet_serp_da_sabedoria":5,"habblet_bday_04":9,"xmas15_dekodragon":2,"rarespring17_dragonlamp":3,"nazar_moneydragon":2,"xmas16_dragonlamp":15,"xmas16_shoedragon":5,"nft_h25_gingerbreadsofa":3,"qt_xm10_iceclubsofa":4,"graffiti_r24_sofa":3,"nft_h25_hcsohva2":5,"habblet_bday_23":2,"xmasgb17_icecream":7,"lavarare17_creamice":3,"rare18_jungleicecream":2,"fuma18_springicecream":2,"dunkle_icecream":2000,"sorv_phy":3,"rarespring17_icecream":3,"habblet_arcadesorv":3,"nft_h25_xmasicm":3,"rare_reindeer_icecream":4,"xmas16_icecream":12,"classyglass":5,"nft_h22_rare_prize22":2,"nft_h23_dollarrug":3,"habblet_bday_30":2,"habblet_bday_15":2,"easter_ltd22_butterflyenclosure":15,"habblet_whitetiger":5,"habblet_bday_24":2,"habblet_bday_09":2,"habblet_natal24noz_03":5,"habblet_pack_ltd25":2,"xmas_r21_rideabletrain":5,"habblet_bdayfs_24":3,"xmasgb17_throne":7,"xmas_r23_cakethrone":1,"lavatr":3,"thronexmasdy_hubbe23":3,"xmas_r16_throne":4,"nft_sc_frozenthrone":4,"rarespring17_thron":3,"habblet_circus_127":6,"habblet_natal24noz_11":5,"nft_h23_bday_teddy":2,"fall_ltd23_sleepybear":7,"gacha_r25_teddyking":45,"arcanyan_train_new":5,"val_c22_cosyvan":6,"val_c22_blingvan":8,"val_c22_beachvan":6,"val_c22_pastelvan":8,"val_c22_punkvan":15,"habblet_bday_21":2,"xmasgb17_fan":5,"xmas16_deerfan":3,"habblet_bday_06":2,"rarespring17_ventilator":3,"habblet_copa26_02":0.5,"nft_u24_heartcontainer":0.25,"nft_sc24_frozenhammock":[5,150],"plushie_r20_hammock":15,"ducket_c26_hivewateringcan":0.5,"hobbies_c26_preciouswateringcanb":1,"goldking":[10,150],"habblet_carebears_ads":5,"val_r21_clock":[35,50],"relogio_occhio":0.5,"xmas_r24_divinedeer":[12,100],"habblet_natal24noz_06":[10,120],"qt_xm10_trex":[15,150],"habblet_festlant_17":0.5,"xmas13_robotdino":[12,300],"habblet_boxrobo_cosmic":3,"habblet_bluerock":0.5,"habblet_roda_leo":[3,300],"habblet_roda_leo2":[3,600],"winter_c24_icerose":0.5,"hubba_wassereis_frose":[35,40],"hween13_rose":15,"shtrdl_valentines_roses":1,"garden_r22_giantrose":[25,120],"xmas_c23_reindeerduck":2,"sleepingbag*8":[30,90],"sleepingbag*9":[3,500],"nft_cm2_croksleepingbag":[30,25],"sleepingbag*11":4,"sleepingbag*7":2,"rare_blackrosegold_sleepingbag":2,"habblet_ourorubro_17":3,"sleepingbag*6":[2000,1],"sleepingbag*2":3,"sleepingbag*4":[15,90],"nft_emerald_500":0.5,"habblet_pack_ltd21":0.5,"hlive_r24_arbrechaos":5,"catcafe_c23_boxcat":[8,400],"fall_c23_samoyed":[12,300],"nft_h24_bday_bronzesamovar":[6,200],"hlive_r24_porcelain_samovar":[5,200],"nft_h24_bday_silversamovar":[6,200],"pj_r26_rosesamovar":[12,200],"samovar":5,"habblet_barbie_01":5,"hbt_frogbuoy":0.5,"loyalty_toad":[80,50],"xmas_r22_sauna":25,"habblet_scooter_cosmic":12,"traffic_light*4":[7,150],"traffic_light*2":4,"traffic_light*1":[12,50],"xmas_c23_advent11":2,"senna_f1":5,"shadow_yellow1wd":15,"shadow_purple1wd":[12,400],"hubbe_dragonlamp_apaixonado_lucker1":7,"rare_colourable_dragonlamp*3":5,"rare_dragonlamp*3":3,"hween_ltd26_curseddragonlamp":[35,50],"rare_dragonlamp_egpt":4,"lotus_sanvalentin_dragonlamp":[35,40],"rainbow_ltd21_dragonlamp":[25,120],"rare_dragonlamp*1":3,"rare_dragonlamp*7":3,"zuckerstange_dragon":2,"lotus_dragonlamp_boreal":[25,80],"rare_dragonlamp*8":3,"iridescent_ltd24_dragonlamp_sorry":[30,60],"habblet_lampbonnie":[35,50],"rare_dragonlamp*4":4,"rare_dragonlamp*5":5,"shadow_rare_crystaldragon2":4,"diamond_dragon":[800,3],"rare_dragonlamp*0":4,"hlive_r24_porcelain_dragonlamp":[6,200],"rare_colourable_dragonlamp*2":6,"nft_h25_skeletondragon":[20,60],"dragon_phy":[35,50],"rare_dragonlamp*6":3,"rare_dragonlamp*10":6,"iridescent_ltd24_dragonlamp":[30,60],"rare_dragonlamp*2":5,"rare_colourable_dragonlamp*5":[30,50],"rare_dragonlamp*11":[40,60],"rare_dragonlamp_ligh":[25,70],"habblet_raresrubi_12":[80,30],"rare_colourable_dragonlamp*4":[30,50],"ice_dragon_suri":[100,15],"rare_blackrosegold_dragonlamp":6,"habblet_ourorubro_12":9,"shadow_rare_stonedragon":4,"habblet_lampgray":[40,40],"recycler_dragonlamp":[25,60],"nft_h24_bday_robotik_dragonlamp":[25,100],"rare_dragonlamp_pink":3,"rare_dragonlamp*9":5,"rare_colourable_dragonlamp*1":5,"nft_h22_dragonlamp":[60,50],"habblet_lamplima":[50,30],"fall_c23_shiba":4,"simulador_divergente":12,"cpunk_r20_augchair":20,"fall_c23_phonecam":3,"habblet_doceencanto_14":0.5,"nft_h23_valentinessofa":[8,120],"nft_h23_rainbowsofa":[15,100],"habblet_pack_ltd22":0.5,"habblet_frost_02":0.5,"nft_cm1_crocsofa":[40,25],"nft_h26_pillowssofa":0.5,"hbt_club_sofa":[6,300],"shadow_rare_dragonsofa_gold":[8,100],"shadow_rare_dragonsofa_purple":[10,50],"pixel_table_rylai":0.5,"nft_cm2_raccoonsofa":[40,25],"folasadexmaya_unionjacksofa":4,"habbo25_c25_sofafloat3":0.2,"habbo25_c25_sofafloat1":0.2,"habbo25_c25_sofafloat2":0.2,"habblet_pack_ltd18":0.5,"rare_mmmth":[120,60],"rclr_sofa":[70,50],"habblet_loveadv_20":0.5,"hc26_5":0.5,"jp_r23_parasolseat":[80,30],"hubbe_sorveteira_apaixonada":4,"rare_colourable_icecream*3":3,"egyptn_icecream_anubis":3,"rainbow_ltd23_icecream":[20,80],"rare_icecream*1":[4,500],"rare_icecream*8":3,"hbt_v7_icecream_bliss":2,"lotus_icecream_boreal":[12,80],"iron_shadow_rainbowicecream":[4,150],"rare_icecream*10":3,"shadow_rare_crystalicecream":4,"xmas13_icecream":3,"hlive_r24_porcelanaicecream":[5,200],"val16_icecream":25,"rare_icecream*5":3,"rare_colourable_icecream*2":3,"exe_icecream":3,"icecream_icy001":3,"rare_icecream*9":3,"hween_r25_mushroommchn":[8,80],"rare_icecream*11":3,"rare_icecream*6":3,"rare18_goblinicecream":[5,400],"habblet_raresrubi_10":[15,50],"rare_icecream*7":3,"rare_blackrosegold_icecream":2,"habblet_ourorubro_03":2,"shadow_rare_stoneicecream":2,"rare_colourable_icecream*4":1,"nft_h24_robotik_icm":[5,100],"rare_icecream*4":3,"rare_icecream*3":3,"rare_colourable_icecream*1":3,"rare_colourable_icecream*6":[8,300],"rare_icecream*2":[4,500],"rare_icecream*0":3,"wf_rare_techn_icecream":12,"habblet_bdayfs_38":[3,600],"rare_colourable_icecream*5":4,"sprfestival_lantern3_fufu":1,"hubbe_submarino_apaixonado_lucker":8,"cmp_sub":[400,30],"shadow_rare_submarine_ic3":[150,30],"vwave_ltd21_lambo":[35,150],"xmas_c23_advent9":2,"nft_h23_trippy_duck3":2,"habblet_circus_117":20,"goldenchessboard":2,"habbo25_c25_mocktailglass":[8,80],"trofeu_phy":30,"rimet_phy":10,"svnr_nl":[700,10],"mini_c24_kingsday24":[35,80],"rare_prize22*0":2,"rare_prize22*8":2,"rare_prize22*4":2,"rare_prize22*3":2,"rare_prize22*6":2,"rare_prize22*11":2,"rare_prize22*5":2,"rare_prize22xmas":2,"rare_prize22*2":2,"rare_prize22*12":2,"rare_prize22*9":2,"rare_prize22*1":2,"rare_prize22*10":2,"rare_prize22*7":2,"rare_prize22*13":2,"habblet_adidasrhfurni_01":3,"skorea_r22_bukdrum":[2500,1],"habblet_tank_cosmic":9,"jp_c22_tanuki":[5,300],"ducket_c25_autumnrug":0.5,"habblet_bubjuice_10":0.2,"habblet_pack_ltd20":0.5,"nft_cm1_carpet":0.1,"magitech_c22_rug":0.2,"pixel_tapis_pacman_rylai":0.5,"habblet_bletween24sl_02":1,"rare_prize18*9":2,"rare_prize18*4":2,"rare_prize18_xmas":2,"rare_prize18*2":2,"rare_prize18*6":2,"rare_prize18*8":2,"rare_prize18*3":2,"rare_prize18*5":2,"rare_prize18*7":2,"easter_c24_spindle":2,"arcade_r23_candyroo":[13,150],"habblet_sabugueiro_05":1,"stories_football_screen":0.5,"wf_numberscreen":0.5,"rare_colourable_wooden_screen*3":3,"rare_blackrosegold_wooden_screen":2,"habblet_ourorubro_09":2,"wooden_screen*1":[5,100],"wooden_screen*9":[3,500],"telefone_azul":1,"telefone_rosa":1,"telefone_verde":1,"yvess5_noel18_telescope":[3,300],"stark_teto_oriental":0.5,"habblet_festlant_28":0.5,"habblet_telhado":0.5,"ducket_c25_cottageherbs":0.5,"hbt_sakuratemple":[20,62],"hween_ltd21_pagoda":[20,80],"india_r20_exotictent":[13,450],"habblet_estatua_23":3,"habblet_estatua_09":[3,400],"habbo25_c25_icebowl":0.2,"neopets_c26_kougraval":3,"neopets_c25_kougraxmas":2,"india_r20_bengaltiger":[30,300],"catcafe_c23_wallcat":[8,300],"rainbow_ltd21_rainbowboa":[12,300],"fall_c23_picnicblanket":1,"habblet_thesubfurni_19":0.5,"habblet_festlant_10":0.5,"wf_token9":0.2,"wf_token11":0.2,"wf_token10":0.2,"wf_token8":0.2,"wf_token2":0.2,"wf_token4":0.2,"wf_token3":0.2,"wf_token1":0.2,"wf_token7":0.2,"wf_token5":0.2,"wf_token6":0.2,"rare_colourable_marquee*3":3,"marquee*4":2,"marquee*3":2,"marquee*6":2,"rare_colourable_marquee*1":2,"marquee*8":2,"marquee*10":2,"rare_colourable_marquee*2":2,"garquee*11":2,"marquee*5":2,"habblet_ourorubro_04":2,"marquee*7":2,"marquee*1":[4,500],"marquee*9":2,"marquee*2":2,"catcafe_c23_greedycat":[8,300],"xmas_c15_bushy4":[3,500],"fall_r23_friendlytoast":[30,500],"habblet_carebears_tower":0.5,"fantasy_c22_wizardtower":[20,120],"totem_del_budah":30,"shadow_rare_icetotembox":[3,300],"totem_dragon_head":[30,50],"habblet_totemsilver_03":[5,200],"totem_head":10,"prtem_head":8,"motem_head":45,"smara_head":30,"totem_dragon_leg":[30,50],"totem_jade_head":15,"legem_head":30,"totem_heas":30,"totem_whth":9,"totem_ivory_head":50,"suri_totem_head_neve":[150,15],"totem_golden_head":35,"totem_rosegold_head":45,"habblet_totemsilver_02":[5,200],"tt_brkhead":40,"pitem_head":8,"totem_coralking_head":70,"botem_head":45,"bltem_head":9,"habblet_thesubfurni_20":3,"nft_h23_bronzebull":2,"nft_h23_goldbull":2,"nft_h23_silverbull":2,"rh_mobibb":15,"cine_r18_trailer":[8,400],"treno_da_feiticeira_branca":12,"habblet_ourorubro_18":4,"hakkeshuskof_oldhb":8,"trophy_fball_c26_wingedbronze":5,"trophy_fball_c26_wingedgold":12,"trophy_fball_c26_wingedsilver":8,"prize3":[500,5],"prize1":[500,5],"prize2":[500,5],"blet_trophydiamante_03":7,"blet_trophydiamante_01":13,"blet_trophydiamante_02":10,"dino_r22_ammonite1":15,"poster2005":[300,5],"habblet_aea_rare":17,"throne":3,"luck_throne_apaixonado_hubbe":4,"hween_r17_lichthrone":[10,1000],"habblet_25d_thronerare01":[15,60],"habblet_25d_thronerare02":[15,60],"habblet_25d_thronerare03":[15,60],"habblet_trono_asinhas":[20,50],"trono_de_cristais_gohabblet":15,"qt_sum11_chair":[15,70],"xmas13_throne":[50,150],"easter_ltd26_elventhrone":[10,80],"habbo25_r25_blackthrone":[30,50],"hween_ltd19_skullthrone":[15,450],"crystal_throne":15,"wniverso_trono_de_cristal":[120,15],"shadow_rare_crystalthrone":4,"habblet_bia_ironthrone":15,"xmas_ltd19_icethrone":[50,50],"thronehubbe_ocdb_lubot5":5,"dino_ltd22_lavathrone":[15,100],"dino15_throne":[13,100],"rare_r20_throne":[9,200],"nft_h25_summerthrone":[5,100],"hween_c20_goddessthrone":[20,200],"mystics_gthrone":[10,131],"mystics_bthrone":[12,100],"bazaar_r17_throne":[6,1000],"india_ltd20_sultanthrone":[5,500],"hween_ltd22_throneofwings":[17,150],"darkbluedragonthrone":[12,250],"habblet_throne1":2,"habblet_throne3":2,"habblet_throne2":2,"nft_c22_mvhqchair":[12,90],"hween13_throne":[30,450],"habblet_once_throne":8,"r25_thronehabblet":[100,25],"easter_ltd19_flowerthrone":[10,450],"habblet_raresrubi_05":[60,30],"habblet_trono_dourado":[15,100],"gngelo":[10,500],"xmas_r23_cakethrone2":[70,27],"shadow_rare_stonethrone":3,"anniversary_r18_throne":[150,30],"habblet_loveadv_22":0.5,"habblet_tronosteampunk_xd":15,"nyc_r23_sharkpuppy":[3,400],"tubo_tp":1,"magitech_c22_testtubes":1,"pixel_tv_rylai":1,"lodge_dark_tv":0.5,"pixel_twitch_rylai":0.5,"statue_elk":[30,250],"val_r19_unicorn":30,"seawood_nwthabblet":8,"stellar_r23_ursaminor":4,"cookie_cheerbear":3,"habblet_sharebear":3,"habblet_ursinhadafloresta":[15,120],"cookie_friendbear":3,"cookie_birthdaybear":3,"cookie_goodluckbear":3,"seawood_cdthabbletazul":2,"hbt_carebears":0.5,"cookie_lovealotbear":3,"cookie_wishbear":3,"seawood_cdthabbletverde":2,"seawood_cdthabbletamarelo":2,"habblet_ppooh":5,"cookie_funshinebear":3,"plushie_r21_kingbear":60,"cookie_bedtimebear":3,"seawood_cdthabbletvermelho":2,"seawood_cdthabbletrosa":2,"cookie_tenderheartbear":3,"cookie_grumpybear":3,"nft_h23_bronzebear":2,"nft_h23_goldbear":2,"nft_h23_silverbear":2,"neopets_c26_aishaval":3,"neopets_c25_aishaxmas":2,"habblet_estatua_19":3,"habblet_estatua_05":[3,400],"habblet_candy_van":50,"val_c22_brokenvan1":5,"nft_h24_cefalu_pot2":0.5,"hc26_9":0.5,"nft_h24_cefalu_pot3":0.5,"habblet_festlant_16":0.5,"fantasy_c25_broom":1,"habblet_festlant_13":0.5,"lodge_dark_candle":0.5,"hubbe_ventilador_apaixonado_fabiosmuu":4,"rare_colourable_fan*3":3,"rare_fan*5":3,"fan_of_anubis":3,"rainbow_ltd21_fan":[20,50],"rare_fan*1":3,"hbt_v7_fan_bliss":2,"lotus_fan_boreal":[8,120],"irinc_shadow_rainbowfan":[4,150],"shadow_rare_crystalfan2":4,"diamond_r23_fan":[6,200],"rare_colourable_fan*2":3,"xmas16_venti0":1,"rare_fan*9":3,"rare_fan*10":3,"rare_fan*6":3,"habblet_raresrubi_08":[13,40],"rare_fan*7":3,"rare_blackrosegold_fan":2,"habblet_ourorubro_13":2,"shadow_rare_stonefan":2,"rare_colourable_fan*4":1,"rare_fan*3":3,"nft_h24_robotik_fan":[4,100],"rare_fan*4":3,"rare_colourable_fan*1":3,"rare_fan*8":3,"rare_fan*2":3,"rare_fan*0":3,"habblet_fanwrd":[15,60],"habblet_copa26_01":0.5,"habblet_mxcfurni_02":0.5,"oriental_pipa_fufu":2,"habblet_bdayfs_04":[3,600],"rare18_goblinvdoll":[7,250],"bletpets_01":15,"neopets_c25_shoyruxmas":2,"habblet_gramsbear":3,"habblet_copa26_14":0.5,"habblet_copa26_22":0.5,"vikings_chesspiece":3,"xenomorph_bale_blet":40,"cookie_bluehotchocolatehottub":50,"habblet_nyan_cat":[8,300]};
   // </valores-raros>
-  const CONTATO = 'Entrar em contato DC: vinipetter'; // vai em toda mensagem de acesso negado // logo depois das boas-vindas, para quem não tem tudo
+  const CONTATO = 'Entrar em contato DC: vinipetter';
   const COMMAND_CATALOG = [
     [':copiar username','Social e conta','Copiar o visual de outra pessoa'],
     [':comandos','Extras','Mostrar este menu de comandos'],
@@ -1037,7 +1033,6 @@
   }
   async function catalogArea(base) {
     if (!catalogAreaAllowed()) throw Error('Use no seu quarto com a planta carregada.');
-    if (base === ':duplicar' && S.nivel !== 'total') throw Error('Projetos exigem VIP completo.');
     const single = base === ':mover' || base === ':bmover';
     const tile = base === ':tile';
     const unit = tile && myUnit();
@@ -1116,7 +1111,6 @@
     finally { catalogAreaBusy=false; cobraOpsRender(); }
   }
   async function catalogProject(base) {
-    if (S.nivel!=='total') throw Error('Projetos exigem VIP completo.');
     await action('cnAbrirConstrucoes');
     const project=BUILDS.list.find(p=>p.id===BUILDS.sel);
     if (!project) throw Error('Abra um projeto ou use :duplicar com os pontos A e B da régua.');
@@ -1202,7 +1196,6 @@
     if (DESTRUCTIVE_COMMANDS.has(base) || [...DESTRUCTIVE_COMMANDS].some((x) => base === x.split(' ')[0])) {
       if (!W.confirm(`Executar ação ampla “${finalText}”? Esta operação pode apagar ou recolher muitos itens.`)) return;
     }
-    if ([':bcfloor',':floor',':bfloor',':floormax',':floormaxundo'].includes(base) && S.nivel !== 'total') { toast('Esta ferramenta exige VIP completo', true); return; }
     if (base === ':kikartodos') { try { await cobraKickAll(); } catch (e) { toast(e.message, true, 6000); } return; }
     if (base === ':comandos') { openCommandTab(); return; }
     if (base === ':enviarlogs' || base === ':bug') { await action('diag'); return; }
@@ -1261,7 +1254,6 @@
       throw new Error('Entre no quarto com a conta conectada.');
     const base = text.split(/\s+/)[0];
     if (hotel ? commandKind(base)!=='hotel' || !COMMAND_CATALOG.some(([cmd])=>cmd.split(' ')[0]===base) : !CATALOG_NATIVE.has(base) || base === ':print') throw new Error('Comando nativo não reconhecido.');
-    if (base === ':bcfloor' && S.nivel !== 'total') throw new Error('Esta ferramenta exige VIP completo.');
     if (base === ':roomid' && (!/^:roomid [1-9]\d*$/.test(text) || Number(text.slice(8))>2147483647)) throw Error('ID de quarto inválido.');
     if (base === ':zoom' || base === ':sign') {
       const match = /^:(?:zoom|sign) (\d+)$/.exec(text);
@@ -1275,7 +1267,6 @@
           generation !== cobraStopGen || (S.mutedUntil || 0) > Date.now() || floorMaxBusy ||
           cobraOpsState().some(name => name !== 'Comando nativo'))
         throw new Error('Comando cancelado: sessão, chat ou atividade mudou.');
-      if (base === ':bcfloor' && S.nivel !== 'total') throw new Error('Acesso ao Floor alterado.');
     };
     cobraCatalogBusy = true;
     cobraOpsRender();
@@ -1365,18 +1356,18 @@
   }
   // Cobra Live: mostra apenas estados observados, sem pedir credenciais.
   let entryCard = null, entryShadow = null, entryState = '', entryHide = null, entryStartedAt = 0, entryIntroReady = false;
-  const cobraVipWelcomed = new WeakMap();
-  function showCobraVipEntry() {
+  const cobraWelcomed = new WeakMap();
+  function showCobraEntry() {
     if (!S.ws || !S.me || S.nivel !== 'total' || !S.liberado || S.bloqueado || document.hidden) return;
-    const accounts = cobraVipWelcomed.get(S.ws) || new Set();
+    const accounts = cobraWelcomed.get(S.ws) || new Set();
     if (accounts.has(S.me.id)) return;
     const banner = document.createElement('div');
     banner.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:2147483647;';
     const shadow = banner.attachShadow({mode:'closed'});
-    shadow.innerHTML = '<style>.vip{position:relative;box-sizing:border-box;width:min(400px,90vw);padding:0 22px 22px;text-align:center;border:1px solid #ffd36b;border-radius:18px;background:#0b1610;color:#f4fcf2;font:600 16px/1.5 Ubuntu,ui-rounded,system-ui,sans-serif;box-shadow:0 14px 50px #000b;animation:in .4s cubic-bezier(.16,1,.3,1)}.top{position:relative;margin:0 -22px 34px;padding:16px;border-radius:17px 17px 0 0;background:linear-gradient(180deg,#ffe9a8,#ffd36b 50%,#eab23c);color:#3a2600}.ct-snake{width:60px;height:60px;display:block;margin:0 auto 4px}.ct-drip{position:absolute;left:0;top:calc(100% - 1px);width:100%;height:18px;fill:#eab23c}.title{font-size:clamp(22px,6vw,28px);font-weight:850;line-height:1.2}.nick{font-size:20px;color:#ffd36b;overflow-wrap:anywhere}p{margin:4px 0 0;color:#bdd7c3}.bar{height:5px;background:#92f050;border-radius:9px;margin-top:20px;transform-origin:left;animation:count 4s linear forwards}@keyframes count{to{transform:scaleX(0)}}@keyframes in{from{opacity:0;transform:translateY(14px)}}@media(prefers-reduced-motion:reduce){.bar,.vip{animation:none}}</style><div class="vip" role="status"><div class="top">' + COBRA_SNAKE + '<div class="title">Jogador/a VIP</div>' + COBRA_DRIP + '</div><div class="nick"></div><p>Boas-vindas ao CobraTools!</p><div class="bar" aria-hidden="true"></div></div>';
+    shadow.innerHTML = '<style>.vip{position:relative;box-sizing:border-box;width:min(400px,90vw);padding:0 22px 22px;text-align:center;border:1px solid #ffd36b;border-radius:18px;background:#0b1610;color:#f4fcf2;font:600 16px/1.5 Ubuntu,ui-rounded,system-ui,sans-serif;box-shadow:0 14px 50px #000b;animation:in .4s cubic-bezier(.16,1,.3,1)}.top{position:relative;margin:0 -22px 34px;padding:16px;border-radius:17px 17px 0 0;background:linear-gradient(180deg,#ffe9a8,#ffd36b 50%,#eab23c);color:#3a2600}.ct-snake{width:60px;height:60px;display:block;margin:0 auto 4px}.ct-drip{position:absolute;left:0;top:calc(100% - 1px);width:100%;height:18px;fill:#eab23c}.title{font-size:clamp(22px,6vw,28px);font-weight:850;line-height:1.2}.nick{font-size:20px;color:#ffd36b;overflow-wrap:anywhere}p{margin:4px 0 0;color:#bdd7c3}.bar{height:5px;background:#92f050;border-radius:9px;margin-top:20px;transform-origin:left;animation:count 4s linear forwards}@keyframes count{to{transform:scaleX(0)}}@keyframes in{from{opacity:0;transform:translateY(14px)}}@media(prefers-reduced-motion:reduce){.bar,.vip{animation:none}}</style><div class="vip" role="status"><div class="top">' + COBRA_SNAKE + '<div class="title">Boas-vindas!</div>' + COBRA_DRIP + '</div><div class="nick"></div><p>Todas as ferramentas do CobraTools estão liberadas.</p><div class="bar" aria-hidden="true"></div></div>';
     shadow.querySelector('.nick').textContent = S.me.name;
     (document.fullscreenElement || document.body).appendChild(banner);
-    accounts.add(S.me.id); cobraVipWelcomed.set(S.ws, accounts);
+    accounts.add(S.me.id); cobraWelcomed.set(S.ws, accounts);
     setTimeout(() => banner.remove(), 4000);
   }
   function showWelcome() {
@@ -1399,20 +1390,10 @@
     const online = !!S.ws && S.ws.readyState === 1;
     const identified = sessionIdentitySeen && S.me && S.me.name;
     const ready = online && identified && S.liberado;
-    const checking = ready && !vipRemote && (vipFetchBusy || !vipFetchTime);
-    if (ready && !checking && S.nivel === 'total') { entryState = ''; clearTimeout(entryHide); entryCard.hidden = true; showCobraVipEntry(); return; }
+    if (ready) { entryState = ''; clearTimeout(entryHide); entryCard.hidden = true; showCobraEntry(); return; }
     const late = Date.now() - entryStartedAt >= 18000;
     let state, title, detail, pill;
-    if (ready && !checking) {
-      state = 'ready'; title = 'Bem-vindo, ' + S.me.name + '!';
-      const level = S.nivel === 'total' ? 'VIP completo' : S.nivel === 'wired' ? 'Wired + Construção' : 'Construção básica';
-      const entry = vipRemoteEntry(S.me.name);
-      const expiry = entry && entry.expires && Date.parse(entry.expires);
-      detail = level + (S.nivel === 'total' && expiry ? ' · até ' + new Date(expiry).toLocaleDateString('pt-BR') : '') + '. Abra o menu CobraTools para começar.';
-      pill = vipListStatus();
-    } else if (checking) {
-      state = 'loading'; title = 'Conferindo seu acesso'; detail = 'Consultando a lista VIP.'; pill = 'Verificando permissões';
-    } else if (S.ws && S.ws.readyState >= 2 && sessionIdentitySeen) {
+    if (S.ws && S.ws.readyState >= 2 && sessionIdentitySeen) {
       state = 'offline'; title = 'Conexão encerrada'; detail = 'Reconecte ao Habblet para continuar usando comandos.'; pill = 'Desconectado';
     } else if (late) {
       state = 'wait'; title = 'Aguardando o Habblet'; detail = 'Entre no jogo. Se o menu não aparecer após entrar, recarregue com F5.'; pill = 'Aguardando confirmação';
@@ -1429,102 +1410,13 @@
     entryShadow.querySelector('.message').textContent = detail;
     entryShadow.querySelector('.pill').textContent = pill;
     entryCard.hidden = false;
-    if (state !== 'loading') entryHide = setTimeout(() => { if (entryCard) entryCard.hidden = true; }, state === 'ready' ? 6500 : 8500);
+    if (state !== 'loading') entryHide = setTimeout(() => { if (entryCard) entryCard.hidden = true; }, 8500);
   }
 
-  // Trava da versão do GitHub: o plugin só funciona para os nicks liberados. Na cópia da Cobra fica null (sem trava).
-  // Para os outros o painel some, os pacotes passam direto e aparece um aviso na tela ao entrar no jogo.
-  const TRAVA = {"nicks":["cobra","martinha","sugarfriend","andre","melanoma","sp1nt","criminoso","felipeonobre","juliiasz","monstro","myvawny","mywvauny","maffi.","jon.ata","NOVONICK","novonick","souleo","caua","lenda"],"wired":["@construtora","halloween.","construidora"],"resto":"construcao","msgs":{},"padrao":"Você não tem acesso a essa aplicação. Entrar em contato DC: vinipetter"};
-  S.bloqueado = false;      // nick conhecido e não liberado: o plugin não faz mais nada
-  S.liberado = !TRAVA;      // até saber o nick, o painel fica escondido (os pacotes continuam sendo lidos para achar o nick)
-  S.nivel = 'total';        // 'total' = tudo; 'wired' = wired + ajudante de construção; 'construcao' = só o ajudante de construção
-  // VIP remoto controlado pela lista do repositório, sem credenciais no navegador.
-  const VIP_LIST_URL = 'https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/vip-users.json';
-  let vipRemote = null;
-  let vipFetchTime = 0;
-  let vipFetchBusy = false;
-  let vipFetchFailed = false;
-  function vipListStatus() {
-    if (vipFetchFailed) return vipRemote ? 'Falha ao atualizar · usando a última lista' : 'Acesso local · lista online indisponível';
-    return vipRemote ? 'Lista de acesso consultada' : 'Consultando a lista VIP…';
-  }
-  function vipName(name) { return String(name || '').trim().toLowerCase().replace(/^@/, ''); }
-  function vipRemoteEntry(name) {
-    return vipRemote && Object.prototype.hasOwnProperty.call(vipRemote, vipName(name))
-      ? vipRemote[vipName(name)] : null;
-  }
-  function vipRemoteActive(entry) {
-    if (!entry || entry.status !== 'vip') return false;
-    if (entry.expires === null) return true;
-    const t = Date.parse(entry.expires);
-    return Number.isFinite(t) && t > Date.now();
-  }
-  // A lista pública pertence ao CobraTools, não ao hotel. A consulta é feita pela API
-  // autorizada do gerenciador de userscripts, sem modificar a CSP nem enviar cookies.
-  function vipRequest() {
-    return new Promise((resolve, reject) => {
-      if (typeof GM_xmlhttpRequest !== 'function') {
-        reject(new Error('Transporte VIP do Tampermonkey indisponível'));
-        return;
-      }
-      const url = VIP_LIST_URL + '?t=' + Math.floor(Date.now() / 60000);
-      let request, timer;
-      let done = false;
-      const finish = (error, value) => {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        if (error) reject(error); else resolve(value);
-      };
-      timer = setTimeout(() => {
-        finish(new Error('Tempo limite da consulta VIP'));
-        try { request?.abort(); } catch (_) {}
-      }, 12000);
-      try {
-        request = GM_xmlhttpRequest({
-          method: 'GET', url, anonymous: true, timeout: 12000,
-          headers: { Accept: 'application/json' },
-          onload: response => {
-            try {
-              if (response.status !== 200) throw new Error('HTTP ' + response.status);
-              if (response.finalUrl && new URL(response.finalUrl).origin !== new URL(VIP_LIST_URL).origin)
-                throw new Error('Destino inesperado da lista VIP');
-              if (typeof response.responseText !== 'string' || response.responseText.length > 2000000)
-                throw new Error('Tamanho da lista VIP inválido');
-              finish(null, JSON.parse(response.responseText));
-            } catch (e) { finish(e); }
-          },
-          onerror: () => finish(new Error('Falha de rede da lista VIP')),
-          ontimeout: () => finish(new Error('Tempo limite da consulta VIP')),
-          onabort: () => finish(new Error('Consulta VIP cancelada'))
-        });
-      } catch (e) { finish(e); }
-    });
-  }
-  async function vipFetch() {
-    if (vipFetchBusy || Date.now() - vipFetchTime < 60000) return;
-    vipFetchBusy = true;
-    vipFetchTime = Date.now();
-    showWelcome();
-    try {
-      const data = await vipRequest();
-      if (data.version !== 1 || !data.users || typeof data.users !== 'object' ||
-          Array.isArray(data.users) || Object.keys(data.users).length > 10000) throw new Error('formato de lista VIP inválido');
-      vipRemote = data.users;
-      vipFetchFailed = false;
-    } catch (e) {
-      vipFetchFailed = true;
-      console.warn(TAG, 'não consegui atualizar a lista VIP:', e.message);
-    } finally { vipFetchBusy = false; }
-    // Mesmo sem rede, reavaliar o vencimento da última lista válida.
-    try {
-      if (S.me && S.me.name) checkTrava();
-      if (typeof pintaAmigos === 'function') pintaAmigos();
-      if (typeof scheduleRender === 'function') scheduleRender();
-    } finally { showWelcome(); }
-  }
-  setTimeout(vipFetch, 1500);
-  setInterval(vipFetch, 5 * 60 * 1000);
+  // Sem níveis de acesso: toda conta usa tudo. Não existe mais lista de VIP, nem consulta a ela.
+  S.bloqueado = false;
+  S.liberado = true;
+  S.nivel = 'total';
   // Nick numa lista: igual, ignorando maiúsculas. Um nome da lista com @ (ex.: "@construtora") só vale com o @;
   // um nome sem @ vale com ou sem (como sempre foi).
   function naLista(lista, nome) {
@@ -1532,53 +1424,6 @@
     const sem = cru.replace(/^@/, '');
     return (lista || []).some((e) => e === cru || (e[0] !== '@' && e === sem));
   }
-  function checkTrava() {
-    if (!TRAVA || !S.me || !S.me.name) return;
-    const nick = String(S.me.name).replace(/^@/, '').trim().toLowerCase();
-    const host = typeof document !== 'undefined' && document.getElementById('copiador-de-quarto');
-    const remoteEntry = vipRemoteEntry(S.me.name);
-    const remoteOverride = remoteEntry != null;
-    const hasVip = remoteOverride ? vipRemoteActive(remoteEntry)
-      : (Date.now() <= Date.parse('2027-12-13T23:59:59Z') && naLista(TRAVA.nicks, S.me.name));
-    const soWired = !remoteOverride && naLista(TRAVA.wired, S.me.name);
-    const aviso = Object.keys(TRAVA.msgs || {}).find((k) => naLista([k], S.me.name));
-    if (hasVip || soWired) {
-      S.bloqueado = false; S.liberado = true; S.nivel = hasVip ? 'total' : 'wired';
-      if (host) host.style.display = '';
-      if (typeof scheduleRender === 'function') scheduleRender();
-      return;
-    }
-    // os outros nicks (menos os bloqueados com aviso próprio): só o ajudante de construção
-    if (TRAVA.resto === 'construcao' && !aviso) {
-      S.bloqueado = false; S.liberado = true; S.nivel = 'construcao';
-      if (host) host.style.display = '';
-      if (typeof scheduleRender === 'function') scheduleRender();
-      return;
-    }
-    S.bloqueado = true;
-    if(typeof document!=='undefined'&&document.documentElement)document.documentElement.removeAttribute('data-cobra-native');
-    if (host) host.remove();
-    if (typeof document === 'undefined' || !document.body || document.getElementById('copiador-aviso')) return;
-    const proprio = aviso ? TRAVA.msgs[aviso] : null;
-    const msg = proprio || TRAVA.padrao || 'Este plugin foi desativado.';
-    const box = document.createElement('div');
-    box.id = 'copiador-aviso';
-    box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);font-family:Arial,sans-serif;';
-    const card = document.createElement('div');
-    const txt = document.createElement('div');
-    txt.textContent = msg;
-    const ok = document.createElement('button');
-    ok.textContent = 'OK';
-    const cor = proprio ? '#ff8d84' : '#92f050'; // aviso feito para um nick: vermelho; sem acesso: verde
-    card.style.cssText = 'box-sizing:border-box;width:min(460px,calc(100vw - 32px));background:#0b1610;color:#f4fcf2;padding:28px 26px 24px;border:1px solid ' + cor + ';border-top:8px solid ' + cor + ';border-radius:16px;text-align:center;box-shadow:0 14px 50px #000b;';
-    txt.style.cssText = 'font:' + (proprio ? '800 26px' : '600 19px') + '/1.45 Ubuntu,ui-rounded,"Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere;';
-    ok.style.cssText = 'margin-top:20px;min-height:42px;font:750 16px Ubuntu,ui-rounded,system-ui,sans-serif;padding:8px 34px;border-radius:10px;border:0;background:' + cor + ';color:#0b2a0c;cursor:pointer;';
-    ok.addEventListener('click', () => box.remove());
-    card.append(txt, ok);
-    box.append(card);
-    document.body.append(box);
-  }
-
   // Mobi seu? (Sem saber quem é você, considera todos seus, como antes.)
   const isMine = (o) => !S.me || o.ownerId === S.me.id;
 
@@ -2633,8 +2478,6 @@
   };
 
   const saveCurrentRoom = () => {
-    if (S.nivel === 'wired') throw new Error(`sua conta tem acesso só aos wired. ${CONTATO}`);
-    if (S.nivel === 'construcao') throw new Error(`sua conta tem acesso só ao ajudante de construção. ${CONTATO}`);
     if (roomProtected()) throw new Error('quarto autoral: o dono protegeu contra cópia');
     if (!S.floor.size && !S.wall.size) throw new Error('nenhum mobi capturado neste quarto');
     return setCopy(normalizeCopy(snapshotWithFloorCode()));
@@ -3385,7 +3228,6 @@
   }
   // ⏱ medir a leitura: leio a lista de abas e as abas vigiadas uma vez (não liga nada, não compra nada)
   async function rrMedir() {
-    if (S.nivel !== 'total') throw new Error(`sua conta não tem a compra rápida. ${CONTATO}`);
     if (!connected()) throw new Error('abra o hotel primeiro (eu olho o catálogo pela conexão do jogo)');
     if (RR.medindo) return RR.medida;
     RR.medindo = true;
@@ -3501,7 +3343,7 @@
   function rrCompraUm(id, direto = false) {
     const it = RR.compras.find((c) => c.id === Number(id));
     if (!it) throw new Error('esse item não está mais na lista');
-    if (!connected() || S.nivel !== 'total' || S.bloqueado || !S.liberado) throw new Error('Conexão e VIP completo necessários');
+    if (!connected() || S.nivel !== 'total' || S.bloqueado || !S.liberado) throw new Error('Entre no jogo primeiro');
     if (RR.atual === it || RR.fila.includes(it) || (direto && it.fim !== 'espera')) return false;
     if (!RR.on) throw new Error('Inicie uma nova vigia para atualizar as ofertas');
     if (it.fim === 'semResposta') throw new Error('Compra sem confirmação. Confira o inventário e saldo antes de iniciar outra sessão.');
@@ -3597,7 +3439,6 @@
     rrRender();
     try {
       while (RR.on && connected() && S.liberado && !S.bloqueado) {
-        if (S.nivel !== 'total') { rrDesligar('acesso VIP indisponível'); break; }
         // a lista de abas: de novo quando o hotel atualiza o catálogo, a cada 5 s enquanto a aba não existe e a cada 10 s
         // (é assim que acho a aba nova da Black Friday, mesmo se o hotel não avisar)
         if (RR.republicou || Date.now() - RR.indiceEm > (RR.paginas.length ? 10000 : 5000)) {
@@ -3625,7 +3466,6 @@
     finally { RR.ligando = false; rrRender(); }
   }
   async function rrPreparar(confirmar, generation) {
-    if (S.nivel !== 'total') throw new Error(`sua conta não tem a compra rápida. ${CONTATO}`);
     if (!connected()) throw new Error('abra o hotel primeiro (eu olho o catálogo pela conexão do jogo)');
     if (RR.on) return true;
     if (job) throw new Error('Termine a outra tarefa antes de iniciar compras');
@@ -4549,7 +4389,7 @@
       const byWhy = new Map();
       notPlaced.slice(3).forEach(([, why]) => byWhy.set(why, (byWhy.get(why) || 0) + 1));
       gameNotice(`🪑 Mais ${notPlaced.length - 3}: ` + [...byWhy].map(([why, n]) => `${n}× ${why}`).join('; ') +
-        '. Lista completa no painel 👑 V.I.P.');
+        '. Lista completa no painel 🏠 Copiar quartos.');
     }
     return res;
   }
@@ -7912,16 +7752,11 @@
   }
   const cobraUsersCache = new Map();
   let cobraUsersBusy = false, cobraUsersNext = 0;
-  function cobraVipNick(n) {
-    const remote = vipRemoteEntry(n);
-    return remote != null ? vipRemoteActive(remote)
-      : !!(TRAVA && Date.now() <= Date.parse('2027-12-13T23:59:59Z') && naLista(TRAVA.nicks, n));
-  }
   function cobraKnownNick(n) {
     const key = nickDe(n);
     if (!key) return false;
     const cached = cobraUsersCache.get(key);
-    return !!(naLista(MARCA.nicks, n) || (TRAVA && naLista(TRAVA.wired, n)) ||
+    return !!(naLista(MARCA.nicks, n) ||
       (S.me && S.liberado && nickDe(S.me.name) === key) ||
       (cached && cached.until > Date.now() && cached.found));
   }
@@ -7954,9 +7789,8 @@
     let lookup = '';
     for (const el of nomesDeAmigos()) {
       const n = el.textContent.trim();
-      const vip = cobraVipNick(n);
-      const known = vip || cobraKnownNick(n);
-      const tipo = !MARCA.on || S.bloqueado || (el.closest && el.closest(COBRA_PANEL_NATIVE)) ? '' : vip ? 'vip' : known ? 'basico' : '';
+      const known = cobraKnownNick(n);
+      const tipo = !MARCA.on || S.bloqueado || (el.closest && el.closest(COBRA_PANEL_NATIVE)) ? '' : known ? 'basico' : '';
       if ((el.dataset.cobraVerde || '') !== tipo) {
         if (tipo) el.dataset.cobraVerde = tipo; else delete el.dataset.cobraVerde;
       }
@@ -7973,10 +7807,8 @@
     if (typeof MutationObserver === 'undefined' || typeof document === 'undefined' || !document.body || amigosObserver) return;
     const style = document.createElement('style');
     style.id = 'cobra-user-markers';
-    style.textContent = '[data-cobra-verde="basico"],[data-cobra-verde="vip"]{color:#5ce68b!important;font-weight:600!important;text-shadow:0 0 2px #000!important}' +
-      '[data-cobra-verde="vip"]{color:#b9ffd6!important;text-shadow:0 0 2px #000,0 0 5px #4be08f!important}' +
-      '[data-cobra-verde="vip"]::after{content:"VIP";display:inline-block;margin-left:4px;padding:0 3px;border-radius:4px;background:#195b31;color:#edffb0;font-size:9px;line-height:1.2;font-weight:800;vertical-align:middle;text-shadow:none}' +
-      ':is(.nitro-friends-messenger,.nitro-console,[data-cobra-console-native]) [data-cobra-verde="basico"],:is(.nitro-friends-messenger,.nitro-console,[data-cobra-console-native]) [data-cobra-verde="vip"]{color:#145c2c!important;background:#e4f6e8!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important;border-radius:3px;padding-inline:2px}' +
+    style.textContent = '[data-cobra-verde="basico"]{color:#5ce68b!important;font-weight:600!important;text-shadow:0 0 2px #000!important}' +
+      ':is(.nitro-friends-messenger,.nitro-console,[data-cobra-console-native]) [data-cobra-verde="basico"]{color:#145c2c!important;background:#e4f6e8!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important;border-radius:3px;padding-inline:2px}' +
       '[data-cobra-verde][data-cobra-fundo="claro"]{color:#14592a!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important}';
     document.head.append(style);
     // Balões de fala, relógios e afins mudam a página o tempo todo: só janelas do jogo e a barra de amigos interessam.
@@ -8866,7 +8698,7 @@
     b { color: inherit; font-weight: 700; }
     .ok { color: var(--hb-ok); }
 
-    /* botões flutuantes: botões azuis do Habbo; o V.I.P em dourado */
+    /* botões flutuantes: botões azuis do Habbo; o de copiar quartos em dourado */
     .fab {
       background: linear-gradient(#3fa6cd, #1e7295); color: #fff; border: 2px solid var(--hb-edge); border-radius: 6px;
       padding: 6px 12px; font-size: 12px; font-weight: 700; letter-spacing: 0; text-shadow: 0 1px 0 rgba(0, 0, 0, .4);
@@ -9014,28 +8846,9 @@
     .iam.eu { background: #d6ecf6; border: 1px solid #9cc7da; }
     .iam.ia { background: #fff; border: 1px solid var(--line); }
 
-    /* 👑 janela V.I.P (contas sem acesso) */
-    .panel.vippanel { top: 70px; width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 90px); }
-    .viphead { background: linear-gradient(#ffe680, #f2b705); border-bottom-color: #7a5600; }
-    .viphead .hd { color: #3d2a00; text-shadow: 0 1px 0 rgba(255, 255, 255, .55); }
-    .vipview { overflow: auto; padding: 12px 14px 14px; line-height: 1.5; }
-    .vipmsg {
-      margin: 2px 0 6px; padding: 10px 12px; text-align: center; font-size: 18px; font-weight: 700; color: #3d2a00;
-      background-color: #ffd84d;
-      background-image: linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, .85) 50%, transparent 62%), linear-gradient(#fff4b8, #ffd84d);
-      background-size: 260% 100%, 100% 100%; background-repeat: no-repeat;
-      border: 2px solid #b8860b; border-radius: 6px; text-shadow: 0 1px 0 rgba(255, 255, 255, .6);
-      animation: hbBrilho 2.8s linear infinite, hbPulsoOuro 1.8s ease-in-out infinite;
-    }
-    .vipmsg::before, .vipmsg::after { content: '✨'; display: inline-block; margin: 0 8px; animation: hbPisca 1.2s ease-in-out infinite; }
-    .vipmsg::after { animation-delay: .6s; }
     @media (prefers-reduced-motion: reduce) {
-      .welcome, .welcome .cobra-pixel, .fab.fabvip, .vipmsg, .welcome::before, .welcome::after, .vipmsg::before, .vipmsg::after { animation: none; }
+      .welcome, .welcome .cobra-pixel, .fab.fabvip, .welcome::before, .welcome::after { animation: none; }
     }
-    .vipsub { text-align: center; color: var(--dim); margin-bottom: 10px; }
-    .vipt { font-weight: 700; color: var(--hi); margin: 4px 0; }
-    .viplist { list-style: none; margin: 0; padding: 0; }
-    .viplist li { margin: 4px 0; padding: 6px 9px; background: #fff; border: 1px solid var(--line); border-radius: 5px; }
 
     /* 🖱 autoclick */
     .fab.fabgame.on, .fab.fabac.on { background: linear-gradient(#5fd068, #00800b); border-color: #0b4d10; }
@@ -9303,10 +9116,7 @@
     .panel .height, .panel .lvbox, .panel .floorbox, .panel .cncard { border-radius: 12px; }
     .panel th { background: #1a3022; color: #b0c9b8; font-weight: 650; }
     .panel td { border-bottom-color: #294435; }
-    .panel .body, .panel .cnview, .panel .wguia, .panel .vipview { scrollbar-color: #547961 #132319; scrollbar-width: thin; }
-    .panel .vipcurrent { border: 1px solid #967b42; background: #2b271a; color: #ffe2a0; border-radius: 10px; padding: 9px; margin-bottom: 8px; }
-    .panel .vipmsg { text-shadow: none; }
-    .panel .vipcurrent + a { color: #8af5a5; }
+    .panel .body, .panel .cnview, .panel .wguia { scrollbar-color: #547961 #132319; scrollbar-width: thin; }
     @media (prefers-reduced-motion: reduce) {
       .panel *, .fab { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
     }
@@ -9362,7 +9172,7 @@
     .cd-search::placeholder { color:#91ac99; }
     .cd-group { margin:8px 0; padding:5px 7px 7px; border:1px solid var(--cb-line); border-radius:10px; background:var(--cb-bg); }
     .cd-group .cobra-dock-label { color:var(--category-accent,var(--cb-accent)); font-weight:800; border-bottom:1px solid var(--cb-line); padding:7px 3px; margin-bottom:4px; }
-    .cd-group[data-category="VIP"] {--category-accent:#eac76c;}
+    .cd-group[data-category="Quartos e raros"] {--category-accent:#eac76c;}
     .cd-group[data-category="Autoclick"] {--category-accent:#92deff;}
     .cobra-launch.cd-running { box-shadow:0 0 0 2px var(--cb-accent); }
     .ac-subtabs {display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--cb-line);flex-shrink:0;}
@@ -9447,7 +9257,7 @@
     .panel .cncard { background:var(--cb-surface); }
     .panel th { background:var(--cb-raised); color:var(--cb-muted); }
     .panel td { border-bottom-color:var(--cb-line); }
-    .panel .body, .panel .cnview, .panel .wguia, .panel .vipview { scrollbar-color:var(--cb-border) var(--cb-bg); }
+    .panel .body, .panel .cnview, .panel .wguia { scrollbar-color:var(--cb-border) var(--cb-bg); }
     .panel button:focus-visible, .panel input:focus-visible, .panel select:focus-visible, .panel textarea:focus-visible, .panel a:focus-visible, .fab:focus-visible,
     .cobra-launch:focus-visible, .cobra-dock button:focus-visible, .cobra-dock input:focus-visible, .cobra-dock a:focus-visible, .cobra-dock select:focus-visible { outline-color:var(--cb-accent); }
     :host([data-cobra-display="large"]) .panel .hd { font-size:16px; }
@@ -9480,7 +9290,6 @@
     .gamepanel .game-swatches span { border:1px solid #aa87b9; border-radius:6px; padding:4px 8px; }
     .cd-row[data-tool="colorindo"] .cd-icon { color:#ff9bdc; }
     .chatpanel { --tool-accent:#f6aecb; --tool-tint:#492c42; }
-    .vippanel { --tool-accent:#ffe18b; --tool-tint:#4b402a; }
     .panel header { border-top:3px solid var(--tool-accent); background:linear-gradient(115deg,var(--tool-tint),var(--cb-raised)); }
     .panel header .hd { color:var(--tool-accent); }
     .panel .cncard { border-left:3px solid var(--card-accent,var(--tool-accent)); }
@@ -9530,7 +9339,7 @@
       border-radius:4px 4px 0 0; color:#222; box-shadow:inset 0 1px 0 #fff;
     }
     :host([data-cobra-theme="classic"]) .panel header :is(.hd,.ver,.role,.chatping) { color:#222; text-shadow:none; }
-    :host([data-cobra-theme="classic"]) .panel :is(.cncard,.cb-metrics>div,.rr-budget,.rrit,.vipcurrent,.lvbox,.height,.floorbox,.acst,.lgbox,.cnquick,.cncommands,.rrlog,.log,.wpanel,.empty) {
+    :host([data-cobra-theme="classic"]) .panel :is(.cncard,.cb-metrics>div,.rr-budget,.rrit,.lvbox,.height,.floorbox,.acst,.lgbox,.cnquick,.cncommands,.rrlog,.log,.wpanel,.empty) {
       background:#f1f1f1; color:#222; border-color:#a4a4a4; border-radius:5px; box-shadow:none;
     }
     :host([data-cobra-theme="classic"]) .panel :is(.cncard,.cb-metrics>div) { border-left-color:#969696; border-top-color:#969696; }
@@ -9541,7 +9350,7 @@
       filter:grayscale(1); text-shadow:none; border-radius:4px;
     }
     :host([data-cobra-theme="classic"]) .panel button:not(:disabled):hover { filter:grayscale(1) brightness(1.05); }
-    :host([data-cobra-theme="classic"]) .panel :is(.verdinho,.act,.dim,.muted,.hd,.vipmsg) { color:#383838; text-shadow:none; }
+    :host([data-cobra-theme="classic"]) .panel :is(.verdinho,.act,.dim,.muted,.hd) { color:#383838; text-shadow:none; }
     :host([data-cobra-theme="classic"]) .cobra-dock { padding:8px; }
     :host([data-cobra-theme="classic"]) .cobra-dock-head { background:linear-gradient(#f8f8f8,#bfbfbf); border:1px solid #999; border-radius:4px; padding:6px; margin-bottom:8px; }
     :host([data-cobra-theme="classic"]) .cobra-dock-item { color:#222; background:linear-gradient(#fafafa,#e4e4e4); border:1px solid #b1b1b1; border-radius:4px; }
@@ -9705,7 +9514,7 @@
     .cn-switch input {flex-shrink:0;}
     .panel.cnpanel:not([data-movido]) {bottom:98px;max-height:min(760px,calc(100vh - 114px));}
     .panel.cnpanel[data-movido] {max-height:min(760px,calc(100vh - 24px));}
-    .panel .cnview,.panel .vipview,.panel .acview,.panel .rrview {min-height:0;overscroll-behavior:contain;}
+    .panel .cnview,.panel .acview,.panel .rrview {min-height:0;overscroll-behavior:contain;}
     .negprev.np-spatial {max-height:calc(100vh - 148px);overflow:auto;border-radius:12px!important;}
     .np-spatial .np-title {letter-spacing:.6px;padding-bottom:8px;border-bottom:1px solid #47724a;}
     .np-spatial .np-coords span {font-size:12px;}
@@ -9734,7 +9543,7 @@
       .negprev.np-spatial {bottom:60px;max-height:calc(100vh - 80px);}
       .cmdpanel .cnblist {max-height:none;}
     }
-    :host([data-cobra-lite="on"]) :is(.panel,.cobra-launch,.cobra-dock,.fab,.negprev,.toast,button,.vipmsg) {
+    :host([data-cobra-lite="on"]) :is(.panel,.cobra-launch,.cobra-dock,.fab,.negprev,.toast,button) {
       animation:none!important;transition:none!important;filter:none!important;box-shadow:none!important;
     }
     :host([data-cobra-lite="on"][data-cobra-theme="slime"]) {--cb-gel:#a6f173;--cb-button:#1b3529;}
@@ -9816,7 +9625,7 @@
       .cobra-dock { width:min(470px,calc(100vw - 24px)); }
       .panel { width:min(720px,calc(100vw - 24px)); }
       .panel.wpanel { width:min(800px,calc(100vw - 24px)); }
-      .panel:is(.cnpanel,.rrpanel,.acpanel,.gamepanel,.vippanel) { width:min(540px,calc(100vw - 24px)); }
+      .panel:is(.cnpanel,.rrpanel,.acpanel,.gamepanel) { width:min(540px,calc(100vw - 24px)); }
       .panel.cmdpanel { width:min(620px,calc(100vw - 24px)); }
     }
     .ct-ico { width:1.35em; height:1.35em; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
@@ -9957,7 +9766,7 @@
     @@ .cobra-dock .cobra-dock-head .cd-close { width:34px; padding:0; font-size:18px; }
     @@ .cobra-dock .cobra-dock-head :is(.cd-close,.cd-restart):hover { background:#0b2a0c!important; color:var(--cb-accent)!important; }
 
-    @@ :is(.panel,.iapanel) :is(.cncard,.rr-budget,.rrit,.lvbox,.height,.floorbox,.acst,.lgbox,.rrlog,.plan,.wmprompt,.wgc,.cdnotes,.pq,.planbox,.viplist li,.iam.ia,.floormaxbox,.pxstudio,.wvnode),
+    @@ :is(.panel,.iapanel) :is(.cncard,.rr-budget,.rrit,.lvbox,.height,.floorbox,.acst,.lgbox,.rrlog,.plan,.wmprompt,.wgc,.cdnotes,.pq,.planbox,.iam.ia,.floormaxbox,.pxstudio,.wvnode),
     @@ .cobra-dock :is(.cd-block,.cd-ops) {
       background:var(--cb-surface); color:var(--cb-ink); border:1px solid var(--cb-line); border-radius:12px; box-shadow:none;
     }
@@ -9969,7 +9778,7 @@
     @@ .panel footer { padding:8px 14px 10px; border-top:1px solid var(--cb-line); font-size:var(--cb-small); letter-spacing:0; }
     @@ .panel :is(.body,.paste,.levelview,.buildview,.wguia,.wperg,.wmview,.aprview,.cdview,.login,.ceoview,.cnview) { border-top:1px solid var(--cb-line); }
     @@ .panel.cnpanel .cnview { border-top:0; }
-    @@ .panel :is(.paste,.levelview,.buildview,.wguia,.wperg,.wmview,.aprview,.cdview,.login,.ceoview,.cnview,.acview,.rrview,.body,.vipview,.wvstudio) { scrollbar-width:thin; scrollbar-color:var(--cb-border) transparent; }
+    @@ .panel :is(.paste,.levelview,.buildview,.wguia,.wperg,.wmview,.aprview,.cdview,.login,.ceoview,.cnview,.acview,.rrview,.body,.wvstudio) { scrollbar-width:thin; scrollbar-color:var(--cb-border) transparent; }
     @@ .panel .log { background:var(--cb-input); color:var(--cb-ink); border:1px solid var(--cb-line); border-radius:10px; font-size:var(--cb-small); }
     @@ .panel :is(.cb-metrics > div) { background:var(--cb-surface); border:1px solid var(--cb-line); border-radius:12px; padding:9px 10px; }
     @@ .panel .cb-metrics { gap:8px; padding:10px 14px; }
@@ -9979,9 +9788,9 @@
 
     /* texto */
     @@ :is(.panel,.cobra-dock) b { color:inherit; }
-    @@ .panel :is(.verdinho,.act,.lgt,.vipt,h3,h4), @@ .cobra-dock :is(h3,.cd-ops-title) { color:var(--cb-accent); text-shadow:none; font-size:15px; font-weight:700; letter-spacing:0; }
+    @@ .panel :is(.verdinho,.act,.lgt,h3,h4), @@ .cobra-dock :is(h3,.cd-ops-title) { color:var(--cb-accent); text-shadow:none; font-size:15px; font-weight:700; letter-spacing:0; }
     @@ .panel .verdinho .dim { font-weight:400; }
-    @@ :is(.panel,.cobra-dock) :is(.dim,.muted,.cls,.cht,small,.cmd-kick-info,.chatinfo,.acdica,.hstatus,.wlog,.pvconta,.pvvazio,.pvmem,.vipsub) { color:var(--cb-muted); font-size:var(--cb-small); line-height:1.5; }
+    @@ :is(.panel,.cobra-dock) :is(.dim,.muted,.cls,.cht,small,.cmd-kick-info,.chatinfo,.acdica,.hstatus,.wlog,.pvconta,.pvvazio,.pvmem) { color:var(--cb-muted); font-size:var(--cb-small); line-height:1.5; }
     @@ :is(.panel,.cobra-dock) a:not(.dcjoin):not(.vzbtn) { color:var(--cb-accent); text-underline-offset:3px; }
     @@ .panel code { color:var(--cb-accent); font-size:var(--cb-small); }
     @@ .panel .warn { color:var(--warn); } @@ .panel .bad { color:var(--bad); } @@ .panel .ok { color:var(--cb-accent); }
@@ -10076,11 +9885,6 @@
     @@ .panel .acst.on { background:var(--sl-soft); border-color:var(--sl-edge); color:var(--cb-ink); }
     @@ .panel .acbar { padding:10px 14px; border:0; }
     @@ .panel .acbar .acgo { min-height:44px; font-size:16px; }
-    @@ .panel .vipmsg { background:var(--cb-raised); color:var(--warn); border:1px solid var(--cb-line); border-radius:12px; animation:none; text-shadow:none; }
-    @@ .panel .vipmsg::before, @@ .panel .vipmsg::after { content:none; }
-    @@ .panel .vipcurrent { background:var(--sl-soft); color:var(--cb-ink); border:1px solid var(--sl-edge); border-radius:12px; }
-    @@ .panel .viplist li { padding:9px 12px; margin:6px 0; }
-    @@ .panel .viplist li b { color:var(--cb-accent); }
     @@ .panel button.rrquickitem { min-height:52px; }
     @@ .panel button.rrquickitem :is(b,span,small) { color:inherit; }
     @@ .rrview .rrit { padding:10px 12px; }
@@ -10694,7 +10498,7 @@
     const root = host.attachShadow({ mode: 'closed' });
     root.innerHTML = `
       <style>${CSS}${COBRA_SLIME_CSS}</style>
-      <button class="fab fabvip" title="V.I.P (arraste para mudar de lugar)"><span class="mkon" hidden>📍 marcando · </span>👑 V.I.P <span class="n">0</span></button>
+      <button class="fab fabvip" title="Copiar quartos (arraste para mudar de lugar)"><span class="mkon" hidden>📍 marcando · </span>🏠 Copiar quartos <span class="n">0</span></button>
       <button class="fab fabcnmode" title="Modo construtor separado (arraste para mudar de lugar)">🧱 Modo construtor: OFF</button>
       <button class="fab fabcn" title="Ajudante de construção (arraste para mudar de lugar)">🧰 Ajudante de construção</button>
       <button class="fab fabcmd" title="Comandos (arraste para mudar de lugar)">⌘ Comandos</button>
@@ -11345,32 +11149,6 @@
           </main>
         </div>
       </div>
-      <div class="panel vippanel" hidden>
-        <header class="viphead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">${cobraIcon('vip')}V.I.P</span><span class="sp"></span><button class="x" data-a="vipFechar" title="Fechar">[x]</button></header>
-        <div class="vipview">
-          <div class="vipmsg">Contactar vinipetter</div>
-        <div class="lvpad" style="text-align:center">
-          <div class="vipcurrent">Seu acesso: verificando…</div>
-          <a href="https://github.com/2k9j7y6j2p-source/copiador-de-quarto/actions/workflows/gerenciar-vip.yml"
-             target="_blank" rel="noopener noreferrer">🛡 Painel de VIP (administrador)</a>
-          <div class="dim" style="margin-top:5px">Somente administradores do repositório podem conceder ou revogar VIP.</div>
-        </div>
-          <div class="vipsub">Esta área é do V.I.P. Fale com <b>vinipetter</b> no Discord para liberar.</div>
-          <div class="vipt">O que tem no V.I.P</div>
-          <ul class="viplist">
-            <li><b>🏠 Copiar e colar quartos:</b> guarda um quarto inteiro (mobis, alturas, giros, estados e o floor) e cola no seu quarto. Vê o que falta, compra no catálogo e coloca cada mobi no lugar.</li>
-            <li><b>♻️ Colagem esperta:</b> usa os mobis que já estão no quarto e continua de onde parou se o jogo cair.</li>
-            <li><b>🧱 Construções:</b> grava uma construção e coloca de novo onde você quiser.</li>
-            <li><b>📦 Mobis:</b> lista de todos os mobis do quarto, com posição e altura.</li>
-            <li><b>🟫 Piso e 🗺 Floor:</b> alturas do chão, lajotas andáveis e o código do floor.</li>
-            <li><b>🖼 Parede:</b> pisos e papéis de parede do quarto.</li>
-            <li><b>🛒 Catálogo e 🧾 Compras:</b> os mobis do catálogo com preço e a lista de compras da cópia.</li>
-            <li><b>⇩ Exportar:</b> o quarto em JSON, CSV ou texto.</li>
-            <li><b>🛡 Anticópia:</b> com o selo © no nome do quarto, ninguém copia o seu quarto com o plugin.</li>
-            <li><b>💎 Comprar Raros:</b> vigia o catálogo e compra o que lançar.</li>
-          </ul>
-        </div>
-      </div>
       <input type="file" class="file" accept=".json,.txt,application/json,text/plain" hidden>
       <div class="rvfala" hidden></div>
       <div class="toast"></div>`;
@@ -11380,7 +11158,7 @@
     const $ = (sel) => root.querySelector(sel);
     // onde a pessoa clicou: o balão do valor do raro abre em cima desse ponto
     W.addEventListener('pointerdown', (e) => { RV.ptr = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
-    ui = { root, host, fab: $('.fab'), panel: $('.panel'), vippanel: $('.vippanel'), fabchat: $('.fabchat'), chatpanel: $('.chatpanel'), fabac: $('.fabac'), acpanel: $('.acpanel'), fabgame: $('.fabgame'), gamepanel: $('.gamepanel'), fabrv: $('.fabrv'), fabplw: $('.fabplw'), fabcn: $('.fabcn'), cnpanel: $('.cnpanel'), fabcnmode: $('.fabcnmode'), cnmodepanel: $('.cnmodepanel'), fabrr: $('.fabrr'), rrpanel: $('.rrpanel'), fabw: $('.fabw'), wpanel: $('.wpanel'),
+    ui = { root, host, fab: $('.fab'), panel: $('.panel'), fabchat: $('.fabchat'), chatpanel: $('.chatpanel'), fabac: $('.fabac'), acpanel: $('.acpanel'), fabgame: $('.fabgame'), gamepanel: $('.gamepanel'), fabrv: $('.fabrv'), fabplw: $('.fabplw'), fabcn: $('.fabcn'), cnpanel: $('.cnpanel'), fabcnmode: $('.fabcnmode'), cnmodepanel: $('.cnmodepanel'), fabrr: $('.fabrr'), rrpanel: $('.rrpanel'), fabw: $('.fabw'), wpanel: $('.wpanel'),
       tab: 'paste', filter: '', wsub: 'guia', wfilter: '', cntab: 'ajudante', cnbSearch: '', cnbCat: '' };
     ui.fabw.addEventListener('click', () => {
       if (ui.fabw.__arrastou) { ui.fabw.__arrastou = false; return; }
@@ -11461,11 +11239,6 @@
 
     ui.fab.addEventListener('click', () => {
       if (ui.fab.__arrastou) { ui.fab.__arrastou = false; return; }
-      if (S.nivel !== 'total') { // 👑 V.I.P sem acesso: mostra o convite e o que tem dentro
-        ui.vippanel.hidden = !ui.vippanel.hidden;
-        if (!ui.vippanel.hidden) root.appendChild(ui.vippanel);
-        return;
-      }
       ui.panel.hidden = !ui.panel.hidden;
       render();
     });
@@ -11698,7 +11471,6 @@
     makeDraggable(cmdpanel, $('.cmdhead'), 'comandos');
     makeDraggable(fabcmd, fabcmd, 'b-comandos', true);
     makeDraggable(ui.rrpanel, $('.rrhead'), 'raros');
-    makeDraggable(ui.vippanel, $('.viphead'), 'vip');
     makeDraggable(ui.chatpanel, $('.chathead'), 'chat');
     makeDraggable(ui.wpanel, $('.whead'), 'wired');
     makeDraggable(ui.fab, ui.fab, 'b-copiador', true);
@@ -11783,13 +11555,13 @@
         ['commands', 'Comandos', fabcmd, 'Comandos', cmdpanel],
         ['mode', 'Construção', ui.fabcnmode, 'Modo construtor', ui.cnmodepanel],
         ['wired', 'Construção', ui.fabw, 'Wired', ui.wpanel],
-        ['vip', 'VIP', ui.fab, 'Copiar quartos / VIP', null],
-        ['rare', 'VIP', ui.fabrr, 'Comprar raros', ui.rrpanel],
-        ['value', 'VIP', ui.fabrv, 'Valor do raro', null],
+        ['vip', 'Quartos e raros', ui.fab, 'Copiar quartos', null],
+        ['rare', 'Quartos e raros', ui.fabrr, 'Comprar raros', ui.rrpanel],
+        ['value', 'Quartos e raros', ui.fabrv, 'Valor do raro', null],
         ['click', 'Autoclick', ui.fabac, 'Autoclick / Colorindo', ui.acpanel],
         ['chat', 'Chat', ui.fabchat, 'Chat', ui.chatpanel]
       ];
-      const categories = ['Construção','VIP','Autoclick','Comandos','Chat'];
+      const categories = ['Construção','Quartos e raros','Autoclick','Comandos','Chat'];
       const saved = store.get(favKey);
       const known = new Set(sources.map(x => x[0]));
       let favorites = new Set((Array.isArray(saved) ? saved : ['mode','wired']).map(id => id === 'colorindo' ? 'click' : id).filter(id => known.has(id)));
@@ -24753,7 +24525,7 @@
     const tudo = partes.concat(indice, [fim]), o = new Uint8Array(pos + tamIndice + 22); let p = 0; for (const b of tudo) { o.set(b, p); p += b.length; } return o;
   };
   G.nomeArquivo = (t) => (String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '') || 'quarto');
-  const LEIAME = 'GERADOR DE QUARTOS\r\n\r\nCada arquivo .json desta pasta é um quarto.\r\n\r\nComo montar no hotel:\r\n1. Entre no seu quarto no Habblet, com o CobraTools ligado.\r\n2. Abra o painel V.I.P do CobraTools e vá na aba Colar.\r\n3. Abra o arquivo .json do quarto.\r\n4. Clique em "Colar tudo".\r\n\r\nQuem constrói é o CobraTools. Ele mostra o que falta e pede a sua confirmação antes de comprar.\r\n\r\nQuartos nesta pasta:\r\n';
+  const LEIAME = 'GERADOR DE QUARTOS\r\n\r\nCada arquivo .json desta pasta é um quarto.\r\n\r\nComo montar no hotel:\r\n1. Entre no seu quarto no Habblet, com o CobraTools ligado.\r\n2. Abra o painel Copiar quartos do CobraTools e vá na aba Colar.\r\n3. Abra o arquivo .json do quarto.\r\n4. Clique em "Colar tudo".\r\n\r\nQuem constrói é o CobraTools. Ele mostra o que falta e pede a sua confirmação antes de comprar.\r\n\r\nQuartos nesta pasta:\r\n';
   G.zipDosQuartos = function (lista, quando) {
     const n = String(lista.length).length, arq = lista.map((q, i) => ({ nome: String(i + 1).padStart(Math.max(2, n), '0') + '-' + G.nomeArquivo(q.titulo) + '.json', texto: JSON.stringify(q.copia) }));
     const guia = { nome: 'LEIA-ME.txt', texto: '﻿' + LEIAME + lista.map((q, i) => '- ' + arq[i].nome + ': ' + String(q.titulo).replace(/\s+/g, ' ') + ' (' + q.total + ' mobis)').join('\r\n') + '\r\n' };
@@ -25279,7 +25051,7 @@
     function noCobra(q, lugar, destino='paste') {
       const cobra = op.cobra ? op.cobra() : null, diz = (t, ...b) => lugar.replaceChildren(E('div', { classe: 'troca', role: 'status' }, E('span', { texto: t }), E('div', { classe: 'linha' }, b, bt('Fechar aviso', () => lugar.replaceChildren(), { classe: 'bt leve' }))));
       if (!cobra || !cobra.paste || typeof cobra.paste.setCopy !== 'function' || typeof cobra.paste.normalizeCopy !== 'function') return diz('Não achei o CobraTools nesta página. Ligue ele, recarregue o hotel e tente de novo. Se preferir, baixe o JSON.');
-      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q))),destino); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel V.I.P, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (e) { diz('Não foi possível carregar: ' + String(e && e.message || e)); } };
+      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q))),destino); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel Copiar quartos, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (e) { diz('Não foi possível carregar: ' + String(e && e.message || e)); } };
       let tem = null; try { tem = cobra.state && cobra.state.copy; } catch (_) { tem = null; }
       if (!tem) return poe();
       const n = ((tem.floor && tem.floor.length) || 0) + ((tem.wall && tem.wall.length) || 0);
@@ -26012,7 +25784,7 @@
     k.poe('Hellsinore_CasaBergstrom_06', g.ox + 1, g.oy + g.db + 1, 0, 4, 'caixa'); k.poe('Hellsinore_CasaBergstrom_06', g.ox + g.W - 3, g.oy + g.db + 1, 0, 4, 'caixa');
     exibe(k, g, [null, 'br_c25_vasogrande', null, null, 'br_c25_vasogrande'], { ini: 3 }); meiofio(k, g, ['br_c25_lamppost', 'es_bench', 'Habblet_HN_16']);
   } });
-  E.obra('apartamentos', { nome: 'Edifício de apartamentos', genero: 'o', palavras: /\b(apartamentos?|edificios? residenciais?|condominios?|predios? de apartamentos?|torres? residenciais?)\b/, grupo: 'residencial', tam: [8, 9], min: [6, 8], opcoes: 'andares:3..8, cor', faz(k, p) {
+  E.obra('apartamentos', { nome: 'Edifício de apartamentos', genero: 'o', palavras: /\b(apartamentos?|edificios? (?:residencia(?:l|is)|de apartamentos?)|condominios?|predios? de apartamentos?|torres? residenciais?)\b/, grupo: 'residencial', tam: [8, 9], min: [6, 8], opcoes: 'andares:3..8, cor', faz(k, p) {
     const n = nAnd(p, 3, 8, 5);
     const g = fachada(k, p, { cor: corDe(p, 'creme'), base: 'cinza', andares: n, telhado: 'laje', col: 'Bletween26_36', colTodos: true, colCanto: true, pinta: (q) => (q.topo ? 'cinza' : null) });
     k.poe('br_c25_caixadeagua', g.ox + 1, g.oy + 1, g.H, 4, 'topo'); k.poe('Ld_antena_parabolica_1', g.ox + g.wb - 2, g.oy + 1, g.H, 4, 'topo');
@@ -26290,6 +26062,7 @@
     };
     return v;
   }
+  E.Vox = Vox;
   const acha = (k, l) => l.find((c) => k.tem(c));
   const TELHAS = ['nify_toit_marron_chalet', 'br_c25_telhabaixa', 'cutiezor_roof_recolor_2', 'nify_toit_noir_chalet'];
   const pegaCor = (p, d) => p.cor || d;
@@ -26469,6 +26242,117 @@
 })(GQ);
 
 ;
+/* Obras novas: templo maia, Taj Mahal, torre de Pisa, Big Ben, arranha-céu, escola, museu, cinema, celeiro, cemitério, navio, trem, foguete e vulcão.
+   Tudo em blocos com as quatro faces fechadas; porta sempre no chão. */
+(function (G) {
+  'use strict';
+  const E = G.Estudio, Vox = E.Vox, lim = (v, a, b) => Math.max(a, Math.min(b, v)), PORTA = 'br_c25_portabrasileira', VIDRO = 'azul claro';
+  const acha = (k, l) => l.find((c) => k.tem(c));
+  // prédio de caixa: andares de 4 (rodapé, 2 de janela, cinta), porta na frente
+  const corpo = (v, x, y, w, d, n, par, cinta, ritmo) => v.box(x, y, 0, w, d, n * 4, (i, j, a) => { const t = a % 4, face = j === d - 1 ? i : i === w - 1 ? j : -1, m = face < 0 ? 0 : j === d - 1 ? w : d; if (a === 0) return 'cinza'; if (t === 3) return cinta; return face > 0 && face < m - 1 && t > 0 && face % (ritmo || 3) !== 0 ? VIDRO : par; });
+  const porta = (k, x, y) => k.poe(PORTA, x, y, 0, 4, 'porta');
+
+  E.obra('maia', { nome: 'Templo maia', genero: 'o', palavras: /\b(maias?|astecas?|chichen itza|kukulcan|piramides? (?:maias?|astecas?|de degraus)|templos? (?:maias?|astecas?))\b/, tam: [23, 23], min: [17, 17], grupo: 'monumento', opcoes: 'cor', faz(k, p) {
+    const v = Vox(k), S = Math.min(k.W, k.D - 1), x0 = (k.W - S) >> 1, n = Math.floor((S - 7) / 4) + 1, cor = p.cor || 'creme', cx = x0 + (S >> 1), topo = n * 2;
+    for (let a = 0; a < n; a++) { const s = S - 2 - a * 4 + 0; if (s < 5) break; v.box(x0 + 1 + a * 2 - 0, 1 + a * 2 - 1, a * 2, s, s, 2, (i, j, b) => (b === 1 ? cor : (i + j) % 4 === 0 ? 'cinza' : cor)); }
+    const alto = Math.max(...Array.from({ length: n }, (_, a) => (S - 2 - a * 4 >= 5 ? (a + 1) * 2 : 0))), s = S - 2 - (alto / 2 - 1) * 4, tx = x0 + 1 + (alto / 2 - 1) * 2, ty = (alto / 2 - 1) * 2;
+    v.box(tx + 1, ty, alto, s - 2, s - 1, 3, (i, j, b) => (b < 2 && j === s - 2 && i === (s - 2) >> 1 ? 'preto' : b === 2 ? 'vermelho' : cor)); v.box(tx, ty, alto + 3, s, s, 1, cor); v.box(tx + 1, ty + 1, alto + 4, s - 2, s - 2, 1, 'cinza');
+    // escadaria central na frente e na lateral, encostada nos degraus
+    const frente = S - 2; for (let z = 0; z < alto; z++) { const ate = frente - z; for (let i = -1; i <= 1; i++) { const m = Math.min(S >> 1, ate); v.box(cx + i, m, z, 1, ate + 1 - m, 1, 'branco'); v.box(x0 + 1 + m, (S >> 1) - 1 + i, z, ate + 1 - m, 1, 1, 'branco'); } }
+    v.flush(); void topo; const t = acha(k, ['hween_c23_walltorch']); if (t) for (const x of [cx - 3, cx + 3]) k.poe(t, x, k.D - 1, 0, 0, 'luz');
+  } });
+
+  E.obra('tajmahal', { nome: 'Taj Mahal', genero: 'o', palavras: /\b(taj ?mahal|mausoleus?)\b/, tam: [27, 25], min: [23, 21], grupo: 'monumento', opcoes: 'cor', faz(k, p) {
+    const v = Vox(k), W = k.W, D = k.D, cor = p.cor || 'branco', cx = W >> 1, b = D - 2, cy = b >> 1, r = 7, x = cx - r, y = cy - r, L = 2 * r + 1;
+    v.box(0, 0, 0, W, b, 1, (i, j) => (i === W - 1 || j === b - 1 ? 'creme' : cor));
+    v.box(x, y, 1, L, L, 8, (i, j, a) => { const f = j === L - 1 ? i - r : i === L - 1 ? j - r : 99, m = Math.abs(f); if (m === 99) return cor; if (a === 7) return 'creme'; if (m <= 2 && a < 6 && !(m === 2 && a === 5)) return m === 2 || a === 5 ? 'creme' : 'preto'; return (m === 4 || m === 5) && (a === 1 || a === 2 || a === 4 || a === 5) ? VIDRO : cor; });
+    const domo = (dx, dy, z, rr, c) => { rr.forEach((q, a) => v.disc(dx, dy, z + a, q, c)); v.set(dx, dy, z + rr.length, 'amarelo'); };
+    v.disc(cx, cy, 9, 17, cor); v.disc(cx, cy, 10, 17, cor); domo(cx, cy, 11, [20, 25, 25, 20, 13, 8, 4, 1], cor); v.set(cx, cy, 20, 'amarelo');
+    for (const [a, c] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) { v.disc(cx + a, cy + c, 9, 2, VIDRO); domo(cx + a, cy + c, 10, [2, 2, 1], cor); }
+    for (const [a, c] of [[1, 1], [W - 2, 1], [1, b - 2], [W - 2, b - 2]]) { for (let z = 1; z < 14; z++) v.disc(a, c, z, z % 4 === 0 ? 2 : 1, z % 4 === 0 ? 'creme' : cor); v.disc(a, c, 14, 1, cor); v.set(a, c, 15, 'amarelo'); }
+    v.flush();
+  } });
+
+  E.obra('pisa', { nome: 'Torre de Pisa', genero: 'a', palavras: /\b(torre (?:inclinada )?(?:de )?pisa|torre (?:torta|inclinada))\b/, tam: [13, 10], min: [12, 9], grupo: 'monumento', opcoes: 'cor', faz(k, p) {
+    const v = Vox(k), cy = (k.D - 1) >> 1, cor = p.cor || 'branco'; v.disc(4, cy, 0, 17, 'cinza'); for (let z = 1; z < 23; z++) { const cx = 4 + Math.floor(z / 7), t = (z - 1) % 3, fim = z > 19; v.disc(cx, cy, z, fim ? 5 : t === 2 ? 13 : 10, (a, b) => (t === 2 || fim && z === 22 ? 'creme' : (a + b + 20) % 2 ? cor : t === 1 ? 'cinza' : cor)); } v.flush(); porta(k, 4, cy + 4 < k.D ? Math.min(k.D - 1, cy + 5) : k.D - 1);
+  } });
+
+  E.obra('bigben', { nome: 'Big Ben', genero: 'o', palavras: /\b(big ?ben|torre do relogio|relogio de londres)\b/, tam: [9, 10], min: [7, 8], grupo: 'monumento', opcoes: 'altura, cor', faz(k, p) {
+    const v = Vox(k), cor = p.cor || 'creme', x = (k.W - 5) >> 1, y = (k.D - 1 - 5) >> 1, H = lim(p.altura || 16, 12, 22); v.box(x - 1, y - 1, 0, 7, 7, 1, 'cinza');
+    v.box(x, y, 1, 5, 5, H, (i, j, a) => { const f = j === 4 ? i : i === 4 ? j : 0; return a % 5 === 4 ? 'marrom' : (f === 1 || f === 3) && a > 3 ? 'preto' : cor; });
+    v.box(x - 1, y - 1, H + 1, 7, 7, 1, 'marrom'); v.box(x - 1, y - 1, H + 2, 7, 7, 5, (i, j, a) => { const f = j === 6 ? i : i === 6 ? j : -1, d = Math.abs(f - 3); if (f < 0 || d > 2 || (d === 2 && (a === 0 || a === 4))) return cor; return d === 0 && a >= 2 ? 'preto' : d === 1 && a === 2 ? 'preto' : 'branco'; });
+    v.box(x - 1, y - 1, H + 7, 7, 7, 1, 'amarelo'); v.box(x, y, H + 8, 5, 5, 2, 'cinza'); v.box(x + 1, y + 1, H + 10, 3, 3, 3, (i, j, a) => (a === 0 ? 'amarelo' : 'cinza')); v.box(x + 2, y + 2, H + 13, 1, 1, 3, (i, j, a) => (a === 2 ? 'amarelo' : 'cinza')); v.flush(); porta(k, x + 2, Math.min(k.D - 1, y + 6));
+  } });
+
+  E.obra('arranhaceu', { nome: 'Arranha-céu', genero: 'o', palavras: /\b(arranha[- ]?ceus?|edificio comercial|predio comercial|predio espelhado|torre comercial|empire state)\b/, tam: [12, 13], min: [9, 10], grupo: 'comercio', opcoes: 'andares, cor', faz(k, p) {
+    const v = Vox(k), W = k.W, D = k.D - 1, n = lim(p.andares || 9, 4, 14), cor = p.cor || 'azul', H = n * 2 + 2; let z = 3; v.box(0, 0, 0, W, D, 3, (i, j, a) => (a === 2 ? 'branco' : (j === D - 1 ? i : j) % 3 ? VIDRO : 'cinza'));
+    for (const [r, f] of [[1, 0.5], [2, 0.8], [3, 1]]) { const ate = 3 + Math.round(H * f), w = W - 2 * r, d = D - 2 * r; if (w < 3 || d < 3) break; v.box(r, r, z, w, d, ate - z, (i, j, a) => { const b = (j === d - 1 ? i : j) % 3 === 0; return a === ate - z - 1 ? 'branco' : b ? cor : (z + a) % 2 ? VIDRO : cor; }); z = ate; }
+    const cx = W >> 1, cy = D >> 1; v.box(cx - 1, cy - 1, z, 2, 2, 2, 'cinza'); v.box(cx, cy, z + 2, 1, 1, 4, (i, j, a) => (a === 3 ? 'vermelho' : 'branco')); v.flush(); porta(k, cx, D);
+  } });
+
+  const telha = (k, l) => acha(k, l);
+  E.obra('escola', { nome: 'Escola', genero: 'a', palavras: /\b(escolas?|colegios?|faculdades?|universidades?)\b/, tam: [22, 15], min: [14, 12], grupo: 'comercio', opcoes: 'cor, andares', faz(k, p) {
+    const v = Vox(k), W = k.W, d = k.D - 4, n = lim(p.andares || 2, 1, 4), H = n * 4, cor = p.cor || 'amarelo', cx = W >> 1; corpo(v, 1, 1, W - 2, d - 1, n, cor, 'branco', 4);
+    v.box(cx - 2, 1, 0, 5, d + 1, H + 2, (i, j, a) => { const m = j === d ? Math.abs(i - 2) : 9; return a === H + 1 ? 'branco' : m === 0 && a >= H - 1 ? 'preto' : m === 1 && a >= H - 1 ? 'branco' : m < 2 && a > 3 && a < H - 2 ? VIDRO : 'vermelho'; });
+    v.flush(); porta(k, cx, d + 2); const c = telha(k, ['br_c25_telhabaixa', 'nify_toit_marron_chalet']); if (c) for (const [a, b] of [[0, cx - 3], [cx + 3, W - 1]]) { const y1 = d; for (let y = 0; y <= y1; y++) for (let x = a; x <= b; x++) k.poe(c, x, y, H + Math.min(y, y1 - y) * 0.5, 4, 'telhado'); for (let y = 2; y < y1; y++) { const q = Math.floor(Math.min(y, y1 - y) * 0.5); for (let z = 0; z < q; z++) k.poe(k.cor(cor), W - 2, y, H + z, 0, 'bloco'); } }
+    for (const x of [2, 6, W - 4, W - 8]) if (x > 0 && Math.abs(x - cx) > 3) k.poe('es_bench', x, k.D - 1, 0, 4, 'rua'); k.poe('br_c25_lamppost', 0, k.D - 1, 0, 4, 'luz'); k.poe('br_c25_lamppost', W - 1, k.D - 1, 0, 4, 'luz');
+  } });
+
+  E.obra('museu', { nome: 'Museu', genero: 'o', palavras: /\b(museus?|bolsa de valores|prefeituras?|tribuna(?:l|is)|forum|congresso)\b/, tam: [19, 15], min: [15, 12], grupo: 'comercio', opcoes: 'cor', faz(k, p) {
+    const v = Vox(k), W = k.W, cor = p.cor || 'branco', d = k.D - 5, cx = W >> 1; v.box(0, 0, 0, W, d + 3, 1, 'cinza'); v.box(1, 1, 1, W - 2, d - 1, 7, (i, j, a) => { const f = j === d - 2 ? Math.abs(i - ((W - 2) >> 1)) : i === W - 3 ? j : 0; if (a === 6) return 'creme'; if (j === d - 2 && f < 2 && a < 4) return 'marrom'; return f % 3 === 2 && a > 0 && a < 5 ? VIDRO : cor; });
+    for (let x = 1; x < W - 1; x += 3) v.box(x, d + 1, 1, 1, 1, 7, (i, j, a) => (a === 0 || a === 6 ? 'creme' : cor)); if ((W - 2 - 1) % 3) v.box(W - 2, d + 1, 1, 1, 1, 7, cor);
+    v.box(0, 0, 8, W, d + 3, 1, 'creme'); const passos = Math.floor((W - 3) / 6); for (let a = 0; a <= passos; a++) v.box(a * 3, 0, 9 + a, W - 6 * a, d + 2, 1, a === 1 ? 'creme' : cor); for (let i = -2; i <= 2; i++) v.set(cx + i, d + 3, 0, 'branco'); v.flush();
+    k.poe('br_c25_lamppost', 0, k.D - 1, 0, 4, 'luz'); k.poe('br_c25_lamppost', W - 1, k.D - 1, 0, 4, 'luz');
+  } });
+
+  E.obra('cinema', { nome: 'Cinema', genero: 'o', palavras: /\b(cinemas?|teatros?)\b/, tam: [16, 15], min: [12, 12], grupo: 'comercio', opcoes: 'cor', faz(k, p) {
+    const v = Vox(k), W = k.W, d = k.D - 3, cor = p.cor || 'vermelho', cx = W >> 1; v.box(0, 0, 0, W, d, 9, (i, j, a) => { const f = j === d - 1 ? Math.abs(i - cx) : 99; if (a === 0) return 'preto'; if (f <= 3 && a < 4) return f === 2 ? 'amarelo' : VIDRO; if (j === d - 1 && a > 0 && a < 4 && (i === 2 || i === W - 3)) return VIDRO; if (a === 8) return j === d - 1 || i === W - 1 ? 'amarelo' : 'cinza'; return (j === d - 1 ? i : j) % 4 === 0 ? 'marrom' : cor; });
+    v.box(cx - 4, d, 4, 9, 2, 2, (i, j, a) => (j === 1 && a === 1 ? 'branco' : (i + a) % 2 ? 'amarelo' : 'branco')); v.box(cx - 1, d - 1, 9, 3, 1, 7, (i, j, a) => (i === 1 ? 'amarelo' : a % 2 ? cor : 'branco')); v.box(cx - 2, d - 1, 9, 5, 1, 1, 'amarelo'); v.flush();
+    porta(k, cx, d); for (const x of [cx - 6, cx + 6]) k.poe('hblooza_hotdog', x, k.D - 1, 0, 4, 'rua'); k.poe('br_c25_lamppost', 0, k.D - 1, 0, 4, 'luz'); k.poe('br_c25_lamppost', W - 1, k.D - 1, 0, 4, 'luz');
+  } });
+
+  E.obra('celeiro', { nome: 'Fazenda com celeiro', genero: 'a', palavras: /\b(fazendas?|celeiros?|sitios?|ranchos?|chacaras?|estabulos?)\b/, tam: [22, 18], min: [16, 14], grupo: 'lazer', opcoes: 'cor', faz(k, p) {
+    const v = Vox(k), W = k.W, D = k.D, w = 11, d = 9, cor = p.cor || 'vermelho', c = telha(k, ['nify_toit_marron_chalet', 'br_c25_telhabaixa']), cx = 5; v.box(1, 1, 0, w - 2, d - 2, 5, (i, j, a) => { const f = j === d - 3 ? Math.abs(i - 4) : 9; return a === 0 ? 'cinza' : f <= 2 && a < 4 ? (f === 2 || a === 3 ? 'branco' : 'marrom') : a === 4 ? 'branco' : (i === w - 3 && (j === 2 || j === 4) && (a === 2 || a === 3)) ? VIDRO : cor; });
+    if (c) { for (let x = 1; x <= w - 2; x++) { const n = Math.floor((Math.min(x, w - 1 - x) + 0) * 0.5); for (let a = 0; a < n; a++) v.set(x, d - 2, 5 + a, cor); } for (let x = 0; x < w; x++) for (let y = 0; y < d; y++) k.poe(c, x, y, 5 + Math.min(x, w - 1 - x) * 0.5, 2, 'telhado'); }
+    // silo
+    const sx = w + 3, sy = 4; for (let z = 0; z < 9; z++) v.disc(sx, sy, z, 5, z % 3 === 2 ? 'branco' : 'cinza'); v.disc(sx, sy, 9, 4, cor); v.disc(sx, sy, 10, 1, cor); v.flush(); void cx;
+    // horta, feno e bichos na frente
+    const h0 = d + 2, feno = acha(k, ['Habblet_fenoh', 'kasja_a_haybale']), bicho = ['easter_c17_chickens', 'cstm_j21_chicken'].filter((q) => k.tem(q)), pl = acha(k, ['kasja_sghibli_shrub', 'br_c25_arbusto']);
+    for (let y = h0; y < D - 1; y += 2) for (let x = 1; x < Math.min(10, W - 8); x++) if (pl) k.poe(pl, x, y, 0, 0, 'planta'); for (const [x, y] of [[W - 2, d], [W - 3, d], [W - 2, d + 1]]) if (feno) k.poe(feno, x, y, 0, 4, 'movel'); if (bicho.length) for (const [i, [x, y]] of [[W - 4, h0 + 1], [W - 2, h0 + 2], [W - 5, D - 2]].entries()) k.poe(bicho[i % bicho.length], x, y, 0, 4, 'movel');
+  } });
+
+  E.obra('cemiterio', { nome: 'Cemitério', genero: 'o', palavras: /\b(cemiterios?|tumulos?|lapides?|criptas?)\b/, tam: [20, 16], min: [14, 12], grupo: 'lazer', faz(k) {
+    const v = Vox(k), W = k.W, D = k.D, m = W >> 1; for (let x = 0; x < W; x++) { v.set(x, 0, 0, 'cinza'); if (Math.abs(x - m) > 1) v.box(x, D - 1, 0, 1, 1, x % 4 === 0 || Math.abs(x - m) === 2 ? 2 : 1, 'cinza'); } for (let y = 1; y < D - 1; y++) { v.box(0, y, 0, 1, 1, y % 4 === 0 ? 2 : 1, 'cinza'); v.box(W - 1, y, 0, 1, 1, y % 4 === 0 ? 2 : 1, 'cinza'); }
+    v.box(m - 2, 1, 0, 5, 4, 5, (i, j, a) => (j === 3 && i === 2 && a < 3 ? 'preto' : a === 4 ? 'preto' : a === 0 ? 'preto' : 'cinza')); v.box(m - 1, 1, 5, 3, 4, 1, 'cinza'); v.box(m, 3, 6, 1, 1, 3, 'branco'); v.set(m - 1, 3, 7, 'branco'); v.set(m + 1, 3, 7, 'branco'); v.flush();
+    const L = ['hal_grave', 'hween_c21_gravestone', 'habbox_finley_hween_tombe2'].filter((c) => k.tem(c)); let i = 0; if (L.length) for (let y = 7; y < D - 2; y += 3) for (let x = 2; x < W - 2; x += 2) if (Math.abs(x - m) > 1) k.poe(L[i++ % L.length], x, y, 0, 4, 'movel'); const a = acha(k, ['Arvore_Pantanosa', 'Chase_ArvoreNatalina_arvoreN']); if (a) for (const x of [2, W - 4]) k.poe(a, x, 2, 0, 0, 'arvore');
+  } });
+
+  E.obra('navio', { nome: 'Navio', genero: 'o', palavras: /\b(navios?|caravelas?|galeao|galeoes|barcos? piratas?|transatlanticos?|iates?)\b/, tam: [28, 9], min: [20, 7], grupo: 'veiculo', opcoes: 'cor, pirata:true', faz(k, p) {
+    const v = Vox(k), W = k.W, D = k.D, cy = (D - 1) / 2, cor = p.cor || 'marrom', meia = (x) => { const t = x / (W - 1); return Math.min(cy, t < 0.12 ? cy - 1 : t > 0.72 ? cy * (1 - ((t - 0.72) / 0.28) ** 1.6) : cy); };
+    for (let x = 0; x < W; x++) { const m = meia(x), alto = x < 6 ? 5 : x > W - 6 ? 4 : 3; for (let y = 0; y < D; y++) { const q = Math.abs(y - cy); if (q > m + 0.01) continue; for (let z = 0; z <= alto; z++) { const casco = q > m - 1 || x === 0; if (z === 0 && q > m - 0.5 && m > 1) continue; if (z === alto && !casco) continue; v.set(x, y, z, z === alto ? 'amarelo' : z === alto - 1 && !casco ? 'creme' : z === 2 && x % 4 === 2 ? 'preto' : cor); } } }
+    v.box(1, 2, 5, 4, D - 4, 2, (i, j, a) => (a === 1 ? 'amarelo' : (i === 3 ? j : i) % 2 ? VIDRO : cor)); v.flush();
+    const M = Math.round(cy); for (const [x, h, l] of [[Math.round(W * 0.32), 13, 3], [Math.round(W * 0.6), 11, 2]]) { const w = Vox(k); w.box(x, M, 3, 1, 1, h, 'marrom'); for (const [z0, a] of [[6, l], [9, l - 1]]) if (z0 + 3 < h + 3) for (let z = 0; z < 3; z++) for (let y = -a; y <= a; y++) w.set(x + 1, M + y, z0 + z, 'branco'); w.box(x, M, h + 3, 1, 1, 1, 'preto'); w.flush(); }
+  } });
+
+  E.obra('trem', { nome: 'Trem', genero: 'o', palavras: /\b(tren[sz]?|trem|locomotivas?|metros?|ferrovias?|trilhos?|estacao de trem|estacoes de trem)\b/, tam: [32, 8], min: [18, 5], grupo: 'veiculo', opcoes: 'cor', faz(k, p) {
+    const v = Vox(k), W = k.W, cor = p.cor || 'vermelho', y = k.D - 5; for (let x = 0; x < W; x++) for (let j = 0; j < 5; j++) if (j === 1 || j === 3 || x % 2 === 0) v.set(x, y + j, 0, j === 1 || j === 3 ? 'cinza' : 'marrom');
+    const x0 = W - 10; v.box(x0, y + 1, 1, 9, 3, 1, 'preto'); v.box(x0, y + 1, 2, 3, 3, 3, (i, j, a) => (a === 1 && (j === 2 || i === 2) ? VIDRO : cor)); v.box(x0 - 0, y + 1, 5, 3, 3, 1, 'preto'); v.box(x0 + 3, y + 1, 2, 5, 3, 2, (i) => (i === 2 ? 'amarelo' : cor)); v.box(x0 + 8, y + 1, 2, 1, 3, 1, 'amarelo'); v.box(x0 + 6, y + 2, 4, 1, 1, 2, 'preto'); v.box(x0 + 4, y + 2, 4, 1, 1, 1, 'amarelo');
+    for (let x = x0 - 8, n = 0; x >= 0; x -= 8, n++) { v.box(x, y + 1, 1, 7, 3, 1, 'preto'); v.box(x, y + 1, 2, 7, 3, 3, (i, j, a) => (a === 1 && (j === 2 ? i % 2 : j === 1) ? VIDRO : a === 2 ? 'amarelo' : n % 2 ? 'verde' : 'azul')); v.box(x, y + 1, 5, 7, 3, 1, 'cinza'); v.set(x + 7, y + 2, 1, 'preto'); } if (y >= 2) v.box(0, 0, 0, W, y, 1, (i, j) => (j === y - 1 ? 'amarelo' : 'creme')); v.flush();
+    if (y >= 2) for (let x = 1; x < W - 2; x += 6) { k.poe('br_c25_lamppost', x, 0, 1, 4, 'luz'); k.poe('es_bench', x + 2, 0, 1, 4, 'rua'); }
+  } });
+
+  E.obra('foguete', { nome: 'Foguete', genero: 'o', palavras: /\b(foguetes?|naves? espacia(?:l|is)|onibus espacial|lancamento espacial)\b/, tam: [12, 11], min: [9, 9], grupo: 'veiculo', opcoes: 'cor, altura', faz(k, p) {
+    const v = Vox(k), H = lim(p.altura || 18, 12, 26), cx = 4, cy = (k.D - 1) >> 1, cor = p.cor || 'vermelho'; v.box(0, 0, 0, k.W, k.D, 1, (i, j) => ((i === k.W - 1 || j === k.D - 1) && (i + j) % 2 ? 'amarelo' : 'cinza'));
+    v.disc(cx, cy, 1, 2, 'preto'); for (let z = 2; z < H; z++) v.disc(cx, cy, z, 5, (a, b) => (z === H - 4 && ((a === 0 && b === 2) || (a === 2 && b === 0)) ? VIDRO : z === 2 || z === H - 7 || z === H - 1 ? cor : 'branco')); [4, 2, 1, 0].forEach((r, i) => v.disc(cx, cy, H + i, r, cor)); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = 3; i <= 4; i++) v.box(cx + a * i, cy + b * i, 1, 1, 1, i === 3 ? 5 : 3, cor);
+    const tx = k.W - 2; for (let z = 1; z < H - 2; z++) { v.set(tx, cy, z, z % 2 ? 'preto' : 'laranja'); if (z % 6 === 5) for (let x = cx + 3; x < tx; x++) v.set(x, cy, z, 'cinza'); } v.flush();
+  } });
+
+  E.obra('vulcao', { nome: 'Vulcão', genero: 'o', palavras: /\b(?<!montanhas? (?:de |com |em |do )?)(vulcao(?: com lava| ativo| em erupcao)?|vulcoes)\b/, tam: [21, 21], min: [15, 15], grupo: 'monumento', opcoes: 'altura', faz(k, p) {
+    const v = Vox(k), R0 = (Math.min(k.W, k.D) - 1) >> 1, H = lim(p.altura || R0, 6, 14), rd = E.ruido(p.semente || p.id), cx = k.W >> 1, cy = k.D >> 1; for (let z = 0; z < H; z++) { const r = 2.6 + (R0 - 2.6) * (1 - z / (H - 1)) ** 1.35; v.disc(cx, cy, z, r * r, (a, b) => { const l = (Math.abs(a - Math.round(Math.sin(z) * 1)) < 1 && b > 0) || (Math.abs(b + 1 - Math.round(Math.cos(z))) < 1 && a > 0); return l ? (z % 3 ? 'laranja' : 'vermelho') : rd(a + 20, b + z + 20) > 0.55 ? 'preto' : 'marrom'; }); } v.disc(cx, cy, H, 7, 'preto'); v.disc(cx, cy, H, 2, 'laranja'); v.set(cx, cy, H + 1, 'amarelo'); v.set(cx, cy, H + 2, 'laranja'); v.flush();
+  } });
+})(GQ);
+
+;
 /* Conversa: pedidos em português mexem em peças do projeto (estudio.js) e deixam o resto igual.
    const c = G.Conversa(projeto?); c.dizer('adicione mais dois andares') → {ok, resposta, projeto, mudou:[ids]} */
 (function (G) {
@@ -26577,7 +26461,7 @@
     fila(['apartamentos', 'padaria', 'hospital', 'farmacia', 'correio', 'sorveteria'], 0, 14); rua(14); fila(['mercado', 'praca', 'delegacia', 'posto', 'estatua', 'lanchonete'], 22, 35); rua(36); fila(['parquinho', 'feira', 'igreja', 'fonte', 'piquenique'], 45, 63);
     P.parts.push({ tipo: 'gramado', id: 'gramado', nome: 'Gramado', x: 0, y: 0, w: 64, d: 64 }); return P;
   };
-  const obrasEm = (t) => { let s = t; const l = []; for (const o of Object.values(E.OBRAS)) { const m = o.palavras.exec(s); if (m) { l.push([m.index, o.tipo]); s = s.slice(0, m.index) + '#'.repeat(m[0].length) + s.slice(m.index + m[0].length); } } return l.sort((a, b) => a[0] - b[0]).map((x) => x[1]); };
+  const obrasEm = (t) => { let s = t; const l = []; for (const o of Object.values(E.OBRAS)) { const m = o.palavras.exec(s); if (m) { l.push([m.index, o.tipo]); s = s.slice(0, m.index) + '#'.repeat(m[0].length) + s.slice(m.index + m[0].length); } } l.sort((a, b) => a[0] - b[0]); const r = l.map((x) => x[1]); r.resto = s.replace(/#+/g, ' '); return r; };
 
   // ---------- a conversa
   G.Conversa = function (inicial, op) {
@@ -26745,6 +26629,7 @@
       }
       if (verbo === 'mover') { p = alvo(t.replace(new RegExp('\\b' + RN + ' casas?\\b', 'g'), ' ')) || de(foco); if (!p) pergunta('Mover o quê? As peças são: ' + junta(P.parts.map(E.nome)) + '.'); const L = [['atras', /\b(tras|fundo|cima)\b/], ['frente', /\bfrente\b/], ['direita', /\bdireita\b/], ['esquerda', /\besquerda\b/]].find(([, r]) => r.test(t)), q = new RegExp('\\b' + RN + '\\b').exec(t), n = num(q && q[1]) || 4; if (!L) pergunta('Para que lado? Diga, por exemplo, "mova ' + art(p) + ' 4 casas para a direita".'); const d = { atras: [0, -n], frente: [0, n], direita: [n, 0], esquerda: [-n, 0] }[L[0]]; if (p.tipo === 'mobis') p.itens.forEach((i) => { i[1] += d[0]; i[2] += d[1]; }); else andaPeca(p, ...d); chocou(p); foco = p.id; return 'Movi ' + art(p) + ' ' + pl(n, 'casa', 'casas') + ' para ' + { atras: 'trás', frente: 'a frente', direita: 'a direita', esquerda: 'a esquerda' }[L[0]] + '.'; }
       if (verbo === 'aumentar' || verbo === 'diminuir') { p = alvo(t) || de(foco); if (!p) pergunta('O que devo ' + (verbo === 'aumentar' ? 'aumentar' : 'diminuir') + '? As peças são: ' + junta(P.parts.map(E.nome)) + '.'); const r = tamanho(p, t, verbo === 'aumentar' ? 1 : -1); foco = p.id; return Art(p) + ': ' + r + '.'; }
+      if (cor && /\b(cor|cores|pint\w*|colori\w*|deix\w*|troc\w*|troqu\w*|mud\w*)\b/.test(t)) { const o = alvo(t, (x) => E.OBRAS[x.tipo]) || (E.OBRAS[(de(foco) || {}).tipo] && /\b(a|de) cor\b/.test(t) && !casas.length ? de(foco) : null); if (o && /\bcor\b/.test(String(E.OBRAS[o.tipo].opcoes || ''))) { o.cor = cor; foco = o.id; return 'Cor d' + art(o) + ': ' + cor + '.'; } }
       if (verbo === 'trocar') {
         const por = /\b(?:tro[cq]u?\w*|substitu\w*|mud\w*)\s+(.+?)\s+(?:por|para|pel[oa]s?)\s+(.+)$/.exec(t); p = alvo(por ? por[1] : t);
         if (p && p.tipo === 'montanha') { const m = MATM.find(([, r]) => r.test(por ? por[2] : t)); if (m) { p.material = m[0]; foco = p.id; return 'A montanha agora é de ' + { neve: 'neve', vulcao: 'rocha vulcânica', deserto: 'deserto', verde: 'mata verde', rocha: 'rocha' }[m[0]] + '.'; } }
@@ -26842,7 +26727,7 @@
         if (/^(?:desfaz\w*|desfaca|volt[ae]r?|ctrl z|cancela isso)\b/.test(t) && t.length < 40) return api.voltar() ? fim(true, 'Desfeito. ' + P.parts.length + ' peças no projeto.', ['*']) : fim(false, 'Não há nada para desfazer.'); if (/^refaz(?:er)?$|^refaca$/.test(t)) return api.refazer() ? fim(true, 'Refeito.', ['*']) : fim(false, 'Não há nada para refazer.');
         if (P && (/\b(o que (?:tem|ha)|quantos mobis|resum|quais pecas|descrev|esta (?:ok|certo|valido)|algum erro|confir[ae])/.test(t))) return fim(true, resumo()); if (/^(?:ajuda|help|o que voce (?:faz|sabe|pode)|como (?:funciona|uso))/.test(t)) return fim(true, P ? 'Mexo em andares, cômodos, estilo, cores, telhado, tamanho e posição de cada peça, e coloco qualquer mobi do catálogo. Agora você pode dizer ' + exemplos() + '. "Desfazer" volta um passo.' : 'Descreva a construção, por exemplo "mansão de luxo sobre uma montanha com piscina e jardim". Depois é só ir pedindo mudanças.');
         if (/^(?:oi|ola|opa|e ai|eai|bom dia|boa (?:tarde|noite)|tudo bem|obrigad[oa]|valeu|legal|ficou (?:bom|otimo|lindo)|perfeito|show|ok)\b/.test(t) && t.split(' ').length < 6) return fim(true, P ? 'Seu projeto tem ' + junta(P.parts.filter((x) => x.tipo !== 'gramado').slice(0, 4).map(E.nome)) + '. O próximo passo pode ser ' + exemplos() + '.' : 'Olá. Diga o que construir, por exemplo "castelo medieval de 3 andares com lago".');
-        if (ehNovo(t)) { let q = null; try { q = projetar(String(texto).replace(/^.*?(?:novo projeto|do zero|projeto novo)[:, -]*/i, '') || texto); } catch (er) { return fim(false, er.message); } const extras = obrasEm(t), cidade = /\b(cidade|bairro|vila|vilarejo|quarteirao|centro urbano|favela)\b/.test(t) && E.exemploCidade; if (cidade) { q = E.exemploCidade(temaDe(t)); q.title = String(texto).trim().slice(0, 90); } else if (!q && extras.length) q = { version: 2, title: String(texto).trim().slice(0, 90), theme: temaDe(t) || 'moderno', width: 32, depth: 24, door: { x: 16, y: 23, dir: 0 }, parts: [{ tipo: 'gramado', id: 'gramado', nome: 'Gramado', x: 0, y: 0, w: 32, d: 24 }] }; if (!q) return fim(false, 'Diga o que construir: uma casa, cidade, rua, praça, castelo, hotel, montanha, piscina, lago ou jardim. Ex.: "chalé rústico de 2 andares com lago".'); q = E.conferirProjeto(q); if (P) atras.push(P); frente.length = 0; P = q; const c = partes('casa')[0]; focos = P.parts.filter((x) => x.tipo !== 'gramado').map((x) => x.id); foco = c ? c.id : P.parts[0].id; lembra(foco); const naoCoube = []; notas = [];
+        if (ehNovo(t)) { const extras = obrasEm(t); let q = null; try { const limpo = extras.length ? extras.resto : String(texto); if (!extras.length || /[a-z]{3}/.test(limpo)) q = projetar(limpo.replace(/^.*?(?:novo projeto|do zero|projeto novo)[:, -]*/i, '') || limpo); if (q && extras.length) q.title = String(texto).trim().slice(0, 90); } catch (er) { return fim(false, er.message); } const cidade = /\b(cidade|bairro|vila|vilarejo|quarteirao|centro urbano|favela)\b/.test(t) && E.exemploCidade; if (cidade) { q = E.exemploCidade(temaDe(t)); q.title = String(texto).trim().slice(0, 90); } else if (!q && extras.length) q = { version: 2, title: String(texto).trim().slice(0, 90), theme: temaDe(t) || 'moderno', width: 32, depth: 24, door: { x: 16, y: 23, dir: 0 }, parts: [{ tipo: 'gramado', id: 'gramado', nome: 'Gramado', x: 0, y: 0, w: 32, d: 24 }] }; if (!q) return fim(false, 'Diga o que construir: uma casa, cidade, rua, praça, castelo, hotel, montanha, piscina, lago ou jardim. Ex.: "chalé rústico de 2 andares com lago".'); q = E.conferirProjeto(q); if (P) atras.push(P); frente.length = 0; P = q; const c = partes('casa')[0]; focos = P.parts.filter((x) => x.tipo !== 'gramado').map((x) => x.id); foco = c ? c.id : P.parts[0].id; lembra(foco); const naoCoube = []; notas = [];
           if (/\b(cidade|bairro|vila|vilarejo|quarteirao)\b/.test(t) || extras.length) for (const k of extras) { if (partes(k).length) continue; const s = copia(P); try { ordem('coloque uma ' + norm(E.OBRAS[k].nome) + (k === 'estatua' ? ' ' + (Object.keys(E.ESTATUAS).find((x) => new RegExp('\\b' + x).test(t)) || '') : ''), 'adicionar'); E.conferirProjeto(P); } catch (er) { P = s; naoCoube.push(E.OBRAS[k].nome.toLowerCase()); } } const fr = FORMA.find(([, r]) => r.test(t)); if (fr && !partes('relevo').length) { const s = copia(P), ini = t.slice(Math.max(0, t.search(fr[1]) - 2)); try { ordem('coloque ' + ini, 'adicionar'); E.conferirProjeto(P); } catch (er) { P = s; naoCoube.push(E.FORMAS[fr[0]].nome.toLowerCase()); } } if (c) foco = c.id;
           return fim(true, 'Pronto. ' + resumo() + (naoCoube.length ? ' Não coube: ' + junta(naoCoube) + '.' : ''), ['*']); }
         const antes = copia(P), f0 = foco, feitos = [], naoDeu = []; notas = []; let v = null; const m0 = assinaturas(antes);
@@ -27252,8 +27137,6 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     });
   }
   async function actionImpl(a, el) {
-    if (S.nivel === 'wired' && !SO_WIRED_OK(a)) { toast(`Acesso negado: sua conta tem só os wired (ler, copiar e colar). ${CONTATO}`, true, 5000); return; }
-    if (S.nivel === 'construcao' && !/^(cn|cnb|ia|vip|chat|auto)/.test(a) && !['close','stop','diag'].includes(a)) { toast(`Acesso negado: sua conta tem só o Ajudante de construção. ${CONTATO}`, true, 5000); return; }
     const $ = (sel) => ui.root.querySelector(sel);
     const fail = (e) => { S.authMsg = `<span class="bad">✗ ${esc(e.message)}</span>`; };
     if (a === 'cnGQOpen') { cobraGQOpen(); return; }
@@ -27369,7 +27252,6 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     if (a === 'cnPrevOk') { npOk(); return; }
     if (a === 'cnPrevMove') { const [dx, dy] = String(el.dataset.d).split(',').map(Number); npMove(dx, dy); return; }
     if (a === 'cnPrevDesliga') { npModo('off'); toast('👁 Prévia desligada. Para ligar de novo: 🧰 Ajudante de construção', false, 5000); return; }
-    if (a === 'vipFechar') { ui.vippanel.hidden = true; return; }
     if (a === 'autoTab' || a === 'colorClose') { const color = a === 'autoTab' && el.dataset.tab === 'color'; ui.acpanel.querySelector('.ac-standard').hidden = color; ui.gamepanel.hidden = !color; ui.acpanel.querySelectorAll('[data-a="autoTab"]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.tab === 'color') === color))); renderAc(); return; }
     if (a === 'colorPattern' || a === 'colorSingle') { colorStart(a === 'colorSingle'); return; }
     if (a === 'colorLearn') { colorLearnStart(); return; }
@@ -27595,7 +27477,6 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       return;
     }
     if (a === 'cnAbrirConstrucoes' || a === 'cnAbrirPiso' || a === 'cnAbrirCatalogo' || a === 'cnAbrirParede' || a === 'cnAbrirFloor') {
-      if (S.nivel !== 'total') { toast('Esta ferramenta exige VIP completo', true); return; }
       const tab = a === 'cnAbrirConstrucoes' ? 'build'
         : a === 'cnAbrirPiso' ? 'level'
           : a === 'cnAbrirCatalogo' ? 'cat'
@@ -27608,7 +27489,6 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       return;
     }
     if (a === 'cnAbrirWired') {
-      if (S.nivel === 'construcao') { toast('Wired não está incluído no seu acesso', true); return; }
       ui.wpanel.hidden = false;
       ui.root.appendChild(ui.wpanel);
       renderW();
@@ -27846,7 +27726,6 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       return;
     }
     if (a === 'floorMaxApply' || a === 'floorMaxUndo') {
-      if (S.nivel !== 'total') { toast('Esta ferramenta exige VIP completo', true); return; }
       try {
         await cobraFloorMax(a === 'floorMaxUndo');
       } finally { render(); }
@@ -32208,12 +32087,12 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       'precisa, escolha um sistema, clique em montar no quarto, depois no quadrado e nos mobis que ele pedir; dá para pedir ao Claude pela API); ' +
       '🔎 Ler wired do quarto (lê cada wired, mostra o mapa das pilhas, copia só o sistema ou com os mobis de jogo e cola as pilhas no seu quarto, ' +
       'ou só as configurações em pilhas iguais); 🎓 Aprender (lê os wired enquanto alguém monta e guarda em ⭐ PERSONALIZADOS); ❓ Perguntar.',
-    '- painel 👑 V.I.P (só contas com tudo): 🏠 Colar (guardar o quarto como cópia, abrir JSON, “Colar tudo”: ver o que falta, comprar e ' +
+    '- painel 🏠 Copiar quartos: Colar (guardar o quarto como cópia, abrir JSON, “Colar tudo”: ver o que falta, comprar e ' +
       'colocar cada mobi no lugar, com altura, giro e estado), 🧱 Construções (gravar e repetir uma construção), e em “mais”: Mobis, Piso ' +
       '(alturas do piso, lajotas andáveis, código do floor), Catálogo, Compras, Parede, Floor e Anticópia.',
     '- Configurar um wired no jogo: coloque no quarto, clique 2x nele, escolha os mobis clicando neles no quarto e salve.'];
   const PERG_WIRED = /wired|wf_|ativador|gatilho|efeito|condi[cç]|seletor|pilha|sinal|antena|vari[aá]ve|placar|contador|teleport|senha|keybind|repetir|batida|super|dispar|caixa|bot[aã]o|porta|jogo/i;
-  const NIVEL_TXT = { total: 'tudo (👑 V.I.P, Wired e Ajudante)', wired: 'só o ⚡ Wired e o 🧰 Ajudante de construção', construcao: 'só o 🧰 Ajudante de construção' };
+  const NIVEL_TXT = { total: 'tudo (🏠 Copiar quartos, ⚡ Wired e 🧰 Ajudante)', wired: 'só o ⚡ Wired e o 🧰 Ajudante de construção', construcao: 'só o 🧰 Ajudante de construção' };
   function pergTexto(q) {
     const L = ['# Dúvida de quem usa o plugin', '', `A conta da pessoa tem: ${NIVEL_TXT[S.nivel] || NIVEL_TXT.total}.`, '', ...PERG_MANUAL, ''];
     if (PERG_WIRED.test(q) && S.nivel !== 'construcao') {
@@ -32389,14 +32268,12 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       ACW[b.k] = b.v;
       acPergunta();
     } else if (b.a === 'montar') {
-      if (S.nivel === 'construcao') { iaMsg('ia', `A sua conta não tem o ⚡ Wired. ${CONTATO}`); return; }
       ui.wsub = 'montar';
       ui.wpanel.hidden = false;
       ui.root.appendChild(ui.wpanel);
       renderW();
       try { wmStart(b.id); iaMsg('ia', '🧱 Agora clique no quadrado do quarto onde vai a pilha (a janela ⚡ Wired mostra os passos).'); } catch (e) { iaMsg('ia', '✗ ' + e.message); }
     } else if (b.a === 'guia') {
-      if (S.nivel === 'construcao') { iaMsg('ia', `A sua conta não tem o ⚡ Wired. ${CONTATO}`); return; }
       ui.wsub = 'guia';
       ui.wfilter = b.filtro || '';
       const f = ui.root.querySelector('.wfilter');
@@ -32561,7 +32438,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     ['compra comprar automatica acabou acabar', '🛒 Compra automática', 'Com o Modo construtor ligado, quando acaba um mobi e você clica no jogo, eu compro mais (a quantidade que você escolher; 0 = não comprar).'],
     ['area preencher linha fileira varios', '▦ Preencher área', 'No 🧰 Ajudante: “selecionar área”, clique em 2 cantos do chão e depois ponha 1 mobi: eu preencho a área com ele.'],
     ['hidewired esconder mostrar wired invisivel', '👁 Esconder os wired', 'Botão “mostrar / esconder os wired (:hidewired)” no 🧰 Ajudante, ou escreva aqui “esconde os wired”.'],
-    ['copiar colar quarto copia inteiro', '🏠 Copiar e colar um quarto', 'Só contas com tudo (botão 👑 V.I.P). Entre no quarto e “Copiar quarto atual”; no seu quarto, “Colar tudo”: ' +
+    ['copiar colar quarto copia inteiro', '🏠 Copiar e colar um quarto', 'No botão 🏠 Copiar quartos. Entre no quarto e “Copiar quarto atual”; no seu quarto, “Colar tudo”: ' +
       'eu mostro o que falta, compro e coloco cada mobi no lugar, com altura, giro e estado.'],
     ['floor piso planta altura chao lajota andavel', '🟫 Piso e floor', 'Abra Floor no menu principal: copie ou importe o quarto, confira a planta, consulte os materiais e escolha como colar. Para ajustar níveis, use Editar níveis do piso.'],
     ['ler copiar wired pilha configuracao outro quarto', '🔎 Ler e copiar wired', 'Na janela ⚡ Wired → “Ler wired do quarto”: eu abro cada wired, mostro o mapa das pilhas, ' +
@@ -32571,7 +32448,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       'depois clique no quadrado e nos mobis que eu pedir. Aqui no chat, pergunte (ex.: “sistema de senha”) e eu mostro o botão de montar.'],
     ['configurar wired salvar clique', '⚙ Configurar um wired', 'Coloque o wired no quarto, clique 2x nele, escolha os mobis clicando neles no quarto e salve.'],
     ['arrastar mover janela botao lugar', '↔ Mudar as janelas de lugar', 'Arraste as janelas pelo cabeçalho e os botões por eles mesmos; clique duplo no cabeçalho volta para o lugar. A barra 🤖 também se arrasta pelo 🤖.'],
-    ['acesso nivel liberar conta bloqueado vip', '🔑 Acesso', `Cada conta tem um nível (tudo, wired + ajudante, ou só o ajudante). ${CONTATO}`],
+    ['acesso nivel liberar conta bloqueado vip', '🔑 Acesso', 'Todas as contas usam tudo: copiar quartos, wired, ajudante, raros e o Architect.'],
     ["architect arquiteto gerar quarto ia descricao prompt","🏰 Criar quarto com Architect","Abra Cobra Architect no painel. Leia o catálogo, descreva o quarto e clique em Gerar 4 quartos. Escolha uma opção e revise os mobis antes de enviar para a colagem."],
     ["architect fusion biblioteca composicao modulo","🧩 Architect Fusion","Combine mobis reais e módulos da biblioteca. Escolha o catálogo ou a biblioteca privada, gere uma composição local e revise a montagem."],
     ["catalogo ler furnidata furnituredata furnis loja mobis","🛒 Ler catálogo","Abra Cobra Architect e clique em Ler catálogo. Ele reutiliza a FurnitureData capturada pelo plugin; isso não consulta o inventário. Para preços, use Consultar ofertas."],
@@ -34758,33 +34635,14 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     ui.root.querySelector('.n').textContent = String(total);
     ui.root.querySelector('.mkon').hidden = S.markMode !== 'game';
     ui.root.querySelector('.mkon').textContent = S.lvPick.size ? `📍 ${S.lvPick.size} · ` : '📍 marcador · ';
-    // 👑 V.I.P aparece para todos; sem acesso, o clique mostra o convite (janela V.I.P) em vez do painel
-    // conta só de wired: ficam também os botões do Wired e do ajudante; só do ajudante: some o Wired
-    const soCn = S.nivel === 'construcao';
-    const soW = S.nivel === 'wired';
     ui.fab.hidden = false;
-    ui.root.querySelector('.n').hidden = soCn || soW;
-    if (soCn || soW) ui.panel.hidden = true;
-    else ui.vippanel.hidden = true;
-    ui.fabw.hidden = soCn;
-    if (soCn) ui.wpanel.hidden = true;
-    ui.fabrr.hidden = S.nivel !== 'total';
-    if (ui.fabrr.hidden) ui.rrpanel.hidden = true;
+    ui.fabrr.hidden = false;
     // botões empilhados de baixo para cima, só os que aparecem (quem foi arrastado fica onde a pessoa pôs)
     let alto = 96;
     for (const b of [ui.fab, ui.fabcn, ui.fabcnmode, ui.fabw, ui.fabrr, ui.fabchat, ui.fabac, ui.fabgame, ui.fabrv, ui.root.querySelector('.fabcmd')]) {
       if (b.hidden || b.dataset.colado) continue;
       if (!b.dataset.movido && b.style.bottom !== alto + 'px') b.style.bottom = alto + 'px';
       alto += 38;
-    }
-    const vipCurrent = ui.root.querySelector('.vipcurrent');
-    if (vipCurrent) {
-      const entry = S.me && vipRemoteEntry(S.me.name);
-      const valid = entry && entry.expires && Date.parse(entry.expires);
-      vipCurrent.textContent = (S.nivel === 'total'
-        ? ('Seu acesso: VIP completo' + (valid ? ' · até ' + new Date(valid).toLocaleDateString('pt-BR') : ''))
-        : S.nivel === 'wired' ? 'Seu acesso: Wired + Construção'
-          : 'Seu acesso: Construção básica') + (vipFetchFailed ? ' · ' + vipListStatus() : '');
     }
     renderChat();
     rrRender(); // o botão 💎 e a janela dele
