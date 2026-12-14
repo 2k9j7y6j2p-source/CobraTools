@@ -183,10 +183,13 @@
       // Connected cross: narrow central spine, wide transverse hall and front projection.
       W=Math.max(22,W);
       const w=lim(W*(0.36+rng()*0.10),8,W-10), x=Math.floor((W-w)/2);
+      // Leave two exterior circulation lanes along the transverse hall.
+      const margem=2;
       if(n>1)faixas(W,1);
       const h1=lim(A[0]*0.22/w,5,10), h2=lim(A[0]*0.56/W,7,14), h3=lim(A[0]*0.22/w,5,10);
-      r.push({x,y,w,h:h1,andar:0},{x:0,y:y+h1,w:W,h:h2,andar:0},{x,y:y+h1+h2,w,h:h3,andar:0});
+      r.push({x,y,w,h:h1,andar:0},{x:margem,y:y+h1,w:W-2*margem,h:h2,andar:0},{x,y:y+h1+h2,w,h:h3,andar:0});
       for(const [yy,hh] of [[y,h1],[y+h1+h2,h3]])patios.push({x:0,y:yy,w:x,h:hh},{x:x+w,y:yy,w:W-x-w,h:hh});
+      patios.push({x:0,y:y+h1,w:margem,h:h2},{x:W-margem,y:y+h1,w:margem,h:h2});
       y+=h1+h2+h3;alas={x,w};
     } else if (tipo === 'pavilhoes') { // bloco principal ao fundo e anexos térreos separados por jardim
       const a0 = A[0] * 0.55; faixas(W, 1); if (n === 1) { const h = lim(a0 / W, 7, 12); r.push({ x: 0, y, w: W, h, andar: 0 }); y += h; } else { const h = lim(a0 / W, 7, 12); r.push({ x: 0, y, w: W, h, andar: 0 }); y += h; }
