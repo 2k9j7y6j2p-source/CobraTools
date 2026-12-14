@@ -7615,15 +7615,10 @@
   const MARCA = { on: true, ...(store.get(MARCA_KEY) || {}) };
   MARCA.nicks = [...new Set([...MARCA_PADRAO, ...(Array.isArray(MARCA.nicks) ? MARCA.nicks : [])])]; // os novos do padrão sempre entram
   const nickDe = (s) => String(s || '').replace(/^@/, '').trim().toLowerCase();
-  // o nome na barra de baixo (.friend-name) e, no console, o texto da linha que não é a cabeça nem um ícone
+  // Mantém a lista de amigos e seus menus nativos sem marcas que alterem o layout.
+  // O destaque continua apenas nos nomes da barra inferior e do mensageiro.
   function nomesDeAmigos() {
-    const out = [...document.querySelectorAll('.friend-bar-item .friend-name, .nitro-friends-messenger .messages-group-left > .fw-bold, .nitro-console .messages-group-left > .fw-bold, [data-cobra-console-native] .messages-group-left > .fw-bold')].filter(el => el.textContent.trim());
-    for (const row of document.querySelectorAll('.friend-row')) {
-      if (!row.querySelector('.friend-head')) continue; // cabeçalho de categoria
-      const el = [...row.querySelectorAll('div')].find((d) => !d.children.length && d.textContent.trim() && !d.closest('.friend-head'));
-      if (el) out.push(el);
-    }
-    return out;
+    return [...document.querySelectorAll('.friend-bar-item .friend-name, .nitro-friends-messenger .messages-group-left > .fw-bold, .nitro-console .messages-group-left > .fw-bold, [data-cobra-console-native] .messages-group-left > .fw-bold')].filter(el => el.textContent.trim() && !el.closest(COBRA_FRIENDS_NATIVE));
   }
   const cobraUsersCache = new Map();
   let cobraUsersBusy = false, cobraUsersNext = 0;
@@ -7664,6 +7659,8 @@
   function pintaAmigos() {
     if (typeof document === 'undefined') return;
     cobraConsoleNative();
+    // Limpa inclusive marcas antigas em listas que já estavam abertas.
+    for(const el of document.querySelectorAll('[data-cobra-verde]'))if(el.closest(COBRA_FRIENDS_NATIVE))delete el.dataset.cobraVerde;
     let lookup = '';
     for (const el of nomesDeAmigos()) {
       const n = el.textContent.trim();
@@ -9742,7 +9739,9 @@
 
 `;
   // O console nativo deve manter as cores originais do cliente, inclusive seus balões e inputs.
-  const COBRA_CONSOLE_SELECTOR = ':is(.nitro-friends-messenger,.nitro-console,[data-cobra-console-native],.friend-bar,.friend-bar-item,.nitro-friend-bar,.nitro-friends-bar,#toolbar-friend-bar-container,.friend-search-container)';
+  // As janelas sociais usam seus próprios sprites, abas e dimensões.
+  const COBRA_FRIENDS_NATIVE = '.nitro-friends,.nitro-friends-remove-confirmation,.nitro-friends-room-invite,.friends-container,.friends-search-container,.search-friends-container,.friend-row,.friend-search-container';
+  const COBRA_CONSOLE_SELECTOR = ':is(.nitro-friends-messenger,.nitro-console,[data-cobra-console-native],.friend-bar,.friend-bar-item,.nitro-friend-bar,.nitro-friends-bar,#toolbar-friend-bar-container,'+COBRA_FRIENDS_NATIVE+')';
   function cobraConsoleNative() {
     for (const card of document.querySelectorAll('.nitro-card')) {
       const title = card.querySelector('.nitro-card-header-text,.nitro-card-header,.card-header');
@@ -9750,7 +9749,8 @@
       const consoleTitle = /bate[- ]papos? ativos?|active chats?|conversas ativas/i.test(heading);
       const input = card.querySelector('input[placeholder],textarea[placeholder]');
       const consoleInput = input && /escrever para|write to|type.*message/i.test(input.getAttribute('placeholder') || '');
-      if (card.matches('.nitro-friends-messenger,.nitro-console') || card.querySelector('.nitro-friends-messenger,.nitro-console') || consoleTitle || (consoleInput && card.querySelector('.chat-messages,.message-avatar,[class*="messenger"],[class*="message-group"],[class*="messages-group"]'))) {
+      const friendsCard = card.matches(COBRA_FRIENDS_NATIVE) || !!card.querySelector(COBRA_FRIENDS_NATIVE);
+      if (friendsCard || card.matches('.nitro-friends-messenger,.nitro-console') || card.querySelector('.nitro-friends-messenger,.nitro-console') || consoleTitle || (consoleInput && card.querySelector('.chat-messages,.message-avatar,[class*="messenger"],[class*="message-group"],[class*="messages-group"]'))) {
         if (!card.hasAttribute('data-cobra-console-native')) card.setAttribute('data-cobra-console-native','');
       } else if (card.hasAttribute('data-cobra-console-native')) {
         card.removeAttribute('data-cobra-console-native');
