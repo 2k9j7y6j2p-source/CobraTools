@@ -8,7 +8,17 @@ const c=a.compose(p,lib);
 assert.equal(c.native.length,11);assert.equal(c.native[0].spriteId,123);assert.equal(c.native[0].state,'7');assert.equal(c.native[1].rz,1);assert.equal(c.native[2].rot,2);
 assert.deepEqual(a.parse(JSON.stringify(p),lib).native,c.native);
 assert.equal(c.stock.find(o=>o.spriteId===123).need,10);
-assert.ok(a.prompt(lib,'castelo').includes('Portal medieval'));assert.ok(a.prompt(lib,'castelo').includes('contém 2× Bloco de mármore'));assert.ok(a.prompt(lib,'castelo').includes('Sofá real'));
+// O prompt sai do computador: nada de nomes, construções salvas, classes, IDs ou estoque.
+const privado=/Portal medieval|m[áa]rmore|marble|sof[áa] real|sofa_real|\b123\b|\b456\b|estoque|\bP1\b/i;
+const texto=a.prompt(lib,'castelo');
+assert.doesNotMatch(texto,privado);assert.match(texto,/bloco \| 1×1 \| altura 1: M1/);assert.match(texto,/assento \| 2×1 \| altura 1: M2/);
+for(const s of lib.singles)assert.ok(new RegExp('\\b'+s.ref+'\\b').test(texto),'a IA ainda recebe '+s.ref);
+assert.match(a.prompt(a.snapshot({...fixture,materials:fixture.materials.map(m=>({...m,rgb:[200,30,30]}))}),'x'),/bloco \(vermelho\)/);
+// "Copiar pedido de correção" cola a mensagem de erro: ela também não pode levar nomes.
+const erro=f=>{try{f();}catch(e){return e.message;}return assert.fail('devia falhar');};
+assert.doesNotMatch(erro(()=>a.compose({...p,groups:[{...p.groups[0],y:11}]},lib)),/medieval/);
+assert.doesNotMatch(erro(()=>a.transform({...lib.templates[0],items:[{...lib.templates[0].items[0],w:2,rot:1}]},2)),/mármore/);
+assert.throws(()=>a.prompt(a.snapshot({projects:[],materials:[]}),'x'),/mobi/);
 assert.ok(a.auto(lib,'castelo 20x20').native.length);
 assert.throws(()=>a.compose({...p,library:'stale'},lib),/biblioteca/);
 assert.throws(()=>a.compose({...p,groups:[p.groups[0],p.groups[0]]},lib),/sobreposição/);
