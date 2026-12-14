@@ -1863,11 +1863,6 @@
     ws.send = function (data) {
       
       // 👁 :up negativo: o colocar vira uma prévia só na sua tela, até confirmar
-      if(!ownSend&&AC.on&&AC.modo==='bang'&&AC.bb?.clickDispatch){
-        const bb=AC.bb,me=bbOwnUnit(),walk=walkOf(data),tap=walk||tapOf(data);
-        if(me&&tap&&tap.x===me.x&&tap.y===me.y)return undefined;
-        if(walk&&bb.clickDispatch==='avatar'&&bbKeepWalking(bb,me,Date.now()))return undefined;
-      }
       if (!ownSend && !npLivre && !S.bloqueado) { try { npSel(data); if (plwChao(data) || plPega(data, ws) || npPega(data, ws) || npClique(data) || npMexe(data, ws)) return undefined; } catch (e) { console.warn(TAG, e); } }
       if (S.rec) { try { recordOut(data); } catch (_) { /* ignorado */ } }
       if (!S.bloqueado) { try { aprOut(data); } catch (_) { /* ignorado */ } try { if (!ownSend) cncOut(data); } catch (_) { /* ignorado */ } try { if (!ownSend) cnaOut(data); } catch (_) { /* ignorado */ } }
@@ -6850,7 +6845,7 @@
   }
   // Pixel Art. A imagem fica na memória da página e só os mobis entram no projeto.
   const PX_MAX = 6000, PX_CELLS = 3600, PX_SIDE = 60; // mobis por projeto · quadrados da grade · lado maior
-  const PIXEL = { image:null, grid:null, choices:[], materials:[], owner:null, busy:false, token:0, off:new Set(), looks:new Map(), read:0, touched:false };
+  const PIXEL = { image:null, grid:null, choices:[], materials:[], owner:null, busy:false, token:0, off:new Set(), looks:new Map(), read:0, touched:false, sideImage:null, sideToken:0, statueDepth:0 };
   const pxBox = sel => ui.root.querySelector('.pxstudio '+(sel==='canvas'?'.pxflat':sel));
   // O estoque lido só vale para a conta que está no jogo agora.
   const pxHasStock = () => CNC.carregado&&CNC.dono===S.me?.id;
@@ -6940,25 +6935,32 @@
       const c=pxLab([key>>16,key>>8&255,key&255]);
       return {at,d:labs.map(l=>(c[0]-l[0])**2+(c[1]-l[1])**2+(c[2]-l[2])**2)};
     });
-    let active=blocks.map((_,i)=>i),best;
+    let active=blocks.map((_,i)=>i);
+    // Guarda as duas melhores cores de cada tom. Só recalcula as afetadas
+    // pela remoção, em vez de percorrer a paleta inteira para todos os pixels.
+    function nearest(d){
+      let one=-1,two=-1;
+      for(const i of active){
+        if(one<0||d[i]<d[one]){two=one;one=i;}
+        else if(two<0||d[i]<d[two])two=i;
+      }
+      return [one,two];
+    }
+    const pairs=points.map(({d})=>nearest(d));
     for(;;){
-      const loss=new Map(active.map(i=>[i,0])),used=new Set();
-      best=points.map(({at,d})=>{
-        let one=-1,two=-1;
-        for(const i of active){
-          if(one<0||d[i]<d[one]){two=one;one=i;}
-          else if(two<0||d[i]<d[two])two=i;
-        }
-        used.add(one);
-        if(two>=0)loss.set(one,loss.get(one)+(d[two]-d[one])*at.length);
-        return one;
+      const loss=new Map(),used=new Set();
+      points.forEach(({at,d},j)=>{
+        const [one,two]=pairs[j];used.add(one);
+        loss.set(one,(loss.get(one)||0)+(two>=0?(d[two]-d[one])*at.length:0));
       });
       if(used.size<=limit)break;
       const out=[...used].sort((a,b)=>loss.get(a)-loss.get(b))[0];
       active=active.filter(i=>i!==out);
+      pairs.forEach(([one,two],j)=>{if(one===out||two===out)pairs[j]=nearest(points[j].d);});
     }
+    const best=pairs.map(pair=>pair[0]);
     const groups=new Map();
-    points.forEach(({at},k)=>{const i=best[k];groups.set(i,(groups.get(i)||[]).concat(at));});
+    points.forEach(({at},k)=>{const i=best[k];if(!groups.has(i))groups.set(i,[]);groups.get(i).push(...at);});
     const colors=[...groups].sort((a,b)=>b[1].length-a[1].length).map(([i,at],k)=>{
       at.forEach(pos=>cells[pos]=k);
       return {rgb:blocks[i].rgb,n:at.length,id:blocks[i].id};
@@ -7183,8 +7185,54 @@
       return [view==='chao'?0:Math.floor((depth-n)/2),n];
     });
   }
+
+  // Volume elíptico por linha da silhueta; cada membro separado tem espessura própria.
+  // O perfil opcional limita a profundidade. Cores continuam projetadas da frente.
+  function pxStatueVoxels(grid,solid,view,opts){
+    const {w,h,profile}=grid,depth=Math.max(1,Math.min(16,Math.floor(opts.depth)||1));
+    const runs=[];let widest=1;
+    for(let y=0;y<h;y++)for(let x=0;x<w;){
+      if(!solid[y*w+x]){x++;continue;}
+      const start=x;while(x<w&&solid[y*w+x])x++;
+      const n=x-start;widest=Math.max(widest,n);runs.push({y,start,n});
+    }
+    const out=[],full=new Set(),key=(x,y,z)=>x+100*(y+100*z);
+    const rows=profile?Array.from({length:h},(_,y)=>{
+      const row=[];for(let k=0;k<depth;k++)if(profile.mask[y*profile.w+Math.min(profile.w-1,Math.floor((k+.5)*profile.w/depth))])row.push(k);
+      return row;
+    }):null;
+    for(const {y,start,n} of runs){
+      const allowed=rows?rows[y]:null;
+      if(allowed&&!allowed.length)continue;
+      const thick=allowed?allowed[allowed.length-1]-allowed[0]+1:Math.max(1,Math.round(depth*Math.sqrt(n/widest)));
+      const center=allowed?(allowed[0]+allowed[allowed.length-1])/2:(depth-1)/2;
+      for(let j=0;j<n;j++){
+        const nx=(2*j+1-n)/n,span=Math.max(1,Math.round(thick*Math.sqrt(Math.max(0,1-nx*nx))));
+        const lo=Math.max(0,Math.min(depth-span,Math.floor(center-(span-1)/2)));
+        let ks=[];for(let k=lo;k<lo+span;k++)if(!allowed||allowed.includes(k))ks.push(k);
+        // Não perder um pixel frontal se houver um vão no meio do perfil.
+        if(!ks.length&&allowed)ks=[allowed.reduce((a,b)=>Math.abs(a-center)<=Math.abs(b-center)?a:b)];
+        for(const k of ks){
+          const col=start+j,i=y*w+col;
+          const v=view==='dir'?{i,dx:k,dy:w-1-col,rz:h-1-y}:view==='esq'?{i,dx:col,dy:k,rz:h-1-y}:{i,dx:col,dy:y,rz:k};
+          out.push(v);full.add(key(v.dx,v.dy,v.rz));
+        }
+      }
+    }
+    if(opts.prune===false)return out;
+    // Casca 360°: só elimina cubos totalmente cercados nas seis faces.
+    return out.filter(({dx:x,dy:y,rz:z})=>!full.has(key(x-1,y,z))||!full.has(key(x+1,y,z))||!full.has(key(x,y-1,z))||!full.has(key(x,y+1,z))||!full.has(key(x,y,z-1))||!full.has(key(x,y,z+1)));
+  }
+  function pxStatueBudget(grid,solid,view,opts){
+    for(let depth=Math.max(1,Math.min(16,Math.floor(opts.depth)||1));depth>=1;depth--){
+      const n=pxStatueVoxels(grid,solid,view,{...opts,depth}).length;
+      if(n&&n<=PX_MAX)return {depth,count:n};
+    }
+    throw Error('As silhuetas não se encontram. Use referências alinhadas e sem fundo.');
+  }
   // Monta os cubos. Como no gerador de quartos, some o bloco que o jogo nunca mostra: coberto em cima, à esquerda e à direita.
   function pxVoxels(grid,solid,view,opts) {
+    if(opts.shape==='estatua')return pxStatueVoxels(grid,solid,view,opts);
     const {w,h}=grid,out=[],key=(x,y,z)=>x+100*(y+100*z),full=new Set();
     pxDepths(grid,solid,view,opts).forEach((run,i)=>{
       if(!run)return;
@@ -7228,14 +7276,16 @@
     return {items,counts,pending,missing,over:items.length>PX_MAX};
   }
   const pxView = () => pxBox('.pxview').value;
-  const pxOpts = () => ({shape:pxBox('.pxshape').value,depth:+pxBox('.pxdepth').value,prune:pxBox('.pxprune').checked});
+  const pxOpts = () => ({shape:pxBox('.pxshape').value,depth:pxBox('.pxshape').value==='estatua'&&PIXEL.statueDepth?PIXEL.statueDepth:+pxBox('.pxdepth').value,prune:pxBox('.pxprune').checked});
   const pxSolid = () => pxView()!=='chao'||pxBox('.pxshape').value!=='plano';
   // Escolher à mão só vale no chão plano; em 3D ou em pé, usa a paleta de cubos.
   const pxSource = () => pxSolid()&&pxBox('.pxsource').value==='meus'?'cubos':pxBox('.pxsource').value;
   // Com a paleta exata cada cor já nasce com o mobi certo; no modo manual vale a sugestão de antes.
   const pxPick = () => PIXEL.grid.colors.every(c=>c.id)?PIXEL.grid.colors.map(c=>String(c.id)):pxSuggest(PIXEL.grid.colors,PIXEL.materials);
   // Prévia em 3D com a mesma luz do gerador: topo claro, lado direito médio, lado esquerdo escuro.
-  function pxIso(c,items,rgbOf) {
+  function pxIso(c,items,rgbOf,angle=0) {
+    if(angle){const maxX=items.reduce((n,o)=>Math.max(n,o.dx),0),maxY=items.reduce((n,o)=>Math.max(n,o.dy),0);items=items.map(o=>({...o,...(angle===1?{dx:maxY-o.dy,dy:o.dx}:angle===2?{dx:maxX-o.dx,dy:maxY-o.dy}:{dx:o.dy,dy:maxX-o.dx})}));}
+    const key=(x,y,z)=>x+','+y+','+z,occupied=new Set(items.map(o=>key(o.dx,o.dy,o.rz)));
     const span=k=>items.reduce((n,o)=>Math.max(n,o[k]),0)+1,w=span('dx'),h=span('dy'),z=span('rz');
     const u=Math.max(2,Math.min(12,Math.floor(Math.min(460/(w+h),920/(w+h+2*z))))),v=u/2;
     c.width=(w+h)*u+2;c.height=Math.ceil((w+h)*v+z*u+2);
@@ -7243,9 +7293,9 @@
     const face=(rgb,k,pts)=>{ctx.fillStyle='rgb('+rgb.map(n=>Math.round(n*k)).join(',')+')';ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
     for(const o of [...items].sort((a,b)=>a.dx+a.dy+a.rz-b.dx-b.dy-b.rz)){
       const x=x0+(o.dx-o.dy)*u,y=y0+(o.dx+o.dy)*v-o.rz*u,rgb=rgbOf(o);
-      face(rgb,0.72,[[x-u,y+v-u],[x,y+2*v-u],[x,y+2*v],[x-u,y+v]]);
-      face(rgb,0.86,[[x+u,y+v-u],[x,y+2*v-u],[x,y+2*v],[x+u,y+v]]);
-      face(rgb,1,[[x,y-u],[x+u,y+v-u],[x,y+2*v-u],[x-u,y+v-u]]);
+      if(!occupied.has(key(o.dx,o.dy+1,o.rz)))face(rgb,0.72,[[x-u,y+v-u],[x,y+2*v-u],[x,y+2*v],[x-u,y+v]]);
+      if(!occupied.has(key(o.dx+1,o.dy,o.rz)))face(rgb,0.86,[[x+u,y+v-u],[x,y+2*v-u],[x,y+2*v],[x+u,y+v]]);
+      if(!occupied.has(key(o.dx,o.dy,o.rz+1)))face(rgb,1,[[x,y-u],[x+u,y+v-u],[x,y+2*v-u],[x-u,y+v-u]]);
     }
   }
   function pxStock() {
@@ -7271,9 +7321,10 @@
       ctx.fillRect(i%g.w*s,Math.floor(i/g.w)*s,s-gap,s-gap);
     });
     const iso=pxBox('.pxiso');iso.hidden=!pxSolid()||!plan.items.length||plan.over;
-    if(!iso.hidden)pxIso(iso,plan.items,o=>byId.get(o.spriteId).rgb);
+    if(!iso.hidden)pxIso(iso,plan.items,o=>byId.get(o.spriteId).rgb,pxOpts().shape==='estatua'?(+pxBox('.pxangle').value||0):0);
+    pxBox('.pxanglewrap').hidden=iso.hidden||pxOpts().shape!=='estatua';
     const size=plan.items.length?buildDimensions({items:plan.items}):{w:0,h:0},tall=plan.items.reduce((n,o)=>Math.max(n,o.rz),0)+1;
-    pxBox('.pxstat').textContent=(pxSolid()?'ocupa '+size.w+' × '+size.h+', altura '+tall:g.w+' × '+g.h)+'  ·  '+g.colors.length+' cores  ·  '+plan.items.length+' mobis'+(plan.pending?'  ·  '+plan.pending+' sem mobi':'')+(pxHasStock()?'  ·  faltam '+plan.missing:'  ·  estoque desconhecido');
+    pxBox('.pxstat').textContent=(pxSolid()?'ocupa '+size.w+' × '+size.h+', altura '+tall:g.w+' × '+g.h)+'  ·  '+g.colors.length+' cores  ·  '+plan.items.length+' mobis'+(plan.pending?'  ·  '+plan.pending+' sem mobi':'')+(pxHasStock()?'  ·  faltam '+plan.missing:'  ·  estoque desconhecido')+(pxOpts().shape==='estatua'?' · profundidade '+p.statueDepth+(p.statueDepth<+pxBox('.pxdepth').value?' (ajustada ao limite)':''):'');
     const cost=pxCost(plan.counts);
     pxBox('.pxprice').textContent=plan.over?'Passou de '+PX_MAX.toLocaleString('pt-BR')+' mobis. Diminua o tamanho ou a profundidade.'
       :(cost.credits?'Comprar o que falta: cerca de '+cost.credits.toLocaleString('pt-BR')+' moedas':'')+(cost.unknown?(cost.credits?', mais ':'')+cost.unknown+(cost.unknown>1?' cores':' cor')+' sem preço conhecido':'')+(cost.credits||cost.unknown?'.':'');
@@ -7297,27 +7348,87 @@
     }).join('');
     pxPreview();
   }
+
+  // Recorta a margem transparente antes de reduzir a silhueta ao tamanho final.
+  function pxStatueRaster(image,side,cut){
+    const scale=Math.min(1,180/Math.max(image.width,image.height));
+    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(image.width*scale));c.height=Math.max(1,Math.round(image.height*scale));
+    const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(image,0,0,c.width,c.height);
+    const im=ctx.getImageData(0,0,c.width,c.height);
+    if(cut)im.data.set(pxCutBackground(im.data,c.width,c.height));
+    let x0=c.width,y0=c.height,x1=-1,y1=-1;
+    for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(im.data[(y*c.width+x)*4+3]>=96){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
+    if(x1<0)throw Error('A silhueta ficou vazia. Desative Tirar o fundo ou use PNG recortado.');
+    ctx.putImageData(im,0,0);
+    const [w,h]=pxSize(x1-x0+1,y1-y0+1,side);
+    const dst=document.createElement('canvas');dst.width=w;dst.height=h;
+    const d=dst.getContext('2d');d.imageSmoothingQuality='high';d.drawImage(c,x0,y0,x1-x0+1,y1-y0+1,0,0,w,h);
+    return {w,h,data:d.getImageData(0,0,w,h).data,canvas:dst};
+  }
+  function pxStatueProfile(image,h,depth,cut){
+    const source=pxStatueRaster(image,60,cut);
+    const w=Math.max(1,Math.min(depth,Math.round(source.w*h/source.h)));
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    const ctx=c.getContext('2d');ctx.drawImage(source.canvas,0,0,w,h);
+    const data=ctx.getImageData(0,0,w,h).data;
+    // Mantém a proporção quando o perfil é mais estreito do que a profundidade máxima.
+    const mask=Array(depth*h).fill(false),left=Math.floor((depth-w)/2);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++)mask[y*depth+left+x]=data[(y*w+x)*4+3]>=96;
+    return {w:depth,mask};
+  }
+  async function pxLoadSide(file){
+    const p=PIXEL,token=++p.sideToken,owner=S.me?.id,front=p.token;
+    if(!p.image)throw Error('Escolha a foto frontal primeiro.');
+    if(!file){p.sideImage?.close();p.sideImage=null;pxSample();return;}
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10*1024*1024)throw Error('Use PNG, JPG ou WebP de até 10 MB.');
+    const bitmap=await createImageBitmap(file);
+    if(token!==p.sideToken||front!==p.token||owner!==S.me?.id){bitmap.close();return;}
+    if(bitmap.width*bitmap.height>24000000){bitmap.close();throw Error('Reduza a imagem lateral para até 24 megapixels.');}
+    p.sideImage?.close();p.sideImage=bitmap;pxBox('.pxuseside').checked=true;pxSample();
+  }
   function pxSample(){
     const p=PIXEL,solid=pxSolid();
+    const statue=pxBox('.pxshape').value==='estatua';
+    pxBox('.pxsidewrap').hidden=!statue;
     pxBox('.pxdepth').disabled=pxBox('.pxshape').value==='plano';
     pxBox('.pxsource option[value="meus"]').disabled=solid;
     pxBox('.pxcolors').disabled=pxSource()==='tenho';
     if(!p.image)return;
-    const [w,h]=pxSize(p.image.width,p.image.height,+pxBox('.pxsize').value);
-    const c=document.createElement('canvas');c.width=w;c.height=h;
-    const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(p.image,0,0,w,h);
-    let data=ctx.getImageData(0,0,w,h).data;const limit=+pxBox('.pxcolors').value,source=pxSource(),view=pxView();
-    if(pxBox('.pxbg').checked)data=pxCutBackground(data,w,h);
+    // Uma nova amostra invalida a prévia anterior, inclusive em atualizações assíncronas.
+    p.grid=null;p.choices=[];p.touched=false;p.statueDepth=0;
+    pxBox('.pxout').hidden=true;pxBox('[data-a="bPxSave"]').disabled=true;
+    try{
+
+    let w,h,data,profile=null;
+    const side=+pxBox('.pxsize').value,cut=pxBox('.pxbg').checked,limit=+pxBox('.pxcolors').value,source=pxSource(),view=pxView();
+    if(statue){
+      ({w,h,data}=pxStatueRaster(p.image,side,cut));
+      if(p.sideImage&&pxBox('.pxuseside').checked)profile=pxStatueProfile(p.sideImage,h,+pxBox('.pxdepth').value,cut);
+      const full=Array.from({length:w*h},(_,i)=>data[i*4+3]>=96);
+      p.statueDepth=pxStatueBudget({w,h,profile},full,view,pxOpts()).depth;
+    }else{
+      [w,h]=pxSize(p.image.width,p.image.height,side);
+      const c=document.createElement('canvas');c.width=w;c.height=h;
+      const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(p.image,0,0,w,h);
+      data=ctx.getImageData(0,0,w,h).data;
+      if(cut)data=pxCutBackground(data,w,h);
+    }
     const lum=Array.from({length:w*h},(_,i)=>pxLab([data[i*4],data[i*4+1],data[i*4+2]])[0]);
     p.materials=pxMaterials();
     if(source==='meus')p.grid=pxQuantize(data,w,h,limit);
     else if(source==='tenho'){
       const weights=Array(w*h).fill(0),full=Array.from({length:w*h},(_,i)=>data[i*4+3]>=96);
-      for(const v of pxVoxels({w,h,lum},full,view,pxOpts()))weights[v.i]++;
+      for(const v of pxVoxels({w,h,lum,profile},full,view,pxOpts()))weights[v.i]++;
       p.grid=pxFitStock(data,w,h,pxPool(p.materials,source,solid),weights);
     }else p.grid=pxFitBlocks(data,w,h,limit,pxPool(p.materials,source,solid));
-    p.grid.lum=lum;p.choices=pxPick();p.touched=false;
-    pxBox('.pxbad').textContent='';pxBox('.pxout').hidden=false;pxRows();
+    p.grid.lum=lum;p.grid.profile=profile;p.choices=pxPick();p.touched=false;
+    pxRows();pxBox('.pxbad').textContent='';pxBox('.pxout').hidden=false;
+    }catch(error){
+      p.grid=null;p.choices=[];
+      pxBox('.pxout').hidden=true;pxBox('[data-a="bPxSave"]').disabled=true;
+      pxBox('.pxbad').textContent=error.message||'Não consegui gerar a prévia.';
+      throw error;
+    }
   }
   // Estoque ou desenhos novos: refaz a paleta, mas nunca apaga o que a pessoa escolheu à mão.
   function pxUpdate(){
@@ -7341,7 +7452,7 @@
   async function pxLoad(file){
     if(!file)return;
     const p=PIXEL,token=++p.token,owner=S.me?.id;
-    p.image?.close();p.image=null;p.grid=null;pxBox('.pxout').hidden=true;
+    p.image?.close();p.image=null;p.grid=null;p.sideToken++;p.sideImage?.close();p.sideImage=null;pxBox('.pxside').value='';pxBox('.pxout').hidden=true;
     if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>10*1024*1024)throw Error('Use PNG, JPG ou WebP de até 10 MB.');
     let bitmap;
     try{bitmap=await createImageBitmap(file);}
@@ -7367,7 +7478,7 @@
       return;
     }
     if(a==='bPxClear'){
-      p.token++;p.image?.close();p.image=null;p.grid=null;p.choices=[];p.materials=[];p.off.clear();p.read=0;pxBox('.pxbad').textContent='';pxBox('.pxiso').width=1;pxBox('.pxstock').textContent='';
+      p.token++;p.sideToken++;p.sideImage?.close();p.sideImage=null;p.statueDepth=0;pxBox('.pxside').value='';p.image?.close();p.image=null;p.grid=null;p.choices=[];p.materials=[];p.off.clear();p.read=0;pxBox('.pxbad').textContent='';pxBox('.pxiso').width=1;pxBox('.pxstock').textContent='';
       pxBox('.pxout').hidden=true;pxBox('.pxfile').value='';pxBox('canvas').width=1;
       pxBox('.pxpalette').textContent='';pxBox('.pxfilter').value='';return;
     }
@@ -7393,7 +7504,7 @@
       const {items,pending}=pxPlan(p.grid,p.choices,p.materials,pxView(),pxOpts());
       if(items.length>PX_MAX)throw Error('Passou do limite de '+PX_MAX+' mobis.');
       if(pending||!items.length||items.some(m=>S.furni.floor.get(m.spriteId)?.classname!==m.classname))throw Error('Confira os mobis da paleta.');
-      buildSaveVariant({name:pxBox('.pxname').value.trim()||'Mosaico'},(pxBox('.pxshape').value==='plano'?'Pixel Art':'Pixel Art 3D')+(pxView()==='chao'?'':' em pé'),{items,...buildDimensions({items}),...(pxSolid()&&pxOpts().prune?{pruned:true}:{})});
+      buildSaveVariant({name:pxBox('.pxname').value.trim()||'Mosaico'},(pxBox('.pxshape').value==='plano'?'Pixel Art':'Pixel Art 3D')+(pxView()==='chao'?'':' em pé'),{items,...buildDimensions({items}),...(pxSolid()&&pxOpts().prune&&pxOpts().shape!=='estatua'?{pruned:true}:{})});
       BUILDS.place.n=BUILDS.copies=1;BUILDS.place.buy=false;renderBuild();
       ui.root.querySelector('.pxstudio').open=false;
       ui.root.querySelector('.bsel').scrollIntoView({block:'nearest'});
@@ -10027,9 +10138,10 @@
               <label>Máximo de cores<select class="pxcolors"><option>2</option><option>4</option><option selected>6</option><option>8</option><option>10</option><option>12</option><option>16</option><option>24</option></select></label></div>
             <div class="ctline"><label>Posição<select class="pxview"><option value="chao" selected>Deitada no chão</option><option value="esq">Em pé, virada para a esquerda ↙</option><option value="dir">Em pé, virada para a direita ↘</option></select></label>
               <label>Mobis<select class="pxsource"><option value="blocos" selected>Blocões</option><option value="cubos">Blocões e outros cubos do quarto e do inventário</option><option value="tenho">Só o que eu tenho no inventário</option><option value="meus">Escolher à mão (só plana no chão)</option></select></label></div>
-            <div class="ctline"><label>Forma<select class="pxshape"><option value="plano" selected>Plana (1 camada)</option><option value="grosso">3D · Grossa, mesma espessura</option><option value="claro">3D · Relevo, o claro salta</option><option value="escuro">3D · Relevo, o escuro salta</option><option value="redondo">3D · Arredondada, como boneco</option></select></label>
+            <div class="ctline"><label>Forma<select class="pxshape"><option value="plano" selected>Plana (1 camada)</option><option value="grosso">3D · Grossa, mesma espessura</option><option value="claro">3D · Relevo, o claro salta</option><option value="escuro">3D · Relevo, o escuro salta</option><option value="redondo">3D · Arredondada</option><option value="estatua">Estátua 360° · volume por silhueta</option></select></label>
               <label>Profundidade<select class="pxdepth" disabled><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option><option>10</option><option>12</option><option>16</option></select></label></div>
-            <div class="ctline pxchecks"><label><input class="pxbg" type="checkbox"> Tirar o fundo da imagem</label><label><input class="pxprune" type="checkbox" checked> Economizar: não colocar blocos escondidos</label></div>
+            <div class="pxsidewrap" hidden><label>Foto lateral (opcional, esquerda = costas)<input class="pxside" type="file" accept="image/png,image/jpeg,image/webp"></label><label><input class="pxuseside" type="checkbox" checked> Usar referência lateral</label><div class="dim">Use PNG recortado, mesma pose frontal/lateral. Uma foto estima as costas; duas refinam o volume. As cores continuam vindo da frente.</div></div>
+            <div class="ctline pxchecks"><label><input class="pxbg" type="checkbox"> Tirar o fundo da imagem</label><label><input class="pxprune" type="checkbox" checked> Economizar: remover blocos escondidos (estátua mantém todas as faces)</label></div>
             <div class="ctline"><button class="pxinv" data-a="bPxInv">Ler inventário</button><button data-a="bPxAuto">Sugerir mobis</button></div>
             <div class="pxbad warn" role="alert"></div>
             <div class="pxout" hidden>
@@ -10037,6 +10149,7 @@
               <div class="pxstat" role="status"></div>
               <div class="pxprice dim"></div>
               <details class="pxown" open><summary>Meu inventário</summary><div class="pxstockinfo dim" role="status"></div><div class="pxstock"></div></details>
+              <div class="pxanglewrap" hidden><label>Ângulo da prévia<select class="pxangle"><option value="0">Frente</option><option value="1">Lado 1</option><option value="2">Costas</option><option value="3">Lado 2</option></select></label></div>
               <canvas class="pxiso" aria-label="Prévia em 3D" hidden></canvas>
               <div class="pxstage"><div><canvas class="pxflat" aria-label="Prévia da arte"></canvas><label><input class="pxreal" type="checkbox"> Usar tons estimados quando disponíveis</label></div>
                 <div><input class="pxfilter" placeholder="Filtrar por nome ou ID" aria-label="Filtrar mobis"><div class="pxpalette"></div></div></div>
@@ -10418,21 +10531,19 @@
             <div class="dim ac-radar">Radar de 15 quadrados · aprendizado de 3 minutos · previsão de 300 ms. Use apenas em quartos que permitem automação.</div>
             <label class="acop"><input type="radio" name="acModo" value="bang"> 🎯 Bang Bang</label>
             <div class="ac-bang cncard" hidden>
-              <div class="act">🎯 Bang Bang · teclas de disparo</div>
-              <div class="dim">Continua clicando no cursor. Dispara somente na direção em que seu avatar está mirando, com outro avatar alinhado dentro da distância de proximidade escolhida (1 a 3 quadrados). Use apenas em quartos que permitem automação.</div>
-              <div class="acrow"><label><input type="checkbox" name="bbKey" value="ctrl"> Ctrl</label><label><input type="checkbox" name="bbKey" value="alt"> Alt</label><label><input type="checkbox" name="bbKey" value="space"> Espaço</label><label><input type="checkbox" name="bbKey" value="shift"> Shift</label></div>
-              <div class="acrow">Repetir a cada <select data-o="bbRepeat"><option value="30">30 ms</option><option value="50">50 ms</option><option value="100">100 ms</option><option value="150">150 ms</option><option value="200">200 ms</option><option value="300">300 ms</option><option value="500">500 ms</option></select></div>
-              <div class="acrow">Duração da tecla <select data-o="bbHold"><option value="10">10 ms</option><option value="16">16 ms</option><option value="20">20 ms</option><option value="30">30 ms</option><option value="50">50 ms</option></select></div>
+              <div class="act">🎯 Bang Bang · tiro manual</div>
+              <div class="dim">Continua clicando no cursor. Você controla o tiro pelas teclas normais do jogo, mesmo fora do alinhamento. O CobraTools não simula nem bloqueia disparos. Use apenas em quartos que permitem automação.</div>
+              <div class="acrow">Intervalo dos cliques <select data-o="bbRepeat"><option value="30">30 ms</option><option value="50">50 ms</option><option value="100">100 ms</option><option value="150">150 ms</option><option value="200">200 ms</option><option value="300">300 ms</option><option value="500">500 ms</option></select></div>
               <div class="acrow"><label><input type="checkbox" data-o="bbRandom"> Jogadores aleatórios (todos os outros avatares)</label></div>
               <div class="acrow">Oponentes <input type="text" data-o="bbNames" placeholder="Nicks separados por vírgula"></div>
-              <div class="dim">Somente alvos próximos (1 a 3 quadrados), sem radar de 15. Disparo imediato ao adquirir uma nova mira; repetição configurável. Jogadores aleatórios inclui aliados. Desmarque para usar apenas os nicks escolhidos.</div>
+              <div class="dim">Somente alvos próximos (1 a 3 quadrados), sem radar de 15. Jogadores aleatórios inclui aliados. Desmarque para usar apenas os nicks escolhidos.</div>
               <div class="acrow"><label><input type="checkbox" data-o="bbAim"> Mirar e prever movimentos nas 8 direções</label></div>
               <div class="act">Clique de proximidade</div>
               <div class="acrow" hidden><input type="checkbox" data-o="bbNear" checked></div><div class="dim">Autoclick no chão e no adversário + sensor dos 8 blocos vizinhos.</div>
               <div class="acrow">Distância <select data-o="bbRange"><option value="1">1 quadrado</option><option value="2">2 quadrados</option><option value="3">3 quadrados</option></select></div>
               <div class="acrow" hidden><input data-o="bbCalNick" placeholder="Nick do jogador para calibrar"><button data-a="bbCal">Aprender clique</button></div>
               <div class="dim bbcalstatus" hidden>O clique tenta usar o renderizador. Se indisponível, calibre com dois jogadores diferentes.</div>
-              <div class="cncard"><div class="act">Diagnóstico ao vivo</div><div class="dim bbdiag" style="white-space:pre-line">Inicie o Bang Bang para verificar.</div><button data-a="bbTestCtrl" hidden>Testar Ctrl (uma vez)</button><div class="dim bbteststatus" hidden></div></div>
+              <div class="cncard"><div class="act">Diagnóstico ao vivo</div><div class="dim bbdiag" style="white-space:pre-line">Inicie o Bang Bang para verificar.</div></div>
             </div>
             <div class="actions acpts"><button data-a="autoMarcar">📍 marcar no jogo</button><button class="primary" data-a="autoPronto" hidden>✓ pronto</button><button data-a="autoLimpar">limpar pontos</button><span class="acptsinfo dim"></span></div>
           </div>
@@ -10586,11 +10697,14 @@
       try{
         const t=e.target;
         if(t.matches('.pxfile'))await pxLoad(t.files[0]);
-        else if(t.matches('.pxsize,.pxcolors,.pxview,.pxsource,.pxshape,.pxdepth,.pxprune,.pxbg')){pxBox('.pxbad').textContent='';pxSample();}
+        else if(t.matches('.pxside'))await pxLoadSide(t.files[0]);
+        else if(t.matches('.pxangle'))pxPreview();
+        else if(t.matches('.pxshape')&&t.value==='estatua'){pxBox('.pxsize').value='50';pxBox('.pxcolors').value='24';pxBox('.pxdepth').value='12';pxBox('.pxview').value='esq';pxBox('.pxprune').checked=true;pxBox('.pxbg').checked=true;pxBox('.pxangle').value='0';pxSample();}
+        else if(t.matches('.pxsize,.pxcolors,.pxview,.pxsource,.pxshape,.pxdepth,.pxprune,.pxbg,.pxuseside')){pxBox('.pxbad').textContent='';pxSample();}
         else if(t.matches('.pxreal'))pxPreview();
         else if(t.matches('[data-px]')){PIXEL.choices[+t.dataset.px]=t.value;PIXEL.touched=true;pxPreview();}
       }catch(err){
-        if(!e.target.matches('[data-px],.pxreal')){PIXEL.grid=null;pxBox('.pxout').hidden=true;pxBox('.pxbad').textContent=err.message;}
+        if(!e.target.matches('[data-px],.pxreal,.pxangle')){PIXEL.grid=null;pxBox('.pxout').hidden=true;pxBox('.pxbad').textContent=err.message;}
         toast(err.message,true);
       }
     });
@@ -11672,7 +11786,6 @@
     if (a === 'colorStop') { if (AC.modo === 'colorindo') acPara('você mandou parar'); return; }
     if (a === 'autoFechar') { colorLearnStop('Janela fechada'); if (AC.modo === 'colorindo' && (AC.on || AC.pick)) acPara('janela fechada'); ui.acpanel.hidden = true; renderAc(); return; }
     if (a === 'bbCal') return;
-    if (a === 'bbTestCtrl') return;
     if (a === 'autoIniciar') { acLeCampos(); acIniciar(); return; }
     if (a === 'autoParar') { acPara('você mandou parar'); return; }
     if (a === 'autoMarcar') { acLeCampos(); acMarcar(); return; }
@@ -16528,10 +16641,10 @@
   const AC_TELA = (modo) => modo === 'mouse' || modo === 'ponto' || modo === 'seq' || modo === 'bang'; // cliques na tela (os outros vão como pacote)
   const acMin = (modo, duplo) => (AC_TELA(modo) ? (duplo ? 400 : 300) : 500);
   const AC_CFG_KEY = 'copiadorDeQuarto.autoclick.v1';
-  const AC_CFG = Object.assign({ modo: 'mouse', duplo: false, valor: 1, unidade: 's', vezes: 0, limite: 0, espera: 3, bbKeys: ['ctrl'], bbRepeat: 30, bbHold: 16, bbNames: '', bbNear: true, bbRange: 3, bbRandom: true, bbAim: true }, store.get(AC_CFG_KEY) || {});
-  if(!AC_CFG.bbTurboTest329){Object.assign(AC_CFG,{bbKeys:['ctrl'],bbRepeat:50,bbRandom:true,bbTurboTest329:true});store.set(AC_CFG_KEY,AC_CFG);}
+  const AC_CFG = Object.assign({ modo: 'mouse', duplo: false, valor: 1, unidade: 's', vezes: 0, limite: 0, espera: 3, bbRepeat: 30, bbNames: '', bbNear: true, bbRange: 3, bbRandom: true, bbAim: true }, store.get(AC_CFG_KEY) || {});
+  if(!AC_CFG.bbTurboTest329){Object.assign(AC_CFG,{bbRepeat:50,bbRandom:true,bbTurboTest329:true});store.set(AC_CFG_KEY,AC_CFG);}
   if(!AC_CFG.bbClose332){Object.assign(AC_CFG,{bbRange:3,bbAim:true,bbRandom:true,bbClose332:true});store.set(AC_CFG_KEY,AC_CFG);}
-  if(!AC_CFG.bbFast333){Object.assign(AC_CFG,{bbHold:16,bbRepeat:30,bbFast333:true});store.set(AC_CFG_KEY,AC_CFG);}
+  if(!AC_CFG.bbFast333){Object.assign(AC_CFG,{bbRepeat:30,bbFast333:true});store.set(AC_CFG_KEY,AC_CFG);}
   const acMsDoCfg = (c) => Math.round(Number(c.valor) * (c.unidade === 'ms' ? 1 : c.unidade === 'min' ? 60000 : 1000));
   const acMarcando = () => AC.pick === 'ponto' || AC.pick === 'marcar1' || AC.pick === 'marcarN';
   const acSeg = (ms) => (ms >= 60000 && ms % 60000 === 0 ? `${ms / 60000} min` : ms < 1000 ? `${ms} ms` : `${cnFmt(ms / 1000)} s`);
@@ -16602,7 +16715,6 @@
   function acConfigura(modo, ms, vezes, extra = {}) {
     if (!AC_MODOS[modo]) throw new Error('escolha onde clicar');
     if (!connected() || S.room.id == null || !S.liberado || S.bloqueado) throw new Error('entre num quarto primeiro');
-    if (modo === 'bang' && !(Array.isArray(AC_CFG.bbKeys)&&AC_CFG.bbKeys.some(k=>Object.hasOwn(BB_KEYS,k)))) throw new Error('selecione pelo menos uma tecla de disparo');
     if(modo==='bang'&&AC_CFG.bbRandom===false&&!String(AC_CFG.bbNames||'').split(',').some(n=>n.trim()))throw new Error('informe os nicks ou ative jogadores aleatórios');
     if (modo === 'seq' && !AC.pontos.length) throw new Error('marque os pontos da sequência primeiro (📍 marcar no jogo)');
     acPara(null);
@@ -16679,9 +16791,7 @@
     r.querySelector('[data-o="acVezes"]').value = c.vezes;
     r.querySelector('[data-o="acLimite"]').value = c.limite;
     r.querySelector('[data-o="acEspera"]').value = c.espera;
-    r.querySelectorAll('input[name="bbKey"]').forEach(i=>{i.checked=(Array.isArray(c.bbKeys)?c.bbKeys:['ctrl','alt']).includes(i.value);});
     r.querySelector('[data-o="bbRepeat"]').value = String([30,50,100,150,200,300,500].includes(+c.bbRepeat)?+c.bbRepeat:30);
-    r.querySelector('[data-o="bbHold"]').value=String([10,16,20,30,50].includes(+c.bbHold)?+c.bbHold:16);
     r.querySelector('[data-o="bbNames"]').value = String(c.bbNames||'');
     r.querySelector('[data-o="bbRandom"]').checked = c.bbRandom!==false;
     r.querySelector('[data-o="bbNear"]').checked = c.bbNear!==false;
@@ -16701,9 +16811,7 @@
       vezes: Math.round(num('[data-o="acVezes"]', 0, 0, 100000)),
       limite: num('[data-o="acLimite"]', 0, 0, 600),
       espera: num('[data-o="acEspera"]', 0, 0, 30),
-      bbKeys: Array.from(r.querySelectorAll('input[name="bbKey"]:checked'),i=>i.value),
       bbRepeat: +r.querySelector('[data-o="bbRepeat"]').value || 30,
-      bbHold: +r.querySelector('[data-o="bbHold"]').value || 16,
       bbNames: r.querySelector('[data-o="bbNames"]').value.trim(),
       bbRandom: r.querySelector('[data-o="bbRandom"]').checked,
       bbNear: r.querySelector('[data-o="bbNear"]').checked,
@@ -16747,9 +16855,7 @@
     r.querySelector('.ac-radar').hidden = !dv;
     r.querySelector('.ac-bang').hidden = modo !== 'bang';
     r.querySelector('.bbcalstatus').textContent = BB_CAL.status;
-    r.querySelector('.bbdiag').textContent = AC.bb ? `Avatares: ${AC.bb.seen||0} · alinhados: ${AC.bb.aligned||0}\nCorpo: ${AC.bb.direction??'—'} · mira: ${AC.bb.desiredDirection??'—'} · alvo: ${AC.bb.targetName||'—'}\nSeleção: ${AC.bb.selectionMode||'—'}\nDisparo: ${AC.bb.fireAllowed?'AUTORIZADO':'BLOQUEADO'}\nPrevisão: ${AC.bb.prediction||'—'} · giros: ${AC.bb.turns||0}\nCtrl: ${AC.bb.status} · cliques: ${AC.bb.nearStatus||'—'}` : 'Inicie o Bang Bang para verificar.';
-    r.querySelector('.bbteststatus').textContent = BB_INPUT.testStatus;
-    r.querySelector('[data-a="bbTestCtrl"]').disabled=AC.on;
+    r.querySelector('.bbdiag').textContent = AC.bb ? `Avatares: ${AC.bb.seen||0} · alinhados: ${AC.bb.aligned||0}\nCorpo: ${AC.bb.direction??'—'} · mira: ${AC.bb.desiredDirection??'—'} · alvo: ${AC.bb.targetName||'—'}\nSeleção: ${AC.bb.selectionMode||'—'}\nDisparo: MANUAL · sem bloqueio\nPrevisão: ${AC.bb.prediction||'—'} · giros: ${AC.bb.turns||0}\nMira: ${AC.bb.status} · cliques: ${AC.bb.nearStatus||'—'}` : 'Inicie o Bang Bang para verificar.';
     r.querySelector('[data-a="bbCal"]').disabled = AC.on;
 
     for (const sel of ['.acint', '.acrep', '.actipo']) if(dv) r.querySelector(sel).hidden = true; else r.querySelector(sel).hidden = false;
@@ -16821,10 +16927,8 @@
     AC.comecaEm = Date.now() + ((AC.modo === 'desviar' || AC.modo === 'bang') ? 0 : AC.espera * 1000);
     AC.inicio = AC.comecaEm;
     AC.msg = '';
-    AC.bb = { shots: 0, nearClicks:0, nearLast:-Infinity, nearTarget:null, near:AC_CFG.bbNear!==false, range:[1,2,3].includes(+AC_CFG.bbRange)?+AC_CFG.bbRange:2, target: null, last: -Infinity, status: 'Aguardando alinhamento',
-      keys: (Array.isArray(AC_CFG.bbKeys)?AC_CFG.bbKeys:['ctrl']).filter(k=>Object.hasOwn(BB_KEYS,k)).sort((a,b)=>(a==='ctrl'?-1:0)-(b==='ctrl'?-1:0)),
+    AC.bb = { nearClicks:0, nearLast:-Infinity, nearTarget:null, near:AC_CFG.bbNear!==false, range:[1,2,3].includes(+AC_CFG.bbRange)?+AC_CFG.bbRange:2, target: null, last: -Infinity, status: 'Tiro manual',
       repeat: [30,50,100,150,200,300,500].includes(+AC_CFG.bbRepeat)?+AC_CFG.bbRepeat:30,
-      hold:[10,16,20,30,50].includes(+AC_CFG.bbHold)?+AC_CFG.bbHold:16,
       random: AC_CFG.bbRandom!==false, aim:AC_CFG.bbAim!==false, aimLast:-Infinity, aimKey:null, aimUntil:0, turnPending:null, prediction:'—', turns:0, focusId:null, nearAttempt:-Infinity,
       names: new Set(String(AC_CFG.bbNames||'').split(',').map(n=>n.trim().toLowerCase()).filter(Boolean)) };
     const gen = ++AC.gen;
@@ -16843,7 +16947,6 @@
   }
   function acPara(motivo) {
     const estava = AC.on || AC.pick;
-    bbReleaseAll();
     AC.on = false;
     AC.pick = false;
     AC.gen++;
@@ -16874,7 +16977,7 @@
   // Bang Bang: reação ao pacote de posição, independente do intervalo dos cliques.
   // Direções Nitro: N, NE, E, SE, S, SW, W, NW.
   const BB_DIRS=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
-  // A previsão orienta o corpo, mas nunca autoriza um disparo sozinha.
+  // O alinhamento serve apenas para a mira e o diagnóstico; disparos são manuais.
   function bbRay(me,p,rows,range=3){
     const x=p.x-me.x,y=p.y-me.y,d=Math.max(Math.abs(x),Math.abs(y));
     if(!Number.isInteger(d)||!d||d>range)return null;
@@ -16888,7 +16991,7 @@
     return {dir,d,x:p.x,y:p.y,diagonal:dir%2===1,exact};
   }
   function bbBodyAligned(me,dir){return !!(me&&me.bodySeq>0&&me.dir===dir);}
-  function bbCanFire(me,ray,pending){return !!(ray&&bbBodyAligned(me,ray.dir)&&(!pending||(me.bodySeq>pending.seq&&ray.dir===pending.dir)));}
+  function bbAligned(me,ray,pending){return !!(ray&&bbBodyAligned(me,ray.dir)&&(!pending||(me.bodySeq>pending.seq&&ray.dir===pending.dir)));}
   function bbPredict(u,now){
     if(now-u.t>350)return null;
     const m=/\bmv\s+(-?\d+),(-?\d+),(-?[\d.]+)/.exec(u.st||'');
@@ -17131,7 +17234,7 @@
     if(!Number.isInteger(value)){bb.nearStatus='Identificador do alvo indisponível';return;}
     send(h,w=>w.int(value));bb.nearLast=now;bb.nearTarget=best.id;bb.nearClicks++;AC.feitos++;bb.nearStatus='Autoclick aprendido enviado (sem confirmação)';
   }
-  const BB_INPUT={canvas:null,held:new Map(),testStatus:'',pointerTest:-Infinity,timing:null};
+  const BB_INPUT={canvas:null};
   function bbCanvas(){
     const el=document.elementFromPoint(MOUSE.x??-1,MOUSE.y??-1);
     if(el?.tagName==='CANVAS'){BB_INPUT.canvas=el;return el;}
@@ -17145,44 +17248,6 @@
     while(el?.shadowRoot?.activeElement)el=el.shadowRoot.activeElement;
     return !!(el&&(el.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]),textarea,select')||el.isContentEditable));
   }
-  function bbKeyEvent(el,k,down){
-    const d=BB_KEYS[k],opts={key:d.key,code:d.code,keyCode:d.keyCode,which:d.keyCode,bubbles:true,cancelable:true,composed:true,location:d.location,...(d.modifier?{[d.modifier]:down}:{})};
-    const e=new W.KeyboardEvent(down?'keydown':'keyup',opts);
-    for(const prop of ['keyCode','which'])if(e[prop]!==d.keyCode)try{Object.defineProperty(e,prop,{get:()=>d.keyCode});}catch(_){}
-    el.dispatchEvent(e);
-  }
-  function bbObserveTiming(){
-    const t=BB_INPUT.timing;
-    if(t&&t.first==null&&performance.now()-t.start<=500)t.first=performance.now()-t.start;
-  }
-  function bbPulse(el,k,hold=16){
-    if(BB_INPUT.held.has(k))return false;
-    const token={el,timer:null};BB_INPUT.held.set(k,token);
-    try{bbKeyEvent(el,k,true);token.timer=setTimeout(()=>{if(BB_INPUT.held.get(k)!==token)return;BB_INPUT.held.delete(k);bbKeyEvent(el,k,false);},hold);return true;}
-    catch(e){BB_INPUT.held.delete(k);throw e;}
-  }
-  function bbReleaseAll(){
-    for(const [k,p] of BB_INPUT.held){clearTimeout(p.timer);try{bbKeyEvent(p.el,k,false);}catch(_){}}
-    BB_INPUT.held.clear();
-  }
-  function bbTestCtrl(){
-    if(AC.on||document.hidden||S.room.id==null)return;
-    const el=bbCanvas();
-    if(!el){BB_INPUT.testStatus='Canvas do quarto não encontrado.';renderAc();return;}
-    const hold=[10,16,20,30,50].includes(+AC_CFG.bbHold)?+AC_CFG.bbHold:16;
-    const t={start:performance.now(),first:null};BB_INPUT.timing=t;
-    const ok=bbPulse(el,'ctrl',hold);
-    const local=performance.now()-t.start;
-    BB_INPUT.testStatus=ok?'Ctrl enviado em '+local.toFixed(1)+' ms · duração '+hold+' ms.':'Ctrl ainda pressionado; tente novamente.';
-    renderAc();
-    if(ok)setTimeout(()=>{if(BB_INPUT.timing!==t)return;BB_INPUT.testStatus+=' '+(t.first==null?'Nenhum pacote observado em 500 ms.':'Primeiro pacote do jogo após '+t.first.toFixed(1)+' ms (não confirma tiro).');BB_INPUT.timing=null;renderAc();},510);
-  }
-  const BB_KEYS={
-    ctrl:{key:'Control',code:'ControlLeft',keyCode:17,modifier:'ctrlKey',location:1,label:'Ctrl'},
-    alt:{key:'Alt',code:'AltLeft',keyCode:18,modifier:'altKey',location:1,label:'Alt'},
-    space:{key:' ',code:'Space',keyCode:32,location:0,label:'Espaço'},
-    shift:{key:'Shift',code:'ShiftLeft',keyCode:16,modifier:'shiftKey',location:1,label:'Shift'}
-  };
   async function bbLoop(gen){
     let lastRender=0;
     while(AC.on&&AC.gen===gen){
@@ -17195,8 +17260,8 @@
     if(!AC.on||AC.modo!=='bang'||!AC.bb||Date.now()<AC.comecaEm||document.hidden||S.room.id!==AC.room||!S.liberado||S.bloqueado||!connected())return;
     const me=bbOwnUnit(),bb=AC.bb;
     bb.seen=me?[...S.floorObs.units].filter(([id,u])=>{const d=Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y));return !bbIsSelf(id,u)&&u.type===1&&Number.isInteger(d)&&d>0&&d<=bb.range;}).length:0;
-    bb.aligned=0;bb.direction=me?.dir;bb.headDirection=me?.headDir;bb.targetName='';bb.desiredDirection=null;bb.fireAllowed=false;
-    if(!me||bbTyping()){bbReleaseAll();bb.status=!me?'Avatar próprio não identificado':'Campo de texto em foco';return;}
+    bb.aligned=0;bb.direction=me?.dir;bb.headDirection=me?.headDir;bb.targetName='';bb.desiredDirection=null;bb.manualShot=true;
+    if(!me||bbTyping()){bb.status=!me?'Avatar próprio não identificado':'Campo de texto em foco';return;}
     if(bb.turnPending&&me.bodySeq>bb.turnPending.seq&&me.dir===bb.turnPending.dir)bb.turnPending=null;
     const rows=(S.room.heightmap||'').split(/\r\n?|\n/),now=Date.now();
     let choice=null,score=Infinity,locked=null;
@@ -17207,7 +17272,7 @@
       const d=Math.max(Math.abs(u.x-me.x),Math.abs(u.y-me.y));
       if(!Number.isInteger(d)||!d||d>bb.range)continue;
       const ray=bbRay(me,u,rows,bb.range),p=bbPredict(u,now),pred=p&&bbRay(me,p,rows,bb.range);
-      if(bbCanFire(me,ray,bb.turnPending))bb.aligned++;
+      if(bbAligned(me,ray,bb.turnPending))bb.aligned++;
       const rank=d+(ray?0:.25)+(bb.nearTarget===id?-.1:0);
       const candidate={id,u,d,ray,pred,p};
       nearby.push(candidate);if(id===bb.focusId)locked=candidate;
@@ -17217,18 +17282,18 @@
     if(hovered){choice=hovered;bb.selectionMode='Prioridade do mouse';}
     else if(locked){choice=locked;bb.selectionMode='Mira fixada';}
     if(!choice){
-      bbReleaseAll();bb.target=null;bb.focusId=null;bb.turnPending=null;bb.aimUntil=0;bb.status='Nenhum alvo';return;
+      bb.target=null;bb.focusId=null;bb.turnPending=null;bb.aimUntil=0;bb.status='Nenhum alvo';return;
     }
     const {id:target,u,d:dist,ray,pred,p}=choice;
     bb.targetName=u.name||String(target);
-    if(bb.focusId!==target){bbReleaseAll();bb.target=null;bb.turnPending=null;bb.focusId=target;bb.nearTarget=null;bb.nearAttempt=-Infinity;}
+    if(bb.focusId!==target){bb.target=null;bb.turnPending=null;bb.focusId=target;bb.nearTarget=null;bb.nearAttempt=-Infinity;}
     const desired=ray||pred;
     bb.desiredDirection=desired?.dir??null;
     bb.prediction=ray?'posição atual':pred?p?.source:'fora da linha reta';
-    // Ground clicks run independently in acLoop, regardless of shot alignment.
-    // A predicted or approximate position may guide the turn, never the shot.
-    if(!bbCanFire(me,ray,bb.turnPending)){
-      bbReleaseAll();bb.target=null;
+    // Ground clicks run independently; alignment only controls optional aim.
+    // No keyboard events or shot-packet filtering in this mode.
+    if(!bbAligned(me,ray,bb.turnPending)){
+      bb.target=null;
       bb.status=desired?'Corpo não confirmado na direção '+desired.dir:'Alvo fora da linha reta';
       bb.aimUntil=now+100;
       if(bb.aim&&desired&&me.dir!==desired.dir){
@@ -17241,15 +17306,8 @@
       }
       return;
     }
-    bb.fireAllowed=true;bb.aimUntil=now+80;bb.turnPending=null;
-    bb.status='Corpo alinhado'+(dist<=3?' · perto':'');
-    const elapsed=now-bb.last;
-    if(elapsed<10||(bb.target===target&&elapsed<bb.repeat))return;
-    const el=bbCanvas();
-    if(!el){bb.status='Canvas não encontrado';return;}
-    const sent=[];
-    for(const k of bb.keys)if(bbPulse(el,k,bb.hold)){bb.shots++;sent.push(BB_KEYS[k].label);}
-    if(sent.length){bb.target=target;bb.last=Date.now();bb.status=sent.join(' + ')+' simulado por '+bb.hold+' ms';}
+    bb.aimUntil=now+80;bb.turnPending=null;
+    bb.status='Corpo alinhado'+(dist<=3?' · perto':'')+' · tiro manual';
   }
   async function acLoop(gen) {
     while (AC.on && AC.gen === gen && Date.now() < AC.comecaEm) { // "começar depois de X s"
