@@ -78,6 +78,7 @@
     if (!r.copia.floor.length) throw new Error('o quarto veio sem nenhum mobi');
     const p = r.plano || {}, s = r.spec || {}, it = p.itens || [];
     return {
+      editavel:p.salas&&p.alt?copiaSimples({plano:p,spec:s}):null,
       titulo: String(r.titulo || r.copia.title || 'Quarto'), copia: copiaSimples(r.copia), total: r.total || r.copia.floor.length, relatorio: copiaSimples(r.relatorio) || {},
       grupos: it.length === r.copia.floor.length ? it.map((i) => i.grupo || '') : null, andares: p.andares || s.andares || 1, comodos: (p.salas || []).filter((x) => !x.externo).length, areas: (p.salas || []).filter((x) => x.externo).length,
       semente: r.semente, assinatura: p.assinatura || null, largura: p.W || null, profundidade: p.H || null, temas: copiaSimples(p.temas || s.temas) || [],
@@ -164,6 +165,11 @@
     r = r || {}; const nota = Number.isFinite(r.nota) ? Math.round(r.nota) : null, itens = [], nomes = G.NOMES_PROBLEMAS || {};
     const nomeMobi = (c) => { const m = G.mobi && G.mobi(c); return m && m.n ? m.n : String(c || 'mobi'); };
     const conta = (l, f) => { const m = new Map(); for (const x of l || []) { const t = f(x); m.set(t, (m.get(t) || 0) + 1); } return [...m].map(([t, n]) => t + (n > 1 ? ' (' + n + ' vezes)' : '')); };
+    if(r.fidelidade){
+      itens.push('Fidelidade aos requisitos avaliados · '+r.fidelidade.nota+'%');
+      for(const m of r.fidelidade.metas)itens.push((m.ok?'Atendido · ':'Pendente · ')+m.nome);
+    }
+    if(r.criatividade!=null)itens.push('Diferença geométrica para o melhor candidato anterior · '+r.criatividade+'%');
     if(r.autoavaliacao){
       const a=r.autoavaliacao;
       itens.push('Autoavaliação: '+a.alternativas.length+' tentativas · '+a.redesenhos+' redesenhos · nota combinada '+a.nota+' · funcionalidade '+a.funcionalidade);
@@ -290,6 +296,34 @@
 
     // ---------- meu texto
     const caixa = $('caixa'); let entendeT = null;
+    let biblioteca=gaveta.ler('referencias-v1',[]);
+    const ref=E('select',{'aria-label':'Referência arquitetônica',style:'width:100%'});
+    const descricaoRef=E('p',{classe:'mini suave'});
+    function exibirRef(){
+      const r=biblioteca.find(b=>b.chave===ref.value);
+      descricaoRef.textContent=r?r.materiais.length+' materiais · '+r.pares.length+' combinações · '+r.empilhamentos+' sobreposições verticais · '+(r.usos.parede||0)+' painéis · '+(r.usos.telhado||0)+' peças de telhado · proporção '+r.proporcao.toFixed(2)+' · '+(r.escada||'escada não identificada'):'Use somente quartos próprios ou autorizados. Os padrões ficam neste navegador.';
+    }
+    function atualizarBiblioteca(id=''){
+      ref.replaceChildren(E('option',{value:'',texto:'Sem referência'}),...biblioteca.map(r=>E('option',{value:r.chave,texto:r.nome})));
+      ref.value=id;exibirRef();
+    }
+    ref.addEventListener('change',exibirRef);atualizarBiblioteca();
+    const arquivoRef=E('input',{type:'file',accept:'.json,application/json',hidden:true,aochange:async()=>{
+      const f=arquivoRef.files[0];arquivoRef.value='';if(!f)return;
+      try{
+        if(f.size>5000000)throw Error('Arquivo acima de 5 MB.');
+        const r=G.analisarReferencia(await f.text(),f.name);
+        r.chave=String(G.semente(JSON.stringify(r)));
+        biblioteca=[r,...biblioteca.filter(b=>b.chave!==r.chave)].slice(0,40);
+        atualizarBiblioteca(r.chave);
+        if(!gaveta.por('referencias-v1',biblioteca))avisar('Biblioteca disponível apenas nesta sessão.');
+      }catch(e){avisar(e.message);}
+    }});
+    caixa.before(E('details',{},E('summary',{texto:'Biblioteca de referências'}),ref,descricaoRef,arquivoRef,
+      bt('Aprender com JSON autorizado',()=>arquivoRef.click()),
+      bt('Remover referência',()=>{
+        biblioteca=biblioteca.filter(b=>b.chave!==ref.value);gaveta.por('referencias-v1',biblioteca);atualizarBiblioteca();
+      })));
     const controles = {};
     const grade=E('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;padding:10px 0'});
     function campo(chave,nome,opcoes,min,max){
@@ -310,7 +344,7 @@
     campo('limite','Limite de mobis',null,1,4000);
     campo('semente','Semente',null,0,4294967295);
     caixa.after(E('details',{},E('summary',{texto:'Ajustes opcionais do projeto'}),grade,
-      bt('Usar só o texto',()=>{Object.values(controles).forEach(el=>el.value='');entender();})));
+      bt('Usar só o texto',()=>{Object.values(controles).forEach(el=>el.value='');ref.value='';exibirRef();entender();})));
     const configuracao=()=>Object.fromEntries(Object.entries(controles).filter(([,el])=>el.value!=='').map(([k,el])=>
       [k,el.type==='number'?Math.min(+el.max,Math.max(+el.min,Math.floor(+el.value))):k==='andares'?+el.value:el.value]));
     const pedidos = () => { const t = caixa.value.trim(); if (!t) return []; try { const l = G.separarPedidos(t); if (l && l.length) return l.map(String).filter((x) => x.trim()); } catch (_) { /* cai para linha por linha */ } return t.split(/\n+/).map((x) => x.trim()).filter(Boolean); };
@@ -328,7 +362,7 @@
       $('entendi').replaceChildren(...o);
     }
     caixa.addEventListener('input', () => { clearTimeout(entendeT); entendeT = setTimeout(() => { gaveta.por('texto', caixa.value); entender(); }, 180); });
-    const itensDoTexto = (n) => pedidos().map((t) => { const ajustes=configuracao(), semente = ajustes.semente ?? sementeNova(); return { titulo: t.length > 60 ? t.slice(0, 57) + '…' : t, texto: t, semente, pedido: { texto: t, n, opcoes: { ...ajustes,semente } } }; });
+    const itensDoTexto = (n) => pedidos().map((t) => { const ajustes={...configuracao(),referencia:biblioteca.find(b=>b.chave===ref.value)}, semente = ajustes.semente ?? sementeNova(); return { titulo: t.length > 60 ? t.slice(0, 57) + '…' : t, texto: t, semente, pedido: { texto: t, n, opcoes: { ...ajustes,semente } } }; });
 
     // ---------- prontos
     let prontos = [], ordem = 0; const cartoes = new Map(), alvo = (q) => q._alvo || (Object.defineProperty(q, '_alvo', { value: { copia: q.copia, grupos: q.grupos } }), q._alvo);
@@ -358,6 +392,137 @@
     function redesenha() { for (const c of todos('.foto canvas')) { const r = c.getBoundingClientRect(); if (!vista || r.bottom > -300) if (r.top < (window.innerHeight || 900) + 300) pintaFoto(c); } }
     let largT = null; if (typeof ResizeObserver === 'function') new ResizeObserver(() => { clearTimeout(largT); largT = setTimeout(redesenha, 120); }).observe($('prontos'));
 
+    // O editor mantém o rascunho separado do projeto pronto até validar e salvar.
+    function editar(q){
+      const ed=G.criarEditor(q.editavel,lista());
+      const janela=E('dialog',{'aria-label':'Editor de construção',style:'overflow:auto;color:var(--texto);background:var(--fundo);padding:14px;box-sizing:border-box'});
+      const linha=(...l)=>E('div',{style:'display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:8px 0'},...l);
+      const opcao=(value,texto)=>E('option',{value,texto});
+      const seletor=(nome,pares)=>E('select',{'aria-label':nome,style:'max-width:100%'},pares.map(([k,t])=>opcao(k,t)));
+      const campo=(nome,v)=>E('input',{type:'number','aria-label':nome,value:v,step:'any',style:'width:65px'});
+      const nome=E('input',{value:q.titulo+' · edição','aria-label':'Nome do projeto',maxlength:100});
+      const status=E('p',{role:'status',style:'overflow-wrap:anywhere'});
+      const planta=E('canvas',{'aria-label':'Planta para seleção',style:'width:100%;display:block;cursor:crosshair;touch-action:manipulation'});
+      const iso=E('canvas',{'aria-label':'Prévia da edição',style:'width:100%;height:330px;display:block'});
+      const andar=seletor('Andar',[['','Todos os andares'],...Array.from({length:ed.plano.andares},(_,i)=>[i,(i+1)+'º andar'])]);
+      const grupo=seletor('Camada',[['','Todas as camadas'],...[...new Set(ed.plano.itens.map(i=>i.grupo))].map(k=>[k,k])]);
+      const sala=seletor('Ambiente',[]), tipo=seletor('Novo ambiente',['sala','cozinha','quarto','banheiro','cinema','jantar','biblioteca','escritorio','academia','jogos','varanda'].map(k=>[k,k]));
+      const listaItens=E('select',{multiple:true,size:7,'aria-label':'Mobis da seleção',style:'width:100%;height:155px'});
+      const varios=E('input',{type:'checkbox'}), dx=campo('Deslocamento X',1),dy=campo('Deslocamento Y',0),dz=campo('Altura relativa',0);
+      const busca=E('input',{placeholder:'Nome ou classe','aria-label':'Filtrar materiais'});
+      const material=seletor('Materiais compatíveis',[]);
+      const cor=E('input',{type:'color',value:'#b8b8b7','aria-label':'Cor desejada'});
+      const disponiveis=new Set(lista().map(i=>i.classname));
+      const ids=()=>Array.from(listaItens.selectedOptions,o=>+o.value);
+      let visiveis=[],marcados=new Set(),frame=0;
+      const mensagem=t=>status.textContent=t;
+      function materiais(){
+        material.replaceChildren();
+        const i=ed.plano.itens[marcados.values().next().value];if(!i)return;
+        const m=G.mobi(i.c),filtro=busca.value.trim().toLowerCase();
+        const rgb=h=>[0,2,4].map(n=>parseInt(h.slice(n,n+2),16));
+        const alvo=rgb(cor.value.slice(1));
+        const dist=h=>/^[\da-f]{6}$/i.test(h)?rgb(h).reduce((s,v,k)=>s+(v-alvo[k])**2,0):1e6;
+        const compativeis=Object.entries(G.MOBIS).filter(([c,b])=>
+          c!==i.c&&(!disponiveis.size||disponiveis.has(c))&&m.w===b.w&&m.d===b.d&&m.pisa===b.pisa&&
+          b.dirs.includes(i.rot)&&(decorativoUI(i)||m.z===b.z&&m.top===b.top)&&
+          ((m.p||[]).some(p=>b.p?.includes(p))||c.split('*')[0]===i.c.split('*')[0])&&
+          (c+' '+b.n).toLowerCase().includes(filtro));
+        compativeis.sort((a,b)=>dist(a[1].cor)-dist(b[1].cor));
+        material.append(...compativeis.slice(0,120).map(([c,b])=>opcao(c,b.n+' · '+c)));
+      }
+      const decorativoUI=i=>['movel','tapete','enfeite','planta','luz','externo'].includes(i.grupo);
+      function pintar(){
+        const p=ed.plano,ctx=planta.getContext('2d'),d=16;
+        planta.width=p.W*d;planta.height=p.H*d;
+        for(let y=0;y<p.H;y++)for(let x=0;x<p.W;x++){
+          const h=p.alt[y][x];if(h<0)continue;
+          ctx.fillStyle=p.reservado[G.chave(x,y)]?'#42625d':'#24322a';ctx.fillRect(x*d,y*d,d-1,d-1);
+        }
+        for(const selecao of [false,true])for(const k of visiveis){
+          if(marcados.has(k)!==selecao)continue;
+          const i=p.itens[k],m=G.mobi(i.c),[w,h]=G.pegada(i.c,i.rot);
+          ctx.fillStyle=selecao?'#ffcd42':m.cor?'#'+m.cor:'#647566';
+          ctx.globalAlpha=selecao?1:i.grupo==='piso'?.28:.78;
+          ctx.fillRect(i.x*d+1,i.y*d+1,w*d-2,h*d-2);
+        }
+        ctx.globalAlpha=1;
+        const a=p.porta;ctx.fillStyle='#82ef79';ctx.fillRect(a.x*d,a.y*d,d,d);
+        contador.textContent=marcados.size+' selecionados · '+p.itens.length+' / '+ed.dados.spec.limite+' mobis';
+      }
+      const contador=E('strong');
+      function atualizar(){
+        const p=ed.plano,anterior=sala.value;
+        sala.replaceChildren(opcao('','Todos os ambientes'),...p.salas.filter(s=>andar.value===''||s.andar===+andar.value).map(s=>opcao(s.id,s.id+' · '+s.tipo)));
+        if([...sala.options].some(o=>o.value===anterior))sala.value=anterior;
+        const salas=new Map(p.salas.map(s=>[s.id,s]));
+        const noAndar=i=>andar.value===''||(salas.get(i.sala)?.andar??Math.min(p.andares-1,Math.floor(i.z/p.altAndar)))===+andar.value;
+        visiveis=[];
+        const opcoes=[];
+        p.itens.forEach((i,k)=>{
+          if(!noAndar(i)||grupo.value&&grupo.value!==i.grupo||sala.value&&sala.value!==i.sala)return;
+          visiveis.push(k);
+          const o=opcao(k,(k+1)+' · '+i.grupo+' · '+G.mobi(i.c).n+' ('+i.x+', '+i.y+', '+i.z+')');
+          o.selected=marcados.has(k);opcoes.push(o);
+        });
+        listaItens.replaceChildren(...opcoes);marcados=new Set(ids());pintar();materiais();
+        cancelAnimationFrame(frame);
+        frame=requestAnimationFrame(()=>{
+          const copia=ed.copia;
+          const grupos=p.itens.filter(noAndar).map(i=>i.grupo);
+          copia.floor=copia.floor.filter((_,k)=>noAndar(p.itens[k]));
+          G.previa(iso,{copia,grupos},{margem:18,dpr:1});
+        });
+      }
+      const selecionar=l=>{
+        marcados=new Set(l);
+        for(const o of listaItens.options)o.selected=marcados.has(+o.value);
+        pintar();materiais();
+      };
+      planta.addEventListener('click',e=>{
+        const r=planta.getBoundingClientRect(),p=ed.plano;
+        const x=Math.floor((e.clientX-r.left)*p.W/r.width),y=Math.floor((e.clientY-r.top)*p.H/r.height);
+        const hits=visiveis.filter(k=>G.celulas(p.itens[k]).some(([a,b])=>a===x&&b===y))
+          .sort((a,b)=>p.itens[b].z-p.itens[a].z);
+        if(!hits.length)return selecionar([]);
+        if(varios.checked||e.ctrlKey||e.metaKey){
+          const k=hits[0];if(marcados.has(k))marcados.delete(k);else marcados.add(k);selecionar(marcados);
+        }else selecionar([hits[(hits.findIndex(k=>marcados.has(k))+1)%hits.length]]);
+      });
+      listaItens.addEventListener('change',()=>selecionar(ids()));
+      for(const el of [grupo,sala,andar])el.addEventListener('change',()=>{marcados.clear();atualizar();});
+      for(const el of [cor,busca])el.addEventListener('input',materiais);
+      const executar=fn=>{try{fn();}catch(e){mensagem(e.message);}};
+      function mudar(acao){
+        executar(()=>{
+          const op={dx:+dx.value,dy:+dy.value,dz:+dz.value,sala:sala.value,tipo:tipo.value,c:material.value};
+          if(acao==='desfazer'||acao==='refazer')ed[acao]();
+          else ed.executar(acao,ids(),op);
+          if(!['mover','girar','substituir'].includes(acao))marcados.clear();
+          atualizar();mensagem('Rascunho alterado. Valide para salvar uma cópia.');
+        });
+      }
+      const acao=(nome,codigo)=>bt(nome,()=>mudar(codigo));
+      const salvar=bt('Validar e salvar cópia',()=>executar(()=>{
+        const r=ed.salvar(nome.value.trim()||q.titulo);
+        r.semente=q.semente;r.relatorio.avisos.push('Projeto editado. A semente reproduz somente a geração inicial.');
+        guardaPronto(r,{texto:q.texto,semente:q.semente,pedido:{opcoes:q.ajustes}});
+        janela.close();abre('prontos');
+      }),{classe:'bt cheio'});
+      janela.append(linha(E('h2',{texto:'Editor de construção'}),nome,contador,bt('Fechar',()=>janela.close())),
+        linha(andar,grupo,sala,acao('Desfazer','desfazer'),acao('Refazer','refazer'),salvar),status,
+        E('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:18px'},
+          E('section',{},E('p',{texto:'Clique na planta para selecionar. Repita o clique para alternar peças empilhadas.'}),planta,
+            linha(E('label',{},varios,' Seleção múltipla'),bt('Selecionar visíveis',()=>selecionar(visiveis)),bt('Limpar seleção',()=>selecionar([]))),listaItens),
+          E('section',{},iso,
+            linha('ΔX',dx,'ΔY',dy,'ΔZ',dz,acao('Mover','mover'),acao('Girar','girar')),
+            linha(bt('Copiar',()=>executar(()=>{ed.copiar(ids());mensagem('Seleção copiada. Ajuste ΔX, ΔY e ΔZ antes de colar.');})),acao('Colar','colar'),acao('Duplicar','duplicar'),acao('Excluir','excluir')),
+            E('h3',{texto:'Materiais e cor aproximada'}),linha(busca,cor),linha(material,acao('Substituir','substituir')),
+            E('h3',{texto:'Ambiente selecionado'}),linha(tipo,acao('Dividir zona','dividir'),acao('Reunir zona','unir'),acao('Renovar decoração','regenerar')),
+            bt('Conferir estrutura',()=>executar(()=>mensagem('Verificação local concluída · nota '+ed.validar().nota))))));
+      janela.addEventListener('close',()=>{cancelAnimationFrame(frame);janela.remove();},{once:true});
+      raiz.querySelector('.gq').append(janela);janela.showModal();atualizar();
+    }
     function cartaoPronto(q) {
       if (cartoes.has(q.id)) return cartoes.get(q.id);
       const rel = G.resumoRelatorio(q.relatorio), tela = E('canvas', { 'data-id': q.id, 'aria-hidden': 'true' }), troca = E('div'); if (vista) vista.observe(tela);
@@ -369,6 +534,8 @@
         q.sumiram ? E('p', { classe: 'chip nao', texto: pl(q.sumiram, 'tipo de mobi não está', 'tipos de mobi não estão') + ' no seu catálogo' }) : null,
         rel.itens.length ? E('details', {}, E('summary', { texto: rel.resumo }), E('ul', {}, rel.itens.map((t) => E('li', { texto: t })))) : E('p', { classe: 'suave mini', texto: rel.resumo }),
         troca,
+        q.editavel?bt('Editar construção',()=>editar(q)):null,
+        op.hotel?bt('Abrir em Floor',()=>noCobra(q,troca,'map')):null,
         bt(q.favorito?'★ Remover dos favoritos':'☆ Favoritar',()=>{
           q.favorito=!q.favorito;
           gaveta.guardar(q).catch(()=>avisaGaveta());
@@ -401,10 +568,10 @@
     }
 
     // ---------- levar para o CobraTools (só carrega a cópia: quem constrói é a pessoa, no botão dele)
-    function noCobra(q, lugar) {
+    function noCobra(q, lugar,destino='paste') {
       const cobra = op.cobra ? op.cobra() : null, diz = (t, ...b) => lugar.replaceChildren(E('div', { classe: 'troca', role: 'status' }, E('span', { texto: t }), E('div', { classe: 'linha' }, b, bt('Fechar aviso', () => lugar.replaceChildren(), { classe: 'bt leve' }))));
       if (!cobra || !cobra.paste || typeof cobra.paste.setCopy !== 'function' || typeof cobra.paste.normalizeCopy !== 'function') return diz('Não achei o CobraTools nesta página. Ligue ele, recarregue o hotel e tente de novo. Se preferir, baixe o JSON.');
-      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q)))); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel V.I.P, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (e) { diz('Não foi possível carregar: ' + String(e && e.message || e)); } };
+      const poe = () => { try { cobra.paste.setCopy(cobra.paste.normalizeCopy(JSON.parse(json(q))),destino); diz('Pronto, o quarto está no CobraTools. Nada foi construído ainda: entre no seu quarto, abra o painel V.I.P, aba Colar, e clique em "Colar tudo". É ele quem constrói.'); } catch (e) { diz('Não foi possível carregar: ' + String(e && e.message || e)); } };
       let tem = null; try { tem = cobra.state && cobra.state.copy; } catch (_) { tem = null; }
       if (!tem) return poe();
       const n = ((tem.floor && tem.floor.length) || 0) + ((tem.wall && tem.wall.length) || 0);
