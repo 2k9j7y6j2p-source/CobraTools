@@ -79,5 +79,22 @@ for(const file of ['cobra-architect.user.js','architect.html']){
 }
 outputs[0][1]=syncExternalAI(outputs[0][1]);
 assert.equal(syncExternalAI(outputs[0][1]),outputs[0][1],'Sincronização IA integrada não idempotente');
+// Recover the existing menu when the game replaces its DOM or enters fullscreen.
+function syncGameMenu(content){
+  function once(old,next){
+    if(content.includes(next))return;
+    assert.equal(content.split(old).length,2,'Marcador de recuperação do menu ausente ou ambíguo');
+    content=content.replace(old,()=>next);
+  }
+  once('  function mountUI() {\n    if (ui || mounting || typeof document === \'undefined\') return;', 
+    '  function cobraRestoreMenuHost() {\n    if (!ui || S.bloqueado || typeof document === "undefined") return false;\n    const full = document.fullscreenElement;\n    const parent = full && !/^(CANVAS|VIDEO|IFRAME|IMG)$/i.test(full.tagName) ? full : document.documentElement;\n    if (!parent || !parent.isConnected) return false;\n    if (ui.host.parentNode !== parent) parent.appendChild(ui.host);\n    ui.host.style.display = S.liberado ? "" : "none";\n    return true;\n  }\n  function mountUI() {\n    if (ui) { cobraRestoreMenuHost(); return; }\n    if (mounting || typeof document === \'undefined\') return;');
+  once('    try { cobraIntro(); } catch (_) { ui.host.dataset.cobraIntro=\'landed\'; entryIntroReady=true; }',
+    '    cobraRestoreMenuHost();\n    try { cobraIntro(); } catch (_) { ui.host.dataset.cobraIntro=\'landed\'; entryIntroReady=true; }');
+  once("    else setTimeout(mountUI, 0);\n  }\n\n  // Wired",
+    "    else setTimeout(mountUI, 0);\n    document.addEventListener('fullscreenchange', () => { mountUI(); scheduleRender(); });\n    W.addEventListener('pageshow', () => { mountUI(); scheduleRender(); });\n    document.addEventListener('visibilitychange', () => { if (!document.hidden) { mountUI(); scheduleRender(); } });\n  }\n\n  // Wired");
+  return content;
+}
+outputs[0][1]=syncGameMenu(outputs[0][1]);
+assert.equal(syncGameMenu(outputs[0][1]),outputs[0][1],'Recuperação do menu não idempotente');
 for(const [file,content] of outputs) fs.writeFileSync(path.join(root,file),content);
 console.log('Distribuições reconstruídas.');
