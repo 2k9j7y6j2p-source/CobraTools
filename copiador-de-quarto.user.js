@@ -10384,13 +10384,13 @@
     });
   }
   const COBRA_NATIVE_SCOPED_CSS = cobraNativeScopedCss(COBRA_NATIVE_CSS);
-  let cobraNativeOn=store.get(COBRA_NATIVE_KEY)!==false;
+  let cobraNativeOn=false;
   let cobraNativeNode = null;
   function cobraNativeSync() {
     if(typeof document==='undefined'||!document.documentElement)return;
-    const enabled=cobraNativeOn&&entryIntroReady&&S.liberado&&!S.bloqueado;
+    const enabled=false; // Preserve all original Nitro panels, including :furni.
     const page=document.documentElement;
-    if(!enabled){page.removeAttribute('data-cobra-native');page.removeAttribute('data-cobra-lite');return;}
+    if(!enabled){page.removeAttribute('data-cobra-native');page.removeAttribute('data-cobra-lite');document.getElementById(COBRA_NATIVE_STYLE)?.remove();cobraNativeNode=null;return;}
     if(ui?.host?.dataset.cobraLite==='on') page.setAttribute('data-cobra-lite','on');
     else page.removeAttribute('data-cobra-lite');
     let style=document.getElementById(COBRA_NATIVE_STYLE);
@@ -10407,7 +10407,7 @@
     if(page.dataset.cobraNative!=='on')page.setAttribute('data-cobra-native','on');
   }
   function cobraNativeSet(on) {
-    cobraNativeOn=!!on;store.set(COBRA_NATIVE_KEY,cobraNativeOn);cobraNativeSync();
+    cobraNativeOn=false;store.set(COBRA_NATIVE_KEY,false);cobraNativeSync();
   }
   function cobraNativeReport() {
     const selectors=['.nitro-navigator','.nitro-navigator .navigator-item','.nitro-navigator .navigator-item .ubuntu-custom','.nitro-floorplan-editor','.nitro-toolbar','#toolbar-chat-input-container','.nitro-chat-input-container','.chatinput-container','.chat-input','.nitro-room-tools','#toolbar-friend-bar-container','.nitro-card','.nitro-card-header','.nitro-alert','.nitro-context-menu'];
@@ -11786,7 +11786,7 @@
               <label class="cd-pref-row">Tema <select class="cd-theme" aria-label="Tema de cores"><option value="slime">Slime (padrão)</option><option value="classic">Clássico cinza</option><option value="cobra">Cobra verde</option><option value="graphite">Grafite</option><option value="ocean">Oceano</option><option value="violet">Violeta</option><option value="contrast">Alto contraste</option></select></label>
               <label class="cd-pref-row">Tamanho do texto <select class="cd-display" aria-label="Tamanho da interface"><option value="normal">Padrão</option><option value="large">Ampliado</option></select></label>
               <label class="cd-density-label">Espaçamento <select class="cd-density" aria-label="Espaçamento"><option value="comfort">Confortável</option><option value="compact">Compacto</option></select></label>
-              <label><input type="checkbox" class="cd-native"> Usar o tema no chat, na barra e nas janelas do jogo</label>
+              <label><input type="checkbox" class="cd-native" disabled> Tema nativo preservado (CobraTools não altera as janelas do jogo)</label>
               <label><input type="checkbox" class="cd-clean"> Agrupar os atalhos neste menu</label>
             </section>
             <section class="cd-block cd-performance"><h3>Desempenho</h3>
@@ -11996,7 +11996,7 @@
         favorites = new Set(['mode','wired']); store.set(favKey, [...favorites]);
         recent=[];store.set(recentKey,[]);root.querySelector('[data-cobra-experience]')?.__reset?.();
         activeCategory = 'Todas'; setLite(false);
-        mode(true); setDensity('comfort'); setTheme('slime'); setDisplay('normal'); ctFpsSet('default'); nativeCheck.checked=true; cobraNativeSet(true); search.value = ''; arrange(); sync();
+        mode(true); setDensity('comfort'); setTheme('slime'); setDisplay('normal'); ctFpsSet('default'); nativeCheck.checked=false; cobraNativeSet(false); search.value = ''; arrange(); sync();
       });
       for (const type of ['keydown','keyup','keypress']) dock.addEventListener(type, e => {
         e.stopPropagation();
