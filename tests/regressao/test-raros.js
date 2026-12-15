@@ -29,7 +29,7 @@ async function abre(ls) {
   const ws = new ctx.WebSocket('wss://hotel');
   const send = (...pk) => { for (const p of pk) ws.dispatchEvent(new MessageEvent('message', { data: p.slice().buffer })); };
   const srv = fakeServer(ws);
-  send(packet(2725, (w) => w.int(1).str('Cobra')));
+  send(packet(2725, (w) => w.int(1).str('Maffi.'))); // Comprar Raros é VIP: quem é dono sempre tem
   send(packet(2031, (w) => w.str('model_custom').int(999)), room.heightmap, packet(1778, (w) => w.int(0).int(0)), packet(1369, (w) => w.int(0).int(0)));
   return { api, ws, srv, send, R: api.paste.floorObserve.raros };
 }

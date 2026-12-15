@@ -12,8 +12,8 @@
 // @connect      chatdoscrip.shardweb.app
 // @sandbox      DOM
 // @inject-into  content
-// @updateURL    https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/chat-vinipetter.user.js
-// @downloadURL  https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/chat-vinipetter.user.js
+// @updateURL    https://raw.githubusercontent.com/2k9j7y6j2p-source/CobraTools/main/chat-vinipetter.user.js
+// @downloadURL  https://raw.githubusercontent.com/2k9j7y6j2p-source/CobraTools/main/chat-vinipetter.user.js
 // ==/UserScript==
 
 // O hotel não deixa o čøbřǎ ťööłs falar com sites de fora. Este ajudante roda separado da página e é o único

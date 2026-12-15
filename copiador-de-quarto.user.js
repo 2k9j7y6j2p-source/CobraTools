@@ -1,16 +1,17 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.130
+// @version      3.2.131
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
 // @grant        GM_xmlhttpRequest
 // @grant        unsafeWindow
+// @connect      chatdoscrip.shardweb.app
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js
+// @updateURL    https://2k9j7y6j2p-source.github.io/CobraTools/copiador-de-quarto.user.js
+// @downloadURL  https://2k9j7y6j2p-source.github.io/CobraTools/copiador-de-quarto.user.js
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -35,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.130';
+  const VERSION = '3.2.131';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1397,7 +1398,7 @@
     const banner = document.createElement('div');
     banner.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:2147483647;';
     const shadow = banner.attachShadow({mode:'closed'});
-    shadow.innerHTML = '<style>.vip{position:relative;box-sizing:border-box;width:min(400px,90vw);padding:0 22px 22px;text-align:center;border:1px solid #ffd36b;border-radius:18px;background:#0b1610;color:#f4fcf2;font:600 16px/1.5 Ubuntu,ui-rounded,system-ui,sans-serif;box-shadow:0 14px 50px #000b;animation:in .4s cubic-bezier(.16,1,.3,1)}.top{position:relative;margin:0 -22px 34px;padding:16px;border-radius:17px 17px 0 0;background:linear-gradient(180deg,#ffe9a8,#ffd36b 50%,#eab23c);color:#3a2600}.ct-snake{width:60px;height:60px;display:block;margin:0 auto 4px}.ct-drip{position:absolute;left:0;top:calc(100% - 1px);width:100%;height:18px;fill:#eab23c}.title{font-size:clamp(22px,6vw,28px);font-weight:850;line-height:1.2}.nick{font-size:20px;color:#ffd36b;overflow-wrap:anywhere}p{margin:4px 0 0;color:#bdd7c3}.bar{height:5px;background:#92f050;border-radius:9px;margin-top:20px;transform-origin:left;animation:count 4s linear forwards}@keyframes count{to{transform:scaleX(0)}}@keyframes in{from{opacity:0;transform:translateY(14px)}}@media(prefers-reduced-motion:reduce){.bar,.vip{animation:none}}</style><div class="vip" role="status"><div class="top">' + COBRA_SNAKE + '<div class="title">Boas-vindas!</div>' + COBRA_DRIP + '</div><div class="nick"></div><p>Todas as ferramentas do CobraTools estão liberadas.</p><div class="bar" aria-hidden="true"></div></div>';
+    shadow.innerHTML = '<style>.vip{position:relative;box-sizing:border-box;width:min(400px,90vw);padding:0 22px 22px;text-align:center;border:1px solid #ffd36b;border-radius:18px;background:#0b1610;color:#f4fcf2;font:600 16px/1.5 Ubuntu,ui-rounded,system-ui,sans-serif;box-shadow:0 14px 50px #000b;animation:in .4s cubic-bezier(.16,1,.3,1)}.top{position:relative;margin:0 -22px 34px;padding:16px;border-radius:17px 17px 0 0;background:linear-gradient(180deg,#ffe9a8,#ffd36b 50%,#eab23c);color:#3a2600}.ct-snake{width:60px;height:60px;display:block;margin:0 auto 4px}.ct-drip{position:absolute;left:0;top:calc(100% - 1px);width:100%;height:18px;fill:#eab23c}.title{font-size:clamp(22px,6vw,28px);font-weight:850;line-height:1.2}.nick{font-size:20px;color:#ffd36b;overflow-wrap:anywhere}p{margin:4px 0 0;color:#bdd7c3}.bar{height:5px;background:#92f050;border-radius:9px;margin-top:20px;transform-origin:left;animation:count 4s linear forwards}@keyframes count{to{transform:scaleX(0)}}@keyframes in{from{opacity:0;transform:translateY(14px)}}@media(prefers-reduced-motion:reduce){.bar,.vip{animation:none}}</style><div class="vip" role="status"><div class="top">' + COBRA_SNAKE + '<div class="title">Boas-vindas!</div>' + COBRA_DRIP + '</div><div class="nick"></div><p>Suas ferramentas do CobraTools estão prontas.</p><div class="bar" aria-hidden="true"></div></div>';
     shadow.querySelector('.nick').textContent = S.me.name;
     (document.fullscreenElement || document.body).appendChild(banner);
     accounts.add(S.me.id); cobraWelcomed.set(S.ws, accounts);
@@ -1446,10 +1447,186 @@
     if (state !== 'loading') entryHide = setTimeout(() => { if (entryCard) entryCard.hidden = true; }, 8500);
   }
 
-  // Sem níveis de acesso: toda conta usa tudo. Não existe mais lista de VIP, nem consulta a ela.
+  // Sem níveis de acesso: toda conta usa tudo. A única parte VIP é o 💎 Comprar Raros (ver VIP, logo abaixo).
   S.bloqueado = false;
   S.liberado = true;
   S.nivel = 'total';
+
+  // 👑 VIP: só o 💎 Comprar Raros. Quem não é VIP nem vê a opção.
+  // A lista mora no servidor do app e só a conta do Discord dona do servidor muda (o servidor confere, não o script).
+  // Ela vem com o SHA-256 de cada nick: a comparação é feita aqui, sem dizer ao servidor quem está usando.
+  // Como todo programa que roda no navegador, quem souber programar pode editar a própria cópia; isso segura o usuário comum.
+  const VIP_API = 'https://chatdoscrip.shardweb.app/app-chat/vip';
+  const VIP_KEY = 'copiadorDeQuarto.vip.v1';          // última lista lida (vale 7 dias sem internet)
+  const VIP_TOKEN_KEY = 'copiadorDeQuarto.vipDono.v1'; // chave deste navegador, ligada ao Discord com /vincular
+  const VIP_DONO = 'maffi.';
+  const VIP_SEM_REDE = 7 * 86400000;
+  const VIP = { lista: null, em: 0, nome: '', hash: '', lendo: null, tentou: 0, adm: null, codigo: '', msg: '', ruim: false, ocupado: false };
+  const vipNome = (n) => String(n || '').trim().toLowerCase().replace(/^@/, '');
+  const vipEu = () => (sessionIdentitySeen && S.me && S.me.name ? vipNome(S.me.name) : '');
+  const vipDono = () => vipEu() === VIP_DONO;
+  function vipAtivo() {
+    const eu = vipEu();
+    if (!eu) return false;
+    if (eu === VIP_DONO) return true;
+    if (VIP.nome !== eu || !VIP.hash || !VIP.lista || Date.now() - VIP.em > VIP_SEM_REDE) return false;
+    const ate = Object.prototype.hasOwnProperty.call(VIP.lista, VIP.hash) ? VIP.lista[VIP.hash] : null;
+    return ate === 0 || (typeof ate === 'number' && ate > Date.now());
+  }
+  function vipExige() { if (!vipAtivo()) throw new Error('Essa função é VIP.'); }
+  async function vipConta() { // o SHA-256 do nick de quem está jogando
+    const eu = vipEu();
+    if (!eu || VIP.nome === eu) return;
+    VIP.nome = eu; VIP.hash = '';
+    const bytes = new Uint8Array(await subtle().digest('SHA-256', new TextEncoder().encode(eu)));
+    if (VIP.nome === eu) { VIP.hash = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join(''); scheduleRender(); }
+  }
+  function vipToken() {
+    let t = store.get(VIP_TOKEN_KEY);
+    if (typeof t !== 'string' || !/^[A-Za-z0-9_-]{32,128}$/.test(t)) { t = b64ue(W.crypto.getRandomValues(new Uint8Array(32))); store.set(VIP_TOKEN_KEY, t); }
+    return t;
+  }
+  // Fala com o servidor: pelo Tampermonkey, pela extensão do Chrome (loader.js) ou direto. Devolve { status, json }.
+  let vipPonteN = 0;
+  function vipPede(method, path = '', corpo = null) {
+    const headers = { Accept: 'application/json' };
+    if (corpo) headers['Content-Type'] = 'application/json';
+    if (path) headers['x-app-token'] = vipToken();
+    const pedido = { method, url: VIP_API + path, headers, data: corpo ? JSON.stringify(corpo) : undefined };
+    return new Promise((resolve) => {
+      let feito = false;
+      const fim = (status, texto) => {
+        if (feito) return; feito = true; clearTimeout(timer);
+        let json = null; try { json = JSON.parse(texto); } catch (_) { /* sem resposta válida */ }
+        resolve({ status: json ? status : 0, json });
+      };
+      const timer = setTimeout(() => fim(0, ''), 15000);
+      try {
+        if (typeof GM_xmlhttpRequest === 'function') {
+          GM_xmlhttpRequest({ ...pedido, anonymous: true, timeout: 14000, onload: (r) => fim(r.status, r.responseText), onerror: () => fim(0, ''), ontimeout: () => fim(0, ''), onabort: () => fim(0, '') });
+          return;
+        }
+        const doc = W.document, id = 'v' + (++vipPonteN);
+        let ouviu = false;
+        if (doc && doc.dispatchEvent && W.CustomEvent) {
+          const ouvi = (e) => { if (e.detail === id) ouviu = true; };
+          const volta = (e) => { let r; try { r = JSON.parse(e.detail); } catch (_) { return; } if (r.id !== id) return; doc.removeEventListener('cobratools:resposta', volta); fim(r.status, r.texto); };
+          doc.addEventListener('cobratools:ouvi', ouvi); doc.addEventListener('cobratools:resposta', volta);
+          doc.dispatchEvent(new W.CustomEvent('cobratools:pedido', { detail: JSON.stringify({ id, ...pedido }) }));
+          doc.removeEventListener('cobratools:ouvi', ouvi);
+          if (ouviu) return;
+          doc.removeEventListener('cobratools:resposta', volta);
+        }
+        W.fetch(pedido.url, { method, headers, body: pedido.data, credentials: 'omit' }).then(async (r) => fim(r.status, await r.text())).catch(() => fim(0, ''));
+      } catch (_) { fim(0, ''); }
+    });
+  }
+  const vipListaOk = (l) => !!l && typeof l === 'object' && !Array.isArray(l) && Object.entries(l).every(([k, v]) => /^[0-9a-f]{64}$/.test(k) && Number.isFinite(v) && v >= 0);
+  function vipLer() {
+    if (VIP.lendo) return VIP.lendo;
+    VIP.tentou = Date.now();
+    VIP.lendo = vipPede('GET').then((r) => {
+      if (r.status !== 200 || !vipListaOk(r.json.vips)) return false;
+      VIP.lista = r.json.vips; VIP.em = Date.now();
+      store.set(VIP_KEY, { em: VIP.em, vips: VIP.lista });
+      return true;
+    }).catch(() => false).finally(() => { VIP.lendo = null; vipAplica(); });
+    return VIP.lendo;
+  }
+  // Mostra ou esconde as opções na hora em que o VIP chega, vence ou é tirado.
+  function vipAplica() {
+    vipConta().catch(() => {});
+    const pode = vipAtivo(), dono = vipDono();
+    if (!pode && (RR.on || RR.ligando || RR.comprando || RR.fila.length)) rrDesligar('VIP encerrado');
+    if (!ui || !ui.fabrr) return;
+    if (ui.fabrr.hidden === pode) { ui.fabrr.hidden = !pode; scheduleRender(); }
+    if (!pode && !ui.rrpanel.hidden) ui.rrpanel.hidden = true;
+    if (ui.vipBtn) ui.vipBtn.hidden = !dono;
+    if (!dono && ui.vippanel && !ui.vippanel.hidden) ui.vippanel.hidden = true;
+  }
+  {
+    const g = store.get(VIP_KEY);
+    if (g && vipListaOk(g.vips) && g.em <= Date.now()) { VIP.lista = g.vips; VIP.em = g.em; }
+    if (W.document || typeof GM_xmlhttpRequest === 'function') {
+      setTimeout(vipLer, 1500);
+      setInterval(() => { if (!(W.document && W.document.hidden) && Date.now() - VIP.tentou > 60000) vipLer(); else vipAplica(); }, 20000);
+    }
+  }
+
+  // --- A pasta 👑 VIPs (só na conta de quem é dono; sem o Discord ligado, o servidor recusa tudo).
+  const VIP_ERROS = { nao_dono: 'Essa conta do Discord não é a dona do servidor. Só a dona dá VIP.', nick: 'Escreva o nick do jogo, sem espaços.', dias: 'Escolha um prazo válido.',
+    cheio: 'A lista está cheia.', lista: 'Não consegui ler a lista antiga agora. Tente de novo.', devagar: 'Muitos pedidos. Espere um minuto.' };
+  async function vipPasta(method = 'GET', corpo = null) {
+    if (!vipDono() || VIP.ocupado) return null;
+    VIP.ocupado = true; vipRender();
+    try {
+      const r = await vipPede(method, '/admin', corpo);
+      if (r.status === 200 && Array.isArray(r.json.vips)) { VIP.adm = r.json.vips; VIP.codigo = ''; VIP.msg = ''; VIP.ruim = false; return r.json; }
+      if (r.status === 401) { VIP.adm = null; VIP.msg = ''; VIP.ruim = false; return null; }
+      VIP.ruim = true;
+      VIP.msg = VIP_ERROS[r.json && r.json.erro] || 'Sem conexão com o servidor do VIP. Tente de novo.';
+      return null;
+    } finally { VIP.ocupado = false; vipRender(); }
+  }
+  async function vipCodigo() {
+    if (!vipDono() || VIP.ocupado) return;
+    VIP.ocupado = true; vipRender();
+    try {
+      const r = await vipPede('POST', '/codigo', { nick: S.me.name });
+      VIP.ruim = !(r.status === 200 && r.json.codigo);
+      VIP.codigo = VIP.ruim ? '' : String(r.json.codigo);
+      VIP.msg = VIP.ruim ? VIP_ERROS[r.json && r.json.erro] || 'Sem conexão com o servidor do VIP. Tente de novo.' : '';
+    } finally { VIP.ocupado = false; vipRender(); }
+  }
+  function vipPrazo(v) {
+    if (!v.ate) return 'sem prazo';
+    const d = Math.ceil((v.ate - Date.now()) / 86400000);
+    return d <= 0 ? 'vencido' : `até ${new Date(v.ate).toLocaleDateString('pt-BR')} (${d} dia${d === 1 ? '' : 's'})`;
+  }
+  function vipRender() {
+    const p = ui && ui.vippanel;
+    if (!p || p.hidden) return;
+    const q = (sel) => p.querySelector(sel);
+    q('.vpmsg').textContent = VIP.ocupado ? 'Falando com o servidor…' : VIP.msg;
+    q('.vpmsg').classList.toggle('bad', VIP.ruim && !VIP.ocupado);
+    q('.vpliga').hidden = !!VIP.adm;
+    q('.vpadm').hidden = !VIP.adm;
+    q('.vpcodigo').hidden = !VIP.codigo;
+    if (VIP.codigo) q('.vpcodigo b').textContent = '/vincular ' + VIP.codigo;
+    for (const b of p.querySelectorAll('button[data-a^="vip"]')) if (b.dataset.a !== 'vipFechar') b.disabled = VIP.ocupado;
+    if (!VIP.adm) return;
+    q('.vptotal').textContent = `${VIP.adm.filter((v) => !v.ate || v.ate > Date.now()).length} com VIP`;
+    const html = VIP.adm.map((v) => `<div class="vprow"><div><b>${esc(v.nick)}</b><span class="dim">${esc(vipPrazo(v))}</span></div><button class="danger" data-a="vipTirar" data-nick="${esc(v.nick)}">Tirar</button></div>`).join('')
+      || '<div class="dim">Ninguém tem VIP ainda.</div>';
+    const lista = q('.vplista');
+    if (lista.__html !== html) { lista.innerHTML = html; lista.__html = html; }
+    for (const b of lista.querySelectorAll('button')) b.disabled = VIP.ocupado;
+  }
+  async function vipAcao(a, el) {
+    if (a === 'vipFechar') { ui.vippanel.hidden = true; return; }
+    if (!vipDono()) { vipAplica(); return; }
+    if (a === 'vipCodigo') { await vipCodigo(); return; }
+    if (a === 'vipCopiar') { if (VIP.codigo && await copy('/vincular ' + VIP.codigo)) toast('Comando copiado: cole no Discord'); return; }
+    if (a === 'vipAbrir') { await vipPasta(); if (!VIP.adm && !VIP.msg) { VIP.ruim = true; VIP.msg = 'Ainda não ligou. Mande o comando no Discord e toque de novo.'; vipRender(); } return; }
+    if (a === 'vipDar') {
+      const inp = ui.vippanel.querySelector('[data-o="vipNick"]'), nick = inp.value.trim();
+      if (!nick || /\s/.test(nick)) { toast(VIP_ERROS.nick, true); return; }
+      if (await vipPasta('POST', { acao: 'dar', nick, dias: Number(ui.vippanel.querySelector('[data-o="vipDias"]').value) })) { inp.value = ''; toast(`👑 ${nick} agora é VIP`); vipLer(); }
+      return;
+    }
+    if (a === 'vipTirar') {
+      const nick = el.dataset.nick;
+      if (!W.confirm(`Tirar o VIP de ${nick}?`)) return;
+      if (await vipPasta('POST', { acao: 'tirar', nick })) { toast(`VIP tirado de ${nick}`); vipLer(); }
+      return;
+    }
+    if (a === 'vipAntigos') {
+      if (!W.confirm('Dar VIP de novo a quem estava na lista antiga, com o prazo que cada pessoa tinha?')) return;
+      const r = await vipPasta('POST', { acao: 'importar' });
+      if (r) { toast(`${r.novos} VIP(s) trazido(s) da lista antiga`); vipLer(); }
+    }
+  }
+
   // Nick numa lista: igual, ignorando maiúsculas. Um nome da lista com @ (ex.: "@construtora") só vale com o @;
   // um nome sem @ vale com ou sem (como sempre foi).
   function naLista(lista, nome) {
@@ -3263,6 +3440,7 @@
   }
   // ⏱ medir a leitura: leio a lista de abas e as abas vigiadas uma vez (não liga nada, não compra nada)
   async function rrMedir() {
+    vipExige();
     if (!connected()) throw new Error('abra o hotel primeiro (eu olho o catálogo pela conexão do jogo)');
     if (RR.medindo) return RR.medida;
     RR.medindo = true;
@@ -3376,6 +3554,7 @@
     return [...new Set([RR.atual, ...RR.fila].filter(Boolean))].reduce((sum,c) => sum + Math.max(0,c.falta)*c.credits,0);
   }
   function rrCompraUm(id, direto = false) {
+    vipExige();
     const it = RR.compras.find((c) => c.id === Number(id));
     if (!it) throw new Error('esse item não está mais na lista');
     if (!connected() || S.nivel !== 'total' || S.bloqueado || !S.liberado) throw new Error('Entre no jogo primeiro');
@@ -3401,7 +3580,7 @@
     if (RR.comprando) return;
     RR.comprando = true;
     const generation = RR.generation, socket = S.ws, account = S.me && S.me.id;
-    const valid = () => generation === RR.generation && connected() && S.ws === socket && (S.me && S.me.id) === account && S.nivel === 'total' && S.liberado && !S.bloqueado;
+    const valid = () => generation === RR.generation && connected() && S.ws === socket && (S.me && S.me.id) === account && S.nivel === 'total' && S.liberado && !S.bloqueado && vipAtivo();
     try {
       while (RR.fila.length && valid()) {
         const it = RR.fila.shift();
@@ -3473,7 +3652,7 @@
     RR.rodando = true;
     rrRender();
     try {
-      while (RR.on && connected() && S.liberado && !S.bloqueado) {
+      while (RR.on && connected() && S.liberado && !S.bloqueado && vipAtivo()) {
         // a lista de abas: de novo quando o hotel atualiza o catálogo, a cada 5 s enquanto a aba não existe e a cada 10 s
         // (é assim que acho a aba nova da Black Friday, mesmo se o hotel não avisar)
         if (RR.republicou || Date.now() - RR.indiceEm > (RR.paginas.length ? 10000 : 5000)) {
@@ -3501,6 +3680,7 @@
     finally { RR.ligando = false; rrRender(); }
   }
   async function rrPreparar(confirmar, generation) {
+    vipExige();
     if (!connected()) throw new Error('abra o hotel primeiro (eu olho o catálogo pela conexão do jogo)');
     if (RR.on) return true;
     if (job) throw new Error('Termine a outra tarefa antes de iniciar compras');
@@ -3603,6 +3783,7 @@
   }
   // Teste: finge que o item mais barato da aba é novo (e compra a quantidade escolhida dele).
   function rrTestar(confirmar = (m) => W.confirm(m)) {
+    vipExige();
     if (!RR.on) throw new Error('ligue a vigia primeiro');
     const pg = RR.paginas.find((p) => (RR.vistas[p.id] || []).length);
     if (!pg) throw new Error('nenhuma aba vigiada tem item para testar');
@@ -8712,6 +8893,21 @@
     .fab.fabrr { bottom: 210px; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
     .fab.fabrr.on { box-shadow: 0 0 0 2px #4be08f, 0 0 14px rgba(75, 224, 143, .45); }
     .panel.rrpanel { top: 60px; width: min(500px, calc(100vw - 24px)); max-height: calc(100vh - 80px); }
+    .panel.vippanel { top: 60px; width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 80px); }
+    .vippanel .vpview { display: flex; flex-direction: column; gap: 10px; overflow: auto; flex: 1; padding: 12px; }
+    .vippanel .vpview > * { flex-shrink: 0; }
+    .vippanel :is(.vpliga,.vpadm)[hidden], .vippanel .vpcodigo[hidden] { display: none !important; }
+    .vippanel .vpmsg:empty { display: none; }
+    .vippanel p { margin: 0 0 8px; }
+    .vippanel .actions { padding: 0 0 8px; align-items: center; }
+    .vippanel .vpcodigo b { font-size: 15px; user-select: all; }
+    .vippanel .vpform { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+    .vippanel .vpform label { display: flex; flex-direction: column; gap: 4px; }
+    .vippanel .vpform button { grid-column: 1 / -1; }
+    .vippanel .vptotal { margin: 12px 0 6px; font-weight: 700; }
+    .vippanel .vplista { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+    .vippanel .vprow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .vippanel .vprow > div { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
     .rrpanel .rrview { display: flex; flex-direction: column; overflow: auto; flex: 1; }
     .rrpanel .rrview > * { flex-shrink: 0; }
     .rrpanel .rrview[hidden] { display:none!important; }
@@ -9336,7 +9532,7 @@
     .cnpanel { --tool-accent:#8af5a5; --tool-tint:#234d38; }
     .cnmodepanel { --tool-accent:#78e6d7; --tool-tint:#204742; }
     .wpanel { --tool-accent:#e4b7ff; --tool-tint:#433253; }
-    .rrpanel { --tool-accent:#ffcf83; --tool-tint:#4c3b25; }
+    .rrpanel, .vippanel { --tool-accent:#ffcf83; --tool-tint:#4c3b25; }
     .acpanel { --tool-accent:#9bdcff; --tool-tint:#233f55; }
     .panel.gamepanel { top:70px; width:min(420px,calc(100vw - 24px)); max-height:calc(100vh - 90px); --tool-accent:#ff9bdc; --tool-tint:#503252; }
     .gamepanel .game-progress { width:100%; accent-color:#8af5a5; }
@@ -9367,7 +9563,7 @@
     .cd-row[data-tool="rare"] .cd-icon, .cd-row[data-tool="value"] .cd-icon { color:#ffcf83; }
     .cd-row[data-tool="click"] .cd-icon { color:#9bdcff; }
     .cd-row[data-tool="chat"] .cd-icon { color:#f6aecb; }
-    .cd-row[data-tool="vip"] .cd-icon { color:#ffe18b; }
+    .cd-row:is([data-tool="vip"],[data-tool="vipadm"]) .cd-icon { color:#ffe18b; }
     :host([data-cobra-theme="contrast"]) .panel { --tool-tint:#181818; }
 
     /* Cobra Classic — cinza neutro, janelas inspiradas na interface do hotel. */
@@ -10030,7 +10226,7 @@
     prefs:'<path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/>',
     home:'<path d="M3 11l9-7 9 7"/><path d="M6 9.500V20h12V9.500"/><path d="M10 20v-6h4v6"/>'
   };
-  const cobraIcon = (id) => '<svg class="ct-ico" viewBox="0 0 24 24" aria-hidden="true">' + (COBRA_ICONS[id] || COBRA_ICONS[id === 'architect' ? 'build' : ''] || '') + '</svg>';
+  const cobraIcon = (id) => '<svg class="ct-ico" viewBox="0 0 24 24" aria-hidden="true">' + (COBRA_ICONS[id] || COBRA_ICONS[id === 'architect' ? 'build' : id === 'vipadm' ? 'vip' : ''] || '') + '</svg>';
   const COBRA_SNAKE = '<svg class="ct-snake" viewBox="36 4 80 68" shape-rendering="crispEdges" aria-hidden="true"><path fill="#12301f" d="M37 72V61H43V26H49V15H57V8H89V15H98V30H105V50H96V63H83V72Z"/><path fill="#2f7845" d="M43 72V64H51V27H58V18H86V25H94V36H98V48H88V60H75V72Z"/><path fill="#7ccc5f" d="M58 25H66V17H85V24H93V38H58Z"/><path fill="#efe6ad" d="M57 45H84V55H75V72H56V71H63V58H57Z"/><path fill="#fff" d="M62 29H74V40H62Z M83 29H94V40H83Z"/><path fill="#0b170f" d="M69 30H74V39H69Z M89 30H94V39H89Z M80 49H91V53H80Z"/><path fill="#ff7f7c" d="M88 52H100V55H108V51H112V59H100V56H88Z"/></svg>';
   const COBRA_DRIP = '<svg class="ct-drip" aria-hidden="true"><path d="M0 0H820V4H814C806.2 4 809.0 12 800.0 12S793.8 4 786 4H774C765.6 4 768.6 8 759.0 8S752.4 4 744 4H730C722.7 4 725.3 16 717.0 16S711.3 4 704 4H692C680.2 4 684.4 9 671.0 9S661.8 4 650 4H634C625.0 4 628.2 15 618.0 15S611.0 4 602 4H590C583.3 4 585.7 9 578.0 9S572.7 4 566 4H550C537.7 4 542.1 14 528.0 14S518.3 4 506 4H492C483.6 4 486.6 8 477.0 8S470.4 4 462 4H448C441.3 4 443.7 17 436.0 17S430.7 4 424 4H408C396.8 4 400.8 12 388.0 12S379.2 4 368 4H352C345.8 4 348.0 7 341.0 7S336.2 4 330 4H316C308.7 4 311.3 16 303.0 16S297.3 4 290 4H272C259.1 4 263.7 10 249.0 10S238.9 4 226 4H206C197.6 4 200.6 13 191.0 13S184.4 4 176 4H162C155.3 4 157.7 8 150.0 8S144.7 4 138 4H124C112.2 4 116.4 17 103.0 17S93.8 4 82 4H72C66.4 4 68.4 7 62.0 7S57.6 4 52 4H44C34.5 4 37.9 12 27.0 12S19.5 4 10 4H0Z"/></svg>';
 
@@ -10629,7 +10825,7 @@
       <button class="fab fabcnmode" title="Modo construtor separado (arraste para mudar de lugar)">🧱 Modo construtor: OFF</button>
       <button class="fab fabcn" title="Ajudante de construção (arraste para mudar de lugar)">🧰 Ajudante de construção</button>
       <button class="fab fabcmd" title="Comandos (arraste para mudar de lugar)">⌘ Comandos</button>
-      <button class="fab fabrr" title="Comprar Raros: vigia o catálogo e compra o que lançar (arraste para mudar de lugar)">💎 Comprar Raros</button>
+      <button class="fab fabrr" hidden title="Comprar Raros: vigia o catálogo e compra o que lançar (arraste para mudar de lugar)">💎 Comprar Raros</button>
       <button class="fab fabchat" title="Chat CobraTools: só quem tem o CobraTools (arraste para mudar de lugar)">💬 Chat <span class="chn" hidden>0</span></button>
       <button class="fab fabac" title="Autoclick (arraste para mudar de lugar)">🖱 Autoclick <span class="acon" hidden>● ligado</span></button>
       <button class="fab fabgame" hidden aria-hidden="true" tabindex="-1">Colorindo <span class="gameon" hidden>● ligado</span></button>
@@ -10965,6 +11161,28 @@
         </div>
         <pre class="log wlog"></pre>
       </div>
+      <div class="panel vippanel" hidden>
+        <header class="vphead" title="arraste para mover"><span class="hd">${cobraIcon('vip')}VIPs</span><span class="sp"></span><button class="x" data-a="vipFechar" title="Fechar">[x]</button></header>
+        <div class="vpview">
+          <div class="dim">Só você vê esta pasta. Quem tem VIP ganha o <b>💎 Comprar Raros</b> no menu. Para as outras contas ele nem aparece.</div>
+          <div class="vpmsg" role="status"></div>
+          <div class="vpliga">
+            <p><b>Primeira vez:</b> ligue esta pasta ao seu Discord, para ninguém dar VIP no seu lugar.</p>
+            <div class="actions"><button class="primary" data-a="vipCodigo">1. Gerar o comando</button></div>
+            <div class="vpcodigo" hidden><p>2. Mande no seu servidor do Discord (vale 15 minutos):</p><div class="actions"><b></b><button data-a="vipCopiar">Copiar</button></div></div>
+            <div class="actions"><button data-a="vipAbrir">3. Já mandei</button></div>
+            <p class="dim">Nunca mande um comando /vincular que outra pessoa te passou.</p>
+          </div>
+          <div class="vpadm" hidden>
+            <div class="vpform"><label>Nick no jogo <input data-o="vipNick" maxlength="40" spellcheck="false" autocomplete="off" placeholder="ex.: Fulano"></label>
+              <label>Prazo <select data-o="vipDias"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option><option value="365">1 ano</option><option value="0">Sem prazo</option></select></label>
+              <button class="primary" data-a="vipDar">👑 Dar VIP</button></div>
+            <div class="vptotal"></div>
+            <div class="vplista"></div>
+            <div class="actions"><button data-a="vipAntigos">Trazer os VIPs antigos</button></div>
+          </div>
+        </div>
+      </div>
       <div class="panel rrpanel" hidden>
         <header class="rrhead" title="arraste para mover · clique duplo: volta para o lugar de antes"><span class="hd">${cobraIcon('rare')}Comprar Raros</span><span class="sp"></span><button class="x" data-a="rrFechar" title="Fechar">[x]</button></header>
         <div class="rrtabs" role="group" aria-label="Abas de raros"><button data-a="rrTab" data-tab="config">⚙ Vigia e ajustes</button><button data-a="rrTab" data-tab="novos">💎 Raros novos</button></div>
@@ -11292,7 +11510,7 @@
     const $ = (sel) => root.querySelector(sel);
     // onde a pessoa clicou: o balão do valor do raro abre em cima desse ponto
     W.addEventListener('pointerdown', (e) => { RV.ptr = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
-    ui = { root, host, fab: $('.fab'), panel: $('.panel'), fabchat: $('.fabchat'), chatpanel: $('.chatpanel'), fabac: $('.fabac'), acpanel: $('.acpanel'), fabgame: $('.fabgame'), gamepanel: $('.gamepanel'), fabrv: $('.fabrv'), fabplw: $('.fabplw'), fabcn: $('.fabcn'), cnpanel: $('.cnpanel'), fabcnmode: $('.fabcnmode'), cnmodepanel: $('.cnmodepanel'), fabrr: $('.fabrr'), rrpanel: $('.rrpanel'), fabw: $('.fabw'), wpanel: $('.wpanel'),
+    ui = { root, host, fab: $('.fab'), panel: $('.panel'), fabchat: $('.fabchat'), chatpanel: $('.chatpanel'), fabac: $('.fabac'), acpanel: $('.acpanel'), vippanel: $('.vippanel'), fabgame: $('.fabgame'), gamepanel: $('.gamepanel'), fabrv: $('.fabrv'), fabplw: $('.fabplw'), fabcn: $('.fabcn'), cnpanel: $('.cnpanel'), fabcnmode: $('.fabcnmode'), cnmodepanel: $('.cnmodepanel'), fabrr: $('.fabrr'), rrpanel: $('.rrpanel'), fabw: $('.fabw'), wpanel: $('.wpanel'),
       tab: 'paste', filter: '', wsub: 'guia', wfilter: '', cntab: 'ajudante', cnbSearch: '', cnbCat: '' };
     ui.fabw.addEventListener('click', () => {
       if (ui.fabw.__arrastou) { ui.fabw.__arrastou = false; return; }
@@ -11605,6 +11823,8 @@
     makeDraggable(cmdpanel, $('.cmdhead'), 'comandos');
     makeDraggable(fabcmd, fabcmd, 'b-comandos', true);
     makeDraggable(ui.rrpanel, $('.rrhead'), 'raros');
+    makeDraggable(ui.vippanel, $('.vphead'), 'vips');
+    for (const t of ['keydown', 'keyup', 'keypress']) ui.vippanel.addEventListener(t, (e) => { e.stopPropagation(); if (t === 'keydown' && e.key === 'Enter' && e.target.dataset && e.target.dataset.o === 'vipNick') vipAcao('vipDar').catch((er) => toast(er.message, true)); });
     makeDraggable(ui.chatpanel, $('.chathead'), 'chat');
     makeDraggable(ui.wpanel, $('.whead'), 'wired');
     makeDraggable(ui.fab, ui.fab, 'b-copiador', true);
@@ -11689,6 +11909,15 @@
       // Cobra Architect direto no menu do jogo: escreva o que quer e ele monta (98 construções)
       const archBtn = document.createElement('button'); archBtn.type = 'button';
       archBtn.addEventListener('click', () => { if (archBtn.__arrastou) return; try { cobraEstudioOpen(); } catch (e) { toast(e.message, true); } });
+      // 👑 VIPs: a pasta de quem é dono. Para as outras contas o botão nunca aparece.
+      const vipBtn = document.createElement('button'); vipBtn.type = 'button'; vipBtn.hidden = true; ui.vipBtn = vipBtn;
+      vipBtn.addEventListener('click', () => {
+        if (!vipDono()) return;
+        ui.vippanel.hidden = !ui.vippanel.hidden;
+        if (ui.vippanel.hidden) return;
+        root.appendChild(ui.vippanel);
+        vipRender(); vipPasta().catch(() => {});
+      });
       const sources = [
         ['architect', 'Construção', archBtn, '🐍 Cobra Architect', null],
         ['build', 'Construção', ui.fabcn, 'Ajudante de construção', ui.cnpanel],
@@ -11697,6 +11926,7 @@
         ['wired', 'Construção', ui.fabw, 'Wired', ui.wpanel],
         ['vip', 'Quartos e raros', ui.fab, 'Painéis', null],
         ['rare', 'Quartos e raros', ui.fabrr, 'Comprar raros', ui.rrpanel],
+        ['vipadm', 'Quartos e raros', vipBtn, '👑 VIPs', ui.vippanel],
         ['value', 'Quartos e raros', ui.fabrv, 'Valor do raro', null],
         ['click', 'Autoclick', ui.fabac, 'Autoclick / Colorindo', ui.acpanel],
         ['chat', 'Chat', ui.fabchat, 'Chat', ui.chatpanel]
@@ -28916,6 +29146,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     wired:['Crie e revise sistemas de lógica do quarto.','ativador condição efeito visual amarrar soltar teleporte gatilho'],
     vip:['Cole projetos, use geradores e organize construções.','paineis copiar copiador colar quarto mobis lista backup geradores construções'],
     rare:['Consulte raros e configure limites de compra.','catalogo compras orçamento vigia oferta'],
+    vipadm:['Dê ou tire o VIP de quem usa o Comprar Raros. Só você vê.','vip pasta dar tirar acesso nick'],
     value:['Consulte valores de raros.','preço raridade consulta'],
     click:['Gerencie os modos disponíveis e seus controles.','colorindo bang bang autoclick'],
     chat:['Converse com a comunidade CobraTools.','amigos mensagens comunidade']
@@ -29225,6 +29456,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       else inp.value = '';
       return;
     }
+    if (['vipFechar', 'vipCodigo', 'vipCopiar', 'vipAbrir', 'vipDar', 'vipTirar', 'vipAntigos'].includes(a)) { try { await vipAcao(a, el); } catch (e) { toast(e.message, true); } return; }
     if (a === 'rrFechar') { ui.rrpanel.hidden = true; return; }
     if (a === 'rrTab') { RR.tab = el.dataset.tab === 'novos' ? 'novos' : 'config'; rrRender(); return; }
     if (a === 'rrLigaQuickStop') { rrDesligar('parada manual'); return; }
@@ -33134,7 +33366,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
   // 💬 Chat do app: só quem tem o čøbřǎ ťööłs fala. Quem leva as mensagens é o ajudante "čøbřǎ ťööłs –
   // Chat" (outro script, porque o hotel não deixa este falar com sites de fora), que passa pelo bot do Discord.
   const CHAT_LIDO_KEY = 'copiadorDeQuarto.chatLido.v1';
-  const CHAT_AJUDANTE = 'https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/chat-vinipetter.user.js';
+  const CHAT_AJUDANTE = 'https://raw.githubusercontent.com/2k9j7y6j2p-source/CobraTools/main/chat-vinipetter.user.js';
   const CHAT_CONVITE = 'https://discord.gg/FqTXNbNcNC'; // servidor do chat do app (convite que não expira)
   const CHAT_MAX = 250;
   const CH = { versao: '', pronto: false, ok: true, voz: null, msgs: [], lido: Number(store.get(CHAT_LIDO_KEY)) || 0, aberto: false, n: 0, esperando: new Map(), enviando: false };
@@ -34335,7 +34567,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     const w = S.nivel !== 'construcao';
     const G = WIRED_GUIDE;
     const res = [];
-    for (const [k, t, r] of IA_FAQ) res.push({ n: iaPontos(pal, [[semAcento(t), 3], [k, 2], [semAcento(r), 1]]), tipo: 'faq', t, r });
+    for (const [k, t, r] of IA_FAQ) if (vipAtivo() || !/comprar raros/i.test(t)) res.push({ n: iaPontos(pal, [[semAcento(t), 3], [k, 2], [semAcento(r), 1]]), tipo: 'faq', t, r });
     if (w) {
       for (const sy of wmAll()) res.push({ n: iaPontos(pal, [[semAcento(sy.t), 3], [semAcento(sy.tags || ''), 2], [semAcento(sy.d || ''), 1]]) + 0.5, tipo: 'sys', sy });
       for (const [t, passos, o] of G.construcoes) res.push({ n: iaPontos(pal, [[semAcento(t), 3], [semAcento(passos.join(' ')), 1], [semAcento(o || ''), 1]]), tipo: 'cons', t, passos, o });
@@ -36485,7 +36717,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     ui.root.querySelector('.mkon').hidden = S.markMode !== 'game';
     ui.root.querySelector('.mkon').textContent = S.lvPick.size ? `📍 ${S.lvPick.size} · ` : '📍 marcador · ';
     ui.fab.hidden = false;
-    ui.fabrr.hidden = false;
+    vipAplica();
     // botões empilhados de baixo para cima, só os que aparecem (quem foi arrastado fica onde a pessoa pôs)
     let alto = 96;
     for (const b of [ui.fab, ui.fabcn, ui.fabcnmode, ui.fabw, ui.fabrr, ui.fabchat, ui.fabac, ui.fabgame, ui.fabrv, ui.root.querySelector('.fabcmd')]) {

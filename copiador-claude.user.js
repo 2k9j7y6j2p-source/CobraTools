@@ -14,8 +14,8 @@
 // @connect      api.anthropic.com
 // @sandbox      DOM
 // @inject-into  content
-// @updateURL    https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/copiador-claude.user.js
-// @downloadURL  https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/copiador-claude.user.js
+// @updateURL    https://raw.githubusercontent.com/2k9j7y6j2p-source/CobraTools/main/copiador-claude.user.js
+// @downloadURL  https://raw.githubusercontent.com/2k9j7y6j2p-source/CobraTools/main/copiador-claude.user.js
 // ==/UserScript==
 
 // Por que um script separado: o Copiador roda dentro da página do hotel, onde o código do site consegue ler o que

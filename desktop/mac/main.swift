@@ -7,8 +7,8 @@ final class GameWindow: NSObject, NSApplicationDelegate, WKNavigationDelegate, W
     private var web: WKWebView!
     private let status = NSTextField(labelWithString: "Inicializando...")
     private lazy var updates = NSButton(title: "Atualizações", target: self, action: #selector(checkUpdates))
-    private let releasePage = URL(string: "https://github.com/2k9j7y6j2p-source/copiador-de-quarto/releases/tag/desktop-preview")!
-    private let buildURL = URL(string: "https://github.com/2k9j7y6j2p-source/copiador-de-quarto/releases/download/desktop-preview/desktop-build.txt")!
+    private let releasePage = URL(string: "https://github.com/2k9j7y6j2p-source/CobraTools/releases/tag/desktop-preview")!
+    private let buildURL = URL(string: "https://github.com/2k9j7y6j2p-source/CobraTools/releases/download/desktop-preview/desktop-build.txt")!
     private let homeURL = URL(string: "https://www.habblet.city/")!
 
     private func allowed(_ url: URL?) -> Bool {

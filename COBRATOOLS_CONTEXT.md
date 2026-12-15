@@ -23,12 +23,12 @@ Leia este arquivo e os últimos commits e CI da branch antes de editar. Atualize
 ## Entrega 1 — interface compacta (em validação)
 - 23c11c57: novo visual do cobra-architect.user.js; bb3348c6: mesma interface no architect.html. Fundo neutro, verde de destaque, cards menores, importação antes do prompt, densidade equilibrada como padrão e gerador local identificado como rascunho.
 - 27f20dc9: scripts/sync-gerador.js sincroniza o layout ao reconstruir o integrado, com verificações de marcadores e idempotência. O envio direto do copiador-de-quarto.user.js (5 MB) falhou duas vezes por erro HTTP/2; o arquivo na branch ainda contém o layout anterior. Usar o artefato cobra-architect-development do CI quando concluído com sucesso, não confundir o arquivo raw integrado com o artefato reconstruído.
-- Verificação estática dos dois arquivos alterados confirmada. CI iniciado: https://github.com/2k9j7y6j2p-source/copiador-de-quarto/actions/runs/49314687728 . Ainda não validado visualmente no Habblet. Nenhuma publicação.
+- Verificação estática dos dois arquivos alterados confirmada. CI iniciado: https://github.com/2k9j7y6j2p-source/CobraTools/actions/runs/49314687728 . Ainda não validado visualmente no Habblet. Nenhuma publicação.
 - Próxima tarefa: validar interface reconstruída, depois disponibilizar exportação do catálogo para IA e importar projetos com validação estrita e orçamento de 4.000; não continuar tentando melhorar o gerador local como se fosse a solução principal.
 
 ## Entrega 2 — catálogo para ChatGPT (em validação)
 - 6b5fa942: scripts/sync-gerador.js injeta nas três distribuições botões para baixar catálogo real completo carregado (IDs, classname, medidas, altura conhecida ou null, passagem e cor aproximada) e instruções TXT separadas. A exportação ignora registros sem classname e não compra nada. Os arquivos raw ainda não foram reconstruídos no GitHub; usar artefato do CI.
-- CI: https://github.com/2k9j7y6j2p-source/copiador-de-quarto/actions/runs/49318864654 em execução na última consulta. Teste real pendente. O formato atual ainda aceita até 4095 e bloqueia sobreposição; o adaptador integrado ainda limita 4000, portanto não anunciar suporte acima desse valor até alinhar os validadores e testar no jogo.
+- CI: https://github.com/2k9j7y6j2p-source/CobraTools/actions/runs/49318864654 em execução na última consulta. Teste real pendente. O formato atual ainda aceita até 4095 e bloqueia sobreposição; o adaptador integrado ainda limita 4000, portanto não anunciar suporte acima desse valor até alinhar os validadores e testar no jogo.
 - Próxima tarefa: validar exportação e importação real, depois adicionar relevo e empilhamento com verificação de colisões e sustentação. Não publicar.
 
 ## Entrega 3 — recuperação do menu dentro do jogo

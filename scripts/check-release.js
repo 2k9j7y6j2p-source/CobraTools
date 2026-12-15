@@ -32,7 +32,7 @@ for(const file of ['gerador/pagina.modelo.html','gerador/saida/gerador-de-quarto
 assert(read('desktop/CobraTools.Desktop.csproj').includes('<Version>'+version+'</Version>'));
 assert(read('desktop/mac/Info.plist').includes('CFBundleShortVersionString</key><string>'+version+'</string>'));
 }
-const url='https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js';
+const url='https://2k9j7y6j2p-source.github.io/CobraTools/copiador-de-quarto.user.js';
 for(const key of ['updateURL','downloadURL']){
   assert.equal(read('copiador-de-quarto.user.js').match(new RegExp('@'+key+' +([^\\s]+)'))?.[1],url);
 }

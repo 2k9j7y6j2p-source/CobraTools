@@ -29,8 +29,8 @@ internal sealed class GameWindow : Form
     private readonly ToolStripButton home = new("Início") { Enabled = false };
     private readonly ToolStripButton reload = new("Recarregar") { Enabled = false };
     private readonly ToolStripButton updates = new("Atualizações");
-    private const string ReleasePage = "https://github.com/2k9j7y6j2p-source/copiador-de-quarto/releases/tag/desktop-preview";
-    private const string BuildUrl = "https://github.com/2k9j7y6j2p-source/copiador-de-quarto/releases/download/desktop-preview/desktop-build.txt";
+    private const string ReleasePage = "https://github.com/2k9j7y6j2p-source/CobraTools/releases/tag/desktop-preview";
+    private const string BuildUrl = "https://github.com/2k9j7y6j2p-source/CobraTools/releases/download/desktop-preview/desktop-build.txt";
     private static readonly HttpClient updateClient = new()
     {
         Timeout = TimeSpan.FromSeconds(15),
