@@ -658,7 +658,7 @@ function createNativeArchitect(){
     }
     </style>
     <div class="studio">
-      <div class="head"><h2>DC Vinupetter</h2><button id="close">Fechar</button></div>
+      <div class="head"><h2>Modelos e recortes</h2><button id="close">Fechar</button></div>
       <div class="grid">
         <aside>
           <section class="card" id="lab">
