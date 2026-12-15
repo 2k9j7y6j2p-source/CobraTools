@@ -594,32 +594,208 @@ function createNativeArchitect(){
     button,input,textarea,select{font:inherit;min-width:0;border-radius:10px}button{min-height:36px;cursor:pointer;border:1px solid #2c4c3b;background:#1b3327;color:#f4fcf2;padding:6px 13px;font-weight:600;transition:background-color .16s,border-color .16s,transform .26s cubic-bezier(.2,.9,.3,1.25)}button:hover{background:#264736;border-color:#53956a}button:active{transform:scale(.97,.92)}button:disabled{background:transparent;border-style:dashed;color:#bdd7c3;opacity:.8;cursor:default}.primary{background:linear-gradient(180deg,#c3f79d,#92f050 46%,#6fc83f);color:#0b2a0c;border-color:#6fc83f;font-weight:750}.primary:hover{background:#92f050;border-color:#92f050}
     input,textarea,select{color:#f4fcf2;background:#070f0a;border:1px solid #53956a;padding:7px 10px;min-height:36px}textarea{width:100%;resize:vertical;min-height:84px}input[type=color]{padding:3px}:is(button,input,textarea,select,summary,a):focus-visible{outline:3px solid #92f050;outline-offset:2px}a{color:#92f050}summary{cursor:pointer;font-weight:700;color:#92f050}
     @media(min-width:2200px) and (min-height:1100px){:host{font-size:16px}small,.hint{font-size:14px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-    .studio{background:#0b1610;border:1px solid #53956a;border-radius:16px;box-shadow:0 14px 40px #000a;padding:0 16px 16px}.head{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 -16px 28px;padding:10px 10px 10px 16px;background:linear-gradient(180deg,#c3f79d,#92f050 46%,#6fc83f);color:#0b2a0c;border-radius:15px 15px 0 0}.head :is(h2,small,.hint){color:#0b2a0c}.head button{background:#0b2a0c24;color:#0b2a0c;border:0}.head button:hover{background:#0b2a0c;color:#92f050}.drip{position:absolute;left:0;top:calc(100% - 1px);width:100%;height:18px;fill:#6fc83f;pointer-events:none}
-    .bar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:10px 0}.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:12px}.card{background:#12231a;border:1px solid #2c4c3b;border-radius:12px;padding:12px 14px;min-width:0}.list{max-height:240px;overflow:auto;scrollbar-width:thin;scrollbar-color:#53956a transparent}.entry{display:flex;align-items:center;gap:8px;border-bottom:1px solid #2c4c3b;padding:8px 0}.entry span{flex:1;overflow-wrap:anywhere}.entry small{display:block}.entry button{min-height:32px;padding:4px 10px}canvas{width:100%;height:390px;background:#070f0a;border:1px solid #2c4c3b;border-radius:12px;display:block;touch-action:none}.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:8px}.fields label{font-size:12.5px;color:#bdd7c3}.fields :is(input,select){width:100%;padding:5px 7px}#status{padding:10px 0 0;min-height:30px;white-space:pre-wrap;overflow-wrap:anywhere}#search{width:100%}.links{gap:16px}#external{margin-bottom:12px}.chip{font-size:12.5px;font-weight:600;padding:5px 10px;background:#22402a;color:#92f050;border-radius:8px}
-    @media(max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}canvas{height:310px}.studio{padding:0 10px 12px}.head{margin-inline:-10px}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    #lab{background:linear-gradient(120deg,#193a28,#0c2118);border-color:#67b177;margin-bottom:12px}#lab strong{color:#d8ffac;font-size:17px}#sampleText{flex:1 1 270px}#sampleStyles button{font-size:12px;padding:4px 10px;min-height:29px}#lab details{margin-top:5px;font-size:12px;color:#c3dfca}#lab summary{cursor:pointer}#sampleMissing{max-height:85px;overflow:auto;overflow-wrap:anywhere}#lab [hidden]{display:none!important}
-    #vini{margin-bottom:10px;border-color:#629455;background:linear-gradient(115deg,#203f2b,#0d2019)}#viniRoom{max-width:100%;flex:1 1 270px}#vini strong{color:#caff80;font-size:16px}#ideas [hidden]{display:none!important}.cutGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}#cutCanvas{height:auto;aspect-ratio:16/9;cursor:crosshair;image-rendering:pixelated}#scene{max-width:45%}#cutTitle{flex:1;overflow-wrap:anywhere;font-size:13px}#cutList{max-height:206px}#ideas{margin-bottom:12px}@media(max-width:720px){.cutGrid{grid-template-columns:1fr}#scene{max-width:100%}}
-    </style><div class="studio"><div class="head"><div><h2>Architect Fusion</h2><p class="hint">Gerador de quartos com o catálogo do Habblet e as nove construções da coleção Vini.</p></div><button id="close">Fechar</button><svg class="drip" aria-hidden="true"><path id="drip" d="M0 0H820V4H814C806.2 4 809.0 12 800.0 12S793.8 4 786 4H774C765.6 4 768.6 8 759.0 8S752.4 4 744 4H730C722.7 4 725.3 16 717.0 16S711.3 4 704 4H692C680.2 4 684.4 9 671.0 9S661.8 4 650 4H634C625.0 4 628.2 15 618.0 15S611.0 4 602 4H590C583.3 4 585.7 9 578.0 9S572.7 4 566 4H550C537.7 4 542.1 14 528.0 14S518.3 4 506 4H492C483.6 4 486.6 8 477.0 8S470.4 4 462 4H448C441.3 4 443.7 17 436.0 17S430.7 4 424 4H408C396.8 4 400.8 12 388.0 12S379.2 4 368 4H352C345.8 4 348.0 7 341.0 7S336.2 4 330 4H316C308.7 4 311.3 16 303.0 16S297.3 4 290 4H272C259.1 4 263.7 10 249.0 10S238.9 4 226 4H206C197.6 4 200.6 13 191.0 13S184.4 4 176 4H162C155.3 4 157.7 8 150.0 8S144.7 4 138 4H124C112.2 4 116.4 17 103.0 17S93.8 4 82 4H72C66.4 4 68.4 7 62.0 7S57.6 4 52 4H44C34.5 4 37.9 12 27.0 12S19.5 4 10 4H0Z"/><use href="#drip" x="820"/></svg></div><section id="lab" class="card">
-<div class="bar"><strong>Quarto dos 424 mobis</strong><span class="chip">9 projetos de origem</span><button class="primary" id="sampleRoom">Montar mostruário</button><button id="sampleSync">Conferir catálogo</button></div>
-<p class="hint" id="sampleState" role="status">Usa o FurnitureData carregado pelo Habblet. Um exemplar por código, com as medidas do hotel.</p>
-<details><summary>Catálogo e peças ausentes</summary><p id="sampleMissing" class="hint"></p><button id="sampleBrowse">Abrir FurnitureData.json do jogo</button><input id="sampleFile" type="file" accept=".json,application/json" hidden></details>
-<div class="bar"><input id="sampleText" maxlength="240" aria-label="Descreva o novo quarto" placeholder="Ex. castelo com jardim e lago 40x40"><select id="sampleSize" aria-label="Tamanho do novo quarto"><option value="36">36 × 36</option><option value="24">24 × 24</option><option value="48">48 × 48</option><option value="64">64 × 64</option></select><button class="primary" id="allCodes">Gerar com catálogo completo</button><button id="sampleCreate">Gerar com os 424</button><button id="sampleVariant">Outra planta</button></div>
-<div class="bar" id="sampleStyles"></div>
-<p class="hint" id="sampleInfo" role="status">Escolha um tema ou escreva sua ideia. Gerar muda só a prévia.</p>
-</section>
-<details><summary>Modelos e recortes anteriores</summary><div id="vini" class="card">
-<div class="bar"><strong>◆ Coleção Vini</strong><span class="chip">30 quartos · 42 recortes</span><button id="viniLoad">Ver recortes</button></div>
-<div class="bar"><select id="viniRoom" aria-label="Modelo de quarto"></select><select id="viniStyle" aria-label="Disposição"><option value="0">Clássica</option><option value="1">Espaçosa</option><option value="2">Compacta</option></select><button id="viniShow" class="primary">Montar prévia</button><button id="viniNext">Próximo quarto ›</button></div>
-<p class="hint" id="viniInfo" role="status">Projetos prontos para editar. Você pode desfazer a troca de prévia antes de colar.</p>
-</div>
-</details><section id="ideas" class="card">
-<div class="bar"><strong>✂ Meus recortes</strong><button class="primary" id="pickIdeas">Importar pasta</button><button id="pickFiles">Escolher arquivos</button><input id="ideaDir" type="file" webkitdirectory multiple hidden><input id="ideaFiles" type="file" accept=".json,.txt" multiple hidden><button id="savedIdeas">Usar Construções salvas</button></div>
-<p class="hint" role="status" id="cutStatus">Escolha Habblet → ideias. Use arquivos JSON do CobraTools ou cópias JSON em TXT. Nada é enviado ou comprado ao importar.</p>
-<div id="cutBody" hidden>
-<div class="bar"><select id="scene" aria-label="Construção para recortar"></select><button id="cropMode">Recortar à mão</button><label><input id="favOnly" type="checkbox"> Só favoritos</label><input id="filterCuts" placeholder="Filtrar por nome ou mobi" aria-label="Filtrar recortes"></div>
-<div class="cutGrid"><div><canvas id="cutCanvas" width="640" height="360" aria-label="Prévia do trecho"></canvas><div class="bar"><button id="cutPrev">‹</button><strong id="cutTitle"></strong><button id="cutNext">›</button></div></div><div><div class="list" id="cutList"></div><div class="bar"><button class="primary" id="cutAdd">Adicionar ao projeto</button><button id="cutStar">☆ Favoritar</button><button id="cutSave">Salvar recorte em Construções</button></div><p class="hint" id="cutHint"></p></div></div>
-</div></section>
-<div class="bar"><span id="counts" class="chip"></span><label class="hint" for="scope">Materiais:</label><select id="scope"><option value="private">Minha biblioteca (privado)</option><option value="catalog">Catálogo completo do jogo</option></select><button id="refresh">Reler biblioteca</button><button id="inventory">Atualizar inventário</button></div><label for="desc" class="hint">O que você quer construir?</label><textarea id="desc" maxlength="1500" placeholder="Ex.: uma cidade medieval, com castelo central e jardins simétricos"></textarea><div class="bar"><button id="local">Gerar composição</button><button id="variant">Outra composição</button><button id="blank">Projeto vazio</button></div><details id="external" class="card"><summary>Importar composição</summary><textarea id="json" spellcheck="false" placeholder="Cole o JSON gerado aqui"></textarea><div class="bar"><button class="primary" id="import">Validar projeto</button><button id="fileOpen">Importar arquivo</button><input id="file" type="file" accept=".json,application/json" hidden></div></details><div class="grid"><div><div class="bar"><span id="summary" class="chip">Nenhum projeto</span><button id="rotateView">Girar câmera</button><button id="top">Vista superior</button><button id="move">Mover módulo</button><button id="undo">Desfazer</button></div><canvas id="canvas" aria-label="Prévia isométrica da geometria de mobis reais"></canvas><p class="hint"><span id="artInfo"></span> · Clique para selecionar um módulo. O modo Mover reposiciona o módulo no piso.</p><div class="bar"><button id="reviewBuild">Revisar projeto</button><button id="reviewSave" hidden>Baixar revisão JSON</button><button id="buyRoom">Comprar tudo</button><button id="placeRoom">Colar tudo</button><button class="primary" id="bothRoom">Comprar e colar tudo</button><button id="haltRoom" hidden>Parar</button></div><div id="reviewPanel" role="status" hidden style="white-space:pre-line;overflow:auto;max-height:180px;color:#dcffb8;background:#102618;padding:9px;border-radius:8px"></div><p class="hint" id="roomProgress" role="status">Visor do quarto · A compra desconta o que você já tem. Colar tudo aplica o floor e usa os itens disponíveis.</p><div class="bar"><button class="primary" id="save">Salvar em Construções</button><button id="export">Exportar composição JSON</button><button id="sampleDownload">Baixar quarto para Colar</button></div><div class="card"><h3>Materiais e estoque</h3><div id="stock" class="list"></div></div></div><div><div class="card"><h3>Dimensões do projeto</h3><div class="fields"><label>Largura<input id="width" type="number" min="1" max="64" value="24"></label><label>Prof.<input id="depth" type="number" min="1" max="64" value="24"></label></div><button id="resize">Aplicar piso</button></div><div class="card" style="margin-top:8px"><h3>Biblioteca viva</h3><input id="search" placeholder="Buscar meus projetos e mobis"><div class="bar"><button id="projects">Construções</button><button id="materials">Mobis reais</button></div><div id="library" class="list"></div><p class="hint">+ adiciona uma fonte inteira em um local livre. Seus originais não são alterados.</p></div><div class="card" style="margin-top:8px"><h3>Composição editável</h3><div id="groups" class="list"></div><div id="selection" class="hint"></div><div class="fields"><label>X<input id="x" type="number"></label><label>Y<input id="y" type="number"></label><label>Z<input id="z" type="number" step=".1"></label><label>Giro<select id="rot"><option value="0">0°</option><option value="2">90°</option><option value="4">180°</option><option value="6">270°</option></select></label></div><div class="fields"><label>Rep. X<input id="nx" type="number" min="1" max="64"></label><label>Rep. Y<input id="ny" type="number" min="1" max="64"></label><label>Rep. Z<input id="nz" type="number" min="1" max="64"></label><label>Passo Z<input id="stepZ" type="number" step=".1"></label><label>Passo X<input id="stepX" type="number"></label><label>Passo Y<input id="stepY" type="number"></label></div><div class="bar"><button id="apply">Aplicar</button><button id="duplicate">Duplicar</button><button id="remove">Excluir</button></div></div></div></div><div id="status" role="status" aria-live="polite"></div></div>`;
+    .studio{padding:0 16px 16px;background:#0b1610;border:1px solid #53956a;border-radius:16px;box-shadow:0 14px 40px #000a}
+    [hidden]{display:none!important}
+    .head,.bar,.entry{display:flex;align-items:center;gap:8px}
+    .head{position:sticky;top:0;z-index:3;justify-content:space-between;margin:0 -16px 16px;padding:12px 16px;background:#13291d;border-radius:15px 15px 0 0;border-bottom:1px solid #30533e}
+    .head h2{color:#caff98}
+    .bar{flex-wrap:wrap;margin:10px 0}
+    .bar:last-child{margin-bottom:0}
+    .grid{display:grid;grid-template-columns:clamp(310px,30vw,360px) minmax(0,1fr);gap:16px;align-items:start}
+    aside,.tools{display:grid;gap:8px;min-width:0}
+    .card{min-width:0;border-radius:12px;background:#12231a;border:1px solid #2c4c3b;padding:12px 14px;overflow-wrap:anywhere}
+    details[open]{border-color:#477552}
+    summary{color:#d2e8d7}
+    details[open]>summary{color:#a7f780;margin-bottom:10px}
+    aside input:not([type=checkbox]),aside select,#search{width:100%}
+    #lab{background:linear-gradient(125deg,#183724,#102319);border-color:#54885c}
+    #lab label{display:block;color:#d2e8d7;font-weight:600;margin-bottom:5px}
+    #sampleText{margin-bottom:10px}
+    #sampleSize{width:auto;flex:1}
+    #sampleCreate{flex:1}
+    #sampleStyles{gap:5px}
+    #sampleStyles button{font-size:13px;min-height:32px;padding:4px 9px}
+    #sampleMissing,#status,#sampleInfo{overflow-wrap:anywhere}
+    #sampleMissing{max-height:85px;overflow:auto}
+    #sampleInfo:empty,#status:empty,#roomProgress:empty{display:none}
+    #sampleInfo,#status,#roomProgress{color:#d6efc8;margin-top:8px;white-space:pre-wrap}
+    #status{position:sticky;bottom:0;padding:8px 12px;background:#193827;border-radius:8px;z-index:2}
+    .list{max-height:210px;overflow:auto;scrollbar-width:thin;scrollbar-color:#53956a transparent}
+    .entry{border-bottom:1px solid #2c4c3b;padding:8px 0}
+    .fields label{overflow-wrap:anywhere}
+    .entry span,#cutTitle{flex:1;overflow-wrap:anywhere}
+    .entry small{display:block}
+    .entry button{min-height:32px;padding:4px 10px}
+    canvas{display:block;width:100%;height:clamp(240px,45vh,500px);background:#070f0a;border:1px solid #2c4c3b;border-radius:12px;touch-action:none}
+    #cutCanvas{height:auto;aspect-ratio:16/9;cursor:crosshair;image-rendering:pixelated}
+    .preview{min-width:0;position:sticky;top:78px;overflow-wrap:anywhere}
+    .toolbar{margin:0 0 10px;gap:6px}
+    .toolbar button{font-size:13px;padding:4px 10px;min-height:32px}
+    #summary{flex:1 1 190px;font-weight:700;color:#c5edb0}
+    .stage{position:relative}
+    #empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;padding:16px;text-align:center;border-radius:12px;background:radial-gradient(ellipse at center,#1a3426,#09140e);border:1px dashed #3d624c;pointer-events:none}
+    #empty svg{width:108px;height:auto}
+    #viewHint{margin-top:5px}
+    #toPaste{margin-right:auto}
+    #reviewPanel{white-space:pre-line;overflow:auto;max-height:180px;color:#dcffb8;background:#102618;padding:9px;border-radius:8px}
+    #haltRoom{border-color:#e38870;color:#ffcbbd}
+    .tools{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;margin-top:12px}
+    .tools details[open]{grid-column:1/-1}
+    .fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:8px 0}
+    .fields label{font-size:13px;color:#bdd7c3}
+    .fields :is(input,select){width:100%;padding:5px 7px}
+    #selection{margin-top:8px}
+    @media(max-width:980px){.tools{grid-template-columns:1fr}}
+    @media(max-width:800px){
+      .grid{grid-template-columns:minmax(0,1fr);gap:10px}
+      .studio{padding:0 10px 12px}
+      .head{margin-inline:-10px;padding:9px 10px;margin-bottom:10px}
+      .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .preview{position:static;scroll-margin-top:65px}
+      canvas{height:clamp(220px,39vh,380px)}
+      .bar button{flex-grow:1}
+      #summary{flex-basis:100%}
+    }
+    </style>
+    <div class="studio">
+      <div class="head"><h2>DC Vinupetter</h2><button id="close">Fechar</button></div>
+      <div class="grid">
+        <aside>
+          <section class="card" id="lab">
+            <label for="sampleText">Como será o quarto?</label>
+            <input id="sampleText" maxlength="240" placeholder="Ex. castelo com jardim">
+            <details><summary>Escolher um tema</summary><div class="bar" id="sampleStyles"></div></details>
+            <div class="bar">
+              <label for="sampleSize">Tamanho</label>
+              <select id="sampleSize"><option value="24">24 × 24</option><option value="36" selected>36 × 36</option><option value="48">48 × 48</option><option value="64">64 × 64</option></select>
+            </div>
+            <div class="bar"><button class="primary" id="sampleCreate">Gerar prévia</button><button id="sampleVariant" hidden>Outra planta</button></div>
+            <p class="hint" id="sampleInfo" role="status"></p>
+          </section>
+          <details class="card" name="source" id="vini">
+            <summary>Modelos prontos</summary>
+            <div class="bar">
+              <select id="viniRoom" aria-label="Modelo de quarto"></select>
+              <select id="viniStyle" aria-label="Disposição"><option value="0">Clássica</option><option value="1">Espaçosa</option><option value="2">Compacta</option></select>
+              <button id="viniShow" class="primary">Montar prévia</button><button id="viniNext">Próximo modelo</button>
+              <button id="viniLoad">Ver recortes da coleção</button>
+            </div>
+            <p class="hint" id="viniInfo" role="status"></p>
+          </details>
+          <details class="card" name="source" id="ideas">
+            <summary>Meus recortes</summary>
+            <div class="bar">
+              <button id="pickIdeas">Importar pasta</button><button id="pickFiles">Abrir arquivos</button>
+              <input id="ideaDir" type="file" webkitdirectory multiple hidden><input id="ideaFiles" type="file" accept=".json,.txt" multiple hidden>
+              <button id="savedIdeas">Usar Construções salvas</button>
+            </div>
+            <p class="hint" role="status" id="cutStatus">Abra cópias em JSON ou TXT para recortar partes de um quarto.</p>
+            <div id="cutBody" hidden>
+              <div class="bar">
+                <select id="scene" aria-label="Construção para recortar"></select>
+                <button id="cropMode">Recortar à mão</button><label><input id="favOnly" type="checkbox"> Só favoritos</label>
+                <input id="filterCuts" placeholder="Filtrar por nome ou mobi" aria-label="Filtrar recortes">
+              </div>
+              <canvas id="cutCanvas" width="640" height="360" aria-label="Prévia do trecho"></canvas>
+              <div class="bar"><button id="cutPrev" aria-label="Recorte anterior">‹</button><strong id="cutTitle"></strong><button id="cutNext" aria-label="Próximo recorte">›</button></div>
+              <div class="list" id="cutList"></div>
+              <div class="bar"><button class="primary" id="cutAdd">Adicionar ao projeto</button><button id="cutStar">☆ Favoritar</button><button id="cutSave">Salvar recorte em Construções</button></div>
+              <p class="hint" id="cutHint"></p>
+            </div>
+          </details>
+          <details class="card" name="source" id="sources">
+            <summary>Biblioteca e composições</summary>
+            <div class="bar">
+              <select id="scope" aria-label="Materiais"><option value="private">Minha biblioteca</option><option value="catalog">Catálogo completo do jogo</option></select>
+              <span id="counts" class="hint"></span><button id="refresh">Reler biblioteca</button><button id="inventory">Atualizar inventário</button>
+            </div>
+            <label for="desc" class="hint">Combine as peças da biblioteca ou os recortes selecionados.</label>
+            <textarea id="desc" maxlength="1500" placeholder="Ex. cidade medieval com castelo central"></textarea>
+            <div class="bar"><button id="local">Gerar composição</button><button id="variant">Outra composição</button><button id="blank">Projeto vazio</button></div>
+            <input id="search" aria-label="Buscar projetos e mobis" placeholder="Buscar projetos e mobis">
+            <div class="bar"><button id="projects">Construções</button><button id="materials">Mobis reais</button></div>
+            <div id="library" class="list"></div>
+            <p class="hint">Use + para adicionar uma peça ou construção em um espaço livre.</p>
+          </details>
+          <details id="external" class="card" name="source">
+            <summary>Importar composição</summary>
+            <textarea id="json" aria-label="Composição em JSON" spellcheck="false" placeholder="Cole o JSON do projeto"></textarea>
+            <div class="bar"><button class="primary" id="import">Validar projeto</button><button id="fileOpen">Abrir arquivo</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+          </details>
+          <details class="card" name="source" id="catalog">
+            <summary>Catálogo e mostruário</summary>
+            <p class="hint" id="sampleState" role="status">Confira as peças da coleção no catálogo do Habblet.</p>
+            <div class="bar"><button id="sampleSync">Conferir catálogo</button><button id="sampleRoom">Montar mostruário</button></div>
+            <p id="sampleMissing" class="hint"></p>
+            <div class="bar"><button id="sampleBrowse">Abrir FurnitureData.json</button><input id="sampleFile" type="file" accept=".json,application/json" hidden>
+              <button id="allCodes">Usar catálogo completo no Architect</button></div>
+          </details>
+        </aside>
+        <section class="preview" id="preview">
+          <div class="bar toolbar">
+            <span id="summary">Prévia</span>
+            <button id="rotateView">Girar câmera</button><button id="top">Vista superior</button><button id="undo">Desfazer</button>
+          </div>
+          <div class="stage">
+            <canvas id="canvas" aria-label="Prévia do quarto"></canvas>
+            <div id="empty">
+              <svg viewBox="0 0 120 90" aria-hidden="true">
+                <path d="M6 57 60 30 114 57V64L60 91 6 64Z" fill="#326245"/>
+                <path d="M6 57 60 30 114 57 60 84Z" fill="#467e58"/>
+                <path d="M24 48 78 75M42 39 96 66M24 66 78 39M42 75 96 48" stroke="#8dbd83" fill="none"/>
+                <path d="M6 57V29L60 2V30Z" fill="#6ba66a"/><path d="M60 2 114 29V57L60 30Z" fill="#96d578"/>
+                <path d="M75 17 95 27V42L75 32Z" fill="#244637" stroke="#ceffa5" stroke-width="2"/>
+                <path d="M24 46 42 37 60 46 42 55Z" fill="#dcff9e"/><path d="M24 46V58L42 67V55Z" fill="#94c968"/><path d="M42 55V67L60 58V46Z" fill="#649d53"/>
+              </svg>
+              <strong>Descreva o quarto ou escolha um tema</strong>
+              <p class="hint">Você pode revisar a prévia antes de colar.</p>
+            </div>
+          </div>
+          <p class="hint" id="viewHint" hidden><span id="artInfo"></span> · Clique em um módulo para editar.</p>
+          <div class="bar" id="projectActions" hidden>
+            <button class="primary" id="toPaste">Usar na aba Colar</button>
+            <button id="reviewBuild">Revisar projeto</button><button id="reviewSave" hidden>Baixar revisão JSON</button>
+            <button id="save">Salvar em Construções</button>
+          </div>
+          <div id="reviewPanel" role="status" hidden></div>
+          <p class="hint" id="roomProgress" role="status"></p>
+          <button id="haltRoom" hidden>Parar</button>
+          <div class="tools" id="tools" hidden>
+            <details class="card" id="edit">
+              <summary>Editar planta e módulos</summary>
+              <div class="fields">
+                <label>Largura<input id="width" type="number" min="1" max="64" value="24"></label>
+                <label>Profundidade<input id="depth" type="number" min="1" max="64" value="24"></label>
+              </div>
+              <div class="bar"><button id="resize">Aplicar piso</button><button id="move">Mover módulo</button></div>
+              <div id="groups" class="list"></div>
+              <div id="selection" class="hint"></div>
+              <div class="fields">
+                <label>X<input id="x" type="number"></label><label>Y<input id="y" type="number"></label>
+                <label>Z<input id="z" type="number" step=".1"></label>
+                <label>Giro<select id="rot"><option value="0">0°</option><option value="2">90°</option><option value="4">180°</option><option value="6">270°</option></select></label>
+              </div>
+              <details><summary>Repetição e espaçamento</summary>
+                <div class="fields">
+                  <label>Rep. X<input id="nx" type="number" min="1" max="64"></label><label>Rep. Y<input id="ny" type="number" min="1" max="64"></label>
+                  <label>Rep. Z<input id="nz" type="number" min="1" max="64"></label><label>Passo Z<input id="stepZ" type="number" step=".1"></label>
+                  <label>Passo X<input id="stepX" type="number"></label><label>Passo Y<input id="stepY" type="number"></label>
+                </div>
+              </details>
+              <div class="bar"><button id="apply">Aplicar</button><button id="duplicate">Duplicar</button><button id="remove">Excluir</button></div>
+            </details>
+            <details class="card"><summary>Materiais e estoque</summary><div id="stock" class="list"></div></details>
+            <details class="card"><summary>Exportar arquivos</summary><div class="bar"><button id="export">Composição JSON</button><button id="sampleDownload">Quarto para Colar</button></div></details>
+            <details class="card">
+              <summary>Comprar ou colar agora</summary>
+              <p class="hint">A compra considera seu inventário. Colar sem comprar usa os mobis disponíveis e aplica o piso.</p>
+              <div class="bar"><button id="buyRoom">Comprar faltantes</button><button id="placeRoom">Colar sem comprar</button><button id="bothRoom">Comprar e colar tudo</button></div>
+            </details>
+          </div>
+        </section>
+      </div>
+      <div id="status" role="status" aria-live="polite"></div>
+    </div>`;
     parent.append(el);const $=id=>sh.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');let scope='private',lib=snapshot(bridge.read(scope)),result=null,undo=[],selected=-1,view=0,top=false,moving=false,mode='projects',variant=0,lastError='',hits=[],tiles=[],frame=0;
     const msg=s=>{$('status').textContent=String(s);};const guard=fn=>async(...args)=>{try{await fn(...args);}catch(e){lastError=e.message;msg(e.message);}};
     const scenes=[],clips=new Map(),favorites=new Set();
@@ -633,7 +809,10 @@ function createNativeArchitect(){
       $('sampleMissing').textContent=s.missing.length?'Ausentes ou ambíguos • '+s.missing.join(' · '):'Todos os códigos foram conferidos.';
       return s;
     }
-    function sampleError(e){$('sampleInfo').textContent=e.message;msg(e.message);}
+    function sampleError(e){$('sampleInfo').textContent=e.message;}
+    function showPreview(){
+      if(globalThis.matchMedia('(max-width:800px)').matches)$('preview').scrollIntoView({block:'start'});
+    }
     $('sampleSync').onclick=()=>{try{inspectSamples();$('sampleInfo').textContent='Catálogo conferido. Monte o mostruário para atualizar a prévia.';}catch(e){sampleError(e);}};
     $('sampleBrowse').onclick=()=>$('sampleFile').click();
     $('sampleFile').onchange=async()=>{
@@ -652,12 +831,12 @@ function createNativeArchitect(){
         const {cuts,result:r}=convertSamplePlan(lib,layout);
         for(const c of cuts.values())remember(c);
         sampleVariant=n;selected=-1;set(r);
-        const info=r.plan.title+' · '+r.items.length+' mobis · '+r.stock.length+' tipos · '+r.plan.width+' × '+r.plan.depth;
-        $('sampleInfo').textContent=info;msg(info);$('roomProgress').textContent=info+(s.missing.length?' · '+s.missing.length+' tipos de origem indisponíveis.':'');
+        $('sampleVariant').hidden=mode==='all';
+        if(s.missing.length)$('sampleInfo').textContent=s.missing.length+' tipos indisponíveis. Confira o catálogo.';
         const keep=new Set([r.plan,...undo].flatMap(p=>p.groups.map(g=>g.ref)));
         for(const [k,c] of clips)if(c.sample&&!keep.has(k))clips.delete(k);
         lib.refs=lib.refs.filter(c=>!c.sample||clips.has(c.ref));
-        canvas.scrollIntoView?.({block:'center',behavior:'smooth'});
+        showPreview();
       }catch(e){sampleError(e);}
     }
     $('sampleRoom').onclick=()=>buildSample('all');
@@ -665,8 +844,19 @@ function createNativeArchitect(){
     $('sampleCreate').onclick=()=>buildSample('new');
     $('sampleVariant').onclick=()=>buildSample('variant');
     for(const t of ['Café','Praia','Castelo','Palácio','Festa','Ruínas','Halloween','Ateliê de luxo','Coroa','Vulcão']){
-      const b=doc.createElement('button');b.textContent=t;b.onclick=()=>{$('sampleText').value=t;buildSample('new');};$('sampleStyles').append(b);
+      const b=doc.createElement('button');b.textContent=t;b.onclick=()=>{
+        $('sampleText').value=t;
+        $('sampleStyles').parentElement.open=false;
+        $('sampleCreate').focus();
+        buildSample('new');
+      };$('sampleStyles').append(b);
     }
+    $('sampleText').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)buildSample('new');};
+    $('toPaste').onclick=guard(()=>{
+      if(!result?.items.length)throw Error('Monte a prévia antes de usar a aba Colar.');
+      bridge.toPaste(result);
+      el.style.display='none';
+    });
     $('sampleDownload').onclick=guard(()=>{
       if(!result?.items.length)throw Error('Monte a prévia antes de baixar.');
       const room=bridge.copy(result);
@@ -699,6 +889,7 @@ function createNativeArchitect(){
         const {parts,unavailable}=openVini(true);
         const info=parts.size+' de 42 recortes disponíveis. '+(unavailable.size?'Faltam peças em '+unavailable.size+' recortes. Exemplo: '+[...unavailable.values()][0].slice(0,3).join(', '):'Use o filtro ou marque os favoritos abaixo.');
         viniInfo(info);cutStatus(info);chooseCut(parts.values().next().value);
+        if(parts.size)$('ideas').open=true;
       }catch(e){viniInfo(e.message);}
     };
     function showVini(next){
@@ -715,9 +906,8 @@ function createNativeArchitect(){
         }
         if(!r)throw Error('Nenhum modelo completo disponível. Clique em Ver recortes ou escolha Compacta.');
         $('viniRoom').value=String(i);selected=-1;set(r);
-        const summary=r.plan.title+' · '+r.items.length+' mobis · '+r.plan.width+' × '+r.plan.depth+' · '+r.stock.length+' tipos';
-        viniInfo(summary);msg(summary);$('roomProgress').textContent=summary+' · Confira os mobis antes de colar.';
-        canvas.scrollIntoView?.({block:'center',behavior:'smooth'});
+        viniInfo('Modelo carregado na prévia.');
+        showPreview();
       }catch(e){viniInfo(e.message);}
     }
     $('viniShow').onclick=()=>showVini(false);
@@ -839,7 +1029,12 @@ function createNativeArchitect(){
     }
     const blank=()=>({version:2,library:lib.libraryId,title:$('desc').value.trim().slice(0,100)||'Architect Fusion',width:Number($('width').value),depth:Number($('depth').value),groups:[]});
     const clearReview=bridge.review?.($('reviewBuild'),$('reviewPanel'),$('reviewSave'),()=>result&&({key:result,items:result.native}),bridge.stock,bridge.offers)||(()=>{});
-    function set(r,history=true){clearReview();if(result&&history){undo.push(copy(result.plan));if(undo.length>25)undo.shift();}result=r;selected=Math.min(selected,r.plan.groups.length-1);refresh();}
+    function set(r,history=true){
+      clearReview();
+      msg('');
+      $('roomProgress').textContent=$('sampleInfo').textContent='';
+      $('sampleVariant').hidden=true;
+      if(result&&history){undo.push(copy(result.plan));if(undo.length>25)undo.shift();}result=r;selected=Math.min(selected,r.plan.groups.length-1);refresh();}
     function commit(p){set(compose(p,lib));}
     function update(mut){const p=copy(result?.plan||blank());mut(p);commit(p);}
     function getRef(ref){return lib.refs.find(o=>o.ref===ref);}
@@ -850,13 +1045,16 @@ function createNativeArchitect(){
       throw Error('Não há área livre para esse módulo nas dimensões atuais.');}
     function addRef(ref){const p=copy(result?.plan||blank());findSpace(p,{ref,x:0,y:0,z:0,rot:0});msg('Fonte adicionada: '+getRef(ref).name);}
     function refresh(){ $('counts').textContent=(lib.catalogMode?'Catálogo · ':'Biblioteca privada · ')+lib.templates.length+' construções · '+lib.singles.length+' materiais reais'+(lib.skipped.length?' · '+lib.skipped.length+' aguardando dimensões/compatibilidade':'');
-      if(!result){$('summary').textContent='Nenhum projeto';$('groups').replaceChildren();$('stock').replaceChildren();}else{const p=result.plan;$('width').value=p.width;$('depth').value=p.depth;$('summary').textContent=p.width+'×'+p.depth+' · '+result.items.length+' mobis · '+p.groups.length+(p.groups.length===1?' módulo':' módulos');$('groups').replaceChildren();p.groups.forEach((g,i)=>$('groups').append(row((i===selected?'▸ ':'')+(getRef(g.ref)?.name||g.ref),'#'+(i+1)+' · X '+g.x+' Y '+g.y+' Z '+g.z,'Editar',()=>{selected=i;refresh();})));$('stock').replaceChildren();for(const s of result.stock)$('stock').append(row(s.name,s.need+' necessários · '+(s.have===null?'estoque não consultado':s.have+' disponíveis · '+s.missing+' faltando')));}
+      $('empty').hidden=!!result;
+      for(const id of ['viewHint','tools','rotateView','top','undo'])$(id).hidden=!result;
+      $('projectActions').hidden=!result?.items.length;
+      if(!result){$('summary').textContent='Prévia';$('groups').replaceChildren();$('stock').replaceChildren();}else{const p=result.plan;$('width').value=p.width;$('depth').value=p.depth;$('summary').textContent=p.title+' · '+p.width+' × '+p.depth+' · '+result.items.length+' mobis';$('groups').replaceChildren();p.groups.forEach((g,i)=>$('groups').append(row((i===selected?'▸ ':'')+(getRef(g.ref)?.name||g.ref),'#'+(i+1)+' · X '+g.x+' Y '+g.y+' Z '+g.z,'Editar',()=>{selected=i;refresh();})));$('stock').replaceChildren();for(const s of result.stock)$('stock').append(row(s.name,s.need+' necessários · '+(s.have===null?'estoque não consultado':s.have+' disponíveis · '+s.missing+' faltando')));}
       const g=result?.plan.groups[selected];$('selection').textContent=g?'Selecionado: '+getRef(g.ref).name:'Selecione um módulo.';
       for(const k of ['x','y','z','rot','nx','ny','nz','stepX','stepY','stepZ']){$(k).disabled=!g;$(k).value=g?(g[k]??g.repeat?.[k]??0):'';}
       for(const k of ['apply','duplicate','remove'])$(k).disabled=!g;$('save').disabled=!result?.items.length;$('export').disabled=!result;$('undo').disabled=!undo.length;showLibrary();schedule();}
     function schedule(){if(!frame)frame=requestAnimationFrame(draw);}
     function draw(){frame=0;const box=canvas.getBoundingClientRect();if(!box.width||!box.height)return;const dpr=Math.min(globalThis.devicePixelRatio||1,2),W=box.width,H=box.height;canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);hits=[];tiles=[];
-      if(!result){ctx.fillStyle='#b8d5c1';ctx.font='14px system-ui';ctx.textAlign='center';ctx.fillText('Adicione uma construção ou importe um projeto salvo.',W/2,H/2);return;}
+      if(!result)return;
       const p=result.plan,a=view%4,maxZ=Math.max(1,...result.items.map(o=>o.rz+Math.max(.1,o.height??1))),minZ=Math.min(0,...result.items.map(o=>o.rz)),rot=(x,y)=>{const u=x-p.width/2,v=y-p.depth/2;return a===0?[u,v]:a===1?[-v,u]:a===2?[-u,-v]:[v,-u];},scale=Math.max(.5,Math.min((W-24)/(top?(a%2?p.depth:p.width):p.width+p.depth),(H-28)/(top?(a%2?p.width:p.depth):(p.width+p.depth)*.48+(maxZ-minZ)*.76)));
       const pt=(x,y,z=0)=>{const[u,v]=rot(x,y);return top?[W/2+u*scale,H/2+v*scale]:[W/2+(u-v)*scale,H/2+(maxZ+minZ)*scale*.38+(u+v)*scale*.48-z*scale*.76];};
       const face=(x,y,w,d,z)=>[pt(x,y,z),pt(x+w,y,z),pt(x+w,y+d,z),pt(x,y+d,z)];
@@ -873,7 +1071,7 @@ function createNativeArchitect(){
       $('artInfo').textContent=art?.label()||'Planta';
     }
     function inside(x,y,pts){let v=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [a,b]=pts[i],[c,d]=pts[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)v=!v;}return v;}
-    canvas.addEventListener('pointerdown',guard(e=>{const b=canvas.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;if(moving&&selected>=0){const t=[...tiles].reverse().find(t=>inside(x,y,t.pts));if(t)update(p=>Object.assign(p.groups[selected],{x:t.x,y:t.y}));return;}const o=[...hits].reverse().find(o=>inside(x,y,o.pts));if(o){selected=o.group;refresh();msg(o.name);}}));
+    canvas.addEventListener('pointerdown',guard(e=>{const b=canvas.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;if(moving&&selected>=0){const t=[...tiles].reverse().find(t=>inside(x,y,t.pts));if(t)update(p=>Object.assign(p.groups[selected],{x:t.x,y:t.y}));return;}const o=[...hits].reverse().find(o=>inside(x,y,o.pts));if(o){selected=o.group;refresh();$('edit').open=true;}}));
     function reload(nextScope=scope){clearReview();const next=withCuts(snapshot(bridge.read(nextScope)));if(nextScope==='catalog'&&!next.singles.length)throw Error('Catálogo ainda não carregado. Recarregue o jogo e tente novamente.');if(result&&result.plan.library!==next.libraryId&&!globalThis.confirm('A biblioteca mudou. Recarregar limpa apenas a composição aberta, não seus projetos salvos. Continuar?'))return;scope=nextScope;lib=next;if(result&&result.plan.library!==lib.libraryId){result=null;undo=[];selected=-1;}else if(result)result=compose(result.plan,lib);refresh();msg('Biblioteca atualizada.');}
     $('close').onclick=()=>{el.style.display='none';};$('refresh').onclick=guard(()=>reload());$('scope').onchange=guard(()=>{try{reload($('scope').value);if(scope==='catalog'){mode='materials';showLibrary();}}finally{$('scope').value=scope;}});$('inventory').onclick=guard(async()=>{msg('Consultando inventário…');await bridge.inventory();reload();});$('search').oninput=showLibrary;$('projects').onclick=()=>{mode='projects';showLibrary();};$('materials').onclick=()=>{mode='materials';showLibrary();};
     function reopen(text){
@@ -890,9 +1088,9 @@ function createNativeArchitect(){
       const r=compose(data,{...lib,refs:[...lib.refs,...loaded]});
       loaded.forEach(remember);$('cutBody').hidden=false;listCuts();$('local').textContent='Gerar com meus recortes';return r;
     }
-    $('import').onclick=guard(()=>{set(reopen($('json').value));msg('Composição validada. Nenhum item foi colocado.');});
-    $('fileOpen').onclick=()=>$('file').click();$('file').onchange=guard(async()=>{const f=$('file').files[0];if(!f)return;try{if(f.size>5000000)throw Error('Arquivo acima de 5 MB.');set(reopen(await f.text()));msg('Arquivo importado.');}finally{$('file').value='';}});
-    $('local').onclick=guard(()=>{variant=0;set(generateFusion(variant));msg('Prévia pronta. Revise os módulos antes de colar.');});$('variant').onclick=guard(()=>{set(generateFusion(++variant));msg('Nova combinação local.');});$('blank').onclick=guard(()=>{commit(blank());selected=-1;refresh();});
+    $('import').onclick=guard(()=>{set(reopen($('json').value));showPreview();msg('Composição validada. Nenhum item foi colocado.');});
+    $('fileOpen').onclick=()=>$('file').click();$('file').onchange=guard(async()=>{const f=$('file').files[0];if(!f)return;try{if(f.size>5000000)throw Error('Arquivo acima de 5 MB.');set(reopen(await f.text()));showPreview();msg('Arquivo importado.');}finally{$('file').value='';}});
+    $('local').onclick=guard(()=>{variant=0;set(generateFusion(variant));showPreview();msg('Prévia pronta. Revise os módulos antes de colar.');});$('variant').onclick=guard(()=>{set(generateFusion(++variant));showPreview();msg('Nova combinação local.');});$('blank').onclick=guard(()=>{commit(blank());selected=-1;refresh();showPreview();});
     $('resize').onclick=guard(()=>update(p=>{p.width=Number($('width').value);p.depth=Number($('depth').value);}));$('apply').onclick=guard(()=>update(p=>{const g=p.groups[selected];if(!g)throw Error('Selecione um módulo.');for(const k of ['x','y','z','rot'])g[k]=Number($(k).value);for(const k of ['nx','ny','nz','stepX','stepY','stepZ'])g.repeat[k]=Number($(k).value);}));
     $('duplicate').onclick=guard(()=>{if(selected<0)return;findSpace(copy(result.plan),copy(result.plan.groups[selected]));});$('remove').onclick=guard(()=>{if(selected<0)return;update(p=>p.groups.splice(selected,1));});$('undo').onclick=guard(()=>{if(undo.length)set(compose(undo.pop(),lib),false);});
     $('rotateView').onclick=()=>{view=(view+1)%4;schedule();};$('top').onclick=()=>{top=!top;$('top').textContent=top?'Vista isométrica':'Vista superior';schedule();};$('move').onclick=()=>{moving=!moving;$('move').textContent=moving?'Mover: ativo':'Mover módulo';};
@@ -908,11 +1106,11 @@ function createNativeArchitect(){
         
         if(current.libraryId!==lib.libraryId)throw Error('A biblioteca mudou. Atualize as fontes.');
         const r=compose(result.plan,current);
-        for(const k of Object.keys(actions))$(k).disabled=true;
+        for(const k of [...Object.keys(actions),'toPaste'])$(k).disabled=true;
         $('haltRoom').hidden=false;
         clearReview();await bridge.room(r,action,report);
       }catch(e){report(e.message);}
-      finally{for(const k of Object.keys(actions))$(k).disabled=false;$('haltRoom').hidden=true;}
+      finally{for(const k of [...Object.keys(actions),'toPaste'])$(k).disabled=false;$('haltRoom').hidden=true;}
     });
     $('save').onclick=guard(async()=>{if(!result?.items.length)throw Error('Projeto vazio.');const current=withCuts(snapshot(bridge.read(scope)));
         for(const g of result.plan.groups)if(clips.has(g.ref))checkCut(clips.get(g.ref));

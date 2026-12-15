@@ -18,7 +18,7 @@ class El {
     // The test only needs elements queried by the isolated menu, not the game.
     this.children=[];
     if(this.tagName==='select') return;
-    for(const name of ['cd-items','cd-clean','cd-search','cd-density','cd-theme','cd-display','cd-empty','cd-close','cd-replay','cd-native','cd-native-report','cd-ops-state','cd-stop-ops','cd-reset','cd-lite','cd-mini-tabs','cd-restart','cd-group-copy','cd-group-retry','cd-group-favorite','cd-group-auto','cd-recent','cd-experience','cd-scroll','cd-nav-tools','cd-nav-prefs']) {
+    for(const name of ['cd-items','cd-clean','cd-search','cd-density','cd-theme','cd-display','cd-player-font','cd-whisper-bg','cd-whisper-bold','cd-empty','cd-close','cd-replay','cd-native','cd-native-report','cd-ops-state','cd-stop-ops','cd-reset','cd-lite','cd-mini-tabs','cd-restart','cd-group-copy','cd-group-retry','cd-group-favorite','cd-group-auto','cd-recent','cd-experience','cd-scroll','cd-nav-tools','cd-nav-prefs']) {
       assert.ok(html.includes('class="'+name+'"'),name);
       const child=new El(); child.className=name; this.appendChild(child);
     }
@@ -30,6 +30,7 @@ class El {
     if(child.parentElement) child.parentElement.children=child.parentElement.children.filter(x=>x!==child);
     this.children.push(child); child.parentElement=this; return child;
   }
+  remove() { if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(e=>e!==this); }
   append(...children) { children.forEach(x=>this.appendChild(x)); }
   querySelector(sel) {
     if(sel==='[data-ct-fps]') sel='.fps-select';
@@ -55,13 +56,14 @@ function setup(saved={},hide=[]) {
   let refresh=()=>{};
   class Observer {constructor(fn){refresh=fn;} observe(){}}
   const store={get:k=>values[k]??null,set:(k,v)=>{values[k]=v;}};
-  mount(COBRA_EXPERIENCE,{createElement:tag=>new El(tag)},root,host,ui,store,{modo:false},{on:false},()=>true,Observer,'3.2.8',()=>{},values.native!==false,on=>{values.native=on;},()=>({}),async()=>true,()=>{},()=>{},()=>{},new El(),new El(),'',()=>{},()=>{},()=>{});
+  const head=new El();
+  mount(COBRA_EXPERIENCE,{head,createElement:tag=>new El(tag)},root,host,ui,store,{modo:false},{on:false},()=>true,Observer,'3.2.8',()=>{},values.native!==false,on=>{values.native=on;},()=>({}),async()=>true,()=>{},()=>{},()=>{},new El(),new El(),'',()=>{},()=>{},()=>{});
   const dock=root.querySelector('.cobra-dock'), launcher=root.querySelector('.cobra-launch');
   function rows(){return dock.querySelector('.cd-items').children.flatMap(g=>g.children.filter(x=>x.className==='cd-row'));}
   function row(title){return rows().find(x=>x.children[0].querySelector('.cd-title').textContent===title);}
   function search(value){const box=dock.querySelector('.cd-search');box.value=value;box.fire('input');}
   launcher.click();
-  return {values,host,ui,dock,launcher,rows,row,search,refresh:()=>refresh()};
+  return {values,host,head,ui,dock,launcher,rows,row,search,refresh:()=>refresh()};
 }
 
 test('favoritos padrão, busca sem acentos e busca vazia',()=>{
@@ -177,4 +179,52 @@ test('ferramentas e ajustes em vistas separadas; reabrir volta às ferramentas',
   t.dock.querySelector('.cd-close').click();
   t.launcher.click();
   assert.equal(t.dock.dataset.view,'tools');
+});
+
+test('fonte dos jogadores ajusta apenas o texto, persiste e volta ao padrão',()=>{
+  const t=setup(), select=t.dock.querySelector('.cd-player-font');
+  assert.equal(select.value,'normal');
+  assert.equal(t.head.children.length,1);
+  for(const size of ['16','18']){
+    select.value=size;select.fire('change');
+    assert.equal(t.host.dataset.playerFont,size);
+    assert.equal(t.host.dataset.cobraDisplay,'normal');
+    assert.equal(t.head.children.length,2);
+    const css=t.head.children.find(e=>e.id==='cobra-player-font').textContent;
+    assert.ok(css.includes(size+'px') && css.includes('.chat-bubble'));
+    assert.doesNotMatch(css,/canvas|transform:|zoom:/);
+  }
+  const next=setup(t.values);
+  assert.equal(next.host.dataset.playerFont,'18');
+  next.dock.querySelector('.cd-reset').click();
+  assert.equal(next.host.dataset.playerFont,undefined);
+  assert.equal(next.head.children.length,1);
+  assert.equal(setup({'copiadorDeQuarto.playerFont.v1':'99'}).head.children.length,1);
+});
+test('Painéis conserva o atalho e continua acessível pela busca antiga',()=>{
+  const t=setup();
+  for(const word of ['paineis','copiar','geradores']){
+    t.search(word);
+    assert.equal(t.row('Painéis').hidden,false);
+  }
+});
+
+test('só sussurros recebem o fundo ajustável e o negrito opcional',()=>{
+  const t=setup(),bg=t.dock.querySelector('.cd-whisper-bg'),bold=t.dock.querySelector('.cd-whisper-bold');
+  const css=ctx=>ctx.head.children.find(e=>e.id==='cobra-whisper-style').textContent;
+  assert.equal(bg.value,'clear');
+  assert.equal(bold.checked,true);
+  assert.match(css(t),/type-1/);
+  assert.doesNotMatch(css(t),/type-0|type-2|opacity:|messenger/);
+  assert.ok(css(t).includes('rgba(8,14,20,0)'));
+  bold.checked=false;bold.fire('change');
+  bg.value='medium';bg.fire('change');
+  const next=setup(t.values);
+  assert.ok(css(next).includes('rgba(8,14,20,0.5)'));
+  assert.doesNotMatch(css(next),/font-weight/);
+  bg.value='game';bg.fire('change');
+  assert.equal(css(t),'');
+  t.dock.querySelector('.cd-reset').click();
+  assert.equal(bg.value,'clear');
+  assert.equal(bold.checked,true);
 });

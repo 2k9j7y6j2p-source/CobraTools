@@ -5,6 +5,7 @@
   if (document.querySelector(`script[data-cobratools="${src}"]`)) return;
 
   const script = document.createElement('script');
+  script.charset = 'utf-8';
   script.src = src;
   script.async = false;
   script.dataset.cobratools = src;
