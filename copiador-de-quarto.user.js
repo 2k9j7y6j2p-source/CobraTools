@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.126
+// @version      3.2.127
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -35,7 +35,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.126';
+  const VERSION = '3.2.127';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -10030,7 +10030,7 @@
     prefs:'<path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/>',
     home:'<path d="M3 11l9-7 9 7"/><path d="M6 9.500V20h12V9.500"/><path d="M10 20v-6h4v6"/>'
   };
-  const cobraIcon = (id) => '<svg class="ct-ico" viewBox="0 0 24 24" aria-hidden="true">' + (COBRA_ICONS[id] || '') + '</svg>';
+  const cobraIcon = (id) => '<svg class="ct-ico" viewBox="0 0 24 24" aria-hidden="true">' + (COBRA_ICONS[id] || COBRA_ICONS[id === 'architect' ? 'build' : ''] || '') + '</svg>';
   const COBRA_SNAKE = '<svg class="ct-snake" viewBox="36 4 80 68" shape-rendering="crispEdges" aria-hidden="true"><path fill="#12301f" d="M37 72V61H43V26H49V15H57V8H89V15H98V30H105V50H96V63H83V72Z"/><path fill="#2f7845" d="M43 72V64H51V27H58V18H86V25H94V36H98V48H88V60H75V72Z"/><path fill="#7ccc5f" d="M58 25H66V17H85V24H93V38H58Z"/><path fill="#efe6ad" d="M57 45H84V55H75V72H56V71H63V58H57Z"/><path fill="#fff" d="M62 29H74V40H62Z M83 29H94V40H83Z"/><path fill="#0b170f" d="M69 30H74V39H69Z M89 30H94V39H89Z M80 49H91V53H80Z"/><path fill="#ff7f7c" d="M88 52H100V55H108V51H112V59H100V56H88Z"/></svg>';
   const COBRA_DRIP = '<svg class="ct-drip" aria-hidden="true"><path d="M0 0H820V4H814C806.2 4 809.0 12 800.0 12S793.8 4 786 4H774C765.6 4 768.6 8 759.0 8S752.4 4 744 4H730C722.7 4 725.3 16 717.0 16S711.3 4 704 4H692C680.2 4 684.4 9 671.0 9S661.8 4 650 4H634C625.0 4 628.2 15 618.0 15S611.0 4 602 4H590C583.3 4 585.7 9 578.0 9S572.7 4 566 4H550C537.7 4 542.1 14 528.0 14S518.3 4 506 4H492C483.6 4 486.6 8 477.0 8S470.4 4 462 4H448C441.3 4 443.7 17 436.0 17S430.7 4 424 4H408C396.8 4 400.8 12 388.0 12S379.2 4 368 4H352C345.8 4 348.0 7 341.0 7S336.2 4 330 4H316C308.7 4 311.3 16 303.0 16S297.3 4 290 4H272C259.1 4 263.7 10 249.0 10S238.9 4 226 4H206C197.6 4 200.6 13 191.0 13S184.4 4 176 4H162C155.3 4 157.7 8 150.0 8S144.7 4 138 4H124C112.2 4 116.4 17 103.0 17S93.8 4 82 4H72C66.4 4 68.4 7 62.0 7S57.6 4 52 4H44C34.5 4 37.9 12 27.0 12S19.5 4 10 4H0Z"/></svg>';
 
@@ -11667,7 +11667,11 @@
       const liteKey = 'copiadorDeQuarto.reduceEffects.v1';
       const themes = new Set(['slime','classic','cobra','graphite','ocean','violet','contrast']);
       // IDs estáveis: os favoritos não dependem de rótulos ou idioma.
+      // Cobra Architect direto no menu do jogo: escreva o que quer e ele monta (98 construções)
+      const archBtn = document.createElement('button'); archBtn.type = 'button';
+      archBtn.addEventListener('click', () => { if (archBtn.__arrastou) return; try { cobraEstudioOpen(); } catch (e) { toast(e.message, true); } });
       const sources = [
+        ['architect', 'Construção', archBtn, '🐍 Cobra Architect', null],
         ['build', 'Construção', ui.fabcn, 'Ajudante de construção', ui.cnpanel],
         ['commands', 'Comandos', fabcmd, 'Comandos', cmdpanel],
         ['mode', 'Construção', ui.fabcnmode, 'Modo construtor', ui.cnmodepanel],
@@ -11681,7 +11685,7 @@
       const categories = ['Construção','Quartos e raros','Autoclick','Comandos','Chat'];
       const saved = store.get(favKey);
       const known = new Set(sources.map(x => x[0]));
-      let favorites = new Set((Array.isArray(saved) ? saved : ['mode','wired']).map(id => id === 'colorindo' ? 'click' : id).filter(id => known.has(id)));
+      let favorites = new Set((Array.isArray(saved) ? (store.get(favKey + '.arch') ? saved : (store.set(favKey + '.arch', true), ['architect', ...saved])) : (store.set(favKey + '.arch', true), ['architect','mode','wired'])).map(id => id === 'colorindo' ? 'click' : id).filter(id => known.has(id)));
       const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
       const available = source => !!source && !source.hidden && source.style.display !== 'none';
       const launch = document.createElement('button');
@@ -28847,6 +28851,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     return{set,restore};}
   function fpsSample(prev,dt,adaptive){if(!adaptive)return{slow:0,fast:0,eco:false};let slow=dt>28?prev.slow+1:Math.max(0,prev.slow-1),fast=dt<20?prev.fast+1:0,eco=prev.eco||slow>35;if(fast>180){eco=false;slow=0;}return{slow,fast,eco};}
   const descriptions=Object.freeze({
+    architect:['Escreva o que quer e o quarto sai pronto: casa, pizzaria, dragão, cidade e mais 90 construções.','cobra architect gerador gerar quarto construcao casa predio cidade escrever conversa obra pronta'],
     build:['Construa, copie estruturas e crie projetos inéditos.','architect fusion IA pixel art imagem escultura floor piso parede blocos módulos construções escada'],
     commands:['Encontre comandos e atalhos do jogo.','regua mover area duplicar altura :up estado :state desempenho comandos'],
     mode:['Ajuste altura, estado e giro dos mobis.','posicionar editar rotação altura empilhar construção'],
