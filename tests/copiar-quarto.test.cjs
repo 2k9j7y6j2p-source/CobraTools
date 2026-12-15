@@ -3,18 +3,16 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { test } = require('node:test');
 const src = fs.readFileSync('copiador-de-quarto.user.js', 'utf8');
-const a = src.indexOf('  const COPIA_NICKS ='), b = src.indexOf('  // Boas-vindas em cima do chat', a);
+const a = src.indexOf('  const podeCopiar ='), b = src.indexOf('  // Boas-vindas em cima do chat', a);
 assert.ok(a > 0 && b > a);
 const pode = (nick, dono, protegido = false, visto = true, quarto = {}) => new Function('S', 'sessionIdentitySeen', 'ownsRoom', 'roomProtected', 'roomInfoNow',
   src.slice(a, b) + '\nreturn podeCopiar();')(nick === null ? {} : { me: { id: 1, name: nick } }, visto, () => dono, () => protegido, () => quarto);
 
-test('quarto de outra pessoa: só a conta Maffi. copia', () => {
-  assert.equal(pode('Maffi.', false), true);
-  assert.equal(pode('MAFFI.', false), true);
-  for (const n of ['Maffi', '@Maffi.', 'Maffi..', 'xMaffi.', 'ViniPetter', 'visitante', '']) assert.equal(pode(n, false), false, n);
+test('todas as contas copiam quarto de outra pessoa sem proteção', () => {
+  for (const n of ['Maffi.', 'ViniPetter', 'visitante', 'qualquerum']) assert.equal(pode(n, false), true, n);
 });
-test('quarto protegido pelo dono: nem a Maffi. copia', () => assert.equal(pode('Maffi.', false, true), false));
-test('no próprio quarto qualquer conta copia', () => assert.equal(pode('qualquerum', true), true));
+test('quarto protegido pelo dono: ninguém de fora copia', () => assert.equal(pode('Maffi.', false, true), false));
+test('no próprio quarto qualquer conta copia, mesmo protegido', () => assert.equal(pode('qualquerum', true, true), true));
 test('sem o nick confirmado pelo hotel ninguém copia', () => {
   assert.equal(pode('Maffi.', false, false, false), false);
   assert.equal(pode(null, false), false);
