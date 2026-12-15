@@ -11,8 +11,8 @@ const hero = home.match(/<section class="hero"[\s\S]*?<\/section>/)[0];
 assert.ok(hero.includes('CobraTools ' + version + ' · Ver novidades'));
 const scriptUrl = './copiador-de-quarto.user.js';
 const primary = section => section.match(/<a class="btn primary" href="([^"]+)"/)?.[1];
-assert.equal(primary(hero), scriptUrl);
-assert.match(hero, /Instalar com Tampermonkey/);
+assert.match(primary(hero), /^https:\/\/chromewebstore\.google\.com\/detail\/cobratools\//); // a extensão vem primeiro no topo
+assert.match(hero, /href="\.\/copiador-de-quarto\.user\.js">Instalar com Tampermonkey/);
 assert.match(hero, /href="#instalar"/);
 assert.match(hero, /href="https:\/\/chromewebstore\.google\.com\/detail\/cobratools\//);
 assert.equal(primary(home.split('id="instalar"')[1].split('</section>')[0]), scriptUrl);
