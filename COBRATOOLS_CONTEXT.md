@@ -88,3 +88,4 @@ Arquivo novo: `gerador/relevo.js`, depois de `estudio.js` em `mods`.
 - `gerador/obras-dia3.js`: cafeteria, boteco, academia, salao, biblioteca, campo, acampamento, motel, ambulancia, viatura, moto e foodtruck (89 obras). Reordena `E.OBRAS` para viatura e foodtruck serem lidos antes; deve ser carregado depois das outras obras. `VIRA_COMODO` em conversa.js: bar, academia, cafeteria e biblioteca dentro de casa continuam sendo cômodo.
 - `gerador/obras-dia4.js`: brinquedos, sapataria, joalheria, taxi, escavadeira e bicicleta (95 obras).
 - `gerador/obras-dia5.js`: prefeitura, clube (toboagua) e construcao/obra (98 obras). Ainda sem publicar.
+- 3.2.121: `convidaGrupo()` no copiador-de-quarto.user.js mostra em todo login uma caixa para entrar no grupo 585560 (pacotes 998 entrar e 2991 ver grupo, cabeçalhos do Nitro, não testados no Habblet). Marcar "Não perguntar mais isso" ou clicar Entrar grava `copiadorDeQuarto.grupo.naoPerguntar`.

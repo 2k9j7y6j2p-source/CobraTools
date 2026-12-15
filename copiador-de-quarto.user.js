@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.120
+// @version      3.2.121
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -35,7 +35,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.120';
+  const VERSION = '3.2.121';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -844,9 +844,37 @@
     doorTimer = setTimeout(() => { try { if (connected()) send(OUT.FLOOR_DOOR); } catch (_) { /* ignorado */ } }, 300);
   }
 
+  // Convite para o grupo oficial: aparece em todo login, até a pessoa marcar "Não perguntar mais isso".
+  // Só entra no grupo quem clica em Entrar.
+  const GRUPO_ID = 585560, GRUPO_KEY = 'copiadorDeQuarto.grupo.naoPerguntar';
+  const OUT_GRUPO = { ENTRAR: 998, VER: 2991 };
+  let grupoMostrado = false;
+  function convidaGrupo() {
+    if (grupoMostrado || store.get(GRUPO_KEY, false) === true || !document.body) return;
+    grupoMostrado = true;
+    const caixa = document.createElement('div');
+    caixa.setAttribute('role', 'dialog'); caixa.setAttribute('aria-label', 'Grupo oficial do CobraTools');
+    caixa.style.cssText = 'position:fixed;z-index:2147483646;left:50%;top:84px;transform:translateX(-50%);width:290px;padding:16px;border-radius:12px;background:#14213d;color:#f5f0e1;border:2px solid #d4a72c;font:14px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.45)';
+    const t = document.createElement('div'); t.style.cssText = 'font-weight:700;font-size:15px;margin-bottom:6px'; t.textContent = 'Entre no grupo do CobraTools';
+    const p = document.createElement('div'); p.style.cssText = 'margin-bottom:12px;opacity:.9'; p.textContent = 'Novidades e ajuda no grupo ' + GRUPO_ID + ' do hotel.';
+    const marca = document.createElement('label'); marca.style.cssText = 'display:flex;gap:8px;align-items:center;margin-bottom:12px;cursor:pointer';
+    const cx = document.createElement('input'); cx.type = 'checkbox'; marca.append(cx, document.createTextNode('Não perguntar mais isso'));
+    const fecha = (entrou) => { if (cx.checked || entrou) store.set(GRUPO_KEY, true); caixa.remove(); };
+    const bt = (txt, fundo, cor) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.style.cssText = 'flex:1;padding:8px;border-radius:8px;border:0;font-weight:700;cursor:pointer;background:' + fundo + ';color:' + cor; return b; };
+    const entrar = bt('Entrar', '#d4a72c', '#14213d'), agora = bt('Agora não', '#2b3a5c', '#f5f0e1');
+    entrar.onclick = () => {
+      try { send(OUT_GRUPO.ENTRAR, (w) => w.int(GRUPO_ID)); send(OUT_GRUPO.VER, (w) => w.int(GRUPO_ID).bool(true)); toast('Pedido para entrar no grupo enviado.'); fecha(true); }
+      catch (_) { toast('Não consegui falar com o hotel. Tente de novo depois de entrar.', true); }
+    };
+    agora.onclick = () => fecha(false);
+    const linha = document.createElement('div'); linha.style.cssText = 'display:flex;gap:8px'; linha.append(entrar, agora);
+    caixa.append(t, p, marca, linha); document.body.appendChild(caixa);
+  }
+
   let sessionIdentitySeen = false;
   function setMe(id, name) {
     if (name) sessionIdentitySeen = true;
+    if (name) setTimeout(convidaGrupo, 4000);
     // mesma conta da última vez (o nick veio guardado): mostra as boas-vindas do mesmo jeito
     if (S.me && S.me.id === id && (!name || S.me.name === name)) { showWelcome(); return; }
     S.me = { id, name: name || (S.me && S.me.id === id ? S.me.name : '') || '' };
