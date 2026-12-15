@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>CobraTools</AssemblyName>
     <Product>Cobra Tools Desktop (não oficial)</Product>
-    <Version>3.2.133</Version>
+    <Version>3.2.134</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
   </PropertyGroup>
   <ItemGroup>

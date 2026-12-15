@@ -10,7 +10,7 @@ const main=fs.readFileSync(path.join(root,'copiador-de-quarto.user.js'),'utf8');
 assert.ok(main.includes('data-a="cnArchitectOpen"'));
 assert.ok(main.includes("if (a === 'cnArchitectOpen') { nativeArchitectOpen(); return; }"));
 const bare=mod.slice(mod.indexOf('(function(root){'),mod.indexOf("function init(){const target=document.getElementById('cobra-architect-root')"))+'\n})(typeof unsafeWindow!==\'undefined\'?unsafeWindow:globalThis);\n';
-assert.ok(main.endsWith(bare),'bundle do Architect divergente');
+assert.ok(main.endsWith((bare).trimEnd()+'\n})();\n'),'bundle do Architect divergente');
 const geometry=p=>({...p,items:p.items.map(({id,...item})=>item)});
 const descriptions=['Castelo medieval 20x18 com jardim, lago, torres e trono','Jardim 8x8 com fonte e sem árvores','Restaurante 18x12','Boate futurista 22x16','Praia 16x16 com piscina','Casa moderna 30x20','Biblioteca 12x12 com estátua','Castelo 40x40','garden 10x12','quarto 7x8'];
 for(const description of descriptions)for(let seed=0;seed<10;seed++){const p=a.generate(description,{seed});const imported=a.parseExternal(JSON.stringify(p));assert.deepEqual(geometry(imported),geometry(p));assert.equal(new Set(imported.items.map(o=>o.id)).size,imported.items.length);assert.equal(a.reachable(p).ratio,1);assert.ok(p.items.length<=400);assert.equal(a.suggestions(p).reduce((n,m)=>n+m.count,0),p.items.length);assert.deepEqual(a.generate(description,{seed}),p);}
