@@ -13,6 +13,7 @@ function createCobraExperience(){
     return{set,restore};}
   function fpsSample(prev,dt,adaptive){if(!adaptive)return{slow:0,fast:0,eco:false};let slow=dt>28?prev.slow+1:Math.max(0,prev.slow-1),fast=dt<20?prev.fast+1:0,eco=prev.eco||slow>35;if(fast>180){eco=false;slow=0;}return{slow,fast,eco};}
   const descriptions=Object.freeze({
+    architect:['Escreva o que quer e o quarto sai pronto: casa, pizzaria, dragão, cidade e mais 90 construções.','cobra architect gerador gerar quarto construcao casa predio cidade escrever conversa obra pronta'],
     build:['Construa, copie estruturas e crie projetos inéditos.','architect fusion IA pixel art imagem escultura floor piso parede blocos módulos construções escada'],
     commands:['Encontre comandos e atalhos do jogo.','regua mover area duplicar altura :up estado :state desempenho comandos'],
     mode:['Ajuste altura, estado e giro dos mobis.','posicionar editar rotação altura empilhar construção'],
