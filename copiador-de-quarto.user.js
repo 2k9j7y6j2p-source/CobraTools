@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.123
+// @version      3.2.124
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -35,7 +35,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.123';
+  const VERSION = '3.2.124';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -883,8 +883,11 @@
     showWelcome();
   }
 
-  const podeCopiar = () => sessionIdentitySeen && !!S.me && !!roomInfoNow() && !roomProtected();
-  const copiaNegada = () => roomProtected() ? 'o dono protegeu este quarto contra cópia.' : 'aguarde a identificação da conta e do quarto ou entre novamente.';
+  // Quarto de outra pessoa: só a conta Maffi. copia (e nunca um quarto que o dono protegeu). O próprio quarto, qualquer conta copia.
+  const COPIA_NICKS = ["maffi."];
+  const copiaLivre = () => COPIA_NICKS.includes(String(S.me && S.me.name || '').trim().toLowerCase());
+  const podeCopiar = () => sessionIdentitySeen && !!S.me && !!roomInfoNow() && (ownsRoom(roomInfoNow()) || (copiaLivre() && !roomProtected()));
+  const copiaNegada = () => !sessionIdentitySeen || !roomInfoNow() ? 'aguarde a identificação da conta e do quarto ou entre novamente.' : roomProtected() ? 'o dono protegeu este quarto contra cópia.' : 'este quarto é de outra pessoa. Você só pode copiar os seus quartos.';
   function exigeCopiar() { if (!podeCopiar()) throw new Error(copiaNegada()); }
 
   // Boas-vindas em cima do chat, só na tela de quem usa o plugin (não vai para o chat do quarto).
