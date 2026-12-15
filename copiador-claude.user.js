@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Copiador de Quarto – Claude (chave da API)
 // @namespace    copiador-de-quarto
-// @version      1.1.0
+// @version      1.1.1
 // @description  Ajudante do Copiador de Quarto: guarda a sua chave da API da Anthropic no Tampermonkey e manda os pedidos de wired, as perguntas e o chat IA para o Claude.
 // @match        *://*.habblet.city/*
 // @match        *://habblet.city/*
@@ -14,8 +14,8 @@
 // @connect      api.anthropic.com
 // @sandbox      DOM
 // @inject-into  content
-// @updateURL    https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/copiador-claude.user.js
-// @downloadURL  https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/copiador-claude.user.js
+// @updateURL    https://raw.githubusercontent.com/2k9j7y6j2p-source/CobraTools/main/copiador-claude.user.js
+// @downloadURL  https://raw.githubusercontent.com/2k9j7y6j2p-source/CobraTools/main/copiador-claude.user.js
 // ==/UserScript==
 
 // Por que um script separado: o Copiador roda dentro da página do hotel, onde o código do site consegue ler o que

@@ -22,7 +22,7 @@ Funciona só no **navegador do computador** (Chrome, Edge, Opera ou Firefox). N�
 
 3. **Instale o COBRA app.** Abra o link abaixo e clique em **Instalar**:
 
-   👉 **https://www.tampermonkey.net/script_installation.php#url=https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/copiador-de-quarto.user.js**
+   👉 **https://www.tampermonkey.net/script_installation.php#url=https://raw.githubusercontent.com/2k9j7y6j2p-source/CobraTools/main/copiador-de-quarto.user.js**
 
    No Tampermonkey, ele aparece com o nome **Assistente de Construção**.
 

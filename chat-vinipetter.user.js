@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Script do VINIPETTER – Chat
 // @namespace    copiador-de-quarto
-// @version      1.7.1
+// @version      1.7.2
 // @description  Ajudante do Chat čøbřǎ ťööłs: leva as mensagens entre quem tem o script, passando pelo bot do Discord (CHAT PRIVADO HABBLET).
 // @match        *://*.habblet.city/*
 // @match        *://habblet.city/*
@@ -12,8 +12,8 @@
 // @connect      chatdoscrip.shardweb.app
 // @sandbox      DOM
 // @inject-into  content
-// @updateURL    https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/chat-vinipetter.user.js
-// @downloadURL  https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/chat-vinipetter.user.js
+// @updateURL    https://raw.githubusercontent.com/2k9j7y6j2p-source/CobraTools/main/chat-vinipetter.user.js
+// @downloadURL  https://raw.githubusercontent.com/2k9j7y6j2p-source/CobraTools/main/chat-vinipetter.user.js
 // ==/UserScript==
 
 // O hotel não deixa o čøbřǎ ťööłs falar com sites de fora. Este ajudante roda separado da página e é o único
@@ -25,7 +25,7 @@
 (function () {
   'use strict';
   const BASE = 'https://chatdoscrip.shardweb.app';
-  const VERSAO = '1.7.1';
+  const VERSAO = '1.7.2';
   let desde = 0;       // id da última mensagem recebida
   let aberto = false;  // janela do chat aberta: busca mais rápido
   let timer = null;

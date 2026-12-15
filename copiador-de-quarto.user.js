@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.132
+// @version      3.2.133
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -10,8 +10,8 @@
 // @connect      chatdoscrip.shardweb.app
 // @sandbox      raw
 // @inject-into  page
-// @updateURL    https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js
-// @downloadURL  https://2k9j7y6j2p-source.github.io/copiador-de-quarto/copiador-de-quarto.user.js
+// @updateURL    https://2k9j7y6j2p-source.github.io/CobraTools/copiador-de-quarto.user.js
+// @downloadURL  https://2k9j7y6j2p-source.github.io/CobraTools/copiador-de-quarto.user.js
 // ==/UserScript==
 
 // Copiar: o cliente Nitro (HTML5) recebe a lista de mobis do quarto pelo WebSocket. O script
@@ -36,7 +36,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.132';
+  const VERSION = '3.2.133';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -33460,7 +33460,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
   // 💬 Chat do app: só quem tem o čøbřǎ ťööłs fala. Quem leva as mensagens é o ajudante "čøbřǎ ťööłs –
   // Chat" (outro script, porque o hotel não deixa este falar com sites de fora), que passa pelo bot do Discord.
   const CHAT_LIDO_KEY = 'copiadorDeQuarto.chatLido.v1';
-  const CHAT_AJUDANTE = 'https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/chat-vinipetter.user.js';
+  const CHAT_AJUDANTE = 'https://raw.githubusercontent.com/2k9j7y6j2p-source/CobraTools/main/chat-vinipetter.user.js';
   const CHAT_CONVITE = 'https://discord.gg/FqTXNbNcNC'; // servidor do chat do app (convite que não expira)
   const CHAT_MAX = 250;
   const CH = { versao: '', pronto: false, ok: true, voz: null, msgs: [], lido: Number(store.get(CHAT_LIDO_KEY)) || 0, aberto: false, n: 0, esperando: new Map(), enviando: false };
