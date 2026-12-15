@@ -1,0 +1,23 @@
+# Segredos e dados pessoais: nunca enviar para o GitHub (repositório público).
+.env
+.env.*
+!.env.example
+*senha*.txt
+*.pem
+*.key
+*.p12
+*.pfx
+*.mobileprovision
+id_rsa*
+id_ed25519*
+.npmrc
+.netrc
+credentials*.json
+*.sqlite
+*.sqlite-*
+*.log
+.claude/settings.local.json
+
+# Lixo do sistema
+.DS_Store
+node_modules/
