@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.127
+// @version      3.2.128
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -35,7 +35,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.127';
+  const VERSION = '3.2.128';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -10572,6 +10572,25 @@
     host.style.display = S.liberado ? "" : "none";
     return true;
   }
+  // Vigia do menu: o jogo pode refazer a página (o observador fica preso no <html> antigo) ou pôr uma camada
+  // por cima do botão. A cada 1,5 s confere se o menu está na página e na frente, e o traz de volta.
+  let menuGuardTimer = null;
+  function cobraMenuGuard() {
+    if (!ui || S.bloqueado || !S.liberado || typeof document === 'undefined' || document.hidden) return;
+    const host = ui.host;
+    const full = document.fullscreenElement;
+    const parent = full && !cobraFullSurface() ? full : document.documentElement;
+    if (!parent) return;
+    if (!host.isConnected || host.parentNode !== parent || host.style.display === 'none' || menuParent !== parent) { menuParent = null; cobraRestoreMenuHost(); return; }
+    const launch = ui.root.querySelector('.cobra-launch');
+    if (!launch || typeof document.elementFromPoint !== 'function') return;
+    const r = launch.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) return;
+    const x = Math.min(W.innerWidth - 1, Math.max(0, r.left + r.width / 2)), y = Math.min(W.innerHeight - 1, Math.max(0, r.top + r.height / 2));
+    const el = document.elementFromPoint(x, y);
+    if (el && el !== host && !host.contains(el) && parent.lastElementChild !== host) parent.appendChild(host); // algo cobriu: volta para o topo
+  }
+  function cobraMenuGuardStart() { if (menuGuardTimer == null && typeof setInterval === 'function') menuGuardTimer = setInterval(() => { try { cobraMenuGuard(); } catch (_) {} }, 1500); }
   async function cobraOpenMenuShortcut(e) {
     if (e.code !== 'KeyC' || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey || e.repeat || e.isComposing) return;
     if (S.bloqueado || !S.liberado) return;
@@ -36590,6 +36609,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     else setTimeout(mountUI, 0);
     document.addEventListener('fullscreenchange', cobraFullscreenChanged);
     W.addEventListener('keydown', cobraOpenMenuShortcut, true);
+    cobraMenuGuardStart();
     W.addEventListener('pageshow', () => { mountUI(); scheduleRender(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { mountUI(); scheduleRender(); } });
   }
