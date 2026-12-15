@@ -20,6 +20,7 @@ function createCobraExperience(){
     wired:['Crie e revise sistemas de lógica do quarto.','ativador condição efeito visual amarrar soltar teleporte gatilho'],
     vip:['Cole projetos, use geradores e organize construções.','paineis copiar copiador colar quarto mobis lista backup geradores construções'],
     rare:['Consulte raros e configure limites de compra.','catalogo compras orçamento vigia oferta'],
+    vipadm:['Dê ou tire o VIP de quem usa o Comprar Raros. Só você vê.','vip pasta dar tirar acesso nick'],
     value:['Consulte valores de raros.','preço raridade consulta'],
     click:['Gerencie os modos disponíveis e seus controles.','colorindo bang bang autoclick'],
     chat:['Converse com a comunidade CobraTools.','amigos mensagens comunidade']

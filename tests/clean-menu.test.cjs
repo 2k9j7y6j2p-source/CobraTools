@@ -76,7 +76,8 @@ test('favoritos padrão, busca sem acentos e busca vazia',()=>{
   assert.ok(t.rows().every(r=>r.hidden));
   assert.equal(t.dock.querySelector('.cd-empty').hidden,false);
   t.search('');
-  assert.ok(t.rows().every(r=>!r.hidden));
+  assert.equal(t.row('👑 VIPs').hidden,true,'a pasta de VIPs só aparece para quem é dono');
+  assert.ok(t.rows().every(r=>!r.hidden||r===t.row('👑 VIPs')));
 });
 
 test('atalho favorito não concede acesso a ferramenta oculta',()=>{
@@ -227,4 +228,10 @@ test('só sussurros recebem o fundo ajustável e o negrito opcional',()=>{
   t.dock.querySelector('.cd-reset').click();
   assert.equal(bg.value,'clear');
   assert.equal(bold.checked,true);
+});
+
+test('o chat do app está desligado: o botão nasce escondido e nada o mostra',()=>{
+  const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
+  assert.match(src,/<button class="fab fabchat" hidden /);
+  assert.doesNotMatch(src,/fabchat\.hidden\s*=/);
 });

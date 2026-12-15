@@ -1,25 +1,12 @@
-// Injeta o userscript no contexto da página (equivalente ao @inject-into page do Tampermonkey).
-// Corre em document_start, antes de a página abrir o WebSocket do jogo.
-(() => {
-  const src = chrome.runtime.getURL('copiador-de-quarto.user.js');
-  if (document.querySelector(`script[data-cobratools="${src}"]`)) return;
-
-  const script = document.createElement('script');
-  script.charset = 'utf-8';
-  script.src = src;
-  script.async = false;
-  script.dataset.cobratools = src;
-
-  const parent = document.head || document.documentElement;
-  if (parent) {
-    parent.appendChild(script);
-  } else {
-    // Documento ainda sem <html> (raro): espera o primeiro nó.
-    new MutationObserver((_m, obs) => {
-      if (document.documentElement) {
-        document.documentElement.appendChild(script);
-        obs.disconnect();
-      }
-    }).observe(document, { childList: true, subtree: true });
-  }
-})();
+// Ponte da extensão do Chrome: o script roda dentro da página do jogo, que não pode falar com outros endereços.
+// Aqui só passa o pedido da lista de VIP ao background.js, que confere o endereço antes de enviar.
+document.addEventListener('cobratools:pedido', (e) => {
+  let pedido;
+  try { pedido = JSON.parse(e.detail); } catch (_) { return; }
+  if (!pedido || typeof pedido.id !== 'string') return;
+  const responde = (r) => document.dispatchEvent(new CustomEvent('cobratools:resposta', {
+    detail: JSON.stringify({ id: pedido.id, status: (r && r.status) || 0, texto: (r && r.texto) || '' })
+  }));
+  document.dispatchEvent(new CustomEvent('cobratools:ouvi', { detail: pedido.id }));
+  try { chrome.runtime.sendMessage({ tipo: 'vip', pedido }).then(responde, () => responde(null)); } catch (_) { responde(null); }
+});

@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const {test}=require('node:test');
 const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
 function section(a,b){const x=src.indexOf(a),y=src.indexOf(b,x);assert.ok(x>=0&&y>x);return src.slice(x,y);}
-const purchase=section('  async function rrCompra() {','  function rrDorme(');
+const purchase='const vipAtivo=()=>true;'+section('  async function rrCompra() {','  function rrDorme(');
 function simulate({result={kind:'purchaseOk'},stopDuringDelay=false,stopDuringReply=false,limit=20,points=0,manual=false}={}){
  const item={nome:'teste',credits:5,points,manual,bundle:false,falta:2,veio:0,tentou:0,quando:Date.now(),por:1};
  const RR={on:true,generation:1,comprando:false,fila:[item],gasto:0,limite:limit,proxCompra:stopDuringDelay?Date.now()+1000:0};

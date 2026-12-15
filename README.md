@@ -1,66 +1,35 @@
-# Copiador de Quarto
+<div align="center">
 
-Script do Tampermonkey para o Habblet (cliente Nitro). Ele copia os mobis de um quarto (nome, posição, altura e giro) e cola no seu quarto: compra o que faltar e coloca cada mobi no lugar.
+# 🐍 CobraTools
 
-Também tem:
-- aba **Wired**: guia dos wired, sistemas prontos para montar e leitura dos wired de um quarto (copiar e colar programados);
-- aba **Piso**: lajotas andáveis para criar áreas caminháveis;
-- aba **Catálogo**: os mobis do catálogo com preço;
-- aba **Construções**: grava uma construção sua e coloca de novo onde quiser.
+Ferramentas de construção para o Habblet, direto no navegador.
+
+**[Instalar](https://cobratools.shardweb.app/copiador-de-quarto.user.js)** · **[Site](https://cobratools.shardweb.app/)** · **[Extensão do Chrome](https://chromewebstore.google.com/detail/cobratools/kgckbjgeaakgbcpbcipkoppbfefmcafg)**
+
+</div>
+
+## O que faz
+
+- **Copiar quartos:** lê um quarto com selo de autoral (© ou #autoral) e monta no seu, comprando o que falta.
+- **Construir:** altura, área, parede e giro sem digitar comandos, e 50 construções prontas.
+- **Cobra Architect:** gera quartos inteiros e mostra como ficam antes de montar.
+- **Wired:** guia, sistemas prontos e editor visual.
+- **Piso:** editor de floor e lajotas para áreas caminháveis.
 
 ## Como instalar
 
-1. Instale a extensão **Tampermonkey** no navegador (Chrome, Edge ou Firefox).
-2. Abra o link de instalação abaixo. O Tampermonkey mostra a tela do script: clique em **Instalar**.
+1. Instale o [Tampermonkey](https://www.tampermonkey.net/) no Chrome, Edge ou Firefox do computador.
+2. No Chrome ou Edge, abra os detalhes do Tampermonkey em `chrome://extensions` e ligue **Permitir scripts do usuário**.
+3. Clique em **[Instalar](https://cobratools.shardweb.app/copiador-de-quarto.user.js)** e confirme.
+4. Recarregue o Habblet. O botão **CobraTools** aparece no canto da tela. **Alt + Shift + C** abre o menu.
 
-   **[Instalar o Copiador de Quarto](https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/copiador-de-quarto.user.js)**
+As atualizações chegam sozinhas. Use só uma instalação por vez: o script **ou** a extensão.
 
-3. Abra (ou recarregue) o Habblet. O botão do copiador aparece no canto da tela.
+## Mais
 
-As atualizações chegam sozinhas pelo Tampermonkey.
+- [Guia de uso](docs/guia-de-uso.md)
+- [Extensão do Chrome](docs/extensao-chrome.md)
+- [VIP](docs/vip.md)
+- [Publicação do site](docs/publicacao.md)
 
-### Não apareceu no jogo?
-
-- **Chrome/Edge:** abra `chrome://extensions` (no Edge, `edge://extensions`), clique em **Detalhes** no Tampermonkey e ligue **Permitir scripts do usuário** (Allow User Scripts). Nas versões mais antigas do Chrome, ligue o **Modo do desenvolvedor**, no canto de cima.
-- Clique no ícone do Tampermonkey e veja se o **Copiador de Quarto** está ligado (verde).
-- Recarregue a página do hotel (F5) depois de instalar.
-- Só funciona no navegador do computador, não no aplicativo do Habblet nem no celular.
-
-## Pedir sistemas de wired ao Claude pela API (opcional)
-
-Na aba **Wired → Pedir e montar**, o botão **🤖 pedir ao Claude pela API** manda o seu pedido para o Claude e o sistema que voltar fica pronto para montar. Para isso:
-
-1. Crie uma chave em [console.anthropic.com](https://console.anthropic.com) (o uso da API é cobrado à parte da assinatura do Claude; vale pôr um limite de gasto no console).
-2. Instale o ajudante: **[Instalar o Copiador de Quarto – Claude](https://raw.githubusercontent.com/2k9j7y6j2p-source/copiador-de-quarto/main/copiador-claude.user.js)**.
-3. Recarregue o hotel. No primeiro pedido o ajudante pergunta a chave (ou use o menu do Tampermonkey → **🔑 Colocar ou trocar a chave do Claude**).
-
-A chave fica só no Tampermonkey do seu navegador: o ajudante roda separado da página do hotel, então o site não consegue ler a chave. Cada pedido pede confirmação numa janela do navegador. Nunca cole a chave em conversas, mensagens ou no próprio script.
-
-## Como usar o básico
-
-1. No quarto que você quer copiar: **Colar no meu quarto → Guardar este quarto como cópia**.
-2. Ainda nele: **2. Comprar o que falta** (compra tudo o que a cópia precisa).
-3. No seu quarto: **Colar tudo**.
-
-Quartos com o selo de autoral (© ou #autoral no nome ou na descrição) não são copiados.
-
-## Portal oficial e sincronização com o Shard Cloud
-
-**Portal CobraTools:** https://cobratools.shardweb.app/
-
-O portal usa `index.js` como entrada Node.js, serve `index.html` e centraliza os links estáveis de instalação. O GitHub continua sendo a fonte dos arquivos e das versões aprovadas.
-
-### Conectar a aplicação existente (uma única vez)
-
-1. No painel do Shard Cloud, abra **Config → Integrations** e conecte sua conta GitHub, autorizando este repositório.
-2. Abra a aplicação que já possui o domínio `cobratools.shardweb.app` (não crie outra).
-3. Na seção **Deploys**, conecte o repositório `2k9j7y6j2p-source/copiador-de-quarto`, branch `main`, usando a raiz do projeto.
-4. Mantenha Node.js e o arquivo principal `index.js`; o servidor usa `PORT` ou 80.
-5. Habilite o deploy automático por push e a opção de reiniciar automaticamente após deploy, se exibidas.
-6. Faça um deploy inicial e confira a página pública e os logs.
-
-Após vincular o repositório, atualizações na branch `main` serão publicadas pela integração nativa do Shard Cloud. A conexão e o reinício automático precisam ser confirmados no painel; o GitHub sozinho não ativa essas opções.
-
-Documentação: [Aplicações no Shard Cloud](https://shardcloud.app/en/resources/applications).
-
-Não use o workflow de upload manual de userscripts para substituir o deploy do portal: ele tem outra finalidade.
+Ferramenta independente, sem ligação com o Habblet. Use por sua conta e risco.
