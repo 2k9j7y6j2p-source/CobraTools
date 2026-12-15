@@ -1,6 +1,6 @@
 {
   "name": "cobratools-portal",
-  "version": "3.2.122",
+  "version": "3.2.123",
   "private": true,
   "description": "Portal CobraTools",
   "main": "index.js",

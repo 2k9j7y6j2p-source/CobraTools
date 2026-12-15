@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.122
+// @version      3.2.123
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -35,7 +35,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.122';
+  const VERSION = '3.2.123';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -10525,14 +10525,68 @@
     W.addEventListener('pageshow',()=>ctFpsSet(CT_FPS.value));
   }
 
+  // O cliente pode substituir o conteúdo do quarto sem recarregar a aba.
+  // Observe só os filhos diretos do contêiner, sem varrer o chat a cada fala.
+  let menuParent = null, menuObserver = null, menuRestoreFrame = null;
+  function cobraWatchMenuHost(parent) {
+    if (parent === menuParent || typeof MutationObserver === 'undefined') return;
+    if (!menuObserver) menuObserver = new MutationObserver(() => {
+      if (!ui || menuRestoreFrame != null || (ui.host.parentNode === menuParent && ui.host.isConnected)) return;
+      menuRestoreFrame = W.requestAnimationFrame(() => {
+        menuRestoreFrame = null;
+        cobraRestoreMenuHost();
+      });
+    });
+    menuObserver.disconnect();
+    menuParent = parent;
+    menuObserver.observe(parent, { childList: true });
+    if (parent === document.documentElement) menuObserver.observe(document, { childList: true });
+  }
+  const cobraFullSurface = () => /^(CANVAS|VIDEO|IFRAME|IMG)$/i.test(document.fullscreenElement?.tagName || '');
+  function cobraFullscreenChanged() {
+    mountUI();
+    scheduleRender();
+    // O Chrome desenha popovers sobre um canvas em tela cheia, mas envia
+    // todos os cliques ao canvas. Mostre só a dica, sem botões inativos.
+    if (!cobraFullSurface() || !ui || !S.liberado || S.bloqueado) return;
+    const hint = document.createElement('div');
+    if (typeof hint.showPopover !== 'function') return;
+    hint.setAttribute('popover', 'manual');
+    hint.style.cssText = 'position:fixed;inset:auto 12px 18px auto;pointer-events:none;margin:0;padding:10px 14px;max-width:85vw;border:1px solid #6fc83f;border-radius:12px;background:#101e16;color:#eff8f1;font:600 14px/1.45 system-ui,sans-serif;';
+    hint.textContent = 'Alt + Shift + C para sair da tela cheia e abrir o CobraTools';
+    document.documentElement.appendChild(hint);
+    try { hint.showPopover(); } catch (_) { hint.remove(); return; }
+    const remove = () => hint.remove();
+    document.addEventListener('fullscreenchange', remove, { once: true });
+    setTimeout(() => { remove(); document.removeEventListener('fullscreenchange', remove); }, 6000);
+  }
   function cobraRestoreMenuHost() {
     if (!ui || S.bloqueado || typeof document === "undefined") return false;
+    const host = ui.host;
     const full = document.fullscreenElement;
-    const parent = full && !/^(CANVAS|VIDEO|IFRAME|IMG)$/i.test(full.tagName) ? full : document.documentElement;
+    const parent = full && !cobraFullSurface() ? full : document.documentElement;
     if (!parent || !parent.isConnected) return false;
-    if (ui.host.parentNode !== parent) parent.appendChild(ui.host);
-    ui.host.style.display = S.liberado ? "" : "none";
+    if (host.parentNode !== parent) parent.appendChild(host);
+    cobraWatchMenuHost(parent);
+    host.style.display = S.liberado ? "" : "none";
     return true;
+  }
+  async function cobraOpenMenuShortcut(e) {
+    if (e.code !== 'KeyC' || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey || e.repeat || e.isComposing) return;
+    if (S.bloqueado || !S.liberado) return;
+    mountUI();
+    const launch = ui?.root.querySelector('.cobra-launch');
+    const dock = ui?.root.querySelector('.cobra-dock');
+    if (!launch || !dock) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (cobraFullSurface()) {
+      try { await document.exitFullscreen(); } catch (_) { return; }
+      if (!cobraRestoreMenuHost() || !S.liberado) return;
+    }
+    if (dock.hidden) launch.click();
+    else ui.root.appendChild(dock);
+    dock.querySelector('.cd-close')?.focus({ preventScroll: true });
   }
   function mountUI() {
     if (ui) { cobraRestoreMenuHost(); return; }
@@ -11636,6 +11690,7 @@
       launch.insertAdjacentHTML('afterbegin', COBRA_SNAKE);
       launch.setAttribute('aria-expanded', 'false');
       launch.setAttribute('aria-controls', 'cobra-clean-dock');
+      launch.setAttribute('aria-keyshortcuts', 'Alt+Shift+C');
       const dock = document.createElement('div');
       dock.className = 'cobra-dock';
       dock.id = 'cobra-clean-dock';
@@ -11910,7 +11965,7 @@
       function updateLaunch() {
         const title = 'CobraTools';
         launch.classList.toggle('cd-running', AC.on);
-        launch.title = AC.on ? (AC.modo === 'colorindo' ? 'Colorindo ligado' : 'Autoclick ligado') : 'Abrir CobraTools';
+        launch.title = AC.on ? (AC.modo === 'colorindo' ? 'Colorindo ligado' : 'Autoclick ligado') : 'Abrir CobraTools (Alt + Shift + C)';
         if (launch.textContent !== title) launch.textContent = title;
       }
       root.append(launch, dock);
@@ -36527,7 +36582,8 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
   if (typeof document !== 'undefined' && /habblet/i.test((W.location && W.location.host) || '')) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => mountUI(), { once: true });
     else setTimeout(mountUI, 0);
-    document.addEventListener('fullscreenchange', () => { mountUI(); scheduleRender(); });
+    document.addEventListener('fullscreenchange', cobraFullscreenChanged);
+    W.addEventListener('keydown', cobraOpenMenuShortcut, true);
     W.addEventListener('pageshow', () => { mountUI(); scheduleRender(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { mountUI(); scheduleRender(); } });
   }
