@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.128
+// @version      3.2.129
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -35,7 +35,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.128';
+  const VERSION = '3.2.129';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -28742,6 +28742,43 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     if(!lista.length)throw Error('Aguarde a leitura do catálogo de mobis do hotel.');
     return cobraGQ.compactarCatalogo({roomitemtypes:{furnitype:lista}});
   }
+  // Só mobis da loja vendidos por moedas: nada de raro, LTD, diamante, ducket ou asinha, nem mobi que saiu da loja.
+  // O que não passa é trocado por um de moedas com a mesma medida e cor parecida; sem substituto, sai do projeto.
+  const COBRA_RARO_PAGINA=/rar|ltd|limitad|exclusiv|leil|colecion|diamant|asinh|vip|\bhc\b|club|evento/i;
+  let cobraLojaLendo=false;
+  function cobraSoMoedas(raw, floor, G, offers=S.catalog.offers, nomes=CATNAMES){
+    const ofs=offers||{}, nFloor=Object.keys(ofs).filter(k=>k.startsWith('floor:')).length;
+    if(nFloor<300||(nomes===CATNAMES&&!nomes.size)){ // sem a loja ou sem os nomes das páginas (para achar as de raros)
+      if(!cobraLojaLendo&&connected()){cobraLojaLendo=true;loadWholeCatalog().catch(()=>{}).finally(()=>{cobraLojaLendo=false;saveCatalog();});}
+      throw Error('Lendo a loja do hotel para usar só mobis de moedas. Espere cerca de 1 minuto e tente de novo.');
+    }
+    const moedas=id=>{const o=ofs['floor:'+id],f=floor.get(id);return !!(o&&o.credits>0&&!o.points&&(o.count||1)===1&&!(f&&(f.rare===true||f.rare===1||f.rare==='1'))&&!COBRA_RARO_PAGINA.test(nomes.get(o.pageId)||''));};
+    const porClasse=new Map(), cands=[];
+    floor.forEach((f,id)=>{if(!f||f.invalidSize||!Number.isSafeInteger(id)||id<=0||typeof f.classname!=='string')return;if(!porClasse.has(f.classname))porClasse.set(f.classname,[]);porClasse.get(f.classname).push({f,id});
+      if(Number.isInteger(f.xdim)&&f.xdim>0&&Number.isInteger(f.ydim)&&f.ydim>0&&!isWiredCls(f.classname)&&moedas(id))cands.push({f,id});});
+    const rgb=h=>{const n=parseInt(String(h||'').replace('#',''),16);return Number.isFinite(n)?[n>>16&255,n>>8&255,n&255]:null;};
+    const memo=new Map(); let trocados=0,tirados=0;
+    const troca=c=>{
+      if(memo.has(c))return memo.get(c);
+      const a=porClasse.get(c)||[], m=G.mobi(c), orig=a.find(e=>!m||(m.w===e.f.xdim&&m.d===e.f.ydim))||a[0];
+      if(!orig||moedas(orig.id)){memo.set(c,c);return c;}
+      const f=orig.f, cm=rgb(m&&m.cor), pisa=!!Number(f.canstandon), senta=!!Number(f.cansiton);
+      let melhor=null,nota=1e12;
+      for(const e of cands){
+        const g=e.f; if(g.xdim!==f.xdim||g.ydim!==f.ydim||!!Number(g.canstandon)!==pisa||!!Number(g.cansiton)!==senta)continue;
+        const k=G.mobi(g.classname); if(k&&(k.w!==g.xdim||k.d!==g.ydim))continue;
+        const ck=rgb(k&&k.cor); let n=k?0:5e5;
+        n+=cm&&ck?(cm[0]-ck[0])**2+(cm[1]-ck[1])**2+(cm[2]-ck[2])**2:2e5;
+        if(m&&k&&Number.isFinite(m.top)&&Number.isFinite(k.top))n+=Math.abs(m.top-k.top)*4e4;
+        if(n<nota){nota=n;melhor=g.classname;}
+      }
+      memo.set(c,melhor);if(melhor)trocados++;else tirados++;return melhor;
+    };
+    const items=[];
+    for(const i of raw.floor){const c=troca(i.classname);if(!c)continue;if(c===i.classname)items.push(i);else{const {spriteId,name,...resto}=i;items.push({...resto,classname:c});}}
+    if(!items.length)throw Error('Nenhum mobi deste projeto está à venda por moedas.');
+    return {copia:{...raw,floor:items},trocados,tirados};
+  }
   function cobraGQValidar(raw, floor, G){
     if(!raw || !raw.room || !Array.isArray(raw.floor) || !raw.floor.length || !Array.isArray(raw.wall) || raw.wall.length)throw Error('Projeto de quarto inválido.');
     if(raw.floor.length>12000)throw Error('Este projeto ultrapassa 12.000 mobis, o máximo que a importação aceita.');
@@ -28751,6 +28788,8 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     const byClass=new Map();
     floor.forEach((f,id)=>{if(f&&!f.invalidSize&&Number.isSafeInteger(id)&&id>0&&typeof f.classname==='string'){const a=byClass.get(f.classname)||[];a.push({f,id});byClass.set(f.classname,a);}});
     const faltam=new Set(), medidas=new Set(), invalidos=new Set();
+    const loja=cobraSoMoedas(raw,floor,G); raw=loja.copia;
+    if(loja.trocados||loja.tirados)setTimeout(()=>toast('Só mobis de moedas: '+loja.trocados+' tipos trocados por parecidos'+(loja.tirados?', '+loja.tirados+' tipos tirados (sem parecido de moedas)':'')+'.'),0);
     const items=raw.floor.map(i=>{
       const a=byClass.get(i.classname)||[], m=G.mobi(i.classname);
       const valid=a.filter(({f})=>Number.isInteger(f.xdim)&&f.xdim>0&&Number.isInteger(f.ydim)&&f.ydim>0&&(!m||(m.w===f.xdim&&m.d===f.ydim)));
