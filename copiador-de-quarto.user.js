@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.125
+// @version      3.2.126
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -35,7 +35,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.125';
+  const VERSION = '3.2.126';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -10701,12 +10701,12 @@
         </div>
         <div class="generatorview lvpad" hidden>
           <h3>Geradores de quartos</h3>
-          <button class="primary" data-a="cnGQOpen">Gerador de quartos</button>
+          <button class="primary" data-a="cnArchitectClassic">🐍 Cobra Architect</button>
+          <p class="dim">Escreva o que quer (casa, pizzaria, dragão, cidade...) e ajuste conversando. 98 construções prontas.</p>
+          <button data-a="cnGQOpen">Gerador de quartos</button>
           <p class="dim">Crie várias ideias por tema ou texto. Em Prontos, escolha uma prévia e use na aba Colar.</p>
-          <button data-a="cnArchitectOpen">DC Vinupetter</button>
+          <button data-a="cnArchitectOpen">Modelos e recortes</button>
           <p class="dim">Crie um quarto por tema, use um modelo ou combine recortes.</p>
-          <button data-a="cnArchitectClassic">Cobra Architect</button>
-          <p class="dim">Desenhe a planta e ajuste os mobis no visor.</p>
         </div>
         <div class="buildview" hidden>
           <details class="pxstudio">
@@ -13049,7 +13049,7 @@
     }
     </style>
     <div class="studio">
-      <div class="head"><h2>DC Vinupetter</h2><button id="close">Fechar</button></div>
+      <div class="head"><h2>Modelos e recortes</h2><button id="close">Fechar</button></div>
       <div class="grid">
         <aside>
           <section class="card" id="lab">
