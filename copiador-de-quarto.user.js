@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.135
+// @version      3.2.138
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -60,7 +60,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.135';
+  const VERSION = '3.2.138';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -90,6 +90,9 @@
     [3207, 'slide'],       // mobi deslizando: rolo ou wired que move (e o boneco em cima de rolo)
     [2703, 'floorRemove'],
     [2547, 'itemData'],    // mudança de estado de um mobi de chão
+    [1453, 'itemDataMany'], // o mesmo, para vários mobis de uma vez
+    [402, 'floorRemoveMany'], // vários mobis retirados de uma vez
+    [360, 'wiredMoves'],   // wired que move mobis e bonecos, ou vira bonecos
     [1369, 'wallList'],    // mobis de parede
     [2187, 'wallAdd'],
     [2009, 'wallUpdate'],
@@ -556,7 +559,7 @@
       return { w, h: n / w, values };
     },
     stackUpdate: (r) => {
-      const n = r.byte();
+      const n = count(r, 128 * 128);
       const tiles = [];
       for (let i = 0; i < n; i++) tiles.push({ x: r.byte(), y: r.byte(), v: r.short() });
       return tiles;
@@ -569,6 +572,23 @@
       if (r.left >= 8) {
         const tipo = r.int();
         if (tipo) d.unit = { tipo, id: r.int() };
+      }
+      return d;
+    },
+    wiredMoves: (r) => {
+      const d = { items: [], units: [] };
+      for (let n = count(r, 20000); n > 0; n--) {
+        const tipo = r.int();
+        if (tipo === 3) { const id = r.int(); d.units.push({ id, dir: r.int() & 7, headDir: r.int() & 7 }); continue; }
+        if (tipo !== 0 && tipo !== 1) throw new RangeError('movimento de wired desconhecido ' + tipo);
+        r.int(); r.int(); // de onde saiu
+        const m = { x: r.int(), y: r.int() };
+        r.str();
+        m.z = num(r.str());
+        m.id = r.int();
+        if (tipo === 0) r.int(); // andando ou deslizando
+        r.int(); // duração da animação
+        if (tipo === 1) { m.rot = r.int() & 7; d.items.push(m); } else { m.dir = r.int() & 7; m.headDir = r.int() & 7; d.units.push(m); }
       }
       return d;
     },
@@ -616,6 +636,17 @@
     floorUpdate: readFloorItem,
     floorRemove: (r) => { const id = parseInt(r.str(), 10); r.bool(); r.int(); r.int(); return id; },
     itemData: (r) => ({ id: parseInt(r.str(), 10), stuff: readStuff(r) }),
+    itemDataMany: (r) => {
+      const out = [];
+      for (let n = count(r); n > 0; n--) out.push({ id: r.int(), stuff: readStuff(r) });
+      return out;
+    },
+    floorRemoveMany: (r) => {
+      const ids = [];
+      for (let n = count(r); n > 0; n--) ids.push(r.int());
+      r.int(); // quem recolheu
+      return ids;
+    },
     wallList: (r) => {
       const owners = readOwners(r);
       const n = count(r);
@@ -624,7 +655,7 @@
       return { owners, items };
     },
     wallAdd: (r) => { const it = readWallItem(r); it.owner = r.str(); return it; },
-    wallUpdate: readWallItem,
+    wallUpdate: (r) => { const it = readWallItem(r); if (r.left) it.owner = r.str(); return it; }, // o hotel manda o nome do dono no fim
     wallRemove: (r) => { const id = parseInt(r.str(), 10); r.int(); return id; },
     inventory: (r) => {
       const total = r.int();
@@ -728,7 +759,8 @@
       case 'stackUpdate': {
         const st = S.floorObs.stack;
         if (!st) return;
-        const taught = S.lvTaught.get(S.room.id);
+        // A altura chega antes do aviso de que o mobi entrou no quadrado: com os marcadores desligados, não mexe no que foi ensinado.
+        const taught = MARKERS_ON ? S.lvTaught.get(S.room.id) : null;
         let stale = false;
         for (const t of d) {
           if (t.x >= st.w || t.y >= st.h) continue;
@@ -821,9 +853,21 @@
           o.x = d.nx;
           o.y = d.ny;
           if (Number.isFinite(it.nz)) o.z = it.nz;
-          if (antes.x !== o.x || antes.y !== o.y) mexeu(it.id, o.x, o.y, antes);
+          if (antes.x !== o.x || antes.y !== o.y) { furniIdx = null; mexeu(it.id, o.x, o.y, antes); }
         }
         if (d.unit && S.floorObs.units.has(d.unit.id)) Object.assign(S.floorObs.units.get(d.unit.id), { x: d.nx, y: d.ny, t: Date.now() });
+        break;
+      case 'wiredMoves':
+        for (const m of d.items) {
+          const o = S.floor.get(m.id);
+          if (!o) continue;
+          const antes = { x: o.x, y: o.y };
+          if (antes.x !== m.x || antes.y !== m.y || o.rot !== m.rot) furniIdx = null;
+          o.x = m.x; o.y = m.y; o.rot = m.rot;
+          if (Number.isFinite(m.z)) o.z = m.z;
+          if (antes.x !== o.x || antes.y !== o.y) mexeu(m.id, o.x, o.y, antes);
+        }
+        for (const u of d.units) if (S.floorObs.units.has(u.id)) Object.assign(S.floorObs.units.get(u.id), u, { t: Date.now() });
         break;
       case 'floorRemove':
         S.floor.delete(d);
@@ -1484,6 +1528,7 @@
   const VIP_KEY = 'copiadorDeQuarto.vip.v1';          // última lista lida (vale 7 dias sem internet)
   const VIP_TOKEN_KEY = 'copiadorDeQuarto.vipDono.v1'; // chave deste navegador, ligada ao Discord com /vincular
   const VIP_DONO = 'maffi.';
+  const VIP_FIXO = new Set([VIP_DONO, '.maffi']); // VIP sem prazo, mesmo com o servidor fora do ar; só VIP_DONO pode dar VIP
   const VIP_SEM_REDE = 7 * 86400000;
   const VIP = { lista: null, em: 0, nome: '', hash: '', lendo: null, tentou: 0, adm: null, codigo: '', msg: '', ruim: false, ocupado: false };
   const vipNome = (n) => String(n || '').trim().toLowerCase().replace(/^@/, '');
@@ -1492,7 +1537,7 @@
   function vipAtivo() {
     const eu = vipEu();
     if (!eu) return false;
-    if (eu === VIP_DONO) return true;
+    if (VIP_FIXO.has(eu)) return true;
     if (VIP.nome !== eu || !VIP.hash || !VIP.lista || Date.now() - VIP.em > VIP_SEM_REDE) return false;
     const ate = Object.prototype.hasOwnProperty.call(VIP.lista, VIP.hash) ? VIP.lista[VIP.hash] : null;
     return ate === 0 || (typeof ate === 'number' && ate > Date.now());
@@ -1845,7 +1890,10 @@
     return code;
   }
 
+  // Avisos em grupo: valem como um aviso para cada mobi.
+  const EM_GRUPO = { itemDataMany: 'itemData', floorRemoveMany: 'floorRemove' };
   function handled(kind, out, ws) {
+    if (EM_GRUPO[kind]) { for (const d of out) handled(EM_GRUPO[kind], d, ws); return; }
     if (ws && (kind === 'roomReady' || kind === 'floorList')) S.ws = ws;
     S.stats.handled++;
     apply(kind, out);
@@ -11068,7 +11116,7 @@
           </div>
         </div>
         <div class="paste" hidden>
-          <div class="geraviso" role="note">🏰&ensp;Quer um gerador que crie quartos ultra-realistas para impressionar seu amigo? Contate <b>ViniPetter</b></div>
+          <div class="geraviso" role="note">🏰&ensp;Quer um gerador que crie quartos ultra-realistas para impressionar seu amigo? Contate DC <b>ViniPetter</b></div>
           <section class="flstep">
             <h3>1 · Copiar ou importar</h3>
             <div class="src"></div>
@@ -30073,7 +30121,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
   }
   // O andar dos avatares, rolos e wireds chega várias vezes por segundo: isso só atualiza as janelas 2x por segundo.
   // Janela pesada (lista com milhares de mobis) espera mais, para o redesenho sozinho não passar de ~3% do tempo.
-  const RITMO_LENTO = new Set(['unitStatus', 'slide', 'stackUpdate', 'itemData', 'floorUpdate']);
+  const RITMO_LENTO = new Set(['unitStatus', 'slide', 'wiredMoves', 'stackUpdate', 'itemData', 'floorUpdate']);
   let renderPara = 0, renderCusto = 0;
   function renderEm(ms) {
     if (!ui) return;

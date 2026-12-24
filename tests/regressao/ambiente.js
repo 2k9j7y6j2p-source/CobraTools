@@ -13,6 +13,11 @@ vm.createContext = function (ctx, ...resto) {
     ctx.queueMicrotask ??= queueMicrotask;
     ctx.CustomEvent ??= CustomEvent;
     ctx.Event ??= Event;
+    for (const w of new Set([ctx, ctx.window, ctx.unsafeWindow])) { // o script ouve teclado e página direto na janela
+      if (!w || typeof w !== 'object' || w.addEventListener) continue;
+      const alvo = new EventTarget();
+      for (const k of ['addEventListener', 'removeEventListener', 'dispatchEvent']) w[k] ??= alvo[k].bind(alvo);
+    }
     // página ainda sem <body>: o script fica sem interface, como nos testes antigos
     const doc = (ctx.document ??= new EventTarget());
     doc.querySelector ??= () => null;

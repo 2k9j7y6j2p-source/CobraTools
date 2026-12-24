@@ -7,10 +7,13 @@ const ctx=vm.createContext({console,TextEncoder,TextDecoder,setTimeout,clearTime
 vm.runInContext(embedded+'\n'+adapter+'\n;this.G=cobraGQCriar();this.validar=cobraGQValidar;',ctx);
 assert.equal(ctx.GQ,undefined);
 assert.equal(typeof ctx.G.iniciar,'function');
-assert.equal((script.match(/data-a="cnGQOpen"/g)||[]).length,3);
+assert.equal((script.match(/data-a="cnGQOpen"/g)||[]).length,1);
 const g=ctx.G; const mobis=Object.entries(g.MOBIS);
 const catalogo=mobis.map(([classname,m])=>({id:m.id,classname,name:m.n,xdim:m.w,ydim:m.d,canstandon:m.pisa}));
 const floor=new Map(catalogo.map(f=>[f.id,f]));
+// Loja simulada: tudo à venda por moedas (o validador só aceita projeto que dá para comprar).
+const ofertas={};for(const id of [...floor.keys(),999999,...Array.from({length:400},(_,k)=>5000000+k)])ofertas['floor:'+id]={credits:1,points:0,count:1,pageId:9};
+Object.assign(ctx,{S:{catalog:{offers:ofertas}},CATNAMES:new Map([[9,'Loja']]),connected:()=>true,loadWholeCatalog:async()=>{},saveCatalog:()=>{},isWiredCls:()=>false,COBRA_RARO_PAGINA:/raro/i});
 const q=g.gerar('Casa moderna pequena com quarto e cozinha',{semente:7,catalogo});
 assert(q.total>20&&q.total<=4000);
 const valid=ctx.validar(q.copia,floor,g);assert.equal(valid.floor.length,q.total);

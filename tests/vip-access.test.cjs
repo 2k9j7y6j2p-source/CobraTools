@@ -77,6 +77,12 @@ test('sem internet vale a última lista por 7 dias', async () => {
   await (await abre('Fulano', {}, { status: 0, ls: guarda(8) })).trancado();
 });
 test('quem é dono sempre tem', async () => { (await abre('Maffi.', {}, { status: 0 })).aberto(); });
+test('VIP fixo vale sem servidor, só para o nick exato', async () => {
+  const t = await abre('.Maffi', {}, { status: 0 });
+  t.aberto(); assert.equal(t.aviso.mostra(), false);
+  (await abre('.Maffi', {})).aberto();
+  for (const n of ['Maffi', '.Maffi.', '..Maffi', '.Maffi1']) await (await abre(n, {}, { status: 0 })).trancado();
+});
 test('aviso no topo: só para quem com certeza não tem VIP', async () => {
   assert.equal((await abre('Fulano', {})).aviso.mostra(), true, 'sem VIP');
   assert.equal((await abre('Fulano', { [hash('fulano')]: 0 })).aviso.mostra(), false, 'com VIP');
@@ -99,7 +105,7 @@ test('aviso no topo: texto certo, nasce escondido e não tapa os cliques do jogo
   assert.match(src, /\.viptopo \{[^}]*pointer-events: none/);
 });
 test('a aba Colar começa com o convite do gerador ultra-realista', () => {
-  assert.match(src, /<div class="paste" hidden>\s*<div class="geraviso" role="note">🏰&ensp;Quer um gerador que crie quartos ultra-realistas para impressionar seu amigo\? Contate <b>ViniPetter<\/b><\/div>\s*<section class="flstep">/);
+  assert.match(src, /<div class="paste" hidden>\s*<div class="geraviso" role="note">🏰&ensp;Quer um gerador que crie quartos ultra-realistas para impressionar seu amigo\? Contate DC <b>ViniPetter<\/b><\/div>\s*<section class="flstep">/);
   assert.match(src, /\.paste\[data-tab="map"\] \.geraviso \{display:none;\}/, 'a aba Floor usa a mesma área e não mostra');
 });
 test('lista antiga do GitHub continua válida (a pasta de VIPs pode trazer de lá)', () => {

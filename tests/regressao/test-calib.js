@@ -117,7 +117,7 @@ const uniform = (n) => ['xxxxxxxx', ...Array.from({ length: 5 }, (_, i) => (i ==
   assert.strictEqual(O.tileObs(7, 2).src.furni, null, 'luminária flutuando não conta');
   assert.strictEqual(O.tileObs(8, 2).src.avatar, null, 'avatar sentado no mobi não conta');
   // o piso muda ao vivo (sem recarregar): a altura de empilhar nova vale mais que a planta velha
-  send(ws, packet(558, (w) => { w.parts.push(Uint8Array.of(1, 9, 5)); w.short(9 * 256); }));
+  send(ws, packet(558, (w) => { w.int(1).parts.push(Uint8Array.of(9, 5)); w.short(9 * 256); }));
   assert.strictEqual(O.tileObs(9, 5).level, 9);
   chk = O.check();
   assert.strictEqual(J(chk.bad.map((b) => [b.x, b.y, b.ref, b.k, b.v])), J([[9, 5, 0, 'stack', 9]]), 'conferir mostra a planta velha');
@@ -194,7 +194,7 @@ const uniform = (n) => ['xxxxxxxx', ...Array.from({ length: 5 }, (_, i) => (i ==
   // ---------- 6) a planta velha (o piso mudou ao vivo) não é ensinada
   O.clear();
   enter(ws, ['xxxxx', 'x0000', '00000', 'x0000']);
-  send(ws, packet(558, (w) => { w.parts.push(Uint8Array.of(1, 2, 2)); w.short(5 * 256); }));
+  send(ws, packet(558, (w) => { w.int(1).parts.push(Uint8Array.of(2, 2)); w.short(5 * 256); }));
   r = O.teachArea(5, ['2,2']);
   assert.strictEqual(J([r.char, r.stack, api.state.floorLearn.levels[5].chars]), J([null, 1280, []]));
 

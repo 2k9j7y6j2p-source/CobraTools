@@ -31,7 +31,7 @@ const stackPkt = (rows, extra = {}) => packet(2753, (w) => {
   rows.forEach((r, y) => [...r].forEach((c, x) => w.short(extra[x + ',' + y] ?? (c === 'x' ? 32767 : parseInt(c, 36) * 256))));
 });
 const unitPkt = (id, x, y, z) => packet(1640, (w) => w.int(1).int(id).int(x).int(y).str(String(z)).int(2).int(2).str('/flatctrl 4/'));
-const stackUpd = (x, y, v) => packet(558, (w) => { w.parts.push(Uint8Array.of(1, x, y)); w.short(v); });
+const stackUpd = (x, y, v) => packet(558, (w) => { w.int(1).parts.push(Uint8Array.of(x, y)); w.short(v); });
 
 (async () => {
   const api = ctx.__roomCopier;

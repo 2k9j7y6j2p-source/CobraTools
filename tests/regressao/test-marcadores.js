@@ -110,7 +110,7 @@ const usersPkt = packet(374, (w) => {
   assert.ok(mem.get('copiadorDeQuarto.padraoPiso.v1').includes('"q43"'), 'o padrão fica guardado');
   assert.ok(mem.get('copiadorDeQuarto.alturaExata.v1').includes('"q43"'), 'a altura exata (SÓ) fica guardada');
   // o piso mudou ao vivo num quadrado vazio: lê o novo nível (o padrão é do nível antigo)
-  send(ws, packet(558, (w) => { w.parts.push(Uint8Array.of(1, 1, 1)); w.short(4 * 256); }));
+  send(ws, packet(558, (w) => { w.int(1).parts.push(Uint8Array.of(1, 1)); w.short(4 * 256); }));
   assert.strictEqual(J([O.tileObs(1, 1).level, O.tileObs(2, 1).level]), J([4, 5]));
   // quadrados selecionados no mapa do plugin também valem para o MARCADOR
   S.lvPick = new Set(['5,2']);

@@ -387,7 +387,7 @@
         if (!o) return;
         st.moves.push({ id, loc });
         o.loc = loc;
-        reply(packet(2009, (w) => wallItem(w, { id: o.id, sprite: o.sprite, loc, state: o.state, owner: 1 })));
+        reply(packet(2009, (w) => { wallItem(w, { id: o.id, sprite: o.sprite, loc, state: o.state, owner: 1 }); w.str('eu'); }));
       } else if (header === 1258) {   // colocar do inventário
         const parts = r.str().split(' ');
         const id = +parts[0];

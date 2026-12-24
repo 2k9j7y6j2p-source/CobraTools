@@ -89,3 +89,9 @@ Arquivo novo: `gerador/relevo.js`, depois de `estudio.js` em `mods`.
 - `gerador/obras-dia4.js`: brinquedos, sapataria, joalheria, taxi, escavadeira e bicicleta (95 obras).
 - `gerador/obras-dia5.js`: prefeitura, clube (toboagua) e construcao/obra (98 obras). Ainda sem publicar.
 - 3.2.121: `convidaGrupo()` no copiador-de-quarto.user.js mostra em todo login uma caixa para entrar no grupo 585560 (pacotes 998 entrar e 2991 ver grupo, cabeçalhos do Nitro, não testados no Habblet). Marcar "Não perguntar mais isso" ou clicar Entrar grava `copiadorDeQuarto.grupo.naoPerguntar`.
+
+## 3.2.138 — VIP fixo e testes em dia (2026-12-24)
+- O repositório público foi recriado em 2026-12-24 com histórico novo. Não enviar branches nem tags de clones antigos para cá.
+- `VIP_FIXO` no userscript: nicks com VIP sem prazo, mesmo com o servidor fora do ar. Só `VIP_DONO` pode dar VIP. O servidor `chatdoscrip.shardweb.app` respondia 502 nesta data.
+- Testes: `tests/regressao/ambiente.js` ganhou os eventos da janela (20 testes paravam antes de começar) e `gerador/testes/integracao.test.js` simula a loja e espera 1 botão do gerador (eram 3 até a 3.2.121).
+- Ainda não testado no jogo. Portal do ShardCloud não publicado: falta cadastrar `SHARDCLOUD_API_KEY`.
