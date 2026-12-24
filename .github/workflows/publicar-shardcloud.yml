@@ -109,7 +109,7 @@ jobs:
 
       - name: Conferir presença do secret (sem exibir o valor)
         env:
-          SHARDCLOUD_API_KEY: ${{ secrets.SHARDCLOUD_API_KEY }}
+          SHARDCLOUD_API_KEY: ${{ secrets.SHARDCLOUD_API_KEY || secrets.CLOUDSHARD_API_KEY }}
         shell: bash
         run: |
           set -euo pipefail
@@ -133,7 +133,7 @@ jobs:
 
       - name: Autenticar e publicar com cliente oficial
         env:
-          SHARDCLOUD_API_KEY: ${{ secrets.SHARDCLOUD_API_KEY }}
+          SHARDCLOUD_API_KEY: ${{ secrets.SHARDCLOUD_API_KEY || secrets.CLOUDSHARD_API_KEY }}
           SHARDCLOUD_APP_ID: e4cbb2bb-f240-4ab4-add4-c201cbe7452a
         working-directory: .portal-deploy
         shell: bash
