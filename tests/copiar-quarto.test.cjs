@@ -34,3 +34,19 @@ test('painel concentra os geradores e prioriza colar antes dos ajustes', () => {
   const paste = src.slice(src.indexOf('<div class="paste" hidden>'), src.indexOf('<div class="actions flrunning">'));
   assert.match(paste, /data-a="openFile".*data-a="pasteAll".*data-a="place".*Ajustes avançados/s);
 });
+
+test('aba Copiar / Colar: dois passos, cada botão explicado e nada de botão que não aparece', () => {
+  const paste = src.slice(src.indexOf('<div class="paste" hidden>'), src.indexOf('<div class="actions flrunning">'));
+  assert.match(paste, /1 · Copie um quarto.*data-a="saveCopy">Copiar este quarto<.*2 · Monte no seu quarto.*data-a="pasteAll">Colar tudo<\/button><span class="flmode">.*data-a="place">Colar sem comprar<\/button><span>/s);
+  for (const a of ['saveCopy', 'openFile', 'useText', 'pasteAll', 'place', 'applyPlan', 'cnAbrirPiso', 'architectCatalog', 'plan', 'buy', 'learnHeight', 'fixHeights', 'cmpCopy', 'removeExtras'])
+    assert.equal(paste.split('data-a="' + a + '"').length, 2, a);
+  assert.equal(paste.split('<section').length, paste.split('</section>').length);
+  assert.equal(paste.split('<details').length, paste.split('</details>').length);
+  // quem não pode copiar não vê o botão: o texto precisa dizer o motivo, sem mandar clicar nele
+  const i = src.indexOf("querySelector('.flcomo').innerHTML = "), expr = src.slice(src.indexOf('= ', i) + 2, src.indexOf(";\n    ui.root.querySelector('.src')", i));
+  const como = (pode, protegido) => new Function('podeCopiar', 'roomProtected', 'return ' + expr)(() => pode, () => protegido);
+  assert.match(como(true, false), /clique em <b>Copiar este quarto/);
+  assert.match(como(false, true), /protegeu contra cópia/); assert.doesNotMatch(como(false, true), /Copiar este quarto/);
+  assert.match(como(false, false), /aparece quando eu reconhecer/);
+  assert.doesNotMatch(src, /Copiar quarto atual|Verificar inventário na aba/, 'nenhum texto cita o nome antigo');
+});

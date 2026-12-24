@@ -235,3 +235,27 @@ test('o chat do app está desligado: o botão nasce escondido e nada o mostra',(
   assert.match(src,/<button class="fab fabchat" hidden /);
   assert.doesNotMatch(src,/fabchat\.hidden\s*=/);
 });
+
+test('o menu e o botão CobraTools arrastam, guardam o lugar e voltam',()=>{
+  const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
+  assert.match(src,/makeDraggable\(menu, topo, 'menu'\)/); assert.match(src,/makeDraggable\(abre, abre, 'b-menu', true\)/);
+  assert.match(src,/if \(launch\.__arrastou\) \{ launch\.__arrastou = false; return; \}/);
+  const a=src.indexOf('  const arrastaveis = [];'),b=src.indexOf("  if (typeof addEventListener === 'function') {\n    addEventListener('resize'",a);
+  assert.ok(a>0&&b>a);
+  const janela={},on=(t,f)=>{(janela[t] ||= new Set()).add(f);},off=(t,f)=>{janela[t]?.delete(f);},solta=(t,e)=>{for(const f of [...(janela[t]||[])])f(e);};
+  const POS={},salvo=[];
+  const {makeDraggable,voltaLugar}=new Function('POS','POS_KEY','store','window','addEventListener','removeEventListener','setTimeout','ResizeObserver',
+    src.slice(a,b)+'\nreturn {makeDraggable,voltaLugar};')(POS,'k',{set:(k,v)=>salvo.push(JSON.stringify(v))},{innerWidth:1000,innerHeight:700},on,off,()=>{},undefined);
+  const el=(w,h)=>({l:600,t:100,style:{},dataset:{},ev:{},addEventListener(t,f){this.ev[t]=f;},getBoundingClientRect(){return {left:parseInt(this.style.left)||this.l,top:parseInt(this.style.top)||this.t,width:w,height:h};}});
+  const alvo=dentro=>({closest:()=>dentro?{}:null});
+  const arrasta=(h,de,para,dentro)=>{h.ev.pointerdown({button:0,target:alvo(dentro),clientX:de[0],clientY:de[1]});solta('pointermove',{clientX:para[0],clientY:para[1]});solta('pointerup',{});};
+  const menu=el(400,500),topo=el(400,50); makeDraggable(menu,topo,'menu');
+  arrasta(topo,[650,120],[250,150]); assert.deepEqual(POS.menu,{l:200,t:130});
+  arrasta(topo,[250,150],[-900,-900]); assert.deepEqual(POS.menu,{l:0,t:0},'não sai da tela');
+  arrasta(topo,[10,10],[300,300],true); assert.deepEqual(POS.menu,{l:0,t:0},'o × e a busca não arrastam');
+  topo.ev.dblclick({target:alvo(false)}); assert.equal(POS.menu,undefined); assert.equal(menu.dataset.movido,undefined); assert.equal(menu.style.left,'');
+  const botao=el(146,44); makeDraggable(botao,botao,'b-menu',true);
+  arrasta(botao,[610,110],[612,111]); assert.equal(botao.__arrastou,undefined,'tremida é clique, não arraste');
+  arrasta(botao,[610,110],[210,310]); assert.equal(botao.__arrastou,true); assert.deepEqual(POS['b-menu'],{l:200,t:300});
+  voltaLugar(botao,'b-menu'); assert.equal(POS['b-menu'],undefined); assert.equal(salvo.at(-1),'{}');
+});

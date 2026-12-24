@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.138
+// @version      3.2.139
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -60,7 +60,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.138';
+  const VERSION = '3.2.139';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -726,12 +726,14 @@
         S.lvDrag = null;
         S.mkDrag = null;
         S.markMode = null;
+        const outroQuarto = S.room.id !== d.id; // recarregar o mesmo quarto não cancela a montagem
         S.room = emptyRoom();
         S.room.id = d.id;
         S.room.model = d.model;
-        if(WM.mode==='visual'){
-          WM.sys.cancelled=true;
-          if(WM.step!=='busy')Object.assign(WM,{mode:null,step:null,sys:null,picks:{},tile:null,role:-1});
+        if(WM.mode==='visual')WM.sys.cancelled=true;
+        if((WM.mode==='visual'||WM.step&&outroQuarto)&&WM.step!=='busy'){ // o clique para montar compra na hora: não atravessa de um quarto para o outro
+          if(WM.step&&outroQuarto)toast('Montagem do wired cancelada: você trocou de quarto.',true);
+          Object.assign(WM,{mode:null,step:null,target:null,max:0,sys:null,picks:{},tile:null,role:-1});
         }
         WV.pile=null;WV.dirty=true;
         S.floor.clear();
@@ -2663,7 +2665,7 @@
   }
   function importArchitect(project){return prepareArchitect(architectRoomCopy(project),false);}
   function prepareArchitect(c,inline) {
-    if(!ui||!S.liberado||S.bloqueado||S.nivel!=='total')throw Error('A aba Colar exige acesso completo.');
+    if(!ui||!S.liberado||S.bloqueado||S.nivel!=='total')throw Error('A aba Copiar / Colar exige acesso completo.');
     if(job)throw Error('Há uma tarefa em andamento. Pare antes de trocar o quarto.');
     const same=S.copy?.architectRoom&&JSON.stringify(S.copy.room)===JSON.stringify(c.room)&&JSON.stringify(S.copy.floor)===JSON.stringify(c.floor)&&JSON.stringify(S.copy.wall)===JSON.stringify(c.wall);
     if(!same){if(S.copy&&!W.confirm('Substituir a cópia carregada pelo novo projeto? Nenhum quarto será alterado agora.'))throw Error('Importação cancelada.');setCopy(c);}
@@ -3046,7 +3048,7 @@
     const paints = [];
     for (const [key, value] of Object.entries(copy.room.paint || {})) {
       if (!PAINT_NAMES[key] || !value || value === '0.0') continue;
-      const p = { key, value, name: `${PAINT_NAMES[key]} ${value}`, offerKey: `paint:${key}:${value}`, done: S.room.paint[key] === value };
+      const p = { key, value, name: `${PAINT_NAMES[key]} ${value}`, offerKey: `paint:${key}:${value}`, done: S.room.paint[key] === value && (ctx.reuseRoom || copy.room.id !== S.room.id || ownsRoom(roomInfoNow())) };
       const idx = p.done ? -1 : paintInv.findIndex((it) => paintKindOf(it) === key && it.state === value);
       p.item = idx >= 0 ? paintInv.splice(idx, 1)[0] : null;
       paints.push(p);
@@ -3057,7 +3059,7 @@
     }
 
     const plan = { targets, pool, roomPool, paints, groups: [...groups.values()], inventorySize: inventory.length };
-    S.plan = plan;
+    S.plan = plan; plan.roomId = S.room.id;
     const sum = (f) => plan.groups.reduce((a, g) => a + g[f], 0);
     const ignored = plan.groups.filter((g) => !g.key || notForSale(g.key)).reduce((a, g) => a + g.missing, 0);
     plan.isNew = isNewRoom(plan);
@@ -4667,9 +4669,9 @@
     }
     const onVoid = res.skipped.filter(([, why]) => why === NO_FLOOR_BUILD).length;
     if (onVoid) {
-      ctx.log(`🧱 ${pl(onVoid, 'mobi fica', 'mobis ficam')} em quadrados sem piso. Para colocar: na aba Colar, “copiar código para montar” → ` +
-        `Importar no editor de planta → colar de novo → depois “copiar código final” → Importar.`);
-      gameNotice(`🧱 ${pl(onVoid, 'mobi fica', 'mobis ficam')} em quadrados sem piso: importe o código para montar (aba Colar), cole de novo e depois importe o código final.`);
+      ctx.log(`🧱 ${pl(onVoid, 'mobi fica', 'mobis ficam')} em quadrados sem piso. Para colocar: na aba Copiar / Colar, “copiar código para montar” → ` +
+        `Importar no editor de planta → colar de novo → depois “copiar floor do quarto” → Importar.`);
+      gameNotice(`🧱 ${pl(onVoid, 'mobi fica', 'mobis ficam')} em quadrados sem piso: importe o código para montar (aba Copiar / Colar), cole de novo e depois importe o código final.`);
     }
     if (res.zDiff.length) {
       ctx.log(`⚠ Altura ainda diferente da original: ${res.zDiff.length} (clique em “Corrigir alturas” para mandar o comando de novo)`);
@@ -6758,7 +6760,7 @@
   // Põe o floor da cópia antes de colocar os mobis (e o final depois, se precisou do de montar).
   async function withFloor(ctx, fn) {
     // An Architect room has a deliberately generated floor; never paste against the wrong floor.
-    const architect=!!S.copy?.architectRoom;
+    const architect=!ctx.copy&&!!S.copy?.architectRoom; // ctx.copy: construção ou wired, não é a cópia da aba
     if(architect){
       if(!S.room.id||!S.room.heightmap)throw Error('Entre no seu quarto e aguarde a leitura do floor.');
       if(ctx.dx||ctx.dy)throw Error('Quartos Architect exigem deslocamento X/Y igual a zero.');
@@ -6846,7 +6848,7 @@
             'não vou comprar; continuo com o que já tem. Para comprar mesmo assim, escolha “sempre” em Comprar o que faltar.'
           : 'Compra desligada: vou montar só com o que já tem no inventário e no quarto.');
       }
-    } else if (plan.groups.some((g) => g.key && g.missing > 0 && !notForSale(g.key))) {
+    } else if (plan.groups.some((g) => g.key && g.missing > 0 && (ctx.scanWired || !notForSale(g.key)))) {
       if (ctx.buyMode === 'new') ctx.log('Quarto novo: vou comprar o que falta da lista de mobis.');
       try {
         // Uma confirmação só: depois da compra, monta sem perguntar de novo.
@@ -6857,6 +6859,12 @@
       if (ctx.aborted()) return;
       try {
         plan = await makePlan(ctx);
+        // wired: a ordem da pilha importa; o que o hotel não respondeu é comprado de novo antes de empilhar
+        if (ctx.scanWired && !ctx.aborted() && plan.groups.some((g) => g.key && g.missing > 0 && S.catalog.offers[g.key])) {
+          await buyMissing(plan, ctx, { thenBuild: true });
+          if (ctx.aborted()) return;
+          plan = await makePlan(ctx);
+        }
       } catch (e) {
         ctx.log(`Não consegui ler o inventário de novo (${e.message}); sigo com o que já sabia.`);
       }
@@ -8616,6 +8624,10 @@
     .panel .paste :is(.plan,.flpreview){overflow:auto;max-height:300px;}
     .panel .paste .flrunning:has([data-a="stop"]:disabled) {display:none}
     .panel .paste[data-tab="map"] .flstep:has(.flmaps) {order:-1}
+    .panel .paste[data-tab="paste"] .flstep:has(.flmaps), .panel .paste[data-tab="map"] .flsopiso {display:none}
+    .panel .paste .flescolha {display:grid;grid-template-columns:minmax(128px,38%) 1fr;gap:10px;align-items:center;padding:4px 0;line-height:1.4;}
+    .panel .paste .flescolha button {min-height:40px;}
+    .panel .paste .flsopiso {margin:10px 12px 12px;}
     .panel .paste .flrunning {position:sticky;bottom:0;background:var(--card);justify-content:space-between;align-items:center;z-index:2;}
     .paste > *, .levelview > * { flex-shrink: 0; }
     .src { padding: 8px 10px 2px; line-height: 1.6; color: var(--dim); }
@@ -9479,6 +9491,8 @@
     .cobra-dock { bottom: 98px; width: min(292px, calc(100vw - 24px)); max-height: calc(100vh - 116px); overflow: auto; overscroll-behavior: contain; background: #101e16; border: 1px solid #345340; border-radius: 16px; padding: 12px; box-shadow: 0 12px 32px #0008; font-size: 13px; }
     .cobra-dock-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding: 2px 2px 11px; }
     .cobra-dock-head strong { font-size: 15px; color: #8af5a5; }
+    .cobra-dock-head { cursor:move; user-select:none; touch-action:none; }
+    .cobra-launch { touch-action:none; }
     .cobra-dock-head button { border-radius: 8px; padding: 4px 8px; color: #b0c9b8; font-size: 16px; }
     .cobra-dock-label { color: #a7bdaa; font-size: 11px; padding: 10px 3px 4px; font-weight: 650; }
     .cobra-dock-item { display: flex; align-items: center; gap: 9px; width:100%; min-height: 36px; border-radius: 9px; padding: 7px 9px; text-align:left; color: var(--fg); background: transparent; font-size: 13px; }
@@ -10049,6 +10063,7 @@
       .panel, .panel[data-movido] { left:8px!important; right:8px!important; top:auto!important; bottom:64px!important; width:auto!important; max-height:calc(100vh - 76px)!important; }
       .panel.chatpanel, .panel.chatpanel[data-movido] { height:calc(100vh - 76px); }
       .cobra-dock { left:8px; right:8px; bottom:62px; width:auto; max-height:calc(100vh - 74px); }
+      .cobra-dock[data-movido] { left:8px!important; right:8px!important; width:auto!important; }
       .cobra-launch { bottom:14px; }
       .panel .cncard { margin-inline:10px; }
       .cnsecs { padding-inline:10px; }
@@ -10346,7 +10361,7 @@
     if(cobraCatalogBusy)items.push('Comando nativo');
     if(CNC.comprando||CNC.pendente!=null)items.push('Reposição de mobis');
     if(CNA.modo)items.push('Preencher área');
-    if(job&&!job.aborted||BUILDS.queue.length||BUILDS.pick||WM.mode==='visual')items.push('Construção / Wired');
+    if(job&&!job.aborted||BUILDS.queue.length||BUILDS.pick||WM.mode==='visual'||WM.step)items.push('Construção / Wired');
     if(NP.at||PLW.at)items.push('Prévia');
     if(CL.timer)items.push('Observação de cores');
     return items;
@@ -10368,7 +10383,7 @@
     for(const k of Object.keys(CN.timer)){clearTimeout(CN.timer[k]);delete CN.timer[k];}
     if(CNA.modo==='colocando')CNA.parar=true;else if(CNA.modo)cnaLimpa('Cancelado pela central');
     if(job)job.aborted=true;
-    if(WM.mode==='visual'&&WM.step!=='busy')wmReset('');
+    if((WM.mode==='visual'||WM.step)&&WM.step!=='busy')wmReset('');
     BUILDS.queue.length=0;BUILDS.pick=null;
     if(NP.at)npEsquece();
     if(PLW.at){plwEsquece();plwPinta();}
@@ -10973,7 +10988,7 @@
         </details>
         <div class="row2">
           <div class="tabs">
-            <button data-t="paste" class="tab-paste" title="Colar no meu quarto" aria-selected="true">🏠 Colar</button>
+            <button data-t="paste" class="tab-paste" title="Copiar um quarto e colar no meu" aria-selected="true">🏠 Copiar / Colar</button>
             <button data-t="generators">Geradores</button>
             <button data-t="map" title="Conferir a planta">🗺 Floor</button>
             <button data-t="build">🧱 Construções</button>
@@ -11020,7 +11035,7 @@
           <button class="primary" data-a="cnArchitectClassic">🐍 Cobra Architect</button>
           <p class="dim">Escreva o que quer (casa, pizzaria, dragão, cidade...) e ajuste conversando. 98 construções prontas.</p>
           <button data-a="cnGQOpen">Gerador de quartos</button>
-          <p class="dim">Crie várias ideias por tema ou texto. Em Prontos, escolha uma prévia e use na aba Colar.</p>
+          <p class="dim">Crie várias ideias por tema ou texto. Em Prontos, escolha uma prévia e use na aba Copiar / Colar.</p>
           <button data-a="cnArchitectOpen">Modelos e recortes</button>
           <p class="dim">Crie um quarto por tema, use um modelo ou combine recortes.</p>
         </div>
@@ -11118,22 +11133,23 @@
         <div class="paste" hidden>
           <div class="geraviso" role="note">🏰&ensp;Quer um gerador que crie quartos ultra-realistas para impressionar seu amigo? Contate DC <b>ViniPetter</b></div>
           <section class="flstep">
-            <h3>1 · Copiar ou importar</h3>
-            <div class="src"></div>
+            <h3>1 · Copie um quarto</h3>
+            <div class="dim flcomo"></div>
             <div class="actions">
-              <button class="primary" data-a="saveCopy">Copiar quarto atual</button>
-              <button data-a="openFile">Abrir JSON</button>
+              <button class="primary" data-a="saveCopy">Copiar este quarto</button>
+              <button data-a="openFile">Abrir arquivo JSON</button>
             </div>
-            <details class="pastebox"><summary>Colar texto ou JSON</summary>
-              <textarea spellcheck="false" placeholder="Cole aqui o projeto ou a cópia"></textarea>
-              <button data-a="useText">Carregar cópia</button>
+            <div class="src" role="status"></div>
+            <details class="pastebox"><summary>Tenho a cópia em texto</summary>
+              <textarea spellcheck="false" placeholder="Cole aqui o texto da cópia"></textarea>
+              <button data-a="useText">Usar este texto</button>
             </details>
           </section>
           <section class="flstep">
-            <h3>2 · Colar no destino</h3>
-            <div class="dim">Entre no quarto de destino antes de colar.</div>
-            <div class="actions"><button class="primary" data-a="pasteAll">Colar tudo</button><button data-a="place">Colar sem comprar</button></div>
-            <div class="dim flmode"></div>
+            <h3>2 · Monte no seu quarto</h3>
+            <div class="dim">Entre no quarto onde você quer montar, de preferência vazio, e escolha:</div>
+            <div class="flescolha"><button class="primary" data-a="pasteAll">Colar tudo</button><span class="flmode"></span></div>
+            <div class="flescolha"><button data-a="place">Colar sem comprar</button><span>Usa só os mobis que você já tem e pula o que faltar.</span></div>
           </section>
           <section class="flstep">
             <h3>Planta do quarto</h3>
@@ -11142,12 +11158,13 @@
             <div class="actions"><button data-a="applyPlan">Aplicar só o floor da cópia</button><button data-a="cnAbrirPiso">Editar níveis do piso</button></div>
           </section>
           <section class="flstep">
-            <h3>Inventário e compras</h3>
-            <div class="actions"><button data-a="architectCatalog">Consultar catálogo</button><button data-a="plan">Verificar inventário</button><button data-a="buy">Comprar faltantes</button></div>
+            <h3>Conferir antes de colar (opcional)</h3>
+            <div class="dim">Mostra o que você já tem e o que falta. Conferir não compra nada.</div>
+            <div class="actions"><button data-a="plan">Ver o que falta</button><button data-a="architectCatalog">Ver preços na loja</button><button data-a="buy">Comprar só o que falta</button></div>
             <div class="plan"></div>
           </section>
-          <section class="flstep">
-            <h3>Ajustes avançados</h3>
+          <details class="flstep flavancado">
+            <summary>Ajustes avançados <span class="dim">· altura, comparar, compras</span></summary>
           <details class="exp"><summary>Opções de compra e colagem</summary>
           <div class="opts" style="padding-left:0;padding-right:0">
             <label>Deslocar x <input type="number" data-o="dx" value="0"></label>
@@ -11183,7 +11200,8 @@
             </div>
           </div>
           </details>
-          </section>
+          </details>
+          <div class="dim flsopiso">Quer copiar só o piso? Use a aba <b>Floor</b>, aqui em cima.</div>
           <div class="actions flrunning"><b>Andamento</b><button class="danger" data-a="stop" disabled>Parar</button></div>
           <pre class="log"></pre>
         </div>
@@ -11237,8 +11255,8 @@
                 <button data-a="wmCfgLast">colar só as configurações</button></div>
               <div class="lvpad dim"><b>Só as configurações:</b> não coloca nem compra nada; acha no seu quarto os wired iguais aos copiados
                 (mesmo tipo e mesma posição entre eles) e grava a configuração neles. Use quando você já tem as pilhas montadas.</div>
-              <div class="lvpad dim">Entre no seu quarto, clique em “colar” e depois no quadrado do canto de cima. Eu coloco os mobis e os wired
-                (comprando o que faltar) e programo cada wired com a configuração lida, trocando os mobis e as variáveis pelos novos.</div>
+              <div class="lvpad dim">Entre no seu quarto, clique em “colar” e depois no quadrado da 1ª pilha. Eu coloco os mobis e os wired
+                (comprando na hora o que faltar, sem perguntar) e programo cada wired com a configuração lida, trocando os mobis e as variáveis pelos novos.</div>
               <details class="lvpad"><summary>todas as pilhas lidas</summary><div class="wmreadout"></div></details>
             </div>
           </div>
@@ -12331,6 +12349,7 @@
       ctFpsMount(root);
       arrange(); mode(store.get(key) !== false); setDensity(store.get(densityKey)); setTheme(store.get(themeKey)); setDisplay(store.get(displayKey)); setPlayerFont(store.get(playerFontKey)); updateLaunch();
       launch.addEventListener('click', () => {
+        if (launch.__arrastou) { launch.__arrastou = false; return; }
         if (!dock.hidden) return close(false);
         search.value = ''; sync(); root.appendChild(dock); dock.hidden = false; view('tools'); launch.setAttribute('aria-expanded', 'true');
       });
@@ -12399,6 +12418,21 @@
       });
     })();
     setTimeout(showWelcome, 0); // se o nick já chegou antes do painel
+    { // o menu CobraTools arrasta pelo título e o botão dele por ele mesmo, como as outras janelas
+      const menu = root.querySelector('.cobra-dock'), abre = root.querySelector('.cobra-launch'), topo = menu.querySelector('.cobra-dock-head');
+      topo.title = 'arraste para mover · clique duplo: volta para o lugar de antes';
+      makeDraggable(menu, topo, 'menu');
+      makeDraggable(abre, abre, 'b-menu', true);
+      menu.querySelector('.cd-reset').addEventListener('click', () => { voltaLugar(menu, 'menu'); voltaLugar(abre, 'b-menu'); });
+      const perto = () => { // mudou só o botão de lugar: o menu abre perto dele e o acompanha se a janela mudar de tamanho
+        if (menu.hidden || POS.menu || !abre.dataset.movido) return;
+        const b = abre.getBoundingClientRect(), m = menu.getBoundingClientRect();
+        const dir = b.right + 8, esq = b.left - 8 - m.width; // do lado do botão, para o 2º clique nele fechar o menu
+        if (dir + m.width <= window.innerWidth || esq >= 0) poeEm(menu, dir + m.width <= window.innerWidth ? dir : esq, b.bottom - m.height);
+        else poeEm(menu, b.left + b.width / 2 < window.innerWidth / 2 ? b.left : b.right - m.width, b.top - m.height - 8 >= 0 ? b.top - m.height - 8 : b.bottom + 8);
+      };
+      abre.addEventListener('click', perto); addEventListener('resize', perto);
+    }
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!cobraIntroPlayed)try{cobraIntro();}catch(e){host.dataset.cobraIntro='landed';entryIntroReady=true;}});
     vigiaAmigos();
     floorTutorialStart();
@@ -12425,7 +12459,7 @@
     el.dataset.movido = '1';
   }
   function makeDraggable(panel, handle, key, botao) {
-    arrastaveis.push([panel, botao]);
+    arrastaveis.push([panel, botao, key]);
     if (key && POS[key]) poeEm(panel, POS[key].l, POS[key].t, botao);
     // A janela ainda está oculta ao restaurar a posição salva. Medir novamente ao exibir.
     if (!botao && typeof ResizeObserver !== 'undefined') {
@@ -12449,7 +12483,7 @@
         removeEventListener('pointermove', move);
         removeEventListener('pointerup', up);
         if (!moveu) return;
-        if (botao) panel.__arrastou = true; // o clique que vem depois de soltar não abre nem fecha a janela
+        if (botao) { panel.__arrastou = true; setTimeout(() => { panel.__arrastou = false; }, 60); } // o clique que vem depois de soltar não abre nem fecha a janela
         if (key) { POS[key] = { l: parseInt(panel.style.left, 10), t: parseInt(panel.style.top, 10) }; store.set(POS_KEY, POS); }
       };
       addEventListener('pointermove', move);
@@ -12458,17 +12492,21 @@
     if (!botao && key) {
       handle.addEventListener('dblclick', (e) => {
         if (e.target.closest('button')) return;
-        delete POS[key];
-        store.set(POS_KEY, POS);
-        for (const k of ['left', 'top', 'right', 'bottom']) panel.style[k] = '';
-        delete panel.dataset.movido;
+        voltaLugar(panel, key);
       });
     }
   }
+  function voltaLugar(el, key) {
+    delete POS[key];
+    store.set(POS_KEY, POS);
+    for (const k of ['left', 'top', 'right', 'bottom']) el.style[k] = '';
+    delete el.dataset.movido;
+  }
   if (typeof addEventListener === 'function') {
     addEventListener('resize', () => { // a tela diminuiu: traz de volta o que ficou para fora
-      for (const [el, botao] of arrastaveis) {
-        if (el.dataset.movido) poeEm(el, parseFloat(el.style.left) || 0, parseFloat(el.style.top) || 0, botao);
+      for (const [el, botao, key] of arrastaveis) { // e, se voltou a crescer, põe no lugar guardado
+        const p = key && POS[key];
+        if (el.dataset.movido) poeEm(el, p ? p.l : parseFloat(el.style.left) || 0, p ? p.t : parseFloat(el.style.top) || 0, botao);
       }
     });
   }
@@ -12551,7 +12589,8 @@
     setBusy(true);
     try {
       if (a === 'architectCatalog') await readArchitectOffers(ctx);
-      if (a === 'plan') await makePlan(ctx);
+      // no quarto copiado, os mobis são de outra pessoa: não contam como "já no lugar"
+      if (a === 'plan') await makePlan(S.copy && S.copy.room.id != null && S.copy.room.id === S.room.id && !ownsRoom(roomInfoNow()) ? { ...ctx, reuseRoom: false } : ctx);
       if (a === 'buy') await buyForCopy(ctx);
       if (a === 'place') await placeWithFloor(ctx); // o floor vai antes
       if (a === 'pasteAll') await pasteAll(ctx);
@@ -12623,7 +12662,7 @@
     ui.panel.hidden = false;
     ui.root.appendChild(ui.panel);
     render();
-    toast('Backup carregado na aba Colar — confira antes de colocar');
+    toast('Backup carregado na aba Copiar / Colar — confira antes de colocar');
   }
   // Atalho visual: alterna dois comandos nativos por par, com intervalo de 200 ms e botão de parada.
   let cobraEnablePairBusy = false, cobraEnablePairStop = false;
@@ -29149,9 +29188,9 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     cobraGQPanel.host.hidden=true;
   }
   function cobraGQCarregar(c, expected, destino){
-    if(!cobraGQAcesso())throw Error('A aba Colar exige acesso completo.');
+    if(!cobraGQAcesso())throw Error('A aba Copiar / Colar exige acesso completo.');
     if(job)throw Error('Há uma tarefa em andamento. Pare antes de trocar o quarto.');
-    if(S.copy!==expected)throw Error('A cópia atual mudou. Clique novamente em Usar na aba Colar.');
+    if(S.copy!==expected)throw Error('A cópia atual mudou. Clique novamente em “Usar na aba Colar”.');
     const next=normalizeCopy(cobraGQValidar(c,S.furni.floor,cobraGQ));
     setCopy(next);
     cobraGQFechar();
@@ -29213,10 +29252,10 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
           copia:()=>S.copy,estoque:()=>W.__roomCopier.paste.architectStock(),
           acao:(c,qual,aviso)=>runViewer(conferida(c),qual,aviso),
           usar:c=>{
-            if(!cobraGQAcesso())throw Error('A aba Colar exige acesso completo.');
+            if(!cobraGQAcesso())throw Error('A aba Copiar / Colar exige acesso completo.');
             if(job)throw Error('Há uma tarefa em andamento. Pare antes de trocar o quarto.');
             const next=conferida(c);
-            if(S.copy&&S.copy.floor&&S.copy.floor.length&&!W.confirm('Trocar a cópia que está na aba Colar por este projeto? Nenhum quarto muda agora.'))return;
+            if(S.copy&&S.copy.floor&&S.copy.floor.length&&!W.confirm('Trocar a cópia que está na aba Copiar / Colar por este projeto? Nenhum quarto muda agora.'))return;
             setCopy(next);cobraEstudioFechar();
             ui.tab='paste';ui.panel.hidden=false;ui.root.appendChild(ui.panel);
             for(const key of ['dx','dy']){const field=ui.root.querySelector('[data-o="'+key+'"]');if(field)field.value='0';}
@@ -29600,7 +29639,11 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       $('.wmres').scrollIntoView({block:'nearest'});return;
     }
     if (a === 'wmSub') { ui.wsub = el.dataset.s; WV.dirty=true; renderW(); return; }
-    if (a === 'wmFechar') { if(WM.mode==='visual'&&WM.step!=='busy')wmReset('Montagem cancelada'); ui.wpanel.hidden = true; return; }
+    if (a === 'wmFechar') {
+      if(WM.mode==='visual'&&WM.step!=='busy')wmReset('Montagem cancelada');
+      else if(WM.step==='tile'||WM.step==='role')toast('A montagem continua esperando o seu clique no quarto. Para desistir, use Parar tudo no menu.',false,6000); // fechar para ver o chão é normal
+      ui.wpanel.hidden = true; return;
+    }
     if (a === 'iaEnviar') { iaEnviar(ui.iain ? ui.iain.value : ''); return; }
     if (a === 'iaFechar') { if (ui.iapanel) ui.iapanel.hidden = true; return; }
     if (a === 'iaLimpar') { IA.hist = []; store.set(IA_KEY, []); renderIa(); return; }
@@ -29736,7 +29779,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     }
     if (a === 'copySelo') { copied(await copy('©'), '© copiado: cole no nome ou na descrição do quarto'); return; }
     if (a === 'saveCopy') {
-      try { const c = saveCurrentRoom(); toast(`Cópia guardada: ${c.floor.length + c.wall.length} mobis`); } catch (e) { toast('Erro: ' + e.message, true); }
+      try { const c = saveCurrentRoom(); toast(`Quarto copiado: ${pl(c.floor.length + c.wall.length, 'mobi', 'mobis')}. No quarto onde você quer montar, clique em Colar tudo.`, false, 5000); } catch (e) { toast('Erro: ' + e.message, true); }
       return;
     }
     if (a === 'openFile') { ui.root.querySelector('.file').click(); return; }
@@ -29746,13 +29789,13 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       return;
     }
     if(a==='stop'&&WM.mode==='visual'){
-      WM.sys.cancelled=true;
+      WM.sys.cancelled=WM.parar=true; // a 2ª tentativa de placeWiredBuild também olha WM.parar
       if(job)job.aborted=true;
       pasteLog('Wired Visual · parada solicitada. Confira as caixas já colocadas.');
       if(WM.step!=='busy')wmReset('');
       return;
     }
-    if (a === 'stop') { if (job) { job.aborted = true; pasteLog('Parando…'); } return; }
+    if (a === 'stop') { if (WM.step === 'busy') WM.parar = true; if (job) job.aborted = true; if (job || WM.step === 'busy') pasteLog('Parando…'); return; }
     if (a === 'cmpCopy') {
       try {
         const r = compareWithCopy(+ui.root.querySelector('[data-o="dx"]').value || 0, +ui.root.querySelector('[data-o="dy"]').value || 0);
@@ -30184,34 +30227,50 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     }
     area.inert=!!job||!!S.rec;
   }
+  // O "Colar tudo" põe o piso desta cópia? (mesma conta do withFloor)
+  function copiaPoePiso(c){
+    const v=k=>+ui.root.querySelector('[data-o="'+k+'"]').value||0;
+    return !!(c&&c.room.heightmap&&(c.architectRoom||c.room.floorExact&&copyPlanCheck(c).ok)&&!v('dx')&&!v('dy'));
+  }
   function floorModeLabel(){
     const mode=ui.root.querySelector('[data-o="buyMode"]').value;
-    ui.root.querySelector('.flmode').textContent='Colar tudo · '+({always:'pede confirmação para comprar o que faltar.',new:'só oferece compras em quarto novo.',never:'compras desligadas.'})[mode];
+    ui.root.querySelector('.flmode').textContent=(!S.copy||copiaPoePiso(S.copy)?'Monta o piso e todos os mobis. ':S.copy.architectRoom?'Este projeto só monta com Deslocar x e y em 0. ':'Coloca todos os mobis, sem mudar o piso. ')+({always:'Se faltar algum, pergunta antes de comprar.',new:'Só compra se o quarto for novo, e pergunta antes.',never:'Não compra nada: pula o que faltar.'})[mode];
   }
   function renderPaste() {
     floorModeLabel();renderFloorPreview();
     const c = S.copy;
     const same = c && c.room.id != null && c.room.id === S.room.id;
+    const nomeCopia = c && c.room.id != null && (S.roomInfo.get(c.room.id) || {}).name;
+    // o botão de copiar só aparece quando dá para copiar: sem ele, o texto diz o motivo
+    ui.root.querySelector('.flcomo').innerHTML = podeCopiar() ? 'Entre no quarto que você quer copiar e clique em <b>Copiar este quarto</b>.'
+      : roomProtected() ? '<span class="warn">🛡 O dono deste quarto protegeu contra cópia.</span> Entre em outro quarto para copiar.'
+      : 'Entre no quarto que você quer copiar. O botão <b>Copiar este quarto</b> aparece quando eu reconhecer sua conta e o quarto. Se demorar, saia do quarto e entre de novo.';
     ui.root.querySelector('.src').innerHTML = c
-      ? `${c.room.id == null ? '<b>Projeto carregado</b>' : 'Cópia do quarto <b>'+esc(c.room.id)+'</b>'} · ${c.floor.length} no chão · ${c.wall.length} na parede` +
-        (S.room.id != null ? ` · você está no quarto <b>${esc(S.room.id)}</b>` : '') +
-        (same ? ' <span class="warn">(é o mesmo quarto da cópia)</span>' : '') +
+      ? `<span class="ok">✓ ${c.room.id == null ? 'Projeto carregado' : `Cópia do quarto ${nomeCopia ? `“${esc(nomeCopia)}” (nº ${esc(c.room.id)})` : `nº ${esc(c.room.id)}`}`}</span>: <b>${pl(c.floor.length + c.wall.length, 'mobi', 'mobis')}</b> (${c.floor.length} no chão, ${c.wall.length} na parede).<br>` +
+        (ownsRoom(roomInfoNow()) ? `Você está no seu quarto${same ? ', o mesmo da cópia' : ''}. Pode seguir para o passo 2.`
+          : same ? '<span class="warn">Você ainda está no quarto que copiou.</span> Agora entre no seu quarto e siga para o passo 2.'
+          : c.room.id != null && S.room.id != null ? '<span class="warn">O quarto onde você está não é o da cópia.</span> Para montar a cópia, entre no seu quarto e siga para o passo 2.'
+          : 'Agora entre no seu quarto e siga para o passo 2.') +
         (!copyPlanCheck(c).ok ? `<br><span class="bad">⚠ ${esc(BAD_PLAN(copyPlanCheck(c)))}.</span>`
           : !c.room.floorExact ? `<br><span class="warn">⚠ ${esc(NO_EXACT)}.</span>` : '') +
-        (copyVoidStats(c) && copyVoidStats(c).deep ? `<br>⤓ <b>${pl(copyVoidStats(c).deep, 'mobi fica', 'mobis ficam')} abaixo de ${UP_MIN}</b> (o :up não chega): ` +
-          `o código para montar sobe o piso embaixo deles, coloco com :up ${UP_MIN} e, quando o floor do quarto volta, eles descem junto até a altura certa.` : '') +
-        (copyVoidStats(c) && copyVoidStats(c).items ? `<br>🧱 <b>${copyVoidStats(c).items} mobis (${copyVoidStats(c).pct}%) ficam fora do floor já no quarto original</b>: ` +
-          `o dono montou e depois tirou o piso embaixo deles. Não é erro do floor que você colou: com o floor igual ao original, esses mobis ` +
-          `não têm onde entrar. Para colocar, o código para montar põe piso em mais ${copyVoidStats(c).tiles} quadrados; depois de colar ` +
-          `importe o floor do quarto (aba Floor).` : '') +
-        (copyBuildPlan(c) ? `<br>🧱 a cópia precisa do código para montar: <b>1)</b> <button data-a="copyBuild">copiar código para montar</button> → Importar, ` +
-          `<b>2)</b> colar, <b>3)</b> <button data-a="copyFinal">copiar floor do quarto</button> → Importar. ` +
-          `<span class="dim">Confira os códigos em Planta do quarto.</span>` : '')
-      : `<span class="warn">Nenhuma cópia ainda.</span> Entre no quarto que quer copiar e clique em <b>Copiar quarto atual</b>, ou abra um JSON exportado.`;
+        (copyVoidStats(c) && copyVoidStats(c).deep ? `<br>⤓ <b>${pl(copyVoidStats(c).deep, 'mobi fica', 'mobis ficam')} abaixo de ${UP_MIN}</b>, onde o :up não chega. ` +
+          `O código para montar sobe o piso embaixo deles. Quando o floor do quarto volta, eles descem junto até a altura certa.` : '') +
+        (copyVoidStats(c) && copyVoidStats(c).items ? `<br>🧱 <b>${pl(copyVoidStats(c).items, 'mobi fica', 'mobis ficam')} fora do piso já no quarto original (${copyVoidStats(c).pct}%).</b> ` +
+          `Não é erro da cópia: o piso foi tirado depois de montar. O código para montar põe piso em mais ${pl(copyVoidStats(c).tiles, 'quadrado', 'quadrados')} para eles entrarem.` : '') +
+        (copyBuildPlan(c) ? (copiaPoePiso(c) && !(S.floorMacro && S.floorMacro.mode !== 'editor')
+          ? `<br>🧱 O <b>Colar tudo</b> cuida do piso sozinho: põe o piso que falta antes de montar e volta o piso da cópia no fim.` +
+            `<br><span class="dim">Se o hotel não deixar, faça à mão no Importar do editor de piso do jogo:</span> <button data-a="copyBuild">copiar código para montar</button> <button data-a="copyFinal">copiar floor do quarto</button>`
+          : ['dx', 'dy'].some((k) => +ui.root.querySelector(`[data-o="${k}"]`).value) ? '<br>🧱 Com o deslocamento, o <b>Colar tudo</b> põe piso só embaixo dos mobis que precisam e depois volta o piso do seu quarto como estava.'
+          : `<br>🧱 <b>Este quarto precisa de 3 etapas para montar:</b>` +
+            `<br><b>1.</b> <button data-a="copyBuild">copiar código para montar</button> e cole no Importar do editor de piso do jogo.` +
+            `<br><b>2.</b> Volte aqui e clique em <b>Colar tudo</b>.` +
+            `<br><b>3.</b> <button data-a="copyFinal">copiar floor do quarto</button> e cole no Importar de novo.`) +
+          `<br><span class="dim">Para conferir os códigos, abra a aba Floor.</span>` : '')
+      : 'Você ainda não copiou nenhum quarto.';
 
     renderHeight();
     const el = ui.root.querySelector('.plan');
-    const p = S.plan;
+    const p = S.plan && S.plan.roomId === S.room.id ? S.plan : null; // a conta vale só para o quarto onde foi feita
     const offers=S.architectOffers?.source===c?S.architectOffers.rows:null;
     const offersHtml=offers?'<div class="sum"><b>Catálogo do projeto</b> · '+offers.filter(r=>r.offer).length+'/'+offers.length+' tipos com oferta conhecida. Quantidades totais, antes de descontar inventário.</div><table><thead><tr><th>Mobi</th><th>Precisa</th><th>Oferta</th></tr></thead><tbody>'+offers.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+r.need+'</td><td>'+(r.offer?esc(r.offer.credits+' moedas'+(r.offer.points?' + '+r.offer.points+' pontos':'')+' / '+r.offer.count+' un.'):'Sem oferta localizada')+'</td></tr>').join('')+'</tbody></table>':'';
     if (!p) { el.innerHTML = offersHtml; return; }
@@ -30225,7 +30284,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       `${sum('have')} no inventário · ${sum('inRoom')} no quarto (vou mover) · ` +
       (buyOn
         ? `<span class="${missing ? 'warn' : 'ok'}">faltam ${missing}</span>` +
-          (p.isNew && missing ? ' <span class="dim">(quarto novo: vou comprar)</span>' : '') +
+          (p.isNew && missing && !(same && !ownsRoom(roomInfoNow())) ? ' <span class="dim">(quarto novo: vou comprar)</span>' : '') +
           (ignored ? ` · <span class="dim">${ignored} ignorados (não estão à venda)</span>` : '')
         : ignored ? `<span class="dim">não tenho ${ignored} (vou pular)</span>` : '<span class="ok">tenho tudo</span>') + `</div>` +
       `<table><thead><tr><th>Mobi</th><th>precisa</th><th>no lugar</th><th>inventário</th><th>no quarto</th><th>falta</th><th>catálogo</th></tr></thead><tbody>` +
@@ -30466,7 +30525,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     if(materials.length&&!materials.some(m=>m.i===g.material))g.material=materials[0].i;
     const genOptions=Object.entries({stairs:'Escada',platform:'Plataforma',wall:'Parede',pillar:'Pilar',outline:'Contorno'}).map(([k,v])=>'<option value="'+k+'"'+(g.kind===k?' selected':'')+'>'+v+'</option>').join('');
     sel.innerHTML = `<div><b>${esc(b.name)}</b> <span class="dim">${dims.w}×${dims.h} quadrados · ${pl(b.items.length, 'mobi', 'mobis')}</span></div>` +
-      '<button data-a="bBackup">Baixar projeto JSON</button> <span class="dim">Para usar a cópia, abra o arquivo na aba Colar.</span>'+
+      '<button data-a="bBackup">Baixar projeto JSON</button> <span class="dim">Para usar a cópia, abra o arquivo na aba Copiar / Colar.</span>'+
       buildPlanHtml(b)+
       `<div class="cnr-point"><b>Transformar projeto</b><div class="opts">${[['r90','↻ 90°'],['r180','180°'],['r270','270°'],['mx','Espelho X'],['my','Espelho Y']].map(([mode,label])=>'<button data-a="bTransform" data-mode="'+mode+'">'+label+'</button>').join('')}</div><div class="dim">Salva uma cópia. Espelhos alteram as posições e preservam o giro dos mobis.</div></div>`+
       `<div class="cnr-point"><b>Gerador de estruturas</b><div class="opts"><select data-o="bGenKind">${genOptions}</select><select data-o="bGenMaterial">${materials.map(({it,i})=>'<option value="'+i+'"'+(g.material===i?' selected':'')+'>'+esc(describe('floor',it).name)+'</option>').join('')}</select></div>`+
@@ -30486,7 +30545,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       (BUILDS.queue.length ? ` <span class="warn">na fila: ${BUILDS.queue.length}</span>` : '') + `</div>` +
       `<div class="cnr-point"><b>Planejamento de materiais</b><div>${b.items.length*BUILDS.place.n} mobis necessários · ${missing===null?'inventário não consultado':missing+' faltando (última leitura)'}</div>`+
       `<div class="opts"><button data-a="bInventory">Atualizar inventário</button><button data-a="bAudit">Verificar espaço onde estou</button><button data-a="bBuyMissingToggle" aria-pressed="${BUILDS.place.buy}">${BUILDS.place.buy?'Comprar faltantes: SIM':'Comprar faltantes: NÃO'}</button></div></div>`+
-      `<div class="dim">Por padrão, colocar usa apenas o inventário. Ative comprar faltantes se desejar autorizar compras. O primeiro mobi fica no ponto escolhido; todas as cópias precisam caber. Se houver mobis no caminho, pede confirmação. O andamento aparece na aba Colar.</div>`;
+      `<div class="dim">Por padrão, colocar usa apenas o inventário. Ative comprar faltantes se desejar autorizar compras. O primeiro mobi fica no ponto escolhido; todas as cópias precisam caber. Se houver mobis no caminho, pede confirmação. O andamento aparece na aba Copiar / Colar.</div>`;
   }
 
   // ---------------------------------------------------------------- wired: ler e montar pilhas
@@ -30892,7 +30951,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     return '<div class="ctline"><input class="wvtitle" data-wv="title" maxlength="40" aria-label="Nome do fluxo" value="'+esc(d.title)+'"><button data-a="wmVisSave">Salvar fluxo</button><button data-a="wmVisNew">Novo</button></div>'+
       (WV.saved.length?'<div class="ctline"><select class="wvlist" aria-label="Fluxos salvos">'+wvOptions(WV.saved.map((s,i)=>[String(i),s.title]),String(WV.saved.findIndex(s=>s.title===d.title)))+'</select><button data-a="wmVisOpen">Abrir</button><button data-a="wmVisDel">Excluir</button></div>':'')+
       '<div class="wvpath">'+d.nodes.map(wvNode).join('')+'</div><div class="ctline"><button data-a="wmVisCondition"'+(count('se')>=3?' disabled':'')+'>+ Condição</button><button data-a="wmVisEffect"'+(count('faz')>=5?' disabled':'')+'>+ Efeito</button></div>'+
-      '<div class="dim">Os efeitos partem do mesmo gatilho. Defina atrasos diferentes para criar uma sequência.</div><div class="wvsummary" role="status"></div><button class="primary" data-a="wmVisGo">Montar no meu quarto</button><div class="dim">Escolha um quadrado livre e os alvos. A montagem usa apenas caixas do inventário, sem compras.</div>';
+      '<div class="dim">Os efeitos partem do mesmo gatilho. Defina atrasos diferentes para criar uma sequência.</div><div class="wvsummary" role="status"></div><button class="primary" data-a="wmVisGo">Montar no meu quarto</button><div class="dim">Escolha um quadrado livre e os alvos. As caixas que faltarem no inventário são compradas na hora, sem perguntar.</div>';
   }
   function wvMap(){
     if(S.room.id==null||roomProtected())return '<p>Entre em um quarto permitido para ver as pilhas.</p>';
@@ -30989,7 +31048,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       wvReady(sys);
       if(sys.pilhas[0].some(o=>spriteOfClass(o.c)==null))throw Error('Aguarde a lista de mobis do jogo.');
       Object.assign(WM,{step:'tile',mode:'visual',sys,vals,picks:{},role:-1,tile:null,max:0,lastTap:null});
-      gameNotice('Escolha um quadrado livre para a pilha.');renderW();return;
+      gameNotice('Clique num quadrado livre para a pilha: '+WIRED_COMPRA+'.');renderW();return;
     }
     WV.dirty=true;renderWv();
   }
@@ -31007,20 +31066,25 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       if(!f)throw Error('Caixa indisponível — '+s.c);
       return {spriteId,name:f.name,classname:s.c,dx,dy:0,rz:k*0.5,rot:0,height:null,state:'0'};
     }));
-    const inv=await readInventory(8000);
-    wvCheckTile(sys,tile,picks);cncGuarda(inv);
-    const need=new Map(),missing=[];
-    for(const o of items)need.set(o.spriteId,(need.get(o.spriteId)||0)+1);
-    for(const [id,n] of need){
-      const diff=n-(CNC.conta.get(id)||0);
-      if(diff>0)missing.push(diff+' × '+cncNome(id));
+    const faltam=async()=>{ // uma peça para cada unidade que não está no inventário
+      const inv=await readInventory(8000).catch(()=>readInventory(8000));
+      wvCheckTile(sys,tile,picks);cncGuarda(inv);
+      const tenho=new Map(CNC.conta);
+      return items.filter(o=>{const n=tenho.get(o.spriteId)||0;if(n)tenho.set(o.spriteId,n-1);return !n;});
+    };
+    let missing=await faltam();
+    for(let vez=0;missing.length&&vez<2;vez++){ // a 2ª vez é só para o que o hotel não respondeu
+      await buildJob('buy',{id:'wired:compra',name:sys.t,items:missing,w:sys.pilhas.length,h:1},{times:1,ctx:{confirm:wiredAviso,scanWired:true}});
+      do{await sleep(100);wvReady(sys);}while(job||BUILDS.queue.length); // uma construção da fila entrou no meio: espero a vez
+      missing=await faltam();
     }
-    if(missing.length)throw Error('Faltam no inventário — '+missing.join(', ')+'. Nada colocado.');
-    if(!W.confirm('Montar “'+sys.t+'” em ('+tile.x+', '+tile.y+') com '+items.length+' caixas do inventário? Nenhuma compra será feita.'))return false;
+    if(missing.length)throw Error('Não consegui comprar — '+[...new Set(missing.map(o=>o.spriteId))].map(id=>missing.filter(o=>o.spriteId===id).length+' × '+cncNome(id)).join(', ')+'. O hotel não vendeu ou não respondeu. Nada colocado; o que comprei está no inventário.');
     wvCheckTile(sys,tile,picks);
     const existing=new Set(S.floor.keys());
     const b={id:'wired:visual',name:sys.t,items,w:sys.pilhas.length,h:1};
-    await buildJob('place',b,{anchors:[tile],buy:false,ctx:{forceUp:false,noUpRe:WIRED_CLS_RE,groupSame:false,adjustHeight:false,raiseDeep:false,applyPlan:false}});
+    // o mesmo montador dos outros: se os wired do quarto estão escondidos, mostra, coloca e esconde de novo no fim
+    const hid=await placeWiredBuild(b,tile,{forceUp:false,noUpRe:WIRED_CLS_RE,groupSame:false,adjustHeight:false,raiseDeep:false,applyPlan:false,scanWired:true});
+    try{
     await sleep(800);
     wvReady(sys);
     const placed=[...S.floor.values()].filter(o=>!existing.has(o.id)&&o.x>=tile.x&&o.x<tile.x+sys.pilhas.length&&o.y===tile.y&&isMine(o)).sort((a,b)=>a.z-b.z);
@@ -31051,7 +31115,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       await sleep(400);
       check();
     }
-    return true;
+    }finally{await rehideWired(hid);}
   }
   const WM_KEY = 'copiadorDeQuarto.sistemasWired.v1';
   const WM = { step: null, sys: null, vals: {}, picks: {}, role: -1, tile: null, mine: store.get(WM_KEY) || [] };
@@ -31070,7 +31134,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
   const HIDDEN_RE = /wired\w*\s+enquanto\s+(eles\s+)?estiverem\s+escondid/i;
   async function placeWiredBuild(b, tile, ctx) {
     const room = S.room.id, ws = S.ws, gen = cobraStopGen;
-    const hid = { on: false, antes: new Set(S.floor.keys()), faltam: [] };
+    const hid = { on: false, antes: new Set(S.floor.keys()), faltam: [], room };
     const stop = listen((kind, d) => {
       if (kind !== 'notification' || hid.on) return;
       const msg = Object.values((d && d.params) || {}).join(' ');
@@ -31082,7 +31146,9 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     // Direto no montador (runBuild guardaria na fila e eu programaria antes de colocar). buy: comprar o que falta.
     const coloca = async (items) => {
       if (job) throw new Error('tem outra tarefa rodando: espere terminar (ou clique em Parar) e cole de novo');
-      const p = buildJob('place', { ...b, items }, { anchors: [tile], buy: true, ctx });
+      if (WM.parar || gen !== cobraStopGen) throw new Error('parado');
+      if (S.room.id !== room || S.ws !== ws || !connected()) throw new Error('você saiu do quarto: entre de novo e cole outra vez');
+      const p = buildJob('place', { ...b, items }, { anchors: [tile], buy: true, ctx: { confirm: wiredAviso, ...ctx } });
       const meu = job;
       await p;
       if ((meu && meu.aborted) || gen !== cobraStopGen) throw new Error('parado');
@@ -31101,7 +31167,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
         }
       }
       hid.faltam = wiredQueFaltam(b, tile, hid.antes, true);
-    } finally { stop(); }
+    } catch (e) { await rehideWired(hid); throw e; } finally { stop(); }
     return hid;
   }
   // O que da construção ainda não entrou. Sem `tudo`: só as caixas de wired e antenas que cabem no piso (para tentar de
@@ -31122,8 +31188,10 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     });
   }
   async function rehideWired(hid) {
-    if (!hid || !hid.on || !connected()) return;
+    if (!hid || !hid.on || !connected() || S.room.id !== hid.room) return;
+    hid.on = false;
     await sleep(Math.max(0, lastCommandAt + 1200 - Date.now()));
+    if (S.room.id !== hid.room) return; // saiu do quarto durante a espera
     try { send(OUT.CHAT, (w) => w.str(':hidewired').int(0)); lastCommandAt = Date.now(); pasteLog('Wired: escondi os wired de novo (:hidewired).'); } catch (_) { /* sem conexão */ }
   }
   function wiredPiles() {
@@ -31307,14 +31375,15 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       scheduleRender();
     }).catch((e) => console.warn(TAG, 'não consegui abrir os personalizados que vêm com o script', e));
   }
-  // Preço aproximado se comprar tudo (pelas ofertas conhecidas do catálogo).
-  function wcopyPrice(cp) {
-    let moedas = 0, sem = 0;
-    for (const it of cp.items) {
-      const o = S.catalog.offers[itemKey('floor', spriteOfClass(it.classname) ?? it.spriteId)];
-      if (o) moedas += o.credits / (o.count || 1); else sem++;
+  // Montar wired: o clique no chão já é o "sim". O que faltar no inventário é comprado na hora, sem janela nenhuma.
+  const WIRED_COMPRA = 'compro na hora o que faltar no inventário e monto';
+  // No lugar da pergunta: diz no jogo e no registro o que está comprando e por quanto.
+  function wiredAviso(m) {
+    if (/^Comprar /.test(m)) {
+      const t = '🛒 ' + m.split('\n')[0].replace(/^Comprar/, 'Comprando').replace(/\?$/, '');
+      pasteLog(t); gameNotice(t);
     }
-    return { moedas: Math.ceil(moedas), sem };
+    return true;
   }
   loadWcopies();
   loadCatalogIdb();
@@ -31338,35 +31407,31 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     if (!S.wcopy) { toast('Copie as pilhas primeiro (no quarto que tem os wired)', true); return; }
     if (S.room.id == null) { toast('Entre no seu quarto primeiro', true); return; }
     Object.assign(WM, { step: 'tile', mode: 'copy', sys: { t: 'pilhas copiadas', papeis: [], pilhas: [] }, vals: {}, picks: {}, role: -1, tile: null });
-    gameNotice(`🧱 clique no quadrado onde vai a 1ª pilha (${wcopyPrimeiraNome(S.wcopy)})`);
+    gameNotice(`🧱 clique no quadrado onde vai a 1ª pilha (${wcopyPrimeiraNome(S.wcopy)}): ${WIRED_COMPRA}`);
     render();
   }
   async function wcopyConfirm() {
-    const cp = S.wcopy;
-    WM.step = 'busy';
+    const cp = S.wcopy, sys = WM.sys;
+    WM.step = 'busy'; WM.parar = false;
     renderWm();
-    const tile = WM.tile, p = wcopyPrimeira(cp), caixas = cp.items.filter((i) => isWiredCls(i.classname));
+    const tile = WM.tile, caixas = cp.items.filter((i) => isWiredCls(i.classname));
     const semCfg = caixas.filter((i) => !i.def).length;
-    const pr = wcopyPrice(cp);
+    if (semCfg) pasteLog(`Wired: ⚠ ${semCfg} wired foram copiados sem a configuração (o hotel não deixou ler).`);
     const fora = cp.items.filter((i) => isVoid(tile.x + i.dx, tile.y + i.dy)).length;
-    if (!W.confirm(`Colar “${cp.name}” com a 1ª pilha em x=${tile.x + p.dx} y=${tile.y + p.dy}: ${cp.items.length} mobis (${caixas.length} wired, ` +
-      `${cp.pilhas} pilha(s)). Ocupa ${cp.w}×${cp.h} quadrados.\n` +
-      (fora ? `⚠ ${fora} mobi(s) caem fora do piso deste quarto e não vão entrar. Para caber tudo, cancele e clique em outro lugar.\n` : '') +
-      (semCfg ? `⚠ ${semCfg} wired foram copiados sem a configuração (o hotel não deixou ler).\n` : '') +
-      `Uso primeiro o que você já tem no inventário e compro o resto. Se comprar tudo: cerca de ${pr.moedas} moedas` +
-      `${pr.sem ? ` (${pr.sem} mobi(s) sem preço conhecido)` : ''}. Continuar?`)) { wmReset('cancelado'); return; }
+    if (fora) { const t = `⚠ ${pl(fora, 'mobi cai', 'mobis caem')} fora do piso deste quarto e não ${fora === 1 ? 'vai' : 'vão'} entrar`; pasteLog('Wired: ' + t); toast(t, true, 6000); }
     try {
-      const r = await wcopyBuild(cp, tile), ruim = r.falha || r.faltam || r.outros;
-      const fim = `${caixas.length - r.faltam} de ${caixas.length} wired no lugar, ${r.ok} programados${r.outros ? `, ${r.outros} mobi(s) não entraram` : ''}${ruim ? ' (o motivo de cada um está na aba Colar)' : ''}`;
+      const r = await wcopyBuild(cp, tile), ruim = r.falha || r.faltam || r.outros || semCfg;
+      const fim = `${caixas.length - r.faltam} de ${caixas.length} wired no lugar, ${r.ok} programados${r.outros ? `, ${r.outros} mobi(s) não entraram` : ''}${semCfg ? `, ${semCfg} sem configuração (configure à mão)` : ''}${ruim ? ' (o motivo de cada um está na aba Copiar / Colar)' : ''}`;
       gameNotice((ruim ? '⚠ ' : '✅ ') + fim);
       toast(fim, !!ruim);
     } catch (e) {
       pasteLog('Wired: ' + e.message);
       toast('Erro: ' + e.message, true);
     }
-    wmReset('');
+    if (WM.sys === sys) wmReset(''); // outra colagem pode ter sido armada enquanto esta terminava
   }
   async function wcopyBuild(cp, tile) {
+    const gen = cobraStopGen;
     const offX = tile.x - cp.anchor.x, offY = tile.y - cp.anchor.y;
     const items = cp.items.map((i) => ({ name: i.name, classname: i.classname, spriteId: spriteOfClass(i.classname) ?? i.spriteId,
       dx: i.dx, dy: i.dy, rz: i.rz, rot: i.rot, height: null, state: i.state }));
@@ -31377,11 +31442,12 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     // de baixo para cima (groupSame desligado: a ordem é a da altura na cópia), e a pilha fica na mesma ordem
     const hid = await placeWiredBuild(b, tile, { forceUp: true, noUpRe: WIRED_CLS_RE, groupSame: false, raiseDeep: false, applyPlan: false, scanWired: true });
     await sleep(1000);
+    if (S.room.id !== hid.room) throw new Error('você saiu do quarto: as caixas foram colocadas, mas faltou programar');
     const nomes = new Map();
     for (const i of hid.faltam) { const k = i.name + (isVoid(tile.x + i.dx, tile.y + i.dy) ? ' (fora do piso)' : ''); nomes.set(k, (nomes.get(k) || 0) + 1); }
     if (nomes.size) pasteLog('Wired: não entraram: ' + [...nomes].map(([k, n]) => `${n}x ${k}`).join(', ') + '.');
     const idMap = matchCopy(cp, tile, hid.antes);
-    const r = await programCopy(cp, idMap, offX, offY);
+    const r = await programCopy(cp, idMap, offX, offY, gen);
     await rehideWired(hid);
     return { ...r, idMap, faltam: hid.faltam.filter((i) => isWiredCls(i.classname)).length, outros: hid.faltam.filter((i) => !isWiredCls(i.classname)).length };
   }
@@ -31412,8 +31478,9 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     return idMap;
   }
   // Grava em cada wired a configuração da cópia: mobis e variáveis trocados pelos deste quarto, áreas deslocadas.
-  async function programCopy(cp, idMap, offX, offY) {
+  async function programCopy(cp, idMap, offX, offY, gen = cobraStopGen) {
     let ok = 0, falha = 0;
+    const parou = () => WM.parar || gen !== cobraStopGen;
     const room = S.room.id;
     const prog = async (it, varOf) => { // devolve o que deu errado (vazio: programado)
       const nid = idMap.get(it.sid);
@@ -31440,6 +31507,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       let seguidas = 0;
       while (fila.length) {
         if (!connected() || S.room.id !== room) throw new Error(`você saiu do quarto: faltou programar ${fila.length} wired`);
+        if (parou()) { falha += fila.length; pasteLog(`Wired: parado; faltou programar ${fila.length}`); break; }
         const q = fila.shift();
         if (!idMap.has(q.it.sid)) { falha++; pasteLog(`Wired: não achei ${q.it.name} no lugar`); continue; }
         const erro = await prog(q.it, varOf);
@@ -31449,7 +31517,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
         if (++seguidas >= 6 && fila.length) {
           seguidas = 0;
           pasteLog(`Wired: o hotel parou de responder; espero 25 s e continuo (faltam ${fila.length})…`);
-          await sleep(25000);
+          for (let t = 0; t < 50 && !parou(); t++) await sleep(500);
         }
       }
     };
@@ -31506,7 +31574,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     render();
   }
   async function wcfgConfirm(cp, tile, f) {
-    WM.step = 'busy';
+    WM.step = 'busy'; WM.parar = false;
     render();
     const idMap = matchCopy(cp, tile);
     const total = cp.items.filter((i) => i.def).length;
@@ -31514,13 +31582,14 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     if (!achei) { wmReset(''); toast('Não achei nenhum wired igual aos da cópia ali', true); return; }
     if (!W.confirm(`Colar só as configurações de “${cp.name}”: achei ${achei} de ${total} wired iguais neste quarto ` +
       `(canto em x=${tile.x} y=${tile.y}${f ? ', achado sozinho' : ''}). Não coloco nem compro nenhum mobi. Gravar as configurações?`)) { wmReset('cancelado'); return; }
+    const sys = WM.sys;
     try {
       pasteLog(`Wired: colando só as configurações de “${cp.name}” (canto x=${tile.x} y=${tile.y})`);
       const r = await programCopy(cp, idMap, tile.x - cp.anchor.x, tile.y - cp.anchor.y);
       gameNotice(`✅ configurações coladas: ${r.ok} wired${r.falha ? `, ${r.falha} para conferir` : ''}`);
-      toast(`Configurações coladas: ${r.ok} wired${r.falha ? `, ${r.falha} para conferir (veja a aba Colar)` : ''}`, !!r.falha);
+      toast(`Configurações coladas: ${r.ok} wired${r.falha ? `, ${r.falha} para conferir (veja a aba Copiar / Colar)` : ''}`, !!r.falha);
     } catch (e) { pasteLog('Wired: ' + e.message); toast('Erro: ' + e.message, true); }
-    wmReset('');
+    if (WM.sys === sys) wmReset(''); // outra montagem pode ter sido armada enquanto gravava
   }
   // Mapa do quarto (de cima): laranja = pilha de wired, verde = já lida, contorno = escolhida.
   function drawWm(cv) {
@@ -31685,10 +31754,10 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       Object.assign(plan,{account:S.me?.id,room:S.room.id,generation:cobraStopGen});
       wvReady(plan);
       Object.assign(WM,{step:'tile',mode:'visual',sys:plan,vals,picks:{},role:-1,tile:null,max:0,lastTap:null});
-      gameNotice('Escolha o início de uma fileira livre de '+plan.pilhas.length+' quadrado(s) na direção X+.');renderW();return;
+      gameNotice('Clique no início de uma fileira livre de '+plan.pilhas.length+' quadrado(s) na direção X+: '+WIRED_COMPRA+'.');renderW();return;
     }
-    Object.assign(WM, { step: 'tile', sys: plan, vals, picks: {}, role: -1, tile: null });
-    gameNotice(`🧱 clique no quadrado onde vai a pilha de “${sys.t}”`);
+    Object.assign(WM, { step: 'tile', mode: null, target: null, max: 0, sys: plan, vals, picks: {}, role: -1, tile: null });
+    gameNotice(`🧱 clique no quadrado onde vai a pilha de “${sys.t}”: ${WIRED_COMPRA}`);
     renderWm();
   }
   function wmNextRole() {
@@ -31747,6 +31816,14 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       try{wvReady(WM.sys);}catch(e){wmReset(e.message);return;}
       if(WM.step==='tile'&&(isVoid(x,y)||furniOn(x,y))){toast('Escolha um quadrado livre.',true);return;}
     }
+    clearTimeout(WM.espera);
+    if (WM.step === 'tile' && furniId != null) { // mobi grande: este pacote só diz o canto dele; o quadrado certo vem no pacote seguinte
+      const o = S.floor.get(furniId), sys = WM.sys;
+      if (o && footprintOf(o.spriteId, o.x, o.y, o.rot).length > 1) {
+        WM.espera = setTimeout(() => { if (WM.sys === sys && WM.step === 'tile') wmTap(x, y); }, 300);
+        return;
+      }
+    }
     if (wmEcho(x, y, furniId)) return;
     if (WM.step === 'tile') {
       WM.tile = { x, y };
@@ -31780,30 +31857,27 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
   }
   async function wmConfirm() {
     const sys = WM.sys;
-    WM.step = 'busy';
+    WM.step = 'busy'; WM.parar = false;
     renderWm();
     if(WM.mode==='visual'){
       renderW();
       try{
-        const ok=await wvBuild(sys,WM.tile,WM.vals,WM.picks);
-        toast(ok?'Wired Visual · montagem confirmada pelo jogo.':'Montagem cancelada.');
+        await wvBuild(sys,WM.tile,WM.vals,WM.picks);
+        toast('Wired Visual · montagem confirmada pelo jogo.');
       }catch(e){pasteLog('Wired Visual · '+e.message);toast(e.message,true,6000);}
       finally{if(WM.sys===sys)wmReset('');}
       return;
     }
-    const n = sys.pilhas.reduce((a, p) => a + p.length, 0);
-    if (!W.confirm(`Montar “${sys.t}” a partir de x=${WM.tile.x} y=${WM.tile.y}: ${n} mobis wired em ${sys.pilhas.length} pilha(s), ` +
-      'uma ao lado da outra. O que não estiver no inventário eu compro. Continuar?')) { wmReset('cancelado'); return; }
     try {
-      await wmBuild(sys, WM.tile, WM.vals, WM.picks);
-      gameNotice(`✅ “${sys.t}” montado`);
-      toast(`“${sys.t}” montado e programado`);
-      wmReset('');
+      const falta = await wmBuild(sys, WM.tile, WM.vals, WM.picks);
+      const fim = falta ? `“${sys.t}”: ${pl(falta, 'wired ficou', 'wired ficaram')} para conferir (o motivo está na aba Copiar / Colar)` : `“${sys.t}” montado e programado`;
+      gameNotice((falta ? '⚠ ' : '✅ ') + fim);
+      toast(fim, !!falta);
     } catch (e) {
       pasteLog('Wired: ' + e.message);
       toast('Erro: ' + e.message, true);
-      wmReset('');
     }
+    if (WM.sys === sys) wmReset('');
   }
   function wmReset(msg) {
     Object.assign(WM, { step: null, mode: null, target: null, max: 0, sys: null, picks: {}, role: -1, tile: null });
@@ -31811,7 +31885,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     render();
   }
   async function wmBuild(sys, tile, vals, picks) {
-    const items = [];
+    const items = [], gen = cobraStopGen, room = S.room.id;
     sys.pilhas.forEach((pilha, p) => pilha.forEach((spec, k) => {
       const sp = spriteOfClass(spec.c);
       if (sp == null) throw new Error(`não achei o mobi ${spec.c} na lista do hotel`);
@@ -31825,7 +31899,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     await sleep(800);
     // acha os wired colocados, pilha por pilha (de baixo para cima)
     const placed = sys.pilhas.map((pilha, p) => {
-      const here = [...S.floor.values()].filter((it) => it.x === tile.x + p && it.y === tile.y).sort((a, c) => a.z - c.z);
+      const here = [...S.floor.values()].filter((it) => !hid.antes.has(it.id) && it.x === tile.x + p && it.y === tile.y).sort((a, c) => a.z - c.z);
       const used = new Set();
       return pilha.map((spec) => {
         const it = here.find((h) => !used.has(h.id) && classnameOf('floor', h.spriteId) === spec.c);
@@ -31838,19 +31912,22 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     for (let p = 0; p < sys.pilhas.length; p++) {
       for (let k = 0; k < sys.pilhas[p].length; k++) {
         const spec = sys.pilhas[p][k];
-        if (/antenna/.test(spec.c)) continue;
+        if (/antenna/.test(spec.c)) { if (placed[p][k] == null) { falta++; pasteLog(`Wired: a antena da pilha ${p + 1} não entrou: o sinal não vai funcionar`); } continue; }
+        if (!connected() || S.room.id !== room) throw new Error('você saiu do quarto: faltou programar a pilha');
+        if (WM.parar || gen !== cobraStopGen) { falta++; continue; }
         const id = placed[p][k];
         if (id == null) { falta++; pasteLog(`Wired: não achei ${wiredName(spec.c)} na pilha ${p + 1}`); continue; }
         const def = await openWired(id);
         if (!def || !WIRED_SAVE[def.kind]) { falta++; pasteLog(`Wired: ${wiredName(spec.c)} não abriu`); continue; }
         const done = waitFor(['wiredSaved'], null, 2500);
         saveWired(def, wiredParams(def, spec, vals, picks, antenna));
-        if (await done) ok++; else pasteLog(`Wired: o hotel não confirmou ${wiredName(spec.c)} (confira clicando 2x)`);
+        if (await done) ok++; else { falta++; pasteLog(`Wired: o hotel não confirmou ${wiredName(spec.c)} (confira clicando 2x)`); }
         await sleep(400);
       }
     }
     pasteLog(`Wired: ${ok} programado(s)${falta ? `, ${falta} para conferir` : ''}`);
     await rehideWired(hid);
+    return falta;
   }
 
   // Ler os wired do quarto: um por um, devagar (o hotel para de responder se for rápido demais).
@@ -34368,7 +34445,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
       'precisa, escolha um sistema, clique em montar no quarto, depois no quadrado e nos mobis que ele pedir; dá para pedir ao Claude pela API); ' +
       '🔎 Ler wired do quarto (lê cada wired, mostra o mapa das pilhas, copia só o sistema ou com os mobis de jogo e cola as pilhas no seu quarto, ' +
       'ou só as configurações em pilhas iguais); 🎓 Aprender (lê os wired enquanto alguém monta e guarda em ⭐ PERSONALIZADOS); ❓ Perguntar.',
-    '- 🏠 Painéis: Geradores, Floor, Colar (copiar um quarto sem proteção, abrir JSON, “Colar tudo”: ver o que falta, comprar e ' +
+    '- 🏠 Painéis: Geradores, Floor, Copiar / Colar (copiar um quarto sem proteção, abrir arquivo JSON, “Colar tudo”: ver o que falta, comprar e ' +
       'colocar cada mobi no lugar, com altura, giro e estado), 🧱 Construções (gravar e repetir uma construção), e em “mais”: Mobis, Piso ' +
       '(alturas do piso, lajotas andáveis, código do floor), Catálogo, Compras, Parede e Anticópia.',
     '- Configurar um wired no jogo: coloque no quarto, clique 2x nele, escolha os mobis clicando neles no quarto e salve.'];
@@ -34719,7 +34796,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     ['compra comprar automatica acabou acabar', '🛒 Compra automática', 'Com o Modo construtor ligado, quando acaba um mobi e você clica no jogo, eu compro mais (a quantidade que você escolher; 0 = não comprar).'],
     ['area preencher linha fileira varios', '▦ Preencher área', 'No 🧰 Ajudante: “selecionar área”, clique em 2 cantos do chão e depois ponha 1 mobi: eu preencho a área com ele.'],
     ['hidewired esconder mostrar wired invisivel', '👁 Esconder os wired', 'Botão “mostrar / esconder os wired (:hidewired)” no 🧰 Ajudante, ou escreva aqui “esconde os wired”.'],
-    ['copiar colar quarto copia inteiro', '🏠 Copiar e colar um quarto', 'Em 🏠 Painéis → Colar, clique em “Copiar quarto atual”. No destino, escolha “Colar tudo”. O CobraTools ' +
+    ['copiar colar quarto copia inteiro', '🏠 Copiar e colar um quarto', 'Em 🏠 Painéis → Copiar / Colar: 1) entre no quarto que quer copiar e clique em “Copiar este quarto”; 2) entre no seu quarto e clique em “Colar tudo”. O CobraTools ' +
       'confere os mobis, pede confirmação para compras e monta o quarto com altura, giro e estado.'],
     ['floor piso planta altura chao lajota andavel', '🟫 Piso e floor', 'Abra Floor no menu principal: copie ou importe o quarto, confira a planta, consulte os materiais e escolha como colar. Para ajustar níveis, use Editar níveis do piso.'],
     ['ler copiar wired pilha configuracao outro quarto', '🔎 Ler e copiar wired', 'Na janela ⚡ Wired → “Ler wired do quarto”: eu abro cada wired, mostro o mapa das pilhas, ' +
@@ -34733,12 +34810,12 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     ["architect arquiteto gerar quarto ia descricao prompt","🏰 Criar quarto com Architect","Abra Cobra Architect no painel. Leia o catálogo, descreva o quarto e clique em Gerar 4 quartos. Escolha uma opção e revise os mobis antes de enviar para a colagem."],
     ["architect fusion biblioteca composicao modulo","🧩 Architect Fusion","Combine mobis reais e módulos da biblioteca. Escolha o catálogo ou a biblioteca privada, gere uma composição local e revise a montagem."],
     ["catalogo ler furnidata furnituredata furnis loja mobis","🛒 Ler catálogo","Abra Cobra Architect e clique em Ler catálogo. Ele reutiliza a FurnitureData capturada pelo plugin; isso não consulta o inventário. Para preços, use Consultar ofertas."],
-    ["oferta preco custo moedas creditos quanto custa","💰 Consultar preços","Na aba Floor, consulte o catálogo do projeto para localizar ofertas e preços. O valor final depende das quantidades, disponibilidade e itens que você já possui."],
-    ["inventario estoque faltando faltantes quantidade","📦 Conferir materiais","Use Verificar inventário na aba Floor para comparar a lista do quarto com os mobis que você já possui. A compra usa essa diferença para evitar gastos desnecessários."],
-    ["comprar faltantes compra quarto","🛍 Comprar mobis do quarto","Carregue a cópia e use Comprar faltantes. Confira os valores exibidos antes de autorizar. Mobis sem oferta localizada podem ficar pendentes."],
+    ["oferta preco custo moedas creditos quanto custa","💰 Consultar preços","Na aba Copiar / Colar, clique em Ver preços na loja para localizar ofertas e preços. O valor final depende das quantidades, disponibilidade e itens que você já possui."],
+    ["inventario estoque faltando faltantes quantidade","📦 Conferir materiais","Use Ver o que falta na aba Copiar / Colar para comparar a lista do quarto com os mobis que você já possui. A compra usa essa diferença para evitar gastos desnecessários."],
+    ["comprar faltantes compra quarto","🛍 Comprar mobis do quarto","Carregue a cópia e use Comprar só o que falta. Confira os valores exibidos antes de autorizar. Mobis sem oferta localizada podem ficar pendentes."],
     ["exportar json arquivo quarto download","📤 Exportar quarto","No Architect use Exportar quarto Habblet + floor. O projeto precisa ter referências reais de mobis; itens genéricos não podem ser comprados pelo jogo."],
-    ["importar json carregar arquivo resposta ia","📥 Importar projeto","Na aba Floor, use Abrir JSON. No Architect, cole o projeto salvo e use Validar e importar JSON. Revise as dimensões antes de montar."],
-    ["colar floor mobis montagem quarto tudo","🏠 Montar quarto","Na aba Floor, carregue o JSON, confira a planta e use Colar floor e mobis sem comprar ou Colar tudo. A alteração do piso e a compra dependem das confirmações e do seu acesso."],
+    ["importar json carregar arquivo resposta ia","📥 Importar projeto","Na aba Floor, use Abrir arquivo JSON. No Architect, cole o projeto salvo e use Validar e importar JSON. Revise as dimensões antes de montar."],
+    ["colar floor mobis montagem quarto tudo","🏠 Montar quarto","Na aba Floor, carregue o JSON, confira a planta e use Colar sem comprar ou Colar tudo. A alteração do piso e a compra dependem das confirmações e do seu acesso."],
     ["planta heightmap codigo floor importar editor","🗺 Código da planta","Abra Floor e confira o código da planta. Cada caractere representa um quadrado; 0 é nível zero e x é ausência de piso. Aplique no editor de planta do seu quarto."],
     ["floor erro planta nao aplica permissao","⚠ Floor não aplicado","Confira se está no seu quarto, se a planta foi carregada e se a função floor está liberada para sua conta. Se o hotel não confirmar a alteração, não force a montagem."],
     ["imagem sprite previa render branco preta","🖼 Prévia do Architect","Use Gerar 4 quartos. Dentro do jogo o visor pode usar imagens reais quando o renderizador está disponível; fora dele, a prévia é geométrica. Aguarde o carregamento das imagens."],
@@ -36244,7 +36321,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     let h = '';
     if (WM.step === 'tile') {
       h = `<b>🧱 Clique no quadrado do quarto</b> onde ${WM.mode === 'copy' ? `vai a 1ª pilha (${esc(wcopyPrimeiraNome(S.wcopy))})` : WM.mode === 'cfg' ? `fica a 1ª pilha (${esc(wcopyPrimeiraNome(S.wcopy))})` : `vai a pilha de “${esc(WM.sys.t)}”`}. ` +
-        '<button data-a="wmCancel">cancelar</button>';
+        '<button data-a="wmCancel">cancelar</button>' + (WM.mode === 'cfg' ? '' : `<div class="dim">🛒 ${(WM.sys.papeis || []).length ? 'Depois que você escolher os alvos, ' : 'Ao clicar, '}${WIRED_COMPRA}.</div>`);
     } else if (WM.step === 'role') {
       const papeis = WM.sys.papeis;
       const [k, r, n] = papeis[WM.role];
@@ -36260,6 +36337,7 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
         `${papeis.length > 1 ? ` <span class="dim">(passo ${WM.role + 1} de ${papeis.length})</span>` : ''}` +
         `${WM.mode === 'repick' ? ` <span class="dim">para “${esc(WM.sys.t)}”</span>` : ` <span class="dim">— ${esc(WM.sys.t)}</span>`}<br>` +
         (antes.length ? `<div class="dim">já escolhidos: ${esc(antes.join(' · '))}</div>` : '') +
+        (WM.mode === 'repick' ? '' : `<div class="dim">🛒 Depois do último alvo, ${WIRED_COMPRA}.</div>`) +
         `<span class="dim">${n === 'area' ? 'Clique no chão, em dois cantos da área.' : 'Clique no mobi dentro do jogo (se não marcar, clique 2x nele). O boneco não anda enquanto você escolhe.'}` +
         `${n === 0 || n === undefined ? ` Vários: clique em todos e depois em “pronto”${WM.max ? ` (até ${WM.max})` : ''}.` : ''}</span>` +
         (nomes.length ? `<div>✓ gravados: ${esc(nomes.join(' · '))}</div>` : '<div class="dim">nenhum ainda</div>') +
@@ -37740,7 +37818,7 @@ function inside(x,y,pts){let v=false;for(let i=0,j=pts.length-1;i<pts.length;j=i
 canvas.addEventListener('pointerdown',e=>{const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(moving&&selected){const t=tiles.findLast(t=>inside(x,y,t.pts));if(t)reposition(t.x,t.y);return;}const o=hits.findLast(t=>inside(x,y,t.pts));select(o?.id??null);});
 function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 $('save').onclick=()=>download('cobra-projeto.json',JSON.stringify(project,null,2),'application/json');
-$('roomExport').onclick=()=>{try{const room=toRoomCopy(project,inGame?root.__roomCopier.state.furni.floor:null);download('cobra-quarto-habblet.json',JSON.stringify(room,null,2),'application/json');status('Quarto exportado com floor '+project.width+'×'+project.depth+'. No Habblet: Colar → Abrir JSON → Colar tudo.');}catch(e){status(e.message);}};
+$('roomExport').onclick=()=>{try{const room=toRoomCopy(project,inGame?root.__roomCopier.state.furni.floor:null);download('cobra-quarto-habblet.json',JSON.stringify(room,null,2),'application/json');status('Quarto exportado com floor '+project.width+'×'+project.depth+'. No Habblet: Copiar / Colar → Abrir arquivo JSON → Colar tudo.');}catch(e){status(e.message);}};
 $('roomSend').hidden=typeof root.__roomCopier?.paste?.importArchitect!=='function';
 const mountActions={roomOffers:'architectCatalog',roomBuy:'buy',roomFloor:'applyPlan',roomPlace:'place',roomAll:'pasteAll'};
 function syncMountActions(){const ready=typeof root.__roomCopier?.paste?.architectViewer==='function';const valid=!inGame||(project.items.length>0&&project.items.every(o=>REAL.has(o.type)));
@@ -37769,7 +37847,7 @@ for(const [id,action] of Object.entries(mountActions))$(id).onclick=async()=>{
  finally{running=false;$('roomStop').hidden=true;syncMountActions();}
 };
 syncMountActions();
-$('roomSend').onclick=()=>{try{root.__roomCopier.paste.importArchitect(project);container.style.display='none';status('Quarto carregado na aba Colar.');}catch(e){status(e.message);}};$('png').onclick=()=>{safeDraw();if(ctx&&typeof canvas.toBlob==='function')canvas.toBlob(b=>{if(b)download('cobra-quarto.png',b,'image/png');else status('Não foi possível exportar a imagem.');});else{download('cobra-quarto.svg',new XMLSerializer().serializeToString(fallback),'image/svg+xml');}};$('load').onclick=()=>$('file').click();$('file').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>1000000)throw Error('Arquivo acima de 1 MB.');importExternal(await f.text());}catch(e){status(e.message);}finally{$('file').value='';}};
+$('roomSend').onclick=()=>{try{root.__roomCopier.paste.importArchitect(project);container.style.display='none';status('Quarto carregado na aba Copiar / Colar.');}catch(e){status(e.message);}};$('png').onclick=()=>{safeDraw();if(ctx&&typeof canvas.toBlob==='function')canvas.toBlob(b=>{if(b)download('cobra-quarto.png',b,'image/png');else status('Não foi possível exportar a imagem.');});else{download('cobra-quarto.svg',new XMLSerializer().serializeToString(fallback),'image/svg+xml');}};$('load').onclick=()=>$('file').click();$('file').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>1000000)throw Error('Arquivo acima de 1 MB.');importExternal(await f.text());}catch(e){status(e.message);}finally{$('file').value='';}};
 function showCatalog(){const q=norm($('catalogSearch').value.trim()),target=$('catalogResults');target.replaceChildren();let n=0;for(const m of REAL.values()){if(q&&!m.search.includes(q)&&!norm(m.tags).includes(q)&&!String(m.id).includes(q))continue;if(n++>=60)break;const d=document.createElement('div');d.className='item';const b=document.createElement('button');const offer=root.__roomCopier?.state?.catalog?.offers?.['floor:'+m.id];b.textContent=(m.sourceName||m.name)+' · '+m.tags+' · '+m.id+' · '+m.def[1]+'×'+m.def[2]+(offer?' · '+offer.credits+' moedas'+(offer.points?' + '+offer.points+' pontos':'')+(offer.count>1?' / '+offer.count+' un.':''):'');b.onclick=()=>{let op=[...$('type').options].find(o=>o.value===m.type);if(!op){op=document.createElement('option');op.value=m.type;op.textContent=m.name+' ('+m.id+')';$('type').append(op);}$('type').value=m.type;$('add').disabled=false;$('add').click();};d.append(b);target.append(d);} if(q&&sourceData){let count=0;for(const m of sourceData.walls){if(!m.search.includes(q))continue;if(++count>25)break;const d=document.createElement('div');d.className='item';d.textContent='Parede · '+m.label+' · '+m.code+' · '+m.id;target.append(d);}}
  $('catalogCount').textContent=REAL.size+' mobis de piso carregados'+(n>60?' · refine a busca':'');}
 function applyCatalog(data){const r=loadCatalog(data);catalog=inGame?[]:[...REAL.values()].map(m=>({name:m.name,id:m.id,tags:m.tags}));$('realMode').value='real';showCatalog();if(!edited){generateLocal();if(inGame)return;}refresh();safeDraw();status(r.total+' mobis de piso carregados; '+r.skipped+' entradas ignoradas. Clique em Gerar 4 quartos para criar outro projeto.');}

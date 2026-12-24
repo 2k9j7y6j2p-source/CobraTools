@@ -110,7 +110,7 @@ const defPacket = (header, id, sprite, o) => packet(header, (w) => {
   const novos = srv.roomItems.filter((o) => o.id > 100 && o.sprite !== 13), cadeira = srv.roomItems.find((o) => o.id > 100 && o.sprite === 13);
   assert.ok(novos.every((o) => cfg[o.id]), 'todos programados, inclusive o que não abriu na primeira vez');
   assert.ok(novos.filter((o) => o.sprite === ACT).every((o) => cfg[o.id].ids[0] === cadeira.id), 'apontando para a cadeira nova');
-  assert.match(perguntas.at(-1), /1ª pilha.*x=20 y=20/s, 'a pergunta diz onde fica a 1ª pilha');
+  assert.deepStrictEqual(perguntas, [], 'clicou no chão: compra e monta sem perguntar');
 
   // quartos com os wired escondidos: o que já entrou não é colocado de novo
   escondido = true;
@@ -128,7 +128,8 @@ const defPacket = (header, id, sprite, o) => packet(header, (w) => {
   // a 1ª pilha fica onde cliquei mesmo quando o resto cai fora do piso; aviso quantos não entram
   await cola(1, 36);
   assert.deepStrictEqual(em(1, 36), [TRG, ACT]);
-  assert.match(perguntas.at(-1), /4 .*fora do piso/s, perguntas.at(-1));
+  assert.ok(api.state.log.some((l) => /4 mobis caem fora do piso/.test(l)), 'avisa quantos não entram');
+  assert.deepStrictEqual(perguntas, [], 'nenhuma pergunta em nenhuma colagem');
   console.log('ok: cola todos os wired lidos e a 1ª pilha cai no quadrado clicado');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
