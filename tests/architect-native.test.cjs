@@ -1,0 +1,43 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');const path=require('node:path');
+const a=require('../cobra-architect-native.js');
+const fixture={"stockKnown":true,"materials":[{"spriteId":123,"name":"Bloco de mármore","classname":"marble","w":1,"d":1,"height":1,"stock":10},{"spriteId":456,"name":"Sofá real","classname":"sofa_real","w":2,"d":1,"height":1,"stock":3}],"projects":[{"name":"Portal medieval","items":[{"spriteId":123,"dx":0,"dy":0,"rz":0,"rot":0,"state":"7","height":1},{"spriteId":123,"dx":0,"dy":0,"rz":1,"rot":0,"state":"7","height":1},{"spriteId":456,"dx":1,"dy":0,"rz":0,"rot":0,"state":"","height":1}]}]};
+const lib=a.snapshot(fixture);const p={"version":2,"library":"d076e9c4","title":"Teste","width":12,"depth":12,"groups":[{"ref":"P1","x":2,"y":2,"z":0,"rot":2},{"ref":"M1","x":5,"y":5,"z":0,"rot":0,"repeat":{"nx":2,"ny":2,"nz":2,"stepX":1,"stepY":1,"stepZ":1}}]};
+const c=a.compose(p,lib);
+assert.equal(c.native.length,11);assert.equal(c.native[0].spriteId,123);assert.equal(c.native[0].state,'7');assert.equal(c.native[1].rz,1);assert.equal(c.native[2].rot,2);
+assert.deepEqual(a.parse(JSON.stringify(p),lib).native,c.native);
+assert.equal(c.stock.find(o=>o.spriteId===123).need,10);
+// O prompt sai do computador: nada de nomes, construções salvas, classes, IDs ou estoque.
+const privado=/Portal medieval|m[áa]rmore|marble|sof[áa] real|sofa_real|\b123\b|\b456\b|estoque|\bP1\b/i;
+const texto=a.prompt(lib,'castelo');
+assert.doesNotMatch(texto,privado);assert.match(texto,/bloco \| 1×1 \| altura 1: M1/);assert.match(texto,/assento \| 2×1 \| altura 1: M2/);
+for(const s of lib.singles)assert.ok(new RegExp('\\b'+s.ref+'\\b').test(texto),'a IA ainda recebe '+s.ref);
+assert.match(a.prompt(a.snapshot({...fixture,materials:fixture.materials.map(m=>({...m,rgb:[200,30,30]}))}),'x'),/bloco \(vermelho\)/);
+// "Copiar pedido de correção" cola a mensagem de erro: ela também não pode levar nomes.
+const erro=f=>{try{f();}catch(e){return e.message;}return assert.fail('devia falhar');};
+assert.doesNotMatch(erro(()=>a.compose({...p,groups:[{...p.groups[0],y:11}]},lib)),/medieval/);
+assert.doesNotMatch(erro(()=>a.transform({...lib.templates[0],items:[{...lib.templates[0].items[0],w:2,rot:1}]},2)),/mármore/);
+assert.throws(()=>a.prompt(a.snapshot({projects:[],materials:[]}),'x'),/mobi/);
+assert.ok(a.auto(lib,'castelo 20x20').native.length);
+assert.throws(()=>a.compose({...p,library:'stale'},lib),/biblioteca/);
+assert.throws(()=>a.compose({...p,groups:[p.groups[0],p.groups[0]]},lib),/sobreposição/);
+assert.throws(()=>a.compose({...p,groups:[{...p.groups[0],y:11}]},lib),/fora/);
+assert.throws(()=>a.compose({...p,groups:[{...p.groups[0],ref:'inventado'}]},lib),/não existe/);
+assert.throws(()=>a.compose({...p,groups:[{...p.groups[1],repeat:{nx:2,stepX:0}}]},lib),/repetição/);
+assert.throws(()=>a.compose({...p,groups:[{...p.groups[1],repeat:{nx:64,ny:64,nz:2,stepX:1,stepY:1,stepZ:1}}]},lib));
+assert.equal(a.snapshot({...fixture,projects:[{name:'inválido',items:[{spriteId:999,dx:0,dy:0,rz:0,rot:0}]}]}).templates.length,0);
+// Public catalog mode exposes only public names, ranks thematic items and keeps references importable.
+const catalogMaterials=Array.from({length:400},(_,i)=>({spriteId:10000+i,name:'Bloco comum '+i,classname:'common_'+i,w:1,d:1,height:1,stock:0}));
+catalogMaterials.push({spriteId:99999,name:'Abóbora Halloween',classname:'halloween_pumpkin',w:1,d:1,height:null,stock:7},{spriteId:99998,name:'Piscina gótica',classname:'gothic_pool',w:2,d:2,height:.1,stock:0});
+const full=a.snapshot({catalogMode:true,stockKnown:true,materials:catalogMaterials,projects:[]});
+const publicPrompt=a.prompt(full,'Castelo Halloween com piscina');
+assert.match(publicPrompt,/Abóbora Halloween/);assert.match(publicPrompt,/Piscina gótica/);assert.match(publicPrompt,/estimada/);
+assert.doesNotMatch(publicPrompt,/\b99999\b|\b99998\b|estoque/);
+const pumpkin=full.singles.find(s=>s.items[0].spriteId===99999);
+assert.equal(a.compose({version:2,library:full.libraryId,title:'Halloween',width:10,depth:10,groups:[{ref:pumpkin.ref,x:2,y:2,z:0,rot:0}]},full).native[0].spriteId,99999);
+assert.equal((publicPrompt.match(/^M\d+ \|/gm)||[]).length,320);
+const src=fs.readFileSync(path.join(__dirname,'../cobra-architect-native.js'),'utf8').replace(/^'use strict';\n/,'').replace(/\nmodule.exports=createNativeArchitect\(\);\n$/,'');
+const main=fs.readFileSync(path.join(__dirname,'../copiador-de-quarto.user.js'),'utf8');
+assert.ok(main.includes('const NATIVE_ARCHITECT = ('+src+')();'));assert.ok(main.includes("if (a === 'cnArchitectOpen') { nativeArchitectOpen(); return; }"));assert.ok(main.includes("if(catalogMode)for(const id of S.furni.floor.keys())"));
+console.log('Architect Fusion: referências reais, rotação, alturas, estado, composição, estoque, validação, prompt e bundle OK.');

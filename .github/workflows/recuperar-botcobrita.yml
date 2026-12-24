@@ -1,0 +1,122 @@
+name: Recuperar BotCobrita - destino verificado
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/recuperar-botcobrita.yml'
+  workflow_dispatch:
+    inputs:
+      confirmacao:
+        description: Digite RECUPERAR BOT para confirmar
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: cobra-publicacao
+  cancel-in-progress: false
+jobs:
+  recuperar:
+    if: >-
+      ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'RECUPERAR BOTCOBRITA: ')) || (github.event_name == 'workflow_dispatch' && github.event.inputs.confirmacao == 'RECUPERAR BOT')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Obter exclusivamente o repositório correto do bot
+        uses: actions/checkout@v5
+        with:
+          repository: 2k9j7y6j2p-source/botdiscordcobrita
+          ref: 5493227fbd1d5e46aa8b81c2192343dd8175a811
+          path: bot-source
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Validar pacote original e testar compilação
+        working-directory: bot-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const p=require("./package.json"); if(p.name!=="imperio-habblet-bot" || p.type!=="module" || !p.dependencies["discord.js"]) process.exit(1)'
+          grep -q '^SUBDOMAIN=cobritabot$' .shardcloud
+          npm ci --omit=dev --include=optional
+          npm run build
+          node --input-type=module -e 'await import("discord.js"); console.log("Discord.js disponível")'
+          test -f dist/index.js
+          git archive --format=zip -o "$RUNNER_TEMP/bot-recovery.zip" HEAD .shardcloud package.json package-lock.json tsconfig.json tsconfig.build.json src scripts catalogo assets
+          unzip -tq "$RUNNER_TEMP/bot-recovery.zip"
+
+      - name: Instalar cliente oficial ShardCloud v2.0.0 (versão fixa)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/shardcloud-bin"
+          curl --fail --show-error --silent --location --retry 3 --connect-timeout 15 --max-time 120 \
+            https://github.com/shard-cloud/cli/releases/download/v2.0.0/shardcloud_linux_amd64.tar.gz \
+            -o "$RUNNER_TEMP/shardcloud.tar.gz"
+          echo "f427d2c6042d95055e8be429df78c30b0d7826fb607c0b0c952fdc45df713e2e  $RUNNER_TEMP/shardcloud.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/shardcloud.tar.gz" -C "$RUNNER_TEMP/shardcloud-bin" shardcloud
+          test -x "$RUNNER_TEMP/shardcloud-bin/shardcloud"
+          echo "$RUNNER_TEMP/shardcloud-bin" >> "$GITHUB_PATH"
+
+      - name: Confirmar identidade do bot e criar backup antes do envio
+        env:
+          SHARDCLOUD_API_KEY: ${{ secrets.SHARDCLOUD_API_KEY }}
+          BOT_APP_ID: 3df1b64f-91a0-401a-be77-60cfa71b3d8a
+        shell: bash
+        run: |
+          set -euo pipefail
+          shardcloud auth login --token "$SHARDCLOUD_API_KEY"
+          subdomain="$(shardcloud app get "$BOT_APP_ID" | sed -n 's/^Subdomain: //p')"
+          [[ "$subdomain" == "cobritabot" ]] || { echo "::error::Destino recusado: não é o BotCobrita."; exit 1; }
+          label="pre-recuperacao-bot-${GITHUB_RUN_ID}"
+          shardcloud backup create "$BOT_APP_ID" --name "$label"
+          for attempt in $(seq 1 36); do
+            if shardcloud backup list "$BOT_APP_ID" --json | python3 -c 'import json,sys; label=sys.argv[1]; data=json.load(sys.stdin); sys.exit(0 if any(b.get("name")==label and b.get("done") is True for b in data) else 1)' "$label"; then
+              echo "Backup confirmado; recuperação autorizada."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Backup não confirmado; envio cancelado para proteger os dados."
+          exit 1
+
+      - name: Restaurar arquivos do bot somente no destino verificado
+        env:
+          BOT_APP_ID: 3df1b64f-91a0-401a-be77-60cfa71b3d8a
+        shell: bash
+        run: |
+          set -euo pipefail
+          subdomain="$(shardcloud app get "$BOT_APP_ID" | sed -n 's/^Subdomain: //p')"
+          [[ "$subdomain" == "cobritabot" ]]
+          cd "$RUNNER_TEMP"
+          shardcloud app commit "$BOT_APP_ID" --file bot-recovery.zip
+          for attempt in $(seq 1 36); do
+            status="$(shardcloud app status "$BOT_APP_ID" | sed -n 's/^Status: \([^ ]*\).*/\1/p')"
+            case "$status" in
+              stopped) shardcloud app start "$BOT_APP_ID"; exit 0 ;;
+              running) shardcloud app restart "$BOT_APP_ID"; exit 0 ;;
+            esac
+            sleep 5
+          done
+          echo "::error::Bot não está pronto para reiniciar."
+          exit 1
+
+      - name: Confirmar resposta do bot
+        env:
+          BOT_APP_ID: 3df1b64f-91a0-401a-be77-60cfa71b3d8a
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 36); do
+            status="$(shardcloud app status "$BOT_APP_ID")"
+            if [[ "$status" == "Status: running "* ]] && curl --fail --silent --show-error --max-time 10 "https://cobritabot.shardweb.app/health?check=$GITHUB_RUN_ID-$attempt" >/dev/null; then
+              echo "Bot em execução e endpoint de saúde acessível."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Bot não confirmou funcionamento após restauração."
+          exit 1

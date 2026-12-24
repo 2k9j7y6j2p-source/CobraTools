@@ -1,0 +1,22 @@
+{
+  "name": "cobratools-portal",
+  "version": "3.2.135",
+  "private": true,
+  "description": "Portal CobraTools",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "check": "node --check index.js && node --check copiador-de-quarto.user.js && node --check copiador-claude.user.js && node --check chat-vinipetter.user.js",
+    "build": "node --check index.js && node --check copiador-de-quarto.user.js && node --check cobra-architect.user.js && node scripts/check-release.js && npm run test:architect && node --check cobra-architect-native.js && npm run test:architect-native && npm run test:portal && node --check cobra-experience.js && npm run test:experience && node --check cobra-decor-collector.js && npm run test:decor && npm run test:estudio",
+    "check:release": "node scripts/check-release.js",
+    "test:architect": "node tests/architect.test.cjs",
+    "test:architect-native": "node tests/architect-native.test.cjs",
+    "test:portal": "node tests/portal-tabs.test.cjs",
+    "test:experience": "node tests/experience.test.cjs",
+    "test:decor": "node tests/decor-collector.test.cjs",
+    "test:estudio": "node -e \"const f='./gerador/testes/estudio.test.js';require('fs').existsSync(f)?require(f):console.log('Teste do estudio: fora do pacote do portal.')\""
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

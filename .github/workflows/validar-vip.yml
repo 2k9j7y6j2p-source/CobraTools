@@ -1,0 +1,43 @@
+name: Validar gerenciador VIP
+
+on:
+  pull_request:
+    paths:
+      - 'copiador-de-quarto.user.js'
+      - 'cobra-architect.user.js'
+      - 'architect.html'
+      - 'index.html'
+      - 'index.js'
+      - 'package.json'
+      - 'vip-users.json'
+      - '.github/scripts/gerenciar_vip.py'
+      - '.github/workflows/gerenciar-vip.yml'
+      - '.github/workflows/validar-vip.yml'
+      - 'tests/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar sintaxe do userscript
+        run: node --check copiador-de-quarto.user.js
+      - name: Validar build, paridade e geração do Architect
+        run: npm run build
+      - name: Validar permissões anteriores e validade VIP
+        run: node --test tests/vip-access.test.cjs
+      - name: Testar menu e preferências visuais
+        run: node --test tests/clean-menu.test.cjs
+      - name: Testar comandos e entrada do Cobra Live
+        run: node --test tests/live-tools.test.cjs
+      - name: Testar controle de compras e autoclick
+        run: node --test tests/control-tools.test.cjs
+      - name: Testar concessão, renovação e revogação
+        run: python3 -m unittest discover -s tests -p 'test_vip_*.py' -v
+      - name: Validar JSON VIP
+        run: python3 -m json.tool vip-users.json > /dev/null

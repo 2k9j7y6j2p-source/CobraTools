@@ -1,0 +1,121 @@
+name: Cobra Tools Desktop - Windows e Mac
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'copiador-de-quarto.user.js'
+      - '.github/workflows/desktop-preview.yml'
+permissions:
+  contents: read
+concurrency:
+  group: desktop-preview
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Validar filtro de rotas e script
+        run: node desktop/test-bootstrap.cjs
+      - name: Compilar Windows x64
+        shell: pwsh
+        run: |
+          Set-Content -Path desktop/build-number.txt -Value $env:GITHUB_RUN_NUMBER -Encoding ascii
+          dotnet publish desktop/CobraTools.Desktop.csproj -c Release -r win-x64 --self-contained true -o desktop-out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Test-Path desktop-out/CobraTools.exe)) { throw "Executável ausente" }
+          Compress-Archive -Path desktop-out/* -DestinationPath CobraTools-Windows-x64.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: desktop-windows
+          path: CobraTools-Windows-x64.zip
+          if-no-files-found: error
+  mac:
+    needs: windows
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Validar filtro de rotas e script
+        run: node desktop/test-bootstrap.cjs
+      - name: Compilar Mac universal (Intel e Apple Silicon)
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="Cobra Tools.app"
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+          cp desktop/mac/Info.plist "$app/Contents/Info.plist"
+          cp desktop/bootstrap.js copiador-de-quarto.user.js "$app/Contents/Resources/"
+          printf '%s\n' "$GITHUB_RUN_NUMBER" > "$app/Contents/Resources/build-number.txt"
+          plutil -replace CFBundleVersion -string "$GITHUB_RUN_NUMBER" "$app/Contents/Info.plist"
+          plutil -lint "$app/Contents/Info.plist"
+          swiftc -swift-version 5 -target arm64-apple-macos12.0 -O -framework Cocoa -framework WebKit desktop/mac/main.swift -o "$RUNNER_TEMP/cobra-arm64"
+          swiftc -swift-version 5 -target x86_64-apple-macos12.0 -O -framework Cocoa -framework WebKit desktop/mac/main.swift -o "$RUNNER_TEMP/cobra-x64"
+          lipo -create "$RUNNER_TEMP/cobra-arm64" "$RUNNER_TEMP/cobra-x64" -output "$app/Contents/MacOS/CobraTools"
+          chmod +x "$app/Contents/MacOS/CobraTools"
+          lipo "$app/Contents/MacOS/CobraTools" -verify_arch arm64 x86_64
+          codesign --force --sign - "$app"
+          codesign --verify --strict "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" CobraTools-macOS-universal.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: desktop-mac
+          path: CobraTools-macOS-universal.zip
+          if-no-files-found: error
+  release:
+    needs: [windows, mac]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: desktop-windows
+          path: packages
+      - uses: actions/download-artifact@v7
+        with:
+          name: desktop-mac
+          path: packages
+      - name: Publicar prévia com checksums
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd packages
+          # Do not let a rerun of an older build overwrite a newer release.
+          if gh release view desktop-preview >/dev/null 2>&1; then
+            if gh release download desktop-preview --pattern desktop-build.txt --output previous-build.txt; then
+              previous="$(tr -d '[:space:]' < previous-build.txt)"
+              [[ "$previous" =~ ^[0-9]+$ ]] || { echo "Identificador anterior inválido"; exit 1; }
+              if (( previous > GITHUB_RUN_NUMBER )); then echo "Compilação mais recente já publicada."; exit 0; fi
+            else
+              # First upgrade from legacy release: it has no build marker.
+              existing="$(gh release view desktop-preview --json assets --jq '.assets[].name')"
+              if grep -Fxq desktop-build.txt <<< "$existing"; then exit 1; fi
+            fi
+          fi
+          printf '%s\n' "$GITHUB_RUN_NUMBER" > desktop-build.txt
+          sha256sum CobraTools-Windows-x64.zip CobraTools-macOS-universal.zip > SHA256SUMS.txt
+          notes="Prévia não oficial, compilação $GITHUB_RUN_NUMBER do commit $GITHUB_SHA. Windows x64 e macOS 12+ universal. Sem assinatura de distribuição/notarização. Login e funcionamento no Habblet ainda não validados."
+          if gh release view desktop-preview >/dev/null 2>&1; then
+            gh release upload desktop-preview CobraTools-Windows-x64.zip CobraTools-macOS-universal.zip SHA256SUMS.txt --clobber
+            gh release edit desktop-preview --notes "$notes" --prerelease
+          else
+            gh release create desktop-preview CobraTools-Windows-x64.zip CobraTools-macOS-universal.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "Cobra Tools Desktop - prévia" --notes "$notes" --prerelease
+          fi
+          # Publish the update marker only after both ZIPs and checksums are available.
+          gh release upload desktop-preview desktop-build.txt --clobber

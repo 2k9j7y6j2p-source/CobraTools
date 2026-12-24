@@ -1,0 +1,36 @@
+'use strict';
+const assert=require('node:assert/strict'),G=require('../base');
+for(const f of ['kit','arquitetura','decoracao','correcao','texto','motor','previa','interface'])require('../'+f);
+const r=G.gerar('Casa moderna com dois andares e três quartos',{semente:7});
+const q=G.enxugar(r), e=G.edicao(q);
+assert.deepEqual(e.resultado().copia,q.copia);
+const i=e.itens.findIndex(f=>f.grupo==='movel');
+assert(i>=0);
+e.aplicar([i],'copiar');
+e.aplicar([],'colar',{x:0,y:0,z:1});
+assert.equal(e.copia.floor.length,q.total+1);
+e.aplicar([],'voltar');assert.deepEqual(e.copia,q.copia);
+e.aplicar([],'refazer');e.aplicar([q.total],'excluir');assert.deepEqual(e.copia,q.copia);
+assert.throws(()=>e.aplicar([i],'mover',{x:64,y:0,z:0}));
+assert.throws(()=>e.aplicar([i],'material',{c:'__proto__'}));
+const id=e.itens[i].sala,fora=()=>e.itens.filter(f=>f.sala!==id),ant=fora();
+e.regenerar(id,15);assert.deepEqual(fora(),ant);assert.notDeepEqual(e.copia,q.copia);
+e.aplicar([],'voltar');assert.deepEqual(e.copia,q.copia);
+const a=G.perfilReferencia(q.copia.floor);
+assert.equal(a.n,q.total);assert(Math.abs(G.afinidade(a,a)-100)<1e-6);
+assert.throws(()=>G.perfilReferencia([{classname:'fake'}]));
+const b=G.gerar('Mansão contemporânea',{semente:19,referencia:a});
+assert(b.relatorio.ok&&b.relatorio.afinidade>0&&b.relatorio.afinidade<100);
+assert(b.relatorio.autoavaliacao.alternativas.filter(h=>h.afinidade>0).length>=2);
+console.log('Editor e perfis aprovados');
+for(const [texto,tipo] of [['Campus com passarelas entre edifícios','passarelas'],['Palácio com pátios interligados','claustros']]){
+ const s=G.gerar(texto,{semente:17});
+ assert.equal(s.plano.arquetipo,tipo);
+ assert(s.relatorio.ok&&s.relatorio.comparacao.fidelidade>=0);
+ console.log(tipo,s.relatorio.espaco);
+}
+const salas=q.modelo.plano.salas.filter(s=>!s.externo);
+const add=G.reprogramar(q.modelo,'cinema',null,0),del=G.reprogramar(q.modelo,null,salas[0].id);
+assert.equal(add.comodos.length,del.comodos.length+2);
+assert.equal(add.comodos.at(-1).tipo,'cinema');
+assert(G.gerar(q.titulo,{spec:add,semente:42}).plano.salas.some(s=>s.tipo==='cinema'||s.junto?.includes('cinema')));

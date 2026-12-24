@@ -1,0 +1,4 @@
+NAME=CobraTools
+MAIN=index.js
+MEMORY=512
+VERSION=recommended

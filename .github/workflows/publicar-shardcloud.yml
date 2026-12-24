@@ -1,0 +1,195 @@
+name: Publicar CobraTools no Shard Cloud
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'architect.html'
+      - 'cobra-architect.user.js'
+      - 'index.js'
+      - 'package.json'
+      - '.github/scripts/publicar_shardcloud.py'
+      - '.github/workflows/publicar-shardcloud.yml'
+  workflow_dispatch:
+    inputs:
+      confirmacao:
+        description: 'Digite PUBLICAR para confirmar o envio da versão atual da main'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cobra-publicacao
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    # Destino confirmado pelo CLI: cobratools, nunca cobritabot.
+    if: >-
+      ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && github.event.inputs.confirmacao == 'PUBLICAR') || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'PUBLICAR PORTAL: '))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Baixar código aprovado da main
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Verificar sintaxe do userscript
+        run: |
+          node --check copiador-de-quarto.user.js
+          node --check chat-vinipetter.user.js
+          npm run check
+          npm run check:release
+          npm run build
+          python3 -m py_compile .github/scripts/publicar_shardcloud.py
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, ".github/scripts")
+          from publicar_shardcloud import verify_portal_html
+          source = Path("index.html").read_bytes()
+          import re
+          marker = re.search(rb'<span id="portal-build">Vers[^<]+</span>', source)
+          assert marker, 'Identificador de revisão do portal ausente'
+          revision = marker.group(0)
+          verify_portal_html(source, source)
+          verify_portal_html(source, source.replace(b"</body>", b'<script src="https://static.cloudflareinsights.com/beacon.min.js"></script></body>'))
+          for invalid in (source.replace(revision, b'<span id="portal-build">desenvolvimento</span>', 1), source.replace(b'Baixar para Mac', b'Download antigo'), source.replace(b'CobraTools-macOS-universal.zip', b'old.zip')):
+              assert invalid != source
+              try:
+                  verify_portal_html(source, invalid)
+              except RuntimeError:
+                  pass
+              else:
+                  raise AssertionError("HTML incorreto aceito")
+          print("Teste de conteúdo e revisão do portal: OK")
+          PY
+
+      - name: Gerar artefato versionado
+        id: pacote
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -nE 's#^[[:space:]]*//[[:space:]]*@version[[:space:]]+([^[:space:]]+).*#\1#p' copiador-de-quarto.user.js | head -n1)"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "Versão inválida: $VERSION"; exit 1; }
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          FILE="CobraTools-v${VERSION}-${SHORT_SHA}.user.js"
+          cp copiador-de-quarto.user.js "$FILE"
+          echo "filename=$FILE" >> "$GITHUB_OUTPUT"
+          echo "Criado $FILE"
+
+      - name: Guardar versão como artefato do GitHub
+        uses: actions/upload-artifact@v6
+        with:
+          name: cobra-tools-userscript
+          path: ${{ steps.pacote.outputs.filename }}
+          retention-days: 90
+
+      - name: Preparar somente os arquivos do portal
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .portal-deploy
+          cp index.js index.html architect.html cobra-architect.user.js package.json package-lock.json .shardcloud copiador-de-quarto.user.js copiador-claude.user.js .portal-deploy/
+          mkdir -p .portal-deploy/scripts .portal-deploy/tests
+          cp scripts/check-release.js .portal-deploy/scripts/
+          cp tests/architect.test.cjs tests/architect-native.test.cjs tests/portal-tabs.test.cjs .portal-deploy/tests/
+          cp cobra-architect-native.js cobra-experience.js cobra-decor-collector.js .portal-deploy/
+          cp tests/decor-collector.test.cjs .portal-deploy/tests/
+          cp tests/experience.test.cjs .portal-deploy/tests/
+          cmp architect.html .portal-deploy/architect.html
+          cmp cobra-architect.user.js .portal-deploy/cobra-architect.user.js
+          (cd .portal-deploy && npm run build)
+          cp -R assets .portal-deploy/assets
+          cmp index.html .portal-deploy/index.html
+
+      - name: Conferir presença do secret (sem exibir o valor)
+        env:
+          SHARDCLOUD_API_KEY: ${{ secrets.SHARDCLOUD_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${SHARDCLOUD_API_KEY}" ]]; then
+            echo "::error::O secret SHARDCLOUD_API_KEY está vazio ou indisponível."
+            exit 1
+          fi
+
+      - name: Instalar cliente oficial ShardCloud v2.0.0 (versão fixa)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/shardcloud-bin"
+          curl --fail --show-error --silent --location --retry 3 --connect-timeout 15 --max-time 120 \
+            https://github.com/shard-cloud/cli/releases/download/v2.0.0/shardcloud_linux_amd64.tar.gz \
+            -o "$RUNNER_TEMP/shardcloud.tar.gz"
+          echo "f427d2c6042d95055e8be429df78c30b0d7826fb607c0b0c952fdc45df713e2e  $RUNNER_TEMP/shardcloud.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/shardcloud.tar.gz" -C "$RUNNER_TEMP/shardcloud-bin" shardcloud
+          test -x "$RUNNER_TEMP/shardcloud-bin/shardcloud"
+          echo "$RUNNER_TEMP/shardcloud-bin" >> "$GITHUB_PATH"
+
+      - name: Autenticar e publicar com cliente oficial
+        env:
+          SHARDCLOUD_API_KEY: ${{ secrets.SHARDCLOUD_API_KEY }}
+          SHARDCLOUD_APP_ID: e4cbb2bb-f240-4ab4-add4-c201cbe7452a
+        working-directory: .portal-deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          shardcloud auth login --token "$SHARDCLOUD_API_KEY"
+          [[ "$SHARDCLOUD_APP_ID" =~ ^[0-9a-fA-F-]{36}$ ]]
+          subdomain="$(shardcloud app get "$SHARDCLOUD_APP_ID" | sed -n 's/^Subdomain: //p')"
+          [[ "$subdomain" == "cobratools" ]] || { echo "::error::Destino recusado: o ID não pertence ao subdomínio cobratools."; exit 1; }
+          echo "Destino do portal confirmado."
+          shardcloud app status "$SHARDCLOUD_APP_ID"
+          shardcloud app commit "$SHARDCLOUD_APP_ID"
+          for attempt in $(seq 1 24); do
+            state="$(shardcloud app status "$SHARDCLOUD_APP_ID" | sed -n 's/^Status: \([^ ]*\).*/\1/p')"
+            echo "Estado após envio: $state"
+            case "$state" in
+              stopped) shardcloud app start "$SHARDCLOUD_APP_ID"; break ;;
+              running) shardcloud app restart "$SHARDCLOUD_APP_ID"; break ;;
+              *) if [[ "$attempt" == 24 ]]; then echo "::error::Aplicação não ficou pronta para iniciar."; exit 1; fi; sleep 5 ;;
+            esac
+          done
+          for attempt in $(seq 1 24); do
+            result="$(shardcloud app status "$SHARDCLOUD_APP_ID")"
+            echo "$result"
+            if [[ "$result" == "Status: running "* ]]; then exit 0; fi
+            sleep 5
+          done
+          echo "::error::Aplicação não entrou no estado running após o comando de inicialização."
+          exit 1
+
+      - name: Verificar portal e versão publicada
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, ".github/scripts")
+          from publicar_shardcloud import health
+          health(Path("copiador-de-quarto.user.js").read_bytes(), Path("index.html").read_bytes())
+          PY
+
+      - name: Diagnóstico do servidor em caso de falha
+        if: failure()
+        env:
+          SHARDCLOUD_APP_ID: e4cbb2bb-f240-4ab4-add4-c201cbe7452a
+        shell: bash
+        run: |
+          if command -v shardcloud >/dev/null 2>&1; then
+            shardcloud app status "$SHARDCLOUD_APP_ID" || true
+            timeout 20s shardcloud app logs "$SHARDCLOUD_APP_ID" --since 10m || true
+          fi
+
+      - name: Resumo
+        if: success()
+        run: |
+          echo "### CobraTools publicado no Shard Cloud" >> "$GITHUB_STEP_SUMMARY"
+          echo "Artefato: \`${{ steps.pacote.outputs.filename }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo 'HTML do portal, editor Architect e userscripts verificados por HTTP.' >> "$GITHUB_STEP_SUMMARY"
+          echo "Destino: cobratools.shardweb.app (validado)" >> "$GITHUB_STEP_SUMMARY"
