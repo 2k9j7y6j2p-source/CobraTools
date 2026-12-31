@@ -87,3 +87,8 @@ Tudo das outras versões e mais:
 - **Nome em verde destacado** na lista de amigos.
 
 **Todas essas ferramentas são gratuitas para qualquer conta identificada no jogo, inclusive Comprar Raros.**
+
+
+## Colagem sem :up automático — 3.2.144
+
+Copiar Quarto é livre para todas as contas identificadas, sem VIP. A opção **Ajustar altura ao colar** começa desligada nos ajustes avançados: a colagem padrão não envia comandos `:up` por mobi. Mobis suspensos ou com altura especial podem ficar diferentes da cópia. Para preservar essas alturas, marque a opção antes de colar; quando habilitado, o ajuste reutiliza a altura ativa em vez de reenviar o mesmo comando para cada mobi. **Corrigir alturas** continua disponível como ação explícita.

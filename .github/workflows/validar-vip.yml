@@ -45,6 +45,11 @@ jobs:
         run: node --test tests/live-tools.test.cjs
       - name: Testar controle de compras e autoclick
         run: node --test tests/control-tools.test.cjs
+      - name: Testar cópia livre e colagem sem up automático
+        run: |
+          node --test tests/copiar-quarto.test.cjs
+          node -r ./tests/regressao/ambiente.js tests/regressao/test-colar-sem-up.js copiador-de-quarto.user.js
+          node -r ./tests/regressao/ambiente.js tests/regressao/test-habblet-up.js copiador-de-quarto.user.js
       - name: Testar compatibilidade do gerenciador legado
         run: python3 -m unittest discover -s tests -p 'test_vip_*.py' -v
       - name: Validar JSON VIP

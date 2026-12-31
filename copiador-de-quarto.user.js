@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.143
+// @version      3.2.144
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -60,7 +60,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.143';
+  const VERSION = '3.2.144';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -2546,7 +2546,7 @@
       keepPlaced: true,      // não mexer (nem dar :up) nos mobis que já estão no lugar: ex. continuar depois de cair
       matchStates: true,     // usar os mobis (luminárias de vários tamanhos, por exemplo) até ficarem no estado da cópia
       stateCmd: true,        // Habblet: :state ligado no estado da cópia enquanto entram os mobis (o Usar fica só para o que sobrar)
-      forceUp: false,        // :up em todos os mobis (nenhum "direto no chão"): colar e Construções usam sempre
+      forceUp: false,        // Só forçar altura quando uma construção pedir explicitamente.
       useDelay: 450,         // pausa entre um "usar" e outro
       maxUses: 12,           // no máximo quantas vezes usar o mesmo mobi
       applyPlan: true,       // antes de colar, pôr o floor da cópia (e o código para montar, se precisar)
@@ -11115,6 +11115,7 @@
           <div class="geraviso" role="note">🏰&ensp;Quer um gerador que crie quartos ultra-realistas para impressionar seu amigo? Contate DC <b>ViniPetter</b></div>
           <section class="flstep">
             <h3>1 · Copie um quarto</h3>
+            <div class="dim">Acesso livre para todas as contas identificadas, sem VIP.</div>
             <div class="dim flcomo"></div>
             <div class="actions">
               <button class="primary" data-a="saveCopy">Copiar este quarto</button>
@@ -11171,7 +11172,7 @@
               <button data-a="fixHeights">Corrigir alturas</button>
               <button data-a="cmpCopy">Comparar com a cópia</button>
               <button data-a="removeExtras" title="Recolhe para o inventário os mobis do quarto que não estão na cópia">Remover mobis</button>
-              <label class="chk"><input type="checkbox" data-o="useHeight" checked> Ajustar altura ao colar</label>
+              <label class="chk"><input type="checkbox" data-o="useHeight"> Ajustar altura ao colar (opcional; envia :up quando necessário)</label>
               <label class="chk"><input type="checkbox" data-o="sticky" checked> O hotel guarda a altura (mandar o comando uma vez por altura)</label>
             </div>
             <div class="opts hopts">
@@ -12549,7 +12550,7 @@
       reuseRoom: viewer?true:ui.root.querySelector('[data-o="reuse"]').checked,
       keepPlaced: viewer?true:ui.root.querySelector('[data-o="keepPlaced"]').checked,
       matchStates: ui.root.querySelector('[data-o="matchStates"]').checked,
-      forceUp: true, // :up sempre: cada mobi vai na altura exata, nada "direto no chão"
+      forceUp: false, // Na colagem, não forçar :up em todos os mobis.
       applyPlan: a === 'pasteAll' || a === 'place', // pedido dela: o Colar tudo põe o floor da cópia (o código da aba Piso)
       groupSame: ui.root.querySelector('[data-o="group"]').checked,
       buyMode: viewer?(a==='buy'||a==='pasteAll'?'always':'never'):a === 'buy' ? 'always' : ui.root.querySelector('[data-o="buyMode"]').value,

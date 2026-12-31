@@ -105,3 +105,8 @@ Arquivo novo: `gerador/relevo.js`, depois de `estudio.js` em `mods`.
 - Compra de wired: tenta de novo o que o hotel não respondeu ou recusou (`ctx.scanWired` ignora a marca de 24 h). `wvBuild` usa `placeWiredBuild`, então monta também com `:hidewired` ligado.
 - Pendente: `scripts/sync-gerador.js` para em `syncGameMenu` (marcador do menu não bate); já era assim na 3.2.138.
 - 104 verificações de `tests/` e `gerador/` passaram; visto num navegador com hotel simulado antes das correções finais. Ainda não testado no jogo.
+
+
+## 3.2.144 — colagem sem :up automático (2026-12-31)
+
+Copiar Quarto permanece livre para todas as contas identificadas. Na interface Copiar / Colar, useHeight começa desmarcado e forceUp é falso. O ajuste de altura continua opcional; alturas suspensas podem diferir quando desativado. As regras de quartos protegidos foram preservadas.
