@@ -8,11 +8,11 @@ Ferramentas de construção para o Habblet, direto no navegador.
 
 </div>
 
-## Acesso livre — 3.2.144
+## Acesso livre — 3.2.145
 
 Todas as ferramentas são gratuitas para qualquer conta identificada no jogo, incluindo **Comprar Raros**. Não é necessário constar em lista VIP nem consultar o serviço de assinaturas. Atualize o userscript ou a extensão para receber esta política de acesso.
 
-Copiar Quarto é livre para todas as contas identificadas. A colagem começa sem ajuste automático de altura e não envia `:up` por mobi. Para reproduzir alturas suspensas, ative **Ajustar altura ao colar** nos ajustes avançados; mobis que dependem dessa altura podem ficar diferentes com a opção desligada. As permissões de quartos protegidos continuam valendo.
+Copiar Quarto é livre para todas as contas identificadas. A colagem coloca os mobis da menor para a maior altura e envia `:up` apenas quando a altura muda, reutilizando o comando nos mobis da mesma altura. O ajuste começa ligado e pode ser desligado nos ajustes avançados. As permissões de quartos protegidos continuam valendo.
 
 ## O que faz
 

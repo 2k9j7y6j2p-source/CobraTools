@@ -1,4 +1,4 @@
-// Colagem pela configuração padrão da interface: nenhum :up por mobi.
+// Colagem com ajuste de altura explicitamente desativado: nenhum :up por mobi.
 const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
@@ -54,9 +54,8 @@ class FakeWS extends EventTarget {
   srv.habbletUp = true;
   const input = code.match(/<input[^>]*data-o="useHeight"[^>]*>/)?.[0];
   assert.ok(input, 'a opção de altura continua disponível');
-  const adjustHeight = /\bchecked\b/.test(input);
-  assert.equal(adjustHeight, false, 'ajuste automático começa desligado');
-  assert.match(code, /forceUp: false, \/\/ Na colagem, não forçar :up em todos os mobis/);
+  assert.ok(/\bchecked\b/.test(input), 'ajuste automático começa ligado');
+  const adjustHeight = false; // usuário desmarcou a opção nos ajustes avançados.
   const logs = [];
   await P.pasteAll(P.makeCtx({ adjustHeight, forceUp: false, buyMode: 'always', applyPlan: false,
     placeDelay: 1, purchaseDelay: 1, catalogDelay: 0, placeTimeout: 300, commandDelay: 1,
@@ -66,5 +65,5 @@ class FakeWS extends EventTarget {
   assert.equal(J(placed.map(o => [o.sprite,o.x,o.y])), J(items.map(o => [o.sprite,o.x,o.y])), 'conservou posição e tipo');
   assert.deepEqual(srv.commands.filter(c => /^:up(?:\s|$)/i.test(c)), [], 'nenhum :up enviado antes, durante ou depois dos mobis');
   assert.ok(placed.every(o => o.z === 0), 'sem ajuste, o hotel usa a altura natural do piso');
-  console.log('OK: conta comum copia e cola todos os mobis sem enviar :up na configuração padrão.');
+  console.log('OK: conta comum copia e cola todos os mobis sem enviar :up com ajuste de altura desativado.');
 })().catch(e => { console.error('FALHOU:', e); process.exitCode = 1; });

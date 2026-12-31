@@ -89,6 +89,6 @@ Tudo das outras versões e mais:
 **Todas essas ferramentas são gratuitas para qualquer conta identificada no jogo, inclusive Comprar Raros.**
 
 
-## Colagem sem :up automático — 3.2.144
+## Colagem por altura — 3.2.145
 
-Copiar Quarto é livre para todas as contas identificadas, sem VIP. A opção **Ajustar altura ao colar** começa desligada nos ajustes avançados: a colagem padrão não envia comandos `:up` por mobi. Mobis suspensos ou com altura especial podem ficar diferentes da cópia. Para preservar essas alturas, marque a opção antes de colar; quando habilitado, o ajuste reutiliza a altura ativa em vez de reenviar o mesmo comando para cada mobi. **Corrigir alturas** continua disponível como ação explícita.
+Copiar Quarto é livre para todas as contas identificadas, sem VIP. **Ajustar altura ao colar** começa ligado. A colagem segue da menor para a maior altura, incluindo alturas negativas. Um único `:up N` atende todos os mobis consecutivos que usam aquela altura; o próximo comando só é enviado quando o valor muda. Ao terminar, o modo de altura é desligado. O agrupamento por tipo e estado não pode colocar uma altura maior antes de uma menor. É possível desmarcar o ajuste de altura nos ajustes avançados, aceitando as alturas naturais do hotel.

@@ -110,3 +110,8 @@ Arquivo novo: `gerador/relevo.js`, depois de `estudio.js` em `mods`.
 ## 3.2.144 — colagem sem :up automático (2026-12-31)
 
 Copiar Quarto permanece livre para todas as contas identificadas. Na interface Copiar / Colar, useHeight começa desmarcado e forceUp é falso. O ajuste de altura continua opcional; alturas suspensas podem diferir quando desativado. As regras de quartos protegidos foram preservadas.
+
+
+## 3.2.145 — altura crescente e comando reutilizado (2026-12-31)
+
+Substitui o padrão da 3.2.144: o ajuste de altura começa ligado, com forceUp verdadeiro na colagem. A altura tem prioridade sobre tipo/estado; o mesmo :up é reutilizado na mesma altura. Copiar Quarto permanece livre para contas identificadas.

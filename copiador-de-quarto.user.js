@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.144
+// @version      3.2.145
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -60,7 +60,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.144';
+  const VERSION = '3.2.145';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -4401,12 +4401,20 @@
         if (ctx.adjustHeight) {
           const a = orderByState(floor.filter((t) => t.natural), chaveEstado, ST.v ?? '');
           const fim = a.length ? chaveEstado(a[a.length - 1]) : ST.v ?? '';
-          order = [...a, ...orderByState(floor.filter((t) => !t.natural), chaveEstado, fim, (x, y) => Math.abs(x.z - y.z) <= Z_TOL), ...rest];
+          order = [...a, ...orderByState(floor.filter((t) => !t.natural), chaveEstado, fim, (x, y) => round(x.z) === round(y.z) && placeValue(x) === placeValue(y)), ...rest];
         } else order = [...orderByState(floor, chaveEstado, ST.v ?? ''), ...rest];
         const nEst = new Set(precisa.map(chaveEstado)).size;
         ctx.log(`Estado: ${pl(precisa.length, 'mobi entra', 'mobis entram')} já no estado da cópia com o “:state” ligado ` +
           `(${pl(nEst, 'estado', 'estados')}; os do mesmo estado vão juntos, sem usar o mobi várias vezes).`);
       }
+    }
+
+    // Na colagem exata, a altura tem prioridade sobre tipo e estado.
+    // O sort estável conserva a ordem dos mobis que usam a mesma altura.
+    if (ctx.adjustHeight && ctx.forceUp) {
+      order = [...order.filter(t => t.kind === 'floor').sort((a, b) => a.z - b.z),
+        ...order.filter(t => t.kind !== 'floor')];
+      ctx.log('Ordem de colagem: da menor para a maior altura, reutilizando :up nos mobis da mesma altura.');
     }
 
     const where = (t) => (t.kind === 'floor' ? `x=${t.x} y=${t.y}` : t.location || 'parede');
@@ -11172,7 +11180,7 @@
               <button data-a="fixHeights">Corrigir alturas</button>
               <button data-a="cmpCopy">Comparar com a cópia</button>
               <button data-a="removeExtras" title="Recolhe para o inventário os mobis do quarto que não estão na cópia">Remover mobis</button>
-              <label class="chk"><input type="checkbox" data-o="useHeight"> Ajustar altura ao colar (opcional; envia :up quando necessário)</label>
+              <label class="chk"><input type="checkbox" data-o="useHeight" checked> Ajustar altura ao colar (da menor para a maior; um :up por altura)</label>
               <label class="chk"><input type="checkbox" data-o="sticky" checked> O hotel guarda a altura (mandar o comando uma vez por altura)</label>
             </div>
             <div class="opts hopts">
@@ -12550,7 +12558,7 @@
       reuseRoom: viewer?true:ui.root.querySelector('[data-o="reuse"]').checked,
       keepPlaced: viewer?true:ui.root.querySelector('[data-o="keepPlaced"]').checked,
       matchStates: ui.root.querySelector('[data-o="matchStates"]').checked,
-      forceUp: false, // Na colagem, não forçar :up em todos os mobis.
+      forceUp: true, // Altura exata, da menor para a maior; reutilizar :up na mesma altura.
       applyPlan: a === 'pasteAll' || a === 'place', // pedido dela: o Colar tudo põe o floor da cópia (o código da aba Piso)
       groupSame: ui.root.querySelector('[data-o="group"]').checked,
       buyMode: viewer?(a==='buy'||a==='pasteAll'?'always':'never'):a === 'buy' ? 'always' : ui.root.querySelector('[data-o="buyMode"]').value,
