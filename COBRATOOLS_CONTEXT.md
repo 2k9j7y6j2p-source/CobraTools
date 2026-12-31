@@ -96,7 +96,7 @@ Arquivo novo: `gerador/relevo.js`, depois de `estudio.js` em `mods`.
 - Testes: `tests/regressao/ambiente.js` ganhou os eventos da janela (20 testes paravam antes de começar) e `gerador/testes/integracao.test.js` simula a loja e espera 1 botão do gerador (eram 3 até a 3.2.121).
 - Ainda não testado no jogo. Portal do ShardCloud não publicado: falta cadastrar `SHARDCLOUD_API_KEY`.
 
-## 3.2.139 — menu arrastável, aba Copiar / Colar em 2 passos e wired com compra automática (2026-12-24)
+## 3.2.143 — menu arrastável, aba Copiar / Colar em 2 passos e wired com compra automática (2026-12-24)
 - `.cobra-dock` (pelo título) e `.cobra-launch` usam `makeDraggable`, chaves `menu` e `b-menu` em `copiadorDeQuarto.posicoes.v1`. `voltaLugar()` desfaz; o botão `.cd-reset` também chama. Se só o botão mudou de lugar, o menu abre perto dele.
 - Aba Copiar / Colar: `.flcomo` diz o que fazer e, quando `podeCopiar()` é falso (o botão de copiar fica escondido), explica o motivo. "Planta do quarto" só aparece na aba Floor, que usa o mesmo bloco `.paste`.
 - Montar wired compra sozinho o que falta ao clicar no chão, sem `confirm` (pedido do proprietário: moedas não são limite). Vale para `wcopyConfirm`, `wmConfirm` e `wvBuild`; este último só usava o inventário. `wiredAviso` mostra no jogo o que está sendo comprado. Nos modelos com alvos, compra depois do último alvo.

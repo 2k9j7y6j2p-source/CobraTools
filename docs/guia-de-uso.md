@@ -67,7 +67,7 @@ O **🧰 Ajudante de construção**. Antes de usar, ligue o **Modo construtor** 
 - **🛒 Compra automática:** quando o mobi que você está colocando acaba, o próximo clique no jogo compra mais. Você escolhe a quantidade; 0 = não comprar.
 - **⚡ Atalho:** mostrar ou esconder os wired (`:hidewired`).
 
-### Versão básica (liberada pela Cobra)
+### Ferramentas de construção — acesso livre
 
 Tudo da versão comum e mais:
 
@@ -75,7 +75,7 @@ Tudo da versão comum e mais:
 - **🎓 Aprender:** acompanha os wired de quem está montando no quarto e guarda o que aprendeu.
 - **Nome em verde** na lista de amigos, para quem usa o app.
 
-### ⭐ Versão VIP (completa)
+### ⭐ Ferramentas completas — acesso livre
 
 Tudo das outras versões e mais:
 
@@ -86,4 +86,4 @@ Tudo das outras versões e mais:
 - **🛡 Anticópia.**
 - **Nome em verde destacado** na lista de amigos.
 
-**Quer a versão VIP? Contate no Discord: vinipetter**
+**Todas essas ferramentas são gratuitas para qualquer conta identificada no jogo, inclusive Comprar Raros.**

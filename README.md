@@ -8,6 +8,10 @@ Ferramentas de construção para o Habblet, direto no navegador.
 
 </div>
 
+## Acesso livre — 3.2.143
+
+Todas as ferramentas são gratuitas para qualquer conta identificada no jogo, incluindo **Comprar Raros**. Não é necessário constar em lista VIP nem consultar o serviço de assinaturas. Atualize o userscript ou a extensão para receber esta política de acesso.
+
 ## O que faz
 
 - **Copiar quartos:** lê um quarto com selo de autoral (© ou #autoral) e monta no seu, comprando o que falta.
@@ -29,7 +33,7 @@ As atualizações chegam sozinhas. Use só uma instalação por vez: o script **
 
 - [Guia de uso](docs/guia-de-uso.md)
 - [Extensão do Chrome](docs/extensao-chrome.md)
-- [VIP](docs/vip.md)
+- [Política de acesso livre](docs/vip.md)
 - [Publicação do site](docs/publicacao.md)
 
 Ferramenta independente, sem ligação com o Habblet. Use por sua conta e risco.

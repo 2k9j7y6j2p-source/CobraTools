@@ -76,8 +76,8 @@ test('favoritos padrão, busca sem acentos e busca vazia',()=>{
   assert.ok(t.rows().every(r=>r.hidden));
   assert.equal(t.dock.querySelector('.cd-empty').hidden,false);
   t.search('');
-  assert.equal(t.row('👑 VIPs').hidden,true,'a pasta de VIPs só aparece para quem é dono');
-  assert.ok(t.rows().every(r=>!r.hidden||r===t.row('👑 VIPs')));
+  assert.equal(t.row('👑 VIPs'),undefined,'a administração VIP não integra o menu público');
+  assert.ok(t.rows().every(r=>!r.hidden));
 });
 
 test('atalho favorito não concede acesso a ferramenta oculta',()=>{

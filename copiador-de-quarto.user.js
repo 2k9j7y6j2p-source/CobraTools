@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Assistente de Construção
 // @namespace    copiador-de-quarto
-// @version      3.2.139
+// @version      3.2.143
 // @description  Assistente de construção para o Habblet: altura (:up), estado (:state), giro (:spin), compra automática e wired.
 // @match        *://*.habblet.city/*
 // @run-at       document-start
@@ -60,7 +60,7 @@
   if (W.__roomCopier) return;
 
   const TAG = '[čøbřǎ ťööłs]';
-  const VERSION = '3.2.139';
+  const VERSION = '3.2.143';
 
   // Headers do protocolo usado pelo Nitro + Arcturus (PRODUCTION-201611291003-338511768).
   // Se o seu hotel usar outros números, as listas de mobis são detectadas pelo formato do pacote.
@@ -1517,15 +1517,13 @@
     if (state !== 'loading') entryHide = setTimeout(() => { if (entryCard) entryCard.hidden = true; }, 8500);
   }
 
-  // Sem níveis de acesso: toda conta usa tudo. A única parte VIP é o 💎 Comprar Raros (ver VIP, logo abaixo).
+  // Acesso livre: todas as ferramentas são gratuitas para qualquer conta identificada no jogo.
   S.bloqueado = false;
   S.liberado = true;
   S.nivel = 'total';
 
-  // 👑 VIP: só o 💎 Comprar Raros. Quem não é VIP nem vê a opção.
-  // A lista mora no servidor do app e só a conta do Discord dona do servidor muda (o servidor confere, não o script).
-  // Ela vem com o SHA-256 de cada nick: a comparação é feita aqui, sem dizer ao servidor quem está usando.
-  // Como todo programa que roda no navegador, quem souber programar pode editar a própria cópia; isso segura o usuário comum.
+  // Administração VIP legada: mantida para compatibilidade dos dados anteriores.
+  // Ela não determina mais o acesso às ferramentas e não é publicada no menu.
   const VIP_API = 'https://chatdoscrip.shardweb.app/app-chat/vip';
   const VIP_KEY = 'copiadorDeQuarto.vip.v1';          // última lista lida (vale 7 dias sem internet)
   const VIP_TOKEN_KEY = 'copiadorDeQuarto.vipDono.v1'; // chave deste navegador, ligada ao Discord com /vincular
@@ -1536,15 +1534,10 @@
   const vipNome = (n) => String(n || '').trim().toLowerCase().replace(/^@/, '');
   const vipEu = () => (sessionIdentitySeen && S.me && S.me.name ? vipNome(S.me.name) : '');
   const vipDono = () => vipEu() === VIP_DONO;
-  function vipAtivo() {
-    const eu = vipEu();
-    if (!eu) return false;
-    if (VIP_FIXO.has(eu)) return true;
-    if (VIP.nome !== eu || !VIP.hash || !VIP.lista || Date.now() - VIP.em > VIP_SEM_REDE) return false;
-    const ate = Object.prototype.hasOwnProperty.call(VIP.lista, VIP.hash) ? VIP.lista[VIP.hash] : null;
-    return ate === 0 || (typeof ate === 'number' && ate > Date.now());
-  }
-  function vipExige() { if (!vipAtivo()) throw new Error('Essa função é VIP.'); }
+  // Nome interno mantido por compatibilidade: não consulta assinatura nem lista VIP.
+  // A identidade continua obrigatória para vincular operações à sessão correta.
+  function vipAtivo() { return !!vipEu(); }
+  function vipExige() { if (!vipAtivo()) throw new Error('Aguarde a identificação da sua conta no jogo.'); }
   async function vipConta() { // o SHA-256 do nick de quem está jogando
     const eu = vipEu();
     if (!eu || VIP.nome === eu) return;
@@ -1608,33 +1601,22 @@
   const VIP_TOPO_KEY = 'copiadorDeQuarto.vipTopo.v1'; // quando a pessoa fechou no ✕
   const VIP_TOPO_VOLTA = 24 * 3600000;
   let vipTopoFechou = Number(store.get(VIP_TOPO_KEY)) || 0;
-  function vipTopoMostra() {
-    const eu = vipEu();
-    if (!eu || vipAtivo() || VIP.nome !== eu || !VIP.hash || !VIP.lista || Date.now() - VIP.em > VIP_SEM_REDE) return false;
-    return !(vipTopoFechou <= Date.now() && Date.now() - vipTopoFechou < VIP_TOPO_VOLTA);
-  }
+  function vipTopoMostra() { return false; } // Não há oferta de acesso pago nesta versão.
   function vipTopo() { if (ui && ui.viptopo) ui.viptopo.hidden = !vipTopoMostra(); }
   function vipTopoFecha() { vipTopoFechou = Date.now(); store.set(VIP_TOPO_KEY, vipTopoFechou); vipTopo(); }
-  // Mostra ou esconde as opções na hora em que o VIP chega, vence ou é tirado.
+  // Atualiza somente a prontidão da conta; todas as contas identificadas têm acesso.
   function vipAplica() {
-    vipConta().catch(() => {});
     vipTopo();
-    const pode = vipAtivo(), dono = vipDono();
-    if (!pode && (RR.on || RR.ligando || RR.comprando || RR.fila.length)) rrDesligar('VIP encerrado');
+    const pode = vipAtivo();
+    if (!pode && (RR.on || RR.ligando || RR.comprando || RR.fila.length)) rrDesligar('Conta não identificada');
     if (!ui || !ui.fabrr) return;
     if (ui.fabrr.hidden === pode) { ui.fabrr.hidden = !pode; scheduleRender(); }
     if (!pode && !ui.rrpanel.hidden) ui.rrpanel.hidden = true;
-    if (ui.vipBtn) ui.vipBtn.hidden = !dono;
-    if (!dono && ui.vippanel && !ui.vippanel.hidden) ui.vippanel.hidden = true;
+    if (ui.vipBtn) ui.vipBtn.hidden = true;
+    if (ui.vippanel) ui.vippanel.hidden = true;
   }
-  {
-    const g = store.get(VIP_KEY);
-    if (g && vipListaOk(g.vips) && g.em <= Date.now()) { VIP.lista = g.vips; VIP.em = g.em; }
-    if (W.document || typeof GM_xmlhttpRequest === 'function') {
-      setTimeout(vipLer, 1500);
-      setInterval(() => { if (!(W.document && W.document.hidden) && Date.now() - VIP.tentou > 60000) vipLer(); else vipAplica(); }, 20000);
-    }
-  }
+  // Sem consulta periódica ao servidor VIP. Alterações de sessão continuam sendo refletidas.
+  if (W.document) setInterval(vipAplica, 20000);
 
   // --- A pasta 👑 VIPs (só na conta de quem é dono; sem o Discord ligado, o servidor recusa tudo).
   const VIP_ERROS = { nao_dono: 'Essa conta do Discord não é a dona do servidor. Só a dona dá VIP.', nick: 'Escreva o nick do jogo, sem espaços.', dias: 'Escolha um prazo válido.',
@@ -10936,7 +10918,6 @@
     const root = host.attachShadow({ mode: 'closed' });
     root.innerHTML = `
       <style>:host([data-fora]) { display:none!important; }${CSS}${COBRA_SLIME_CSS}</style>
-      <div class="viptopo" role="note" hidden><span>👑 <b>Quer acesso VIP?</b> Entre em contato com DC <b>Vinipetter</b></span><button type="button" aria-label="Fechar o aviso" title="Fechar (volta amanhã)">✕</button></div>
       <button class="fab fabvip" title="Painéis (arraste para mudar de lugar)"><span class="mkon" hidden>📍 marcando · </span>🏠 Painéis <span class="n">0</span></button>
       <button class="fab fabcnmode" title="Modo construtor separado (arraste para mudar de lugar)">🧱 Modo construtor: OFF</button>
       <button class="fab fabcn" title="Ajudante de construção (arraste para mudar de lugar)">🧰 Ajudante de construção</button>
@@ -11667,7 +11648,6 @@
       if (!ui.cnpanel.hidden) root.appendChild(ui.cnpanel); // fica por cima do painel do copiador
       renderCn();
     });
-    ui.viptopo.querySelector('button').addEventListener('click', vipTopoFecha);
     vipTopo();
     const fabcmd = $('.fabcmd'), cmdpanel = $('.cmdpanel');
     fabcmd.addEventListener('click', () => { if (fabcmd.__arrastou) { fabcmd.__arrastou = false; return; } if (!cmdpanel.hidden) cmdpanel.hidden = true; else openCommandTab(); });
@@ -12032,15 +12012,6 @@
       // Cobra Architect direto no menu do jogo: escreva o que quer e ele monta (98 construções)
       const archBtn = document.createElement('button'); archBtn.type = 'button';
       archBtn.addEventListener('click', () => { if (archBtn.__arrastou) return; try { cobraEstudioOpen(); } catch (e) { toast(e.message, true); } });
-      // 👑 VIPs: a pasta de quem é dono. Para as outras contas o botão nunca aparece.
-      const vipBtn = document.createElement('button'); vipBtn.type = 'button'; vipBtn.hidden = true; ui.vipBtn = vipBtn;
-      vipBtn.addEventListener('click', () => {
-        if (!vipDono()) return;
-        ui.vippanel.hidden = !ui.vippanel.hidden;
-        if (ui.vippanel.hidden) return;
-        root.appendChild(ui.vippanel);
-        vipRender(); vipPasta().catch(() => {});
-      });
       const sources = [
         ['architect', 'Construção', archBtn, '🐍 Cobra Architect', null],
         ['build', 'Construção', ui.fabcn, 'Ajudante de construção', ui.cnpanel],
@@ -12049,7 +12020,6 @@
         ['wired', 'Construção', ui.fabw, 'Wired', ui.wpanel],
         ['vip', 'Quartos e raros', ui.fab, 'Painéis', null],
         ['rare', 'Quartos e raros', ui.fabrr, 'Comprar raros', ui.rrpanel],
-        ['vipadm', 'Quartos e raros', vipBtn, '👑 VIPs', ui.vippanel],
         ['value', 'Quartos e raros', ui.fabrv, 'Valor do raro', null],
         ['click', 'Autoclick', ui.fabac, 'Autoclick / Colorindo', ui.acpanel],
         ['chat', 'Chat', ui.fabchat, 'Chat', ui.chatpanel]
@@ -29290,7 +29260,6 @@ container:ca/inline-size;display:flex;flex-direction:column;height:100%;min-heig
     wired:['Crie e revise sistemas de lógica do quarto.','ativador condição efeito visual amarrar soltar teleporte gatilho'],
     vip:['Cole projetos, use geradores e organize construções.','paineis copiar copiador colar quarto mobis lista backup geradores construções'],
     rare:['Consulte raros e configure limites de compra.','catalogo compras orçamento vigia oferta'],
-    vipadm:['Dê ou tire o VIP de quem usa o Comprar Raros. Só você vê.','vip pasta dar tirar acesso nick'],
     value:['Consulte valores de raros.','preço raridade consulta'],
     click:['Gerencie os modos disponíveis e seus controles.','colorindo bang bang autoclick'],
     chat:['Converse com a comunidade CobraTools.','amigos mensagens comunidade']

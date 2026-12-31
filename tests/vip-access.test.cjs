@@ -1,5 +1,5 @@
 'use strict';
-// Tudo é liberado para todas as contas, menos o 💎 Comprar Raros: esse é VIP e quem não tem nem vê a opção.
+// Todas as contas identificadas têm acesso, sem assinatura ou lista VIP.
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -32,12 +32,8 @@ async function abre(nick, vips, { ls = new Map(), status = 200 } = {}) {
   const entra = async (nome, id = 1) => { ws.dispatchEvent(new MessageEvent('message', { data: packet(2725, (w) => w.int(id).str(nome)).slice().buffer })); await sleep(60); };
   await entra(nick);
   const R = ctx.__roomCopier.paste.floorObserve.raros;
-  const trancado = async () => {
-    assert.throws(() => R.comprar(1), /é VIP/); assert.throws(() => R.testar(), /é VIP/);
-    await assert.rejects(R.ligar(() => true), /é VIP/); await assert.rejects(R.medir(), /é VIP/);
-  };
   const aberto = () => assert.throws(() => R.comprar(1), /não está mais na lista/);
-  return { ctx, ls, pedidos, entra, trancado, aberto, aviso: R.avisoVip };
+  return { ctx, ws, ls, pedidos, entra, aberto, aviso: R.avisoVip };
 }
 
 test('nenhuma outra função tem nível de acesso', () => {
@@ -45,64 +41,54 @@ test('nenhuma outra função tem nível de acesso', () => {
   for (const c of ['nivel', 'bloqueado', 'liberado']) assert.equal((src.match(new RegExp('S\\.' + c + ' = (?!=)', 'g')) || []).length, 1, c);
   assert.doesNotMatch(src, /vip-users\.json|checkTrava|const TRAVA/);
 });
-test('sem VIP, o Comprar Raros fica trancado por dentro e escondido no menu', async () => {
-  const t = await abre('Fulano', {});
-  await t.trancado();
-  assert.match(src, /<button class="fab fabrr" hidden /, 'o botão nasce escondido');
-  assert.match(src, /ui\.fabrr\.hidden = !pode/);
-  assert.doesNotMatch(src, /ui\.fabrr\.hidden = false/, 'nada mostra o botão sem conferir o VIP');
-});
-test('com VIP funciona, ignorando maiúsculas e o @; a lista não leva nicks', async () => {
-  const t = await abre('@FULANO', { [hash('fulano')]: 0 });
+test('Comprar Raros funciona para uma conta comum sem lista VIP', async () => {
+  const t = await abre('ContaComum', {});
   t.aberto();
-  assert.ok(t.pedidos.length >= 1);
-  for (const p of t.pedidos) { // ninguém conta ao servidor quem está usando
-    assert.equal(p.url, 'https://chatdoscrip.shardweb.app/app-chat/vip');
-    assert.equal(p.method, 'GET'); assert.equal(p.data, undefined); assert.equal(p.headers['x-app-token'], undefined);
-    assert.doesNotMatch(JSON.stringify(p), /fulano/i);
+  assert.equal(t.pedidos.length, 0, 'não consulta o serviço VIP');
+  assert.match(src, /ui\.fabrr\.hidden = !pode/);
+});
+test('prazo antigo, serviço indisponível e troca de conta não restringem acesso', async () => {
+  const antiga = new Map([['copiadorDeQuarto.vip.v1', JSON.stringify({ em: 0, vips: { [hash('fulano')]: 1 } })]]);
+  for (const status of [0, 500, 200]) {
+    const t = await abre('@FULANO', {}, { status, ls: antiga });
+    t.aberto();
+    await t.entra('Beltrano', 2);
+    t.aberto();
+    assert.equal(t.pedidos.length, 0);
   }
 });
-test('prazo vencido, outra conta e lista estragada não liberam', async () => {
-  await (await abre('Fulano', { [hash('fulano')]: Date.now() - 1 })).trancado();
-  const t = await abre('Fulano', { [hash('fulano')]: Date.now() + 60000 });
+test('a identificação da conta continua obrigatória', async () => {
+  const t = await abre('', {});
+  assert.throws(() => t.ctx.__roomCopier.paste.floorObserve.raros.comprar(1), /Aguarde a identificação/);
+  await t.entra('ContaIdentificada', 3);
   t.aberto();
-  await t.entra('Beltrano', 2);
-  await t.trancado();
-  await (await abre('Fulano', { fulano: 0 })).trancado();
-  await (await abre('Fulano', { [hash('fulano')]: 0 }, { status: 500 })).trancado();
+  t.ws.readyState = 3;
+  t.ws.dispatchEvent(new Event('close'));
+  assert.throws(() => t.ctx.__roomCopier.paste.floorObserve.raros.comprar(1), /Aguarde a identificação/);
 });
-test('sem internet vale a última lista por 7 dias', async () => {
-  const guarda = (dias) => new Map([['copiadorDeQuarto.vip.v1', JSON.stringify({ em: Date.now() - dias * 86400000, vips: { [hash('fulano')]: 0 } })]]);
-  (await abre('Fulano', {}, { status: 0, ls: guarda(6) })).aberto();
-  await (await abre('Fulano', {}, { status: 0, ls: guarda(8) })).trancado();
+test('contas comuns e antigas contas VIP recebem o mesmo acesso', async () => {
+  for (const n of ['Maffi.', '.Maffi', 'Maffi', '.Maffi.', '..Maffi', '.Maffi1', 'Visitante']) {
+    const t = await abre(n, {}, { status: 0 });
+    t.aberto();
+    assert.equal(t.aviso.mostra(), false);
+    assert.equal(t.pedidos.length, 0);
+  }
 });
-test('quem é dono sempre tem', async () => { (await abre('Maffi.', {}, { status: 0 })).aberto(); });
-test('VIP fixo vale sem servidor, só para o nick exato', async () => {
-  const t = await abre('.Maffi', {}, { status: 0 });
-  t.aberto(); assert.equal(t.aviso.mostra(), false);
-  (await abre('.Maffi', {})).aberto();
-  for (const n of ['Maffi', '.Maffi.', '..Maffi', '.Maffi1']) await (await abre(n, {}, { status: 0 })).trancado();
+test('a oferta paga não aparece, mesmo com preferências antigas', async () => {
+  for (const h of [0, 23, 25]) {
+    const ls = new Map([['copiadorDeQuarto.vipTopo.v1', JSON.stringify(Date.now() - h * 3600000)]]);
+    const t = await abre('ContaComum', {}, { ls });
+    assert.equal(t.aviso.mostra(), false);
+    t.aviso.fecha();
+    assert.equal(t.aviso.mostra(), false);
+  }
+  assert.doesNotMatch(src, /Quer acesso VIP\?/);
+  assert.doesNotMatch(src, /<div class="viptopo" role="note"/);
+  assert.doesNotMatch(src, /\['vipadm',/);
 });
-test('aviso no topo: só para quem com certeza não tem VIP', async () => {
-  assert.equal((await abre('Fulano', {})).aviso.mostra(), true, 'sem VIP');
-  assert.equal((await abre('Fulano', { [hash('fulano')]: 0 })).aviso.mostra(), false, 'com VIP');
-  assert.equal((await abre('Fulano', { [hash('fulano')]: Date.now() - 1 })).aviso.mostra(), true, 'VIP vencido');
-  assert.equal((await abre('Maffi.', {})).aviso.mostra(), false, 'quem é dono');
-  assert.equal((await abre('Fulano', {}, { status: 0 })).aviso.mostra(), false, 'sem a lista, não dá para saber: não mostra');
-  assert.equal((await abre('', {})).aviso.mostra(), false, 'antes de saber o nick');
-});
-test('aviso no topo: fechado no ✕, só volta depois de 24 horas', async () => {
-  const t = await abre('Fulano', {});
-  t.aviso.fecha();
-  assert.equal(t.aviso.mostra(), false);
-  const depois = (h) => new Map([['copiadorDeQuarto.vipTopo.v1', JSON.stringify(Date.now() - h * 3600000)]]);
-  assert.equal((await abre('Fulano', {}, { ls: depois(23) })).aviso.mostra(), false);
-  assert.equal((await abre('Fulano', {}, { ls: depois(25) })).aviso.mostra(), true);
-});
-test('aviso no topo: texto certo, nasce escondido e não tapa os cliques do jogo', () => {
-  assert.match(src, /<div class="viptopo" role="note" hidden>/);
-  assert.match(src, /Quer acesso VIP\?<\/b> Entre em contato com DC <b>Vinipetter<\/b>/);
-  assert.match(src, /\.viptopo \{[^}]*pointer-events: none/);
+test('operações administrativas legadas continuam restritas ao dono', () => {
+  assert.match(src, /async function vipPasta[^]*?if \(!vipDono\(\) \|\| VIP\.ocupado\) return null;/);
+  assert.match(src, /async function vipCodigo[^]*?if \(!vipDono\(\) \|\| VIP\.ocupado\) return;/);
 });
 test('a aba Colar começa com o convite do gerador ultra-realista', () => {
   assert.match(src, /<div class="paste" hidden>\s*<div class="geraviso" role="note">🏰&ensp;Quer um gerador que crie quartos ultra-realistas para impressionar seu amigo\? Contate DC <b>ViniPetter<\/b><\/div>\s*<section class="flstep">/);
