@@ -8,10 +8,11 @@ Ferramentas de construção e Wireds para o Habblet.
 
 Escolha **um formato por janela**. Se já usa a extensão, desative o userscript antes de abrir o hotel, ou vice-versa.
 
-- **Chrome** — extraia o ZIP. Em `chrome://extensions`, ative o modo de desenvolvedor e use **Carregar sem compactação**. Escolha a pasta que contém o arquivo `manifest.json`.
+- **Chrome** — abra a [página do CobraTools na Chrome Web Store](https://chromewebstore.google.com/detail/cobratools/kgckbjgeaakgbcpbcipkoppbfefmcafg?hl=pt-br) e confirme a instalação.
+- **ZIP para Chrome** — extraia o ZIP. Em `chrome://extensions`, ative o modo de desenvolvedor e use **Carregar sem compactação**. Escolha a pasta que contém o arquivo `manifest.json`.
 - **Tampermonkey** — importe o arquivo `Cobra-Tool.user.js` no gerenciador e recarregue o hotel. Esta distribuição recebe atualizações por instalação manual.
 
-Abra o menu com **Alt + Shift + C**. A [página da loja](https://chromewebstore.google.com/detail/cobratools/kgckbjgeaakgbcpbcipkoppbfefmcafg) pode oferecer outra versão enquanto o Google avalia as atualizações.
+Abra o menu com **Alt + Shift + C**. A versão da loja pode ser diferente da disponível em ZIP.
 
 ## Wireds e construção
 
