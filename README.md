@@ -1,41 +1,35 @@
-<div align="center">
+# 🐍 Cobra Tool
 
-# 🐍 CobraTools
+Ferramentas de construção e Wireds para o Habblet.
 
-Ferramentas de construção para o Habblet, direto no navegador.
-
-**[Instalar](https://cobratools.shardweb.app/copiador-de-quarto.user.js)** · **[Site](https://cobratools.shardweb.app/)** · **[Extensão do Chrome](https://chromewebstore.google.com/detail/cobratools/kgckbjgeaakgbcpbcipkoppbfefmcafg)**
-
-</div>
-
-## Acesso livre — 3.2.145
-
-Todas as ferramentas são gratuitas para qualquer conta identificada no jogo, incluindo **Comprar Raros**. Não é necessário constar em lista VIP nem consultar o serviço de assinaturas. Atualize o userscript ou a extensão para receber esta política de acesso.
-
-Copiar Quarto é livre para todas as contas identificadas. A colagem coloca os mobis da menor para a maior altura e envia `:up` apenas quando a altura muda, reutilizando o comando nos mobis da mesma altura. O ajuste começa ligado e pode ser desligado nos ajustes avançados. As permissões de quartos protegidos continuam valendo.
-
-## O que faz
-
-- **Copiar quartos:** lê um quarto com selo de autoral (© ou #autoral) e monta no seu, comprando o que falta.
-- **Construir:** altura, área, parede e giro sem digitar comandos, e 50 construções prontas.
-- **Cobra Architect:** gera quartos inteiros e mostra como ficam antes de montar.
-- **Wired:** guia, sistemas prontos e editor visual.
-- **Piso:** editor de floor e lajotas para áreas caminháveis.
+**[Versão 3.2.157.0](https://github.com/2k9j7y6j2p-source/CobraTools/releases/tag/v3.2.157.0)** · [Baixar ZIP para Chrome](https://github.com/2k9j7y6j2p-source/CobraTools/releases/download/v3.2.157.0/Cobra-Tool-Chrome.zip) · [Baixar para Tampermonkey](https://github.com/2k9j7y6j2p-source/CobraTools/releases/download/v3.2.157.0/Cobra-Tool.user.js)
 
 ## Como instalar
 
-1. Instale o [Tampermonkey](https://www.tampermonkey.net/) no Chrome, Edge ou Firefox do computador.
-2. No Chrome ou Edge, abra os detalhes do Tampermonkey em `chrome://extensions` e ligue **Permitir scripts do usuário**.
-3. Clique em **[Instalar](https://cobratools.shardweb.app/copiador-de-quarto.user.js)** e confirme.
-4. Recarregue o Habblet. O botão **CobraTools** aparece no canto da tela. **Alt + Shift + C** abre o menu.
+Escolha **um formato por janela**. Se já usa a extensão, desative o userscript antes de abrir o hotel, ou vice-versa.
 
-As atualizações chegam sozinhas. Use só uma instalação por vez: o script **ou** a extensão.
+- **Chrome** — extraia o ZIP. Em `chrome://extensions`, ative o modo de desenvolvedor e use **Carregar sem compactação**. Escolha a pasta que contém o arquivo `manifest.json`.
+- **Tampermonkey** — importe o arquivo `Cobra-Tool.user.js` no gerenciador e recarregue o hotel. Esta distribuição recebe atualizações por instalação manual.
 
-## Mais
+Abra o menu com **Alt + Shift + C**. A [página da loja](https://chromewebstore.google.com/detail/cobratools/kgckbjgeaakgbcpbcipkoppbfefmcafg) pode oferecer outra versão enquanto o Google avalia as atualizações.
 
-- [Guia de uso](docs/guia-de-uso.md)
-- [Extensão do Chrome](docs/extensao-chrome.md)
-- [Política de acesso livre](docs/vip.md)
-- [Publicação do site](docs/publicacao.md)
+## Wireds e construção
 
-Ferramenta independente, sem ligação com o Habblet. Use por sua conta e risco.
+**Wired → Copiar e colar** abre as três etapas. Leia o quarto, escolha as pilhas no mapa ou na lista de coordenadas e confira os ajustes antes de colar no destino. A última aba, **Explicações de Wireds**, mostra como ligar um tapete a uma porta.
+
+A biblioteca inclui 103 projetos. Os favoritos VIP dependem de vínculo confirmado pelo hotel com o grupo Cobra Tool 585560. Consulte o [guia de uso e compilação](cobra-tool/README.md) para detalhes sobre cópias, Floor Max e Anti-AFK.
+
+<details>
+<summary>🐍 Vai fazer uma cópia do CobraTools?</summary>
+
+> Wooops, Copiando depositorio do Cobra? Ele vai saber na proxima vez que ver as notificacoes do celular :D
+
+É uma brincadeira do Cobra. Este aviso não coleta dados nem envia notificações.
+
+</details>
+
+## Código
+
+Os [fontes da versão atual](cobra-tool/fontes) e os [créditos](cobra-tool/THIRD-PARTY-NOTICES.md) ficam em `cobra-tool/`. O manifesto e o script na raiz atendem ao portal e aos aplicativos anteriores, na versão 3.2.145. As publicações desses canais são independentes.
+
+Ferramenta independente, sem ligação com o Habblet.

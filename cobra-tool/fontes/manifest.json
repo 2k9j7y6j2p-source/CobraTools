@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "Cobra Tool",
+  "version": "3.2.157.0",
+  "description": "Wireds, Floor Max, construção e Anti-AFK para Habblet.",
+  "minimum_chrome_version": "111",
+  "icons": {
+    "128": "icon.png"
+  },
+  "action": {
+    "default_title": "Cobra Tool"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://habblet.city/*",
+        "*://*.habblet.city/*"
+      ],
+      "js": [
+        "copiador-de-quarto.user.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "*://habblet.city/*",
+        "*://*.habblet.city/*"
+      ],
+      "js": [
+        "cobra-local/acervo.js",
+        "cobra-local/projetos.js",
+        "cobra-local/data.js",
+        "local-vendor/janelas-frente.js",
+        "local-vendor/janelas-minimizar.js",
+        "local-vendor/janelas-animacao.js",
+        "local-vendor/wired-editor.js",
+        "local-vendor/copiar-texto.js",
+        "local-vendor/mobi-opaco.js",
+        "local-vendor/alturas.js",
+        "local-vendor/altura-etiqueta.js",
+        "local-vendor/navegador-card-quarto.js",
+        "local-vendor/toner-conta-gotas.js",
+        "local-vendor/manter-sessao.js",
+        "local-vendor/ext-parede.js",
+        "local-vendor/xadrez-regras.js",
+        "local-vendor/dama-regras.js",
+        "cobra-local/tabuleiros.js",
+        "cobra-local/executar.js",
+        "cobra-local/runtime.js",
+        "cobra-local/ui.js"
+      ],
+      "run_at": "document_end",
+      "world": "MAIN",
+      "all_frames": false
+    }
+  ]
+}

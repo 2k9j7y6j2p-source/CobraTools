@@ -1,3 +1,6 @@
+// Recado do Cobra sobre cópias (brincadeira, sem rastreamento)
+// Wooops, Copiando depositorio do Cobra? Ele vai saber na proxima vez que ver as notificacoes do celular :D
+
 // Ponte da extensão do Chrome: o script roda dentro da página do jogo, que não pode falar com outros endereços.
 // Aqui só passa o pedido da lista de VIP ao background.js, que confere o endereço antes de enviar.
 document.addEventListener('cobratools:pedido', (e) => {
