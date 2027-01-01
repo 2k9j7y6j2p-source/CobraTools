@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - 'desktop/**'
-      - 'copiador-de-quarto.user.js'
+      - 'legacy/copiador-de-quarto.user.js'
       - '.github/workflows/desktop-preview.yml'
 permissions:
   contents: read
@@ -56,7 +56,7 @@ jobs:
           app="Cobra Tools.app"
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
           cp desktop/mac/Info.plist "$app/Contents/Info.plist"
-          cp desktop/bootstrap.js copiador-de-quarto.user.js "$app/Contents/Resources/"
+          cp desktop/bootstrap.js legacy/copiador-de-quarto.user.js "$app/Contents/Resources/"
           printf '%s\n' "$GITHUB_RUN_NUMBER" > "$app/Contents/Resources/build-number.txt"
           plutil -replace CFBundleVersion -string "$GITHUB_RUN_NUMBER" "$app/Contents/Info.plist"
           plutil -lint "$app/Contents/Info.plist"
@@ -75,7 +75,7 @@ jobs:
           if-no-files-found: error
   release:
     needs: [windows, mac]
-    if: github.ref == 'refs/heads/main'
+    if: "github.ref == 'refs/heads/main' && !startsWith(github.event.head_commit.message, 'PUBLICAR PORTAL: ')"
     runs-on: ubuntu-latest
     permissions:
       contents: write

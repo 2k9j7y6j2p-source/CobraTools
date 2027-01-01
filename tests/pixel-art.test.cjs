@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs');const assert=require('node:assert/strict');const {test}=require('node:test');
-const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
+const src=fs.readFileSync('legacy/copiador-de-quarto.user.js','utf8');
 const a=src.indexOf('  // Pixel Art. A imagem fica'),b=src.indexOf('  const pxView = () =>',a);
 assert.ok(a>0&&b>a);
 const floor=new Map();

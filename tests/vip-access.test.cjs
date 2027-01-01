@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 require('./regressao/ambiente.js'); // completa o navegador simulado
 const { packet, fakeServer, furnidata } = require('./regressao/fake-packets.js');
-const src = fs.readFileSync('copiador-de-quarto.user.js', 'utf8');
+const src = fs.readFileSync('legacy/copiador-de-quarto.user.js', 'utf8');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hash = (n) => crypto.createHash('sha256').update(n).digest('hex');
 

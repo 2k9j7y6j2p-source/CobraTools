@@ -1,4 +1,4 @@
-const test=require('node:test'),assert=require('node:assert');const fs=require('fs');const src=fs.readFileSync(require('path').join(__dirname,'..','copiador-de-quarto.user.js'),'utf8');
+const test=require('node:test'),assert=require('node:assert');const fs=require('fs');const src=fs.readFileSync(require('path').join(__dirname,'..','legacy/copiador-de-quarto.user.js'),'utf8');
 const i=src.indexOf('  const COBRA_RARO_PAGINA='),j=src.indexOf('  function cobraGQValidar(');
 const code=src.slice(i,j);
 const f=new Function('S','CATNAMES','connected','loadWholeCatalog','saveCatalog','isWiredCls',code+';return cobraSoMoedas;');

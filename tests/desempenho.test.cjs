@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict'),{test}=require('node:test');
-const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
+const src=fs.readFileSync('legacy/copiador-de-quarto.user.js','utf8');
 const section=(a,b)=>{const x=src.indexOf(a),y=src.indexOf(b,x);assert.ok(x>=0&&y>x,a);return src.slice(x,y);};
 test('planta: lida uma vez, cópia independente e só as últimas guardadas',()=>{
   const {linhasDaPlanta,planRows,PLANTAS}=new Function(section('  const PLANTAS = new Map();','  const samePlan')+'return {linhasDaPlanta,planRows,PLANTAS};')();

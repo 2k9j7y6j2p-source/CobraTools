@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'copiador-de-quarto.user.js'
+      - 'legacy/copiador-de-quarto.user.js'
       - 'cobra-experience.js'
       - 'package.json'
       - 'tests/**'
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - 'copiador-de-quarto.user.js'
+      - 'legacy/copiador-de-quarto.user.js'
       - 'cobra-architect.user.js'
       - 'architect.html'
       - 'index.html'
@@ -34,7 +36,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validar sintaxe do userscript
-        run: node --check copiador-de-quarto.user.js
+        run: |
+          node --check legacy/copiador-de-quarto.user.js
+          node --check copiador-de-quarto.user.js
+          node scripts/sync-portal.cjs --check
+          (cd cobra-tool/fontes && node --test tests/*.test.cjs)
       - name: Validar build, paridade e geração do Architect
         run: npm run build
       - name: Validar acesso livre e identificação de conta

@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs');const assert=require('node:assert/strict');const {test}=require('node:test');
-const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
+const src=fs.readFileSync('legacy/copiador-de-quarto.user.js','utf8');
 test('régua calcula diferenças assinadas e distância na grade',()=>{
  const a=src.indexOf('  function cnRulerDelta('),b=src.indexOf('  function cnRulerSet(',a);
  const delta=new Function('round',src.slice(a,b)+'\nreturn cnRulerDelta;')(v=>Math.round(v*100)/100);

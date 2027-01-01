@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 require('./regressao/ambiente.js');
 const { furnidata, packet, floorItem, wallItem } = require('./regressao/fake-packets.js');
-const code = fs.readFileSync('copiador-de-quarto.user.js', 'utf8');
+const code = fs.readFileSync('legacy/copiador-de-quarto.user.js', 'utf8');
 
 class FakeWS extends EventTarget {
   constructor(url) { super(); this.url = url; this.readyState = 1; }

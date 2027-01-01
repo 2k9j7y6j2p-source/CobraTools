@@ -38,6 +38,6 @@ const pumpkin=full.singles.find(s=>s.items[0].spriteId===99999);
 assert.equal(a.compose({version:2,library:full.libraryId,title:'Halloween',width:10,depth:10,groups:[{ref:pumpkin.ref,x:2,y:2,z:0,rot:0}]},full).native[0].spriteId,99999);
 assert.equal((publicPrompt.match(/^M\d+ \|/gm)||[]).length,320);
 const src=fs.readFileSync(path.join(__dirname,'../cobra-architect-native.js'),'utf8').replace(/^'use strict';\n/,'').replace(/\nmodule.exports=createNativeArchitect\(\);\n$/,'');
-const main=fs.readFileSync(path.join(__dirname,'../copiador-de-quarto.user.js'),'utf8');
+const main=fs.readFileSync(path.join(__dirname,'../legacy/copiador-de-quarto.user.js'),'utf8');
 assert.ok(main.includes('const NATIVE_ARCHITECT = ('+src+')();'));assert.ok(main.includes("if (a === 'cnArchitectOpen') { nativeArchitectOpen(); return; }"));assert.ok(main.includes("if(catalogMode)for(const id of S.furni.floor.keys())"));
 console.log('Architect Fusion: referências reais, rotação, alturas, estado, composição, estoque, validação, prompt e bundle OK.');

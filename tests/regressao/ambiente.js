@@ -6,6 +6,8 @@ vm.createContext = function (ctx, ...resto) {
   if (ctx && typeof ctx === 'object') {
     ctx.setInterval ??= (f, ms, ...a) => { const t = setInterval(f, ms, ...a); t.unref?.(); return t; };
     ctx.clearInterval ??= clearInterval;
+    // O pacote Tampermonkey só inicia na janela principal.
+    if (ctx.window === ctx) ctx.top ??= ctx;
     ctx.setTimeout ??= setTimeout;
     ctx.clearTimeout ??= clearTimeout;
     ctx.AbortController ??= AbortController;

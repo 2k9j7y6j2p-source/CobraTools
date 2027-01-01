@@ -6,11 +6,13 @@ const crypto = require('node:crypto');
 const gzip = require('node:util').promisify(require('node:zlib').gzip);
 const routes = new Map([
   ...['menu','ajudante','wired','autoclick','pecas','ia','mobis','montar'].map(id=>['/assets/'+id+'.webp', ['assets/'+id+'.webp','image/webp']]),
+  ['/assets/wired-157.png', ['assets/wired-157.png', 'image/png']],
   ['/assets/cidade-architect.webp', ['assets/cidade-architect.webp', 'image/webp']],
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
   ['/architect.html', ['architect.html', 'text/html; charset=utf-8']],
   ['/cobra-architect.user.js', ['cobra-architect.user.js', 'application/javascript; charset=utf-8']],
+  ['/Cobra-Tool.user.js', ['Cobra-Tool.user.js', 'application/javascript; charset=utf-8']],
   ['/copiador-de-quarto.user.js', ['copiador-de-quarto.user.js', 'application/javascript; charset=utf-8']],
   ['/copiador-claude.user.js', ['copiador-claude.user.js', 'application/javascript; charset=utf-8']]
 ]);

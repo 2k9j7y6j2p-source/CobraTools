@@ -1,7 +1,7 @@
 'use strict';
 // node tests/regressao/rodar.cjs [script] — roda os testes de comportamento (hotel simulado) contra o userscript.
 const { readdirSync } = require('node:fs'), path = require('node:path'), { spawn } = require('node:child_process');
-const script = path.resolve(process.argv[2] || path.join(__dirname, '../../copiador-de-quarto.user.js'));
+const script = path.resolve(process.argv[2] || path.join(__dirname, '../../legacy/copiador-de-quarto.user.js'));
 const fila = readdirSync(__dirname).filter((f) => /^test-.*\.js$/.test(f)).sort();
 const total = fila.length; let falhas = 0, rodando = 0;
 function proximo() {

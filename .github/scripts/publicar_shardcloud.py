@@ -17,6 +17,7 @@ FILES = (
     "index.js", "index.html", "architect.html", "cobra-architect.user.js",
     "package.json", "package-lock.json", ".shardcloud",
     "copiador-de-quarto.user.js", "copiador-claude.user.js",
+    "Cobra-Tool.user.js", "legacy/copiador-de-quarto.user.js", "scripts/sync-portal.cjs",
     "scripts/check-release.js", "tests/architect.test.cjs", "tests/architect-native.test.cjs", "tests/portal-tabs.test.cjs",
     "cobra-architect-native.js", "cobra-experience.js", "tests/experience.test.cjs", "cobra-decor-collector.js", "tests/decor-collector.test.cjs",
 )
@@ -136,6 +137,8 @@ def health(expected, expected_html=None):
         try:
             if read_route("/health").strip() != b"OK":
                 raise RuntimeError("/health: resposta inesperada")
+            if read_route("/Cobra-Tool.user.js") != Path("Cobra-Tool.user.js").read_bytes():
+                raise RuntimeError("Cobra Tool publicado diverge da distribuição")
             if read_route("/copiador-de-quarto.user.js") != expected:
                 raise RuntimeError("Userscript publicado não corresponde ao commit")
             verify_portal_html(expected_html, read_route("/"))

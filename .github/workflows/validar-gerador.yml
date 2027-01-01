@@ -62,6 +62,6 @@ jobs:
         with:
           name: cobra-architect-development
           path: |
-            copiador-de-quarto.user.js
+            legacy/copiador-de-quarto.user.js
             gerador/saida/gerador-de-quartos.html
           retention-days: 14

@@ -8,6 +8,6 @@ for (const url of ['https://www.habblet.city/hotel', 'https://nitro.habblet.city
 for (const url of ['https://habblet.city/', 'https://www.habblet.city/login', 'https://habblet.city/hotel/login', 'https://habblet.city.evil.test/hotel', 'http://habblet.city/hotel', 'https://habblet.city:9999/hotel', 'https://evil.test/hotel']) {
   assert.equal(run(new URL(url)), undefined, url);
 }
-const script = fs.readFileSync(__dirname + '/../copiador-de-quarto.user.js','utf8');
+const script = fs.readFileSync(__dirname + '/../legacy/copiador-de-quarto.user.js','utf8');
 new Function('(() => {\n' + guard + '\n' + script + '\n})();');
 console.log('10 route tests and combined script syntax passed.');

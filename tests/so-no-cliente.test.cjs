@@ -2,7 +2,7 @@
 // O CobraTools só pode rodar no cliente do jogo (/hotel). No login e no resto do site ele não encosta na página.
 require('./regressao/ambiente.js');
 const test = require('node:test'), assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs');
-const src = fs.readFileSync('copiador-de-quarto.user.js', 'utf8');
+const src = fs.readFileSync('legacy/copiador-de-quarto.user.js', 'utf8');
 
 function abre(pathname, hostname = 'www.habblet.city') {
   class WS extends EventTarget { constructor() { super(); this.readyState = 1; } send() {} close() {} }

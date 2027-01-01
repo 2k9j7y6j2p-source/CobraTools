@@ -30,6 +30,6 @@ A biblioteca inclui 103 projetos. Os favoritos VIP dependem de vínculo confirma
 
 ## Código
 
-Os [fontes da versão atual](cobra-tool/fontes) e os [créditos](cobra-tool/THIRD-PARTY-NOTICES.md) ficam em `cobra-tool/`. O manifesto e o script na raiz atendem ao portal e aos aplicativos anteriores, na versão 3.2.145. As publicações desses canais são independentes.
+Os [fontes da versão atual](cobra-tool/fontes) e os [créditos](cobra-tool/THIRD-PARTY-NOTICES.md) ficam em `cobra-tool/`. O [portal](https://cobratools.shardweb.app/) oferece o mesmo arquivo da release em `Cobra-Tool.user.js`. Para atualizar instalações do Assistente de Construção, `copiador-de-quarto.user.js` usa o mesmo código e mantém a identificação e os endereços de atualização antigos. O manifesto da raiz e o motor em `legacy/` atendem aos clientes anteriores.
 
 Ferramenta independente, sem ligação com o Habblet.

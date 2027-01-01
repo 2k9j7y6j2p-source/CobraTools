@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { test } = require('node:test');
-const src = fs.readFileSync('copiador-de-quarto.user.js','utf8');
+const src = fs.readFileSync('legacy/copiador-de-quarto.user.js','utf8');
 const start = src.indexOf('    // Menu Clean:');
 const end = src.indexOf('    setTimeout(showWelcome',start);
 assert.ok(start >= 0 && end > start);
@@ -231,13 +231,13 @@ test('só sussurros recebem o fundo ajustável e o negrito opcional',()=>{
 });
 
 test('o chat do app está desligado: o botão nasce escondido e nada o mostra',()=>{
-  const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
+  const src=fs.readFileSync('legacy/copiador-de-quarto.user.js','utf8');
   assert.match(src,/<button class="fab fabchat" hidden /);
   assert.doesNotMatch(src,/fabchat\.hidden\s*=/);
 });
 
 test('o menu e o botão CobraTools arrastam, guardam o lugar e voltam',()=>{
-  const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
+  const src=fs.readFileSync('legacy/copiador-de-quarto.user.js','utf8');
   assert.match(src,/makeDraggable\(menu, topo, 'menu'\)/); assert.match(src,/makeDraggable\(abre, abre, 'b-menu', true\)/);
   assert.match(src,/if \(launch\.__arrastou\) \{ launch\.__arrastou = false; return; \}/);
   const a=src.indexOf('  const arrastaveis = [];'),b=src.indexOf("  if (typeof addEventListener === 'function') {\n    addEventListener('resize'",a);

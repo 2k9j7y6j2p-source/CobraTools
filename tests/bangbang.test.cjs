@@ -3,7 +3,7 @@
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
-const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
+const src=fs.readFileSync('legacy/copiador-de-quarto.user.js','utf8');
 function section(a,b){const x=src.indexOf(a),y=src.indexOf(b,x);assert.ok(x>=0&&y>x,'trecho não encontrado: '+a);return src.slice(x,y);}
 const bbCode=section('  const BB_DIRS=','  async function acLoop(gen) {');
 const OUT={WALK:3320,LOOK:3301};

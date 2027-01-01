@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'Cobra-Tool.user.js'
+      - 'copiador-de-quarto.user.js'
+      - 'scripts/sync-portal.cjs'
+      - 'scripts/check-release.js'
       - 'architect.html'
       - 'cobra-architect.user.js'
       - 'index.js'
@@ -43,7 +47,9 @@ jobs:
           node --check copiador-de-quarto.user.js
           node --check chat-vinipetter.user.js
           npm run check
+          node scripts/sync-portal.cjs --check
           npm run check:release
+          node tests/portal-servidor.test.cjs
           npm run build
           python3 -m py_compile .github/scripts/publicar_shardcloud.py
           python3 - <<'PY'
@@ -78,7 +84,7 @@ jobs:
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "Versão inválida: $VERSION"; exit 1; }
           SHORT_SHA="${GITHUB_SHA:0:7}"
           FILE="CobraTools-v${VERSION}-${SHORT_SHA}.user.js"
-          cp copiador-de-quarto.user.js "$FILE"
+          cp Cobra-Tool.user.js "$FILE"
           echo "filename=$FILE" >> "$GITHUB_OUTPUT"
           echo "Criado $FILE"
 
@@ -96,7 +102,10 @@ jobs:
           mkdir -p .portal-deploy
           cp index.js index.html architect.html cobra-architect.user.js package.json package-lock.json .shardcloud copiador-de-quarto.user.js copiador-claude.user.js .portal-deploy/
           mkdir -p .portal-deploy/scripts .portal-deploy/tests
-          cp scripts/check-release.js .portal-deploy/scripts/
+          mkdir -p .portal-deploy/legacy
+          cp legacy/copiador-de-quarto.user.js .portal-deploy/legacy/
+          cp Cobra-Tool.user.js .portal-deploy/
+          cp scripts/check-release.js scripts/sync-portal.cjs .portal-deploy/scripts/
           cp tests/architect.test.cjs tests/architect-native.test.cjs tests/portal-tabs.test.cjs .portal-deploy/tests/
           cp cobra-architect-native.js cobra-experience.js cobra-decor-collector.js .portal-deploy/
           cp tests/decor-collector.test.cjs .portal-deploy/tests/

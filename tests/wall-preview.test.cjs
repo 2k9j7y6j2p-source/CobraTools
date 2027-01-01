@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict'),{test}=require('node:test');
-const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
+const src=fs.readFileSync('legacy/copiador-de-quarto.user.js','utf8');
 function section(a,b){const x=src.indexOf(a),y=src.indexOf(b,x);assert.ok(x>=0&&y>x);return src.slice(x,y);}
 function world(){
  const canvas={tagName:'CANVAS'},ws={readyState:1},PLW={on:true,at:null,mx:100,my:200,cal:{}},S={room:{id:1},wall:new Map([[7,{spriteId:99}]])};

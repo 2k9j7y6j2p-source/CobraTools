@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs');const assert=require('node:assert/strict');const {test}=require('node:test');
-const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
+const src=fs.readFileSync('legacy/copiador-de-quarto.user.js','utf8');
 const start=src.indexOf('  let cobraStopGen=0;'),end=src.indexOf('  // Cobra Tools: tema local',start);
 assert.ok(start>=0&&end>start);
 test('central cancela atividades e gera invalidação de envios',()=>{

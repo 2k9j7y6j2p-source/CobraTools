@@ -1,6 +1,6 @@
 // Identidade slime: seções do Ajudante, alcance do tema e limites do hotel.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
-const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
+const src=fs.readFileSync('legacy/copiador-de-quarto.user.js','utf8');
 const css=src.slice(src.indexOf('const COBRA_SLIME_CSS = `'),src.indexOf("`.replace(/@@/g"));
 const helper=src.slice(src.indexOf('<section class="panel cnpanel"')>=0?src.indexOf('<section class="panel cnpanel"'):src.indexOf('class="panel cnpanel"'),src.indexOf('class="panel cmdpanel"'));
 

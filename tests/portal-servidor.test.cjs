@@ -10,7 +10,7 @@ const pede = (rota, headers = {}, method = 'GET') => new Promise((ok, erro) => h
   const srv = spawn(process.execPath, [path.join(raiz, 'index.js')], { env: { ...process.env, PORT: String(porta) }, stdio: ['ignore', 'pipe', 'inherit'] });
   try {
     await new Promise((ok, erro) => { srv.stdout.once('data', ok); srv.once('exit', () => erro(Error('servidor não abriu'))); });
-    for (const [rota, arq] of [['/', 'index.html'], ['/architect.html', 'architect.html'], ['/copiador-de-quarto.user.js', 'copiador-de-quarto.user.js'], ['/cobra-architect.user.js', 'cobra-architect.user.js'], ['/copiador-claude.user.js', 'copiador-claude.user.js']]) {
+    for (const [rota, arq] of [['/', 'index.html'], ['/Cobra-Tool.user.js', 'Cobra-Tool.user.js'], ['/architect.html', 'architect.html'], ['/copiador-de-quarto.user.js', 'copiador-de-quarto.user.js'], ['/cobra-architect.user.js', 'cobra-architect.user.js'], ['/copiador-claude.user.js', 'copiador-claude.user.js']]) {
       const original = fs.readFileSync(path.join(raiz, arq));
       const puro = await pede(rota + '?check=1', { 'Accept-Encoding': 'identity' });
       assert.equal(puro.status, 200); assert.ok(puro.body.equals(original), rota); assert.equal(puro.h['content-encoding'], undefined);

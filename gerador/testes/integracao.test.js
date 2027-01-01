@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
-const script=fs.readFileSync(path.resolve(__dirname,'../../copiador-de-quarto.user.js'),'utf8');
+const script=fs.readFileSync(path.resolve(__dirname,'../../legacy/copiador-de-quarto.user.js'),'utf8');
 const embedded=script.split('// GQ:EMBUTIDO:INICIO')[1].split('// GQ:EMBUTIDO:FIM')[0];
 const adapter=script.split('// GQ:ADAPTADOR:INICIO')[1].split('// GQ:ADAPTADOR:FIM')[0];
 const ctx=vm.createContext({console,TextEncoder,TextDecoder,setTimeout,clearTimeout});

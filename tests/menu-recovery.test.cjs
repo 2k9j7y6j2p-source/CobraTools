@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const src = fs.readFileSync('copiador-de-quarto.user.js','utf8');
+const src = fs.readFileSync('legacy/copiador-de-quarto.user.js','utf8');
 const start = src.indexOf('  let menuParent =');
 const end = src.indexOf('  function mountUI()',start);
 assert.ok(start > 0 && end > start);

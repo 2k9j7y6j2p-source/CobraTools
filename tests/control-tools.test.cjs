@@ -2,7 +2,7 @@
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
-const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
+const src=fs.readFileSync('legacy/copiador-de-quarto.user.js','utf8');
 function section(a,b){const x=src.indexOf(a),y=src.indexOf(b,x);assert.ok(x>=0&&y>x);return src.slice(x,y);}
 const purchase='const vipAtivo=()=>true;'+section('  async function rrCompra() {','  function rrDorme(');
 function simulate({result={kind:'purchaseOk'},stopDuringDelay=false,stopDuringReply=false,limit=20,points=0,manual=false}={}){

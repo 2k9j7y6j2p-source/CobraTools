@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'../copiador-de-quarto.user.js'),'utf8');
+const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'../legacy/copiador-de-quarto.user.js'),'utf8');
 function section(a,b){const i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i);return src.slice(i,j);}
 const code=section('function prepareArchitect','function architectAction')+section('async function runJob(a,viewer','// Conta só de wired')+section('function fusionRoomCopy','function nativeArchitectOpen');
 const tests=`

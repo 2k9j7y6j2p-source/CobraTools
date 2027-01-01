@@ -2,7 +2,7 @@
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
-const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
+const src=fs.readFileSync('legacy/copiador-de-quarto.user.js','utf8');
 const start=src.indexOf('  const COBRA_NATIVE_KEY='),end=src.indexOf('  // Intro independente do CSS dos menus:',start);
 assert.ok(start>=0&&end>start);
 function setup(){

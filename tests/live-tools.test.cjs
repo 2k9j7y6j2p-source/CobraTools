@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {test}=require('node:test');
-const src=fs.readFileSync('copiador-de-quarto.user.js','utf8');
+const src=fs.readFileSync('legacy/copiador-de-quarto.user.js','utf8');
 const range=(start,end)=>{
   const a=src.indexOf(start),b=src.indexOf(end,a);
   assert.ok(a>=0&&b>a,start);return src.slice(a,b);

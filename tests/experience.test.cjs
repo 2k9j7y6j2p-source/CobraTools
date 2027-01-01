@@ -12,5 +12,5 @@ f.set(y,{light:3});f.set(y,{});assert.equal(y.style.getPropertyValue(),'sepia(1)
 let p={slow:0,fast:0,eco:false};for(let i=0;i<40;i++)p=a.fpsSample(p,32,true);assert.equal(p.eco,true);for(let i=0;i<200;i++)p=a.fpsSample(p,16,true);assert.equal(p.eco,false);
 assert.deepEqual(a.cleanRecent(['a','a','hidden','b','c','d'],['a','b','c','d']),['a','b','c']);
 const src=fs.readFileSync(path.join(__dirname,'../cobra-experience.js'),'utf8').replace(/^'use strict';\n/,'').replace(/\nmodule.exports=createCobraExperience\(\);\n$/,'');
-const main=fs.readFileSync(path.join(__dirname,'../copiador-de-quarto.user.js'),'utf8');assert.ok(main.includes('const COBRA_EXPERIENCE = ('+src+')();'));assert.ok(main.includes("if (a === 'cnExperienceOpen')"));assert.ok(main.includes('data-cobra-photo="on"'));
+const main=fs.readFileSync(path.join(__dirname,'../legacy/copiador-de-quarto.user.js'),'utf8');assert.ok(main.includes('const COBRA_EXPERIENCE = ('+src+')();'));assert.ok(main.includes("if (a === 'cnExperienceOpen')"));assert.ok(main.includes('data-cobra-photo="on"'));
 console.log('Experience: configurações, restauração de filtros, economia adaptativa, menu e bundle OK.');

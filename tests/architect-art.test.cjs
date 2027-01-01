@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'../copiador-de-quarto.user.js'),'utf8');
+const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'../legacy/copiador-de-quarto.user.js'),'utf8');
 const code=src.slice(src.indexOf('const architectArt='),src.indexOf('function plwEngine()'));
 let engine,draws=0,images=[],calls=[];
 const art=Function('plwEngine',code+';return architectArt')(()=>engine);

@@ -17,7 +17,7 @@ function rebuild(file, end, transform){
   return [file,after];
 }
 const outputs=[
-  rebuild('copiador-de-quarto.user.js','})(GQ);',priv),
+  rebuild('legacy/copiador-de-quarto.user.js','})(GQ);',priv),
   rebuild('gerador/saida/gerador-de-quartos.html','})(globalThis.GQ = globalThis.GQ || {});',html)
 ];
 // Keep the game adapter in step with the generator budget; unrelated timers are untouched.

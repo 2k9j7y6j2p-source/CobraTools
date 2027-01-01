@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { test } = require('node:test');
-const src = fs.readFileSync('copiador-de-quarto.user.js', 'utf8');
+const src = fs.readFileSync('legacy/copiador-de-quarto.user.js', 'utf8');
 const a = src.indexOf('  const podeCopiar ='), b = src.indexOf('  // Boas-vindas em cima do chat', a);
 assert.ok(a > 0 && b > a);
 const pode = (nick, dono, protegido = false, visto = true, quarto = {}) => new Function('S', 'sessionIdentitySeen', 'ownsRoom', 'roomProtected', 'roomInfoNow',
