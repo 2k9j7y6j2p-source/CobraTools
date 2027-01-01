@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#92f050">
-<meta name="description" content="Instale o CobraTools para Habblet com o Tampermonkey ou pela Chrome Web Store. Conheça os menus, crie projetos com IA e aprenda a montar quartos no Cobra Architect.">
+<meta name="description" content="Baixe o CobraTools para Habblet pelo Tampermonkey ou em ZIP para Chrome. Aprenda a copiar Wireds, ajustar o piso e montar quartos com os projetos do catálogo.">
 <meta name="robots" content="noindex">
 <title>CobraTools para Habblet | Extensão, Architect e tutoriais</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='50' font-size='48'%3E%F0%9F%90%8D%3C/text%3E%3C/svg%3E">
@@ -86,7 +86,7 @@ h1,h2,h3{letter-spacing:-.015em;text-wrap:balance}.hero h1{font-size:clamp(2.4re
 <dialog id="ampliar" aria-label="Imagem da ferramenta"><form method="dialog"><button class="btn">Fechar</button></form><img alt=""></dialog>
 </section>
 <section class="section" id="chrome"><div class="section-head"><h2>Instalar no Chrome</h2></div>
-<article class="card feature"><h3>Extensão 3.2.157.0 para computador</h3><p>Baixe e extraia o ZIP. Abra <code>chrome://extensions</code>, ative o <b>Modo do desenvolvedor</b> e clique em <b>Carregar sem compactação</b>. Selecione a pasta que contém <code>manifest.json</code>.</p><p>Se preferir usar a loja, confira a versão disponível antes de instalar. A aprovação do Google é independente deste site. Mantenha apenas uma instalação ativa e recarregue o Habblet.</p>
+<article class="card feature"><h3>Extensão 3.2.157.0 para computador</h3><p>Baixe e extraia o ZIP. Abra <code>chrome://extensions</code>, ative o <b>Modo do desenvolvedor</b> e clique em <b>Carregar sem compactação</b>. Selecione a pasta que contém <code>manifest.json</code>.</p><p>Para instalar a versão anunciada aqui, use o ZIP. A Chrome Web Store é atualizada separadamente e pode oferecer uma versão anterior. Mantenha apenas uma instalação ativa e recarregue o Habblet.</p>
 <div class="actions"><a class="btn primary" href="https://github.com/2k9j7y6j2p-source/CobraTools/releases/download/v3.2.157.0/Cobra-Tool-Chrome.zip">Baixar ZIP para Chrome</a><a class="btn" href="https://chromewebstore.google.com/detail/cobratools/kgckbjgeaakgbcpbcipkoppbfefmcafg?hl=pt-br" target="_blank" rel="noopener noreferrer">Abrir Chrome Web Store</a></div></article></section>
 <section class="section" id="instalar"><div class="section-head"><div class="eyebrow">Passo a passo</div><h2>Como instalar o CobraTools com Tampermonkey</h2><p>Use o script no Chrome, Edge ou Firefox. Se já usa a extensão CobraTools, desative-a antes de ativar o script para evitar dois menus.</p></div>
 <div class="steps">
@@ -207,9 +207,9 @@ h1,h2,h3{letter-spacing:-.015em;text-wrap:balance}.hero h1{font-size:clamp(2.4re
 </div>
 <div class="portal-panel" data-portal-panel="help">
 <section class="section" id="duvidas"><div class="section-head"><div class="eyebrow">Suporte</div><h2>Não apareceu no jogo?</h2></div><div class="card faq">
-<details open><summary>O menu sumiu dentro do quarto.</summary><p>Na versão 3.2.123 ou mais recente, pressione <b>Alt + Shift + C</b> para reabrir o menu. Se nada acontecer, abra o Tampermonkey na aba do jogo, confirme que “Assistente de Construção” está ativo e recarregue o Habblet. Use apenas uma instalação do CobraTools por vez.</p></details>
+<details open><summary>O menu sumiu dentro do quarto.</summary><p>Pressione <b>Alt + Shift + C</b> para reabrir o menu. Se usa o Tampermonkey, procure <b>Cobra Tool</b> na aba do jogo. Nas instalações antigas, ele pode aparecer como <b>Assistente de Construção</b>. Deixe apenas uma cópia ativa e recarregue o Habblet.</p></details>
 <details open><summary>Instalei a extensão pelo Chrome. Onde está o menu?</summary><p>Confira se o CobraTools está ativo em <code>chrome://extensions</code> e se tem acesso ao Habblet. Desative o script duplicado no Tampermonkey e recarregue o jogo. <a href="#chrome">Rever instalação</a></p></details>
-<details><summary>O Tampermonkey está instalado, mas nada acontece.</summary><p>Revise primeiro o <a href="#permissao">passo 2: Permitir scripts do usuário</a>. Confira se a extensão está habilitada e autorizada a funcionar no domínio do Habblet. Abra o painel do Tampermonkey e confirme que o script Assistente de Construção está ligado. Recarregue o hotel.</p></details>
+<details><summary>O Tampermonkey está instalado, mas nada acontece.</summary><p>Confira as permissões do navegador no <a href="#permissao">passo 2</a>. No painel do Tampermonkey, verifique se <b>Cobra Tool</b> está ativo e tem acesso ao Habblet. Se usa o antigo <b>Assistente de Construção</b>, <a href="./copiador-de-quarto.user.js">atualize essa instalação</a>. Depois, recarregue o hotel.</p></details>
 <details><summary>Como funcionam os favoritos VIP?</summary><p>O catálogo de projetos está disponível no menu. Para favoritar projetos, a conta precisa ser reconhecida como membro do grupo Cobra Tool 585560 no Habblet. Um pedido pendente não libera os favoritos.</p></details>
 <details><summary>Como atualizar o CobraTools?</summary><p>Se usa o Cobra Tool no Tampermonkey, instale o arquivo atual pelo <a href="#instalar">passo 3</a>. Se o nome for Assistente de Construção, use o <a href="./copiador-de-quarto.user.js">link de atualização da instalação antiga</a>. Para o ZIP, extraia na mesma pasta e recarregue a extensão no Chrome. Atualize a aba do hotel.</p></details>
 <details><summary>Funciona no celular ou no aplicativo do hotel?</summary><p>Este guia é destinado ao navegador de computador. O funcionamento no aplicativo do hotel ou em navegadores móveis não é garantido.</p></details>
