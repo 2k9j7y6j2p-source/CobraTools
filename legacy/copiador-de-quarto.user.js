@@ -1984,7 +1984,7 @@
     const st = { ws, buf: new Uint8Array(0), chain: Promise.resolve() };
     const nativeSend = ws.send;
     ws.send = function (data) {
-
+      
       // 👁 :up negativo: o colocar vira uma prévia só na sua tela, até confirmar
       if (!ownSend && !npLivre && !S.bloqueado) { try { npSel(data); if (plwChao(data) || plPega(data, ws) || npPega(data, ws) || npClique(data) || npMexe(data, ws)) return undefined; } catch (e) { console.warn(TAG, e); } }
       if (S.rec) { try { recordOut(data); } catch (_) { /* ignorado */ } }
@@ -9426,7 +9426,7 @@
     .rvfala .rvv { display: block; font-size: 18px; font-weight: 700; color: #00800b; }
     .rvfala .rvl { display: block; font-size: 11px; font-weight: 700; color: #a35f00; }
     .rvfala .rvf { display: block; font-size: 10px; color: #6c757d; margin-top: 1px; }
-
+  
     /* Cobra Design 3.1.3 — visual only, inside the existing shadow root */
     :host {
       --bg: #101e16; --bg2: #172a1e; --card: #15251b; --line: #345340;
@@ -13870,7 +13870,7 @@
         const current=withCuts(snapshot(bridge.read(scope)));
         for(const g of result.plan.groups)if(clips.has(g.ref))checkCut(clips.get(g.ref));
         if(result.plan.groups.every(g=>clips.has(g.ref)))current.libraryId=lib.libraryId;
-
+        
         if(current.libraryId!==lib.libraryId)throw Error('A biblioteca mudou. Atualize as fontes.');
         const r=compose(result.plan,current);
         for(const k of [...Object.keys(actions),'toPaste'])$(k).disabled=true;
